@@ -76,8 +76,12 @@ models. It has no synchronous response usage binding. Discounted Batch transcrip
 standard amount for the same model. An absent or ambiguous standard rate on a discounted
 model rejects the candidate. Cached input is an independent quantity where Together publishes a cached rate.
 US-only token pricing joins a unique exact catalog label in the dedicated US table and
-keeps its endpoint selector separate from the standard endpoint. Exact API IDs bind these
-offers through the shared inference-price lookup.
+keeps its endpoint selector separate from the standard endpoint. The reviewed
+`DeepSeek V4 Pro 0813` US row remains unpublished while its exact API ID
+`deepseek-ai/DeepSeek-V4-Pro-0813` is absent from the catalog and appears in scheduled
+deprecations. The US quote and the lifecycle entry do not admit a model or price its
+replacement. Other unmatched US rows reject the source. Exact API IDs bind published
+rates through the shared inference-price lookup.
 
 Image estimates, step-dependent megapixel rates and video examples remain raw when the
 published headline does not establish an exact tariff configuration or default-step scope. Missing

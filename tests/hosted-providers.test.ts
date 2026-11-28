@@ -20,6 +20,7 @@ import { togetherNextLibraryPage } from "../src/catalog/together-metadata.ts";
 import { fireworksConsoleModes } from "../src/catalog/fireworks-console.ts";
 import { fireworksFlightRecords } from "../src/catalog/fireworks-flight.ts";
 import { createInferencePriceLookup } from "../src/pricing/inference.ts";
+import unlistedUsPrice from "./fixtures/together/unlisted-us-price.json";
 import {
   chatId,
   chatSlug,
@@ -414,6 +415,25 @@ describe("Together AI Serverless", () => {
         togetherBundle(togetherCatalog.replace("Vision Chat (US-only)", "Unbound (US-only)")),
       ),
     ).toThrow(/did not match/);
+  });
+
+  it("does not publish an unlisted US price for the reviewed scheduled deprecation", () => {
+    const body = togetherCatalog.replace(
+      "## Vision models",
+      `${unlistedUsPrice.usRow}\n## Vision models`,
+    );
+    const bundle = linkedBundleSchema.parse(JSON.parse(togetherBundle(body)));
+    const lifecycle = bundle.documents.find(({ url }) => url.endsWith("/deprecations.md"));
+    if (lifecycle === undefined) throw new Error("Missing Together lifecycle fixture");
+    lifecycle.body = lifecycle.body.replace(
+      "## Deprecation history",
+      `${unlistedUsPrice.scheduledRow}\n## Deprecation history`,
+    );
+
+    expect(parse("together", JSON.stringify(bundle))).toEqual(parse("together", togetherBundle()));
+    expect(() => parse("together", togetherBundle(body))).toThrow(/US prices did not match/);
+    bundle.index.body = body.replace("Vision Chat (US-only)", "Unbound (US-only)");
+    expect(() => parse("together", JSON.stringify(bundle))).toThrow(/US prices did not match/);
   });
 
   it("keeps Serverless lifecycle and batch terms scoped to their exact model and operation", () => {

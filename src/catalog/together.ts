@@ -88,17 +88,22 @@ function tableModelId(row: Row, idColumn: string): string {
   return modelIdSchema.parse(cell(row, idColumn).replace(/^\x60(.*)\x60$/u, "$1"));
 }
 
-function bindLifecycle(models: Map<string, ParsedProviderModel>, body: string): void {
+function bindLifecycle(models: Map<string, ParsedProviderModel>, body: string): Set<string> {
   const history = section(section(body, "Deprecation history"), "Inference", 3);
   const scheduled = section(body, "Scheduled deprecations");
   const removalDate = z.iso.date();
+  const unlistedDeprecations = new Set<string>();
   for (const row of markdownTableRows(scheduled, [
     "Model",
     "Removal date",
     "Recommended replacement",
   ])) {
-    const model = models.get(tableModelId(row, "Model"));
-    if (model === undefined) continue;
+    const id = tableModelId(row, "Model");
+    const model = models.get(id);
+    if (model === undefined) {
+      if (removalDate.safeParse(row.get("Removal date")).success) unlistedDeprecations.add(id);
+      continue;
+    }
     model.status = "deprecated";
     model.retired_at = removalDate.parse(cell(row, "Removal date"));
     const replacement = row.get("Recommended replacement")?.match(/^`([^`]+)`$/u)?.[1];
@@ -124,6 +129,7 @@ function bindLifecycle(models: Map<string, ParsedProviderModel>, body: string): 
     if (!models.has(original) && target !== undefined && target.status !== "retired")
       target.aliases.push(original);
   }
+  return unlistedDeprecations;
 }
 
 function bindBatchPricing(models: Map<string, ParsedProviderModel>, body: string): void {
@@ -623,13 +629,19 @@ export function parseTogetherServerless(input: SourceParseInput): SourceParseRes
     );
     models.set(model.model_id, model);
   }
+  assertItemCount("Together serverless models", models.size, 1, 500);
+  const unlistedDeprecations = bindLifecycle(models, docs("/docs/deprecations.md"));
   assertSourceConstraint(
     "Together US prices did not match the serverless catalog",
-    boundUs.size === usPrices.size,
+    [...usPrices.keys()].every(
+      (label) =>
+        boundUs.has(label) ||
+        // The US table still quotes this scheduled model after it left the directory.
+        (label === "DeepSeek V4 Pro 0813" &&
+          unlistedDeprecations.has("deepseek-ai/DeepSeek-V4-Pro-0813")),
+    ),
     undefined,
   );
-  assertItemCount("Together serverless models", models.size, 1, 500);
-  bindLifecycle(models, docs("/docs/deprecations.md"));
   bindBatchPricing(models, docs("/docs/inference/batch/overview.md"));
   for (const [path, name] of [
     ["messages", "Messages"],
