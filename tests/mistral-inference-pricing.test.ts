@@ -1,6 +1,6 @@
 import { gunzipSync } from "node:zlib";
 import { readFile } from "node:fs/promises";
-import { afterEach, expect, it, vi } from "vite-plus/test";
+import { beforeAll, expect, it, vi } from "vite-plus/test";
 import type { LinkedBundle } from "../src/catalog/bundle.ts";
 import { collectProvider } from "../src/catalog/collector.ts";
 import { fetchSource } from "../src/catalog/fetch.ts";
@@ -29,7 +29,6 @@ vi.mock("../src/catalog/fetch.ts", async (importOriginal) => ({
   fetchSource: vi.fn(),
 }));
 const at = "2026-10-30T18:10:00.000Z";
-afterEach(() => vi.unstubAllEnvs());
 async function collect(
   change?: (bundle: LinkedBundle) => void,
   previous?: CatalogPairCandidate,
@@ -40,7 +39,6 @@ async function collect(
   const pricing = manifest?.sources.find(({ id }) => id === "mistral-pricing");
   if (!manifest || !catalog || !pricing) throw new Error("Missing Mistral sources");
   const bundles = await mistralInferenceBundles();
-  if (regional !== undefined) vi.stubEnv("MISTRAL_API_KEY", "fixture-key");
   change?.(bundles.catalog);
   if (regional !== undefined) {
     for (const [name, url] of [
@@ -76,12 +74,13 @@ async function collect(
       dependencies: [],
     };
   });
+  if (regional !== undefined) vi.stubEnv("MISTRAL_API_KEY", "fixture-key");
   const result = await collectProvider(
     { ...manifest, sources: [catalog, ...inventories, pricing] },
     previous?.catalog,
     { sources: {} },
     at,
-  );
+  ).finally(() => vi.unstubAllEnvs());
   if (!result.pricing) throw new Error(JSON.stringify(result.attempt));
   const core: Catalog = {
     catalog_version: coreCatalogVersion([result.provider]),
@@ -140,14 +139,14 @@ async function regions() {
 }
 
 function regionalQuery(
-  candidate: CatalogPairCandidate,
+  query: ReturnType<typeof lookup>,
   model_id: string,
   region: string,
   tier = "standard",
   endpoint = "/v1/chat/completions",
   execution_mode: "request" | "batch" = "request",
 ) {
-  return lookup(candidate)({
+  return query({
     provider_id: "mistral",
     model_id,
     execution_mode,
@@ -161,15 +160,24 @@ function regionalQuery(
   });
 }
 
-it("uses native regional availability and the additive Priority uplift through public lookup", async () => {
-  const { candidate } = await collect(undefined, undefined, await regions());
+let publicCollection: Awaited<ReturnType<typeof collect>>;
+let regionalCandidate: CatalogPairCandidate;
+beforeAll(async () => {
+  publicCollection = await collect();
+});
+beforeAll(async () => {
+  regionalCandidate = (await collect(undefined, undefined, await regions())).candidate;
+});
+
+it("uses native regional availability and the additive Priority uplift through public lookup", () => {
+  const query = lookup(regionalCandidate);
   for (const [region, tier, numerator, denominator] of [
     ["global", "standard", "7", "10000000"],
     ["eu", "standard", "77", "100000000"],
     ["eu", "priority", "259", "200000000"],
   ]) {
     if (!region || !tier) throw new Error("Missing expectation");
-    const result = regionalQuery(candidate, "mistral-large-4", region, tier);
+    const result = regionalQuery(query, "mistral-large-4", region, tier);
     expect(result.status).toBe("matched");
     expect(
       result.candidates.flatMap(({ offer }) =>
@@ -182,17 +190,17 @@ it("uses native regional availability and the additive Priority uplift through p
     ).toEqual([{ numerator, denominator }]);
   }
   for (const result of [
-    regionalQuery(candidate, "mistral-large-4", "us"),
-    regionalQuery(candidate, "ministral-8b-2512", "us"),
-    regionalQuery(candidate, "ministral-8b-latest", "us"),
-    regionalQuery(candidate, "mistral-large-4", "eu", "standard", "/v1/ocr"),
-    regionalQuery(candidate, "mistral-large-4", "eu", "standard", "/v1/chat/completions", "batch"),
+    regionalQuery(query, "mistral-large-4", "us"),
+    regionalQuery(query, "ministral-8b-2512", "us"),
+    regionalQuery(query, "ministral-8b-latest", "us"),
+    regionalQuery(query, "mistral-large-4", "eu", "standard", "/v1/ocr"),
+    regionalQuery(query, "mistral-large-4", "eu", "standard", "/v1/chat/completions", "batch"),
   ])
     expect(result.candidates).toEqual([]);
-  expect(regionalQuery(candidate, "mistral-small-2603", "us").status).toBe("matched");
-  expect(regionalQuery(candidate, "ministral-8b-2512", "eu").status).toBe("matched");
+  expect(regionalQuery(query, "mistral-small-2603", "us").status).toBe("matched");
+  expect(regionalQuery(query, "ministral-8b-2512", "eu").status).toBe("matched");
   expect(
-    regionalQuery(candidate, "codestral-2508", "eu", "standard", "/v1/fim/completions").status,
+    regionalQuery(query, "codestral-2508", "eu", "standard", "/v1/fim/completions").status,
   ).toBe("matched");
 });
 
@@ -203,35 +211,38 @@ it("keeps regional policy failures local and never uses an unscoped global price
       bundle.documents = bundle.documents.filter(({ url }) => !url.endsWith("regional.js"));
     },
   });
-  expect(regionalQuery(candidate, "mistral-large-4", "eu").status).toBe("matched");
-  const priority = regionalQuery(candidate, "mistral-large-4", "eu", "priority");
+  const query = lookup(candidate);
+  expect(regionalQuery(query, "mistral-large-4", "eu").status).toBe("matched");
+  const priority = regionalQuery(query, "mistral-large-4", "eu", "priority");
   expect(
     priority.candidates.flatMap(({ offer }) => offer.terms).some((term) => term.kind === "raw"),
   ).toBe(true);
   expect(
     priority.candidates.flatMap(({ offer }) => offer.terms).some((term) => term.kind === "rate"),
   ).toBe(false);
-  expect(regionalQuery(candidate, "mistral-large-4", "us").candidates).toEqual([]);
+  expect(regionalQuery(query, "mistral-large-4", "us").candidates).toEqual([]);
 });
 
 it("retains regional enrichment on access failure without admitting private inventory models", async () => {
-  const first = await collect(undefined, undefined, await regions());
-  const second = await collect(undefined, first.candidate, {});
-  const retained = regionalQuery(second.candidate, "mistral-large-4", "eu");
+  const { candidate } = await collect(undefined, regionalCandidate, {});
+  const query = lookup(candidate);
+  const retained = regionalQuery(query, "mistral-large-4", "eu");
   expect(
     retained.candidates.flatMap(({ offer }) => offer.terms).some((term) => term.kind === "raw"),
   ).toBe(true);
   expect(
     retained.candidates.flatMap(({ offer }) => offer.terms).some((term) => term.kind === "rate"),
   ).toBe(false);
-  expect(
-    lookup(second.candidate)({ provider_id: "mistral", model_id: "ft:private-model" }).reason,
-  ).toBe("unreviewed_id");
-  const withoutHistory = await collect(undefined, undefined, {});
-  expect(regionalQuery(withoutHistory.candidate, "mistral-large-4", "eu").candidates).toEqual([]);
-  expect(regionalQuery(withoutHistory.candidate, "mistral-large-4", "global").status).toBe(
-    "matched",
+  expect(query({ provider_id: "mistral", model_id: "ft:private-model" }).reason).toBe(
+    "unreviewed_id",
   );
+});
+
+it("keeps only the global price when regional access fails without history", async () => {
+  const { candidate } = await collect(undefined, undefined, {});
+  const query = lookup(candidate);
+  expect(regionalQuery(query, "mistral-large-4", "eu").candidates).toEqual([]);
+  expect(regionalQuery(query, "mistral-large-4", "global").status).toBe("matched");
 });
 function offerRef(query: ReturnType<typeof lookup>, model_id: string, key: string) {
   const offer = query({
@@ -243,8 +254,8 @@ function offerRef(query: ReturnType<typeof lookup>, model_id: string, key: strin
   return offer.id;
 }
 
-it("maps actual Mistral API names and declared aliases while leaving invented IDs unknown", async () => {
-  const { candidate, facts } = await collect();
+it("maps actual Mistral API names and declared aliases while leaving invented IDs unknown", () => {
+  const { candidate, facts } = publicCollection;
   const query = lookup(candidate);
   for (const model_id of ["mistral-large-4", "mistral-large-4-0"]) {
     const result = query({ provider_id: "mistral", model_id });
@@ -271,9 +282,8 @@ it("maps actual Mistral API names and declared aliases while leaving invented ID
     expect(query({ provider_id: "mistral", model_id }).reason).toBe("unreviewed_id");
 });
 
-it("selects actual currency and served tier over shared synchronous and Batch prices", async () => {
-  const { candidate } = await collect();
-  const query = lookup(candidate);
+it("selects actual currency and served tier over shared synchronous and Batch prices", () => {
+  const query = lookup(publicCollection.candidate);
   const args = { provider_id: "mistral", model_id: "mistral-large-4-0" };
   for (const [key, currency, tier, numerator, denominator] of [
     ["sync", "USD", "standard", "7", "10000000"],
@@ -328,9 +338,8 @@ it("selects actual currency and served tier over shared synchronous and Batch pr
   ).toBe("no_applicable_price");
 });
 
-it("preserves free moderation and model-specific page and audio units without borrowing tool tariffs", async () => {
-  const { candidate } = await collect();
-  const query = lookup(candidate);
+it("preserves free moderation and model-specific page and audio units without borrowing tool tariffs", () => {
+  const query = lookup(publicCollection.candidate);
   expect(query({ provider_id: "mistral", model_id: "mistral-moderation-2603" }).status).toBe(
     "matched",
   );
@@ -370,12 +379,11 @@ it("preserves free moderation and model-specific page and audio units without bo
 });
 
 it("withdraws an alias from fresh catalog evidence even when central prices remain", async () => {
-  const { candidate: previous } = await collect();
   const { candidate } = await collect((bundle) => {
     const card = bundle.documents.find(({ url }) => url.endsWith("/mistral-large-4-0.md"));
     if (!card) throw new Error("Missing model card");
     card.body = card.body.replace(", `mistral-large-4-0`", "");
-  }, previous);
+  }, publicCollection.candidate);
   expect(lookup(candidate)({ provider_id: "mistral", model_id: "mistral-large-4-0" }).reason).toBe(
     "unreviewed_id",
   );
@@ -385,7 +393,6 @@ it("withdraws an alias from fresh catalog evidence even when central prices rema
 });
 
 it("withholds a conflicting card identity while preserving sibling models", async () => {
-  const { candidate: previous } = await collect();
   const { candidate } = await collect((bundle) => {
     const card = bundle.documents.find(({ url }) => url.endsWith("/mistral-large-4-0.md"));
     if (!card) throw new Error("Missing model card");
@@ -393,12 +400,13 @@ it("withholds a conflicting card identity while preserving sibling models", asyn
       "API names: `mistral-large-4`",
       "API names: `private-deployment`",
     );
-  }, previous);
-  expect(lookup(candidate)({ provider_id: "mistral", model_id: "mistral-large-4" }).reason).toBe(
+  }, publicCollection.candidate);
+  const query = lookup(candidate);
+  expect(query({ provider_id: "mistral", model_id: "mistral-large-4" }).reason).toBe(
     "unreviewed_id",
   );
   expect(
-    lookup(candidate)({ provider_id: "mistral", model_id: "mistral-small-2603" }).candidates.length,
+    query({ provider_id: "mistral", model_id: "mistral-small-2603" }).candidates.length,
   ).toBeGreaterThan(0);
 });
 
@@ -410,7 +418,7 @@ it("keeps direct ID facts when optional discount companions are absent", async (
 });
 
 it("shares exact ID matching with the static UI while keeping audit data out", async () => {
-  const { candidate } = await collect();
+  const { candidate } = publicCollection;
   const projected = await projectCatalogPair(candidate);
   const details = projected.ui.manifest.assets
     .filter(({ file_name }) => file_name.includes("/details/"))

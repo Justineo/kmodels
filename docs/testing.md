@@ -58,6 +58,8 @@ books satisfy the provider topology contract. Fixture acquisition, assembly and 
 belong in the bounded setup rather than the consumer assertion's budget.
 The Bedrock Nova Geo regression prepares its standard, mismatched and latency-optimized catalogs
 sequentially in a 60-second setup hook, then checks them through the public lookup.
+The Mistral pricing suite prepares the successful public and regional catalogs once. Separate
+cases exercise a regional access failure with and without a previously accepted catalog.
 These timeouts bound a stalled test or setup; they are not product performance targets. Choose
 the boundary and budget for the work being exercised and cold CI measurements, rather than
 preserving an inherited limit unconditionally. Keep semantic assertions in the test. Moving
