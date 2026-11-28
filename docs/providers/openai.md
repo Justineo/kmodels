@@ -144,6 +144,11 @@ is inferred from an API path, and no snapshot or alias borrows a price by name s
   unqualified entry establishes Active when its owning card is current and active. Conflicting
   card evidence and unrecognized labels remain Unknown. An independently indexed snapshot keeps
   its own catalog authority. Snapshot lifecycle does not transfer the parent model's tariff.
+- The compact Markdown cards for GPT-6.2 Astra and Sol list only the owning ID under
+  `Model IDs` instead of a `Snapshots` section. This exact single-ID form supplies no new
+  identity, alias, or snapshot. On these compact cards the endpoint table may omit Live,
+  Embeddings, legacy Completions, Moderation, Realtime transcription, and Realtime translation.
+  Omission leaves support unknown; explicit rows still follow the normal route and support checks.
 - Changelog `Feature` entries provide the earliest exact release date for catalog identities; later
   updates do not move that date and unknown changelog identities cannot create catalog rows.
   A family launch can identify its members in the opening release sentence. Each listed literal
