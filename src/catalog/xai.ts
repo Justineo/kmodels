@@ -822,7 +822,7 @@ function applyXaiEffortDetails(
     );
     const fallbackRows = [
       ...markdownProse(reasoning).matchAll(
-        /such as \x60([a-z][a-z0-9._-]+)\x60, requests with \x60"([a-z][a-z0-9_-]*)"\x60 are treated as \x60"([a-z][a-z0-9_-]*)"\x60\./g,
+        /\b(?:such as|On) \x60([a-z][a-z0-9._-]+)\x60, requests with \x60"([a-z][a-z0-9_-]*)"\x60 are treated as \x60"([a-z][a-z0-9_-]*)"\x60\./g,
       ),
     ];
     for (const row of scopedRows) {
@@ -948,18 +948,20 @@ function applyXaiCacheDetails(
         key: "chat",
         name: "Chat Completions",
         path: "/v1/chat/completions",
-        heading: "Set \x60x-grok-conv-id\x60 (Chat Completions API)",
+        heading: "Set \x60x-grok-conv-id\x60",
       },
       {
         key: "responses",
         name: "Responses",
         path: "/v1/responses",
-        heading: "Set \x60prompt_cache_key\x60 (Responses API)",
+        heading: "Set \x60prompt_cache_key\x60",
       },
     ]) {
       const claim = api.key + "_cache_modes";
       try {
-        const route = markdownSection(bindings, 2, api.heading);
+        const route =
+          markdownSection(bindings, 2, api.heading) ??
+          markdownSection(bindings, 2, `${api.heading} (${api.name} API)`);
         if (!route) throw new Error("Missing xAI cache API binding");
         const ids = requestModels(route, "https://api.x.ai" + api.path);
         for (const model of models) {

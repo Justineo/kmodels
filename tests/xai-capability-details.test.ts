@@ -1,0 +1,75 @@
+import { readFile } from "node:fs/promises";
+import { expect, it } from "vite-plus/test";
+import { parseSource } from "../src/catalog/adapters.ts";
+import { manifests } from "../src/catalog/manifests.ts";
+import { xaiInferenceBundle } from "./xai-inference-fixture.ts";
+
+async function parseFixture(edit: (excerpt: string) => string = (excerpt) => excerpt) {
+  const manifest = manifests.find(({ provider }) => provider.id === "xai");
+  const source = manifest?.sources.find(({ id }) => id === "xai-models");
+  const bundle = await xaiInferenceBundle();
+  const document = bundle.documents.find(({ url }) => url === "https://docs.x.ai/llms-full.txt");
+  if (!manifest || !source || !document) throw new Error("Missing xAI capability source");
+  const excerpt = await readFile(
+    new URL("./fixtures/xai/scoped-capability-current.txt", import.meta.url),
+    "utf8",
+  );
+  document.body += "\n\n" + edit(excerpt);
+  const findings: string[] = [];
+  const { models } = parseSource({
+    provider: { ...manifest.provider, source_ids: [source.id] },
+    source,
+    body: JSON.stringify(bundle),
+    observedAt: "2026-11-28T00:00:00Z",
+    onContractFinding: (finding) => findings.push(...finding.diagnostics.map(({ path }) => path)),
+  });
+  return {
+    details: (id: string) => models.find(({ model_id }) => model_id === id)?.capability_details,
+    capabilityFindings: findings.filter((path) => path.startsWith("/capability_details/")),
+  };
+}
+
+it("reads the xAI fallback sentence and cache headings without API suffixes", async () => {
+  const { details, capabilityFindings } = await parseFixture();
+  expect(capabilityFindings).toEqual([]);
+  expect(
+    details("grok-4.5")?.find(({ claim }) => claim === "responses_reasoning_effort")?.statements,
+  ).toEqual([
+    expect.objectContaining({
+      kind: "reasoning_effort",
+      supported_values: ["low", "medium", "high"],
+      default_value: "high",
+      scope: expect.stringContaining("xhigh is accepted as high"),
+    }),
+  ]);
+  for (const [claim, api] of [
+    ["chat_cache_modes", "Chat Completions"],
+    ["responses_cache_modes", "Responses"],
+  ]) {
+    expect(details("grok-4.7")?.find((group) => group.claim === claim)?.statements).toEqual([
+      expect.objectContaining({
+        kind: "prompt_cache",
+        mode: "implicit",
+        scope: expect.stringContaining(`xAI ${api} API`),
+      }),
+    ]);
+    expect(details("grok-4.6")?.some((group) => group.claim === claim)).toBe(false);
+  }
+});
+
+it("keeps an unexplained xAI effort mismatch and a cache heading without its exact route unresolved", async () => {
+  const { details, capabilityFindings } = await parseFixture((excerpt) =>
+    excerpt
+      .replace(/^> .*On `grok-4\.5`.*$/m, "")
+      .replace("https://api.x.ai/v1/chat/completions", "https://api.x.ai/v1/responses"),
+  );
+  expect(capabilityFindings.sort()).toEqual([
+    "/capability_details/chat_cache_modes",
+    "/capability_details/responses_reasoning_effort/grok-4.5",
+  ]);
+  expect(details("grok-4.5")).toBeUndefined();
+  expect(details("grok-4.7")?.map(({ claim }) => claim)).toEqual([
+    "responses_reasoning_effort",
+    "responses_cache_modes",
+  ]);
+});
