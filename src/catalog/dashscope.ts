@@ -3187,25 +3187,29 @@ export function parseDashscopeReleases(input: ParseInput): SourceParseResult {
         // Monthly notice blocks also use rkb-update; only regional model entries publish a date.
         if (!anchor.startsWith("region-")) continue;
         const path = `/documents/${documentIndex}/updates/${entryIndex}`;
-        const regionalAnchor = /^region-\d+-(\d{4}-\d{2}-\d{2})(?:-([a-z0-9.-]+)-local)?$/.exec(
-          anchor,
-        );
+        const regionalAnchor =
+          /^region-\d+-(\d{4}-\d{2}-\d{2})(?:-([a-z0-9][a-z0-9.-]*?)(-local)?)?$/.exec(anchor);
         const parsedDate = z.iso.date().safeParse(regionalAnchor?.[1]);
+        const suffix = regionalAnchor?.[2];
+        const localId = regionalAnchor?.[3] === undefined ? undefined : suffix;
+        // A release slug labels a group of model headings; it is not an invocation ID.
+        const headings =
+          suffix !== undefined && localId === undefined
+            ? entry.find(".rkb-update-body > h4")
+            : entry.find("h4").first();
         const entryIds = unique(
-          entry
-            .find("h4")
-            .first()
-            .text()
-            .split(",")
-            .flatMap((candidate) => exactId(candidate) ?? []),
+          headings.toArray().flatMap((heading) =>
+            $(heading)
+              .text()
+              .split(",")
+              .flatMap((candidate) => exactId(candidate) ?? []),
+          ),
         );
-        const localId = regionalAnchor?.[2];
         if (
           !parsedDate.success ||
-          (localId !== undefined &&
-            (entryIds.length !== 1 ||
-              entryIds[0] !== localId ||
-              text(entry.find(".rkb-update-meta .rkb-update-label").text()) !== parsedDate.data))
+          (suffix !== undefined &&
+            text(entry.find(".rkb-update-meta .rkb-update-label").text()) !== parsedDate.data) ||
+          (localId !== undefined && (entryIds.length !== 1 || entryIds[0] !== localId))
         ) {
           findings.push(`${path}/release_date`);
           continue;

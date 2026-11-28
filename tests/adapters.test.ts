@@ -11883,6 +11883,41 @@ describe("DashScope adapters", () => {
     expect(parseRelease(local.replace(">2026-05-21<", ">2026-05-22<"))).toBeUndefined();
   });
 
+  it("reads exact model headings under dated DashScope release slugs", async () => {
+    const content = await fixture("dashscope/release-slug-updates.html");
+    const releaseSource = source("dashscope-releases");
+    function parseRelease(article: string) {
+      const findings: SourceContractEvidence[] = [];
+      const page = `<script>window.__ICE_PAGE_PROPS__=${JSON.stringify({
+        docDetailData: { storeData: { data: { content: article } } },
+      })}</script>`;
+      const body = documentBundle(releaseSource, "<main>Model Studio release notes</main>", [
+        { url: "https://help.aliyun.com/zh/model-studio/newly-released-models", body: page },
+      ]);
+      const models = parse(releaseSource, body, undefined, (finding) => findings.push(finding)).map(
+        ({ model_id, release_date }) => ({ model_id, release_date }),
+      );
+      return { models, findings };
+    }
+
+    const audio = [
+      { model_id: "qwen-audio-3.1-captioner", release_date: "2026-11-23" },
+      { model_id: "qwen-audio-3.1-live", release_date: "2026-11-23" },
+    ];
+    expect(parseRelease(content)).toEqual({
+      models: [...audio, { model_id: "Xing/Xing4.1-Preview", release_date: "2026-11-23" }],
+      findings: [],
+    });
+
+    const inconsistent = parseRelease(
+      content.replace("region-0-2026-11-23-xing", "region-0-2026-11-24-xing"),
+    );
+    expect(inconsistent.models).toEqual(audio);
+    expect(inconsistent.findings.flatMap(({ diagnostics }) => diagnostics)).toMatchObject([
+      { kind: "unknown_value", path: "/documents/1/updates/1/release_date" },
+    ]);
+  });
+
   it("unions the stable international and China lifecycle tables", async () => {
     const body = JSON.stringify({
       index: {
