@@ -184,7 +184,10 @@ export function ciValidationGroups(commands: readonly string[][]): Map<string, s
   return groups;
 }
 
-export function ciPrerequisites(commands: readonly string[][]): string[][] {
+export function ciPrerequisites(
+  commands: readonly string[][],
+  snapshotHydrated = false,
+): string[][] {
   const browser = commands.some(
     ([task, script]) =>
       task === "run" && (script === "test:pricing-performance" || script === "test:e2e"),
@@ -197,7 +200,8 @@ export function ciPrerequisites(commands: readonly string[][]): string[][] {
         (args[0] === "test" && (!args.includes("--project") || args.includes("generated"))),
     );
   const prerequisites: string[][] = [];
-  if (snapshot) prerequisites.push(["node", "scripts/catalog-snapshot.ts", "hydrate"]);
+  if (snapshot && !snapshotHydrated)
+    prerequisites.push(["node", "scripts/catalog-snapshot.ts", "hydrate"]);
   if (browser)
     prerequisites.push([
       "exec",
@@ -210,10 +214,13 @@ export function ciPrerequisites(commands: readonly string[][]): string[][] {
   return prerequisites;
 }
 
+class ValidationUnavailable extends Error {}
+
 export async function validateChanges(
   base: string | undefined,
   planOnly = false,
   ciGroup?: string,
+  withBrowser = false,
 ): Promise<void> {
   if (base === "") base = undefined;
   if (base !== undefined && base !== "HEAD" && !/^[a-f0-9]{40}$/.test(base))
@@ -256,7 +263,9 @@ export async function validateChanges(
         ]
       : args,
   );
-  if (ciGroup !== undefined) commands.unshift(...ciPrerequisites(checks));
+  const prerequisites =
+    ciGroup !== undefined || withBrowser ? ciPrerequisites(checks, ciGroup === undefined) : [];
+  commands.unshift(...prerequisites);
   if (planOnly) {
     console.log(JSON.stringify({ base: base ?? null, paths, commands }, null, 2));
     return;
@@ -268,7 +277,10 @@ export async function validateChanges(
     const result = spawnSync("vp", args, { stdio: "inherit" });
     if (result.error !== undefined || result.status !== 0) {
       const message = `${command} failed (${result.error?.message ?? result.signal ?? result.status})`;
-      throw result.error ?? new Error(message);
+      if (result.error || result.signal || prerequisites.includes(args)) {
+        throw new ValidationUnavailable(message);
+      }
+      throw new Error(message);
     }
     if (packageBefore !== undefined && packageBefore !== (await packageSourceHash()))
       throw new Error("Package generation changed the prepared source artifacts");
@@ -300,12 +312,22 @@ async function validationInputs(paths: string[], initial: boolean): Promise<Vali
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  const bases = args.filter((arg) => arg !== "--plan" && !arg.startsWith("--ci="));
-  if (bases.length > 1) throw new Error("Expected [BASE_SHA | HEAD] [--plan] [--ci=GROUP]");
-  const base = bases[0];
-  await validateChanges(
-    base,
-    args.includes("--plan"),
-    args.find((arg) => arg.startsWith("--ci="))?.slice(5),
+  const bases = args.filter(
+    (arg) => arg !== "--plan" && arg !== "--with-browser" && !arg.startsWith("--ci="),
   );
+  if (bases.length > 1)
+    throw new Error("Expected [BASE_SHA | HEAD] [--plan] [--ci=GROUP] [--with-browser]");
+  const base = bases[0];
+  try {
+    await validateChanges(
+      base,
+      args.includes("--plan"),
+      args.find((arg) => arg.startsWith("--ci="))?.slice(5),
+      args.includes("--with-browser"),
+    );
+  } catch (error) {
+    if (!(error instanceof ValidationUnavailable)) throw error;
+    console.error(error.message);
+    process.exitCode = 75;
+  }
 }

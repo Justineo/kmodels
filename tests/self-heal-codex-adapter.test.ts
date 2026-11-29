@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { EventEmitter, once } from "node:events";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -1425,11 +1425,13 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
     "accept oversized request patch",
     "handoff truncated replay",
     "defer malformed baseline",
+    "defer dirty baseline",
   ] as const;
   it.each(replayScenarios)("keeps candidate replay isolated: %s", async (scenario) => {
     const oversizedRequest = scenario === "accept oversized request patch";
     const truncatedReplay = scenario === "handoff truncated replay";
     const malformedBaseline = scenario === "defer malformed baseline";
+    const dirtyBaseline = scenario === "defer dirty baseline";
     const budgetStop = scenario === "accept stopped patch" || scenario === "reject stopped patch";
     // Distinct replay failures can lead to a third attempt without reloading tampered dependencies.
     const root = await makeTempDir("self-heal-isolation-");
@@ -1458,6 +1460,7 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
       ].join("\n"),
       "utf8",
     );
+    await writeFile(join(repo, "package.json"), '{"name":"offline-repair","private":true}');
     await writeFile(join(repo, ".gitignore"), "node_modules/\n", "utf8");
     await writeFile(join(repo, "src/catalog/openai.ts"), "export const v = 1;\n", "utf8");
     await writeFile(join(repo, "node_modules/zod/index.js"), "export const stub = true;\n", "utf8");
@@ -1467,7 +1470,7 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
       [
         "#!/usr/bin/env node",
         "import { spawnSync } from 'node:child_process';",
-        "import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';",
+        "import { appendFileSync, existsSync, linkSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';",
         "import { join } from 'node:path';",
         `const counterPath = ${JSON.stringify(attemptCounter)};`,
         `const sandboxLog = ${JSON.stringify(sandboxInvocations)};`,
@@ -1480,6 +1483,7 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
         "  appendFileSync(sandboxLog, JSON.stringify({",
         "    flags: sandboxFlags,",
         "    cmd,",
+        "    attempts: existsSync(counterPath) ? readFileSync(counterPath, 'utf8').trim().split('\\n').length : 0,",
         "    hasSelfHealApiKey: 'SELF_HEAL_API_KEY' in process.env,",
         "    hasRunnerTemp: 'RUNNER_TEMP' in process.env,",
         "    codexHome: process.env.CODEX_HOME ?? null,",
@@ -1499,12 +1503,21 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
         "});",
         "if (!res.ok) process.exit(92);",
         "await res.text();",
+        ...(scenario === "accept stopped patch"
+          ? [
+              "writeFileSync('src/catalog/shared.ts', 'export   const shared=1;');",
+              "writeFileSync('src/catalog/openai-shared.ts', 'export   const shared=1;');",
+              "writeFileSync('src/catalog/azure.ts', 'export * from \"./openai-shared.ts\";');",
+              "symlinkSync('shared.ts', 'src/catalog/openai-linked.ts');",
+              "linkSync('src/catalog/shared.ts', 'src/catalog/openai-hardlink.ts');",
+            ]
+          : []),
         ...(budgetStop || oversizedRequest || truncatedReplay
           ? [
               `writeFileSync(join(process.cwd(), 'src/catalog/openai.ts'), ${JSON.stringify(
                 scenario === "reject stopped patch"
                   ? "export const v = 2; // still broken\n"
-                  : "export const v = 3; // FIXED_PARSER\n",
+                  : "export   const v=3; // FIXED_PARSER\n",
               )});`,
               ...(truncatedReplay
                 ? ["process.exit(0);"]
@@ -1545,6 +1558,7 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
     runGitIn(["add", "."]);
     runGitIn(["commit", "-q", "-m", "base"]);
     const baseSha = runGitIn(["rev-parse", "HEAD"]);
+    if (dirtyBaseline) await writeFile(join(repo, "src/catalog/openai.ts"), "// local edit\n");
 
     const evidenceBytes = Buffer.from(JSON.stringify({ source_id: "openai-pricing" }), "utf8");
     const evidenceRel = "openai-pricing.json";
@@ -1594,7 +1608,7 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
     process.env.SELF_HEAL_CODEX_BIN = fakeCodexBin;
     if (budgetStop) process.env.SELF_HEAL_MAX_RUN_USD = "0.1";
     try {
-      const genResult = await runGenerate({
+      const generation = runGenerate({
         cwd: repo,
         triageFile,
         evidenceRoot: join(ext, "evidence"),
@@ -1613,6 +1627,18 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
             { status: 200, headers: { "content-type": "text/event-stream" } },
           ),
       });
+      if (dirtyBaseline) {
+        await expect(generation).rejects.toThrow("clean pinned checkout");
+        expect(JSON.parse(await readFile(join(ext, "out", "usage.json"), "utf8"))).toMatchObject({
+          status: "deferred",
+          attempts: 0,
+          estimated_usd: 0,
+        });
+        await expect(readFile(sandboxInvocations)).rejects.toThrow(/ENOENT/);
+        await expect(readFile(attemptCounter)).rejects.toThrow(/ENOENT/);
+        return;
+      }
+      const genResult = await generation;
       const attempts = malformedBaseline ? 0 : scenario === "retry" ? 3 : 1;
       expect(genResult.hasPatch).toBe(!malformedBaseline && scenario !== "reject stopped patch");
       expect(genResult.usage.attempts).toBe(attempts);
@@ -1658,9 +1684,14 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
         } else {
           expect(genResult.usage.error).toBeUndefined();
         }
-        expect(await readFile(join(ext, "out", "candidate.patch"), "utf8")).toContain(
-          "FIXED_PARSER",
-        );
+        const patch = await readFile(join(ext, "out", "candidate.patch"));
+        expect(patch.toString("utf8")).toContain("export const v = 3; // FIXED_PARSER");
+        expect(genResult.proposal?.patch_sha256).toBe(sha256(patch));
+        if (scenario === "accept stopped patch") {
+          expect(await readFile(join(repo, "src/catalog/shared.ts"), "utf8")).toBe(
+            "export   const shared=1;",
+          );
+        }
       }
 
       // Verify attempt 2 received the exact sandboxed replay failure from attempt 1.
@@ -1669,18 +1700,36 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
         expect(attempt2Prompt).toContain("pricing_input_contract_partial (1 -> 1)");
       }
 
-      // Verify both replay runs went through read-only, network-disabled, secret-free `codex sandbox`.
+      // One clean baseline for this generation, then one fresh replay for every candidate.
       const sandboxCalls = (await readFile(sandboxInvocations, "utf8"))
         .trim()
         .split("\n")
         .map((line) => JSON.parse(line) as Record<string, unknown>);
-      expect(sandboxCalls).toHaveLength(1 + 2 * attempts);
+      expect(
+        sandboxCalls.map((call) => [
+          call.attempts,
+          Array.isArray(call.cmd) && call.cmd.includes("fmt") ? "format" : "replay",
+        ]),
+      ).toEqual([
+        [0, "replay"],
+        ...Array.from({ length: attempts }, (_, i) => [
+          [i + 1, "format"],
+          [i + 1, "replay"],
+        ]).flat(),
+      ]);
       for (const call of sandboxCalls) {
         expect(call.hasSelfHealApiKey).toBe(false);
         expect(call.hasRunnerTemp).toBe(false);
-        expect(call.flags).toContain('permissions.ro.filesystem={":root"="read"}');
-        expect(call.flags).toContain("permissions.ro.network={enabled=false}");
-        expect(call.flags).toContain("ro");
+        const fileRules =
+          Array.isArray(call.cmd) && call.cmd.includes("fmt")
+            ? `,"${await realpath(join(repo, "src/catalog/openai.ts"))}"="write"`
+            : "";
+        const profile = fileRules ? "format" : "ro";
+        expect(call.flags).toContain(
+          `permissions.${profile}.filesystem={":root"="read"${fileRules}}`,
+        );
+        expect(call.flags).toContain(`permissions.${profile}.network={enabled=false}`);
+        expect(call.flags).toContain(profile);
         expect(call.cmd).toEqual(expect.arrayContaining([process.execPath]));
       }
 
@@ -1710,13 +1759,15 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
       // Verify pre-call config errors (missing SELF_HEAL_API_KEY and unsupported SELF_HEAL_MODEL)
       // emit verified $0 / attempts: 0 deferred usage receipts before any paid call so `publish`
       // never consumes paid budget.
+      const cleanRepo = join(root, "clean-base");
+      runGitIn(["worktree", "add", "--detach", cleanRepo, baseSha]);
       const prevModel = process.env.SELF_HEAL_MODEL;
       try {
         delete process.env.SELF_HEAL_API_KEY;
         const missingKeyOut = join(ext, "out-missing-key");
         await expect(
           runGenerate({
-            cwd: repo,
+            cwd: cleanRepo,
             triageFile,
             evidenceRoot: join(ext, "evidence"),
             outputDir: missingKeyOut,
@@ -1740,7 +1791,7 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
         const badModelOut = join(ext, "out-bad-model");
         await expect(
           runGenerate({
-            cwd: repo,
+            cwd: cleanRepo,
             triageFile,
             evidenceRoot: join(ext, "evidence"),
             outputDir: badModelOut,

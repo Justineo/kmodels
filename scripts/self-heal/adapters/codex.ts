@@ -883,15 +883,20 @@ export function buildGpt62ModelCatalog(
 export function buildCodexSandboxArgs(options: {
   cwd: string;
   command: readonly string[];
+  writableFiles?: readonly string[];
 }): string[] {
+  const fileRules = (options.writableFiles ?? [])
+    .map((path) => `,${JSON.stringify(path)}="write"`)
+    .join("");
+  const profile = fileRules ? "format" : "ro";
   return [
     "sandbox",
     "-c",
-    'permissions.ro.filesystem={":root"="read"}',
+    `permissions.${profile}.filesystem={":root"="read"${fileRules}}`,
     "-c",
-    "permissions.ro.network={enabled=false}",
+    `permissions.${profile}.network={enabled=false}`,
     "-P",
-    "ro",
+    profile,
     "-C",
     options.cwd,
     "--",

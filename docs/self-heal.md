@@ -53,9 +53,10 @@ verification gate**.
      evidence and context hashes still bind every replay. A sibling source, changed diagnostic or
      changed collection or replay code can be eligible immediately.
    - **`generate`** (`contents: read`, `persist-credentials: false`, **no write `GH_TOKEN`**):
-     Runs the unit suite once on the pinned, unpatched base before exposing `SELF_HEAL_API_KEY`
-     to the generator step. A red or interrupted baseline skips the paid step entirely. This
-     catches shared test failures without building or running browser checks on every baseline.
+     Runs the target provider's existing, owned unit test files on the pinned, unpatched base
+     before exposing `SELF_HEAL_API_KEY` to the generator step. An unknown provider or an empty
+     selection runs the full unit project. A red or interrupted baseline skips the paid step.
+     Shared contracts affected by the actual patch are checked during independent verification.
      Baseline and candidate unit tests use the same two-worker limit as ordinary CI to reduce
      contention during concurrent provider fixture preparation.
      Rechecks the rolling budget before invoking a paid agent
@@ -64,9 +65,17 @@ verification gate**.
      Checks out pinned `base_sha`, passes only hash-matched evidence into the agent prompt, strips
      `GH_TOKEN`/`GITHUB_TOKEN` from the agent subprocess and passes the remaining USD to each
      attempt. The built-in adapter first checks that the pinned parser can replay the bound capture
-     in the read-only sandbox and still reproduce the reported failure. A stale target or failed
-     preflight defers generation at zero cost. The built-in adapter can retry while it records
-     positive settled spend, has budget left, and receives new gate feedback. Custom agent
+     in the read-only sandbox and still reproduce the reported failure. It keeps the clean baseline
+     output in parent memory for this generation. Each local attempt rechecks the bound capture
+     and context hashes and compares a fresh candidate replay to that baseline. Before each local
+     audit and replay, the built-in adapter runs `vp fmt` with formatting options captured from
+     the clean base. Its secret-free, network-disabled sandbox grants writes only to changed
+     provider-owned regular TypeScript, Markdown, HTML and JSON files with no linked paths.
+     Shared files and custom adapters retain the independent formatter check. The verifier
+     replays and validates the frozen patch bytes from a clean checkout before issuing its receipt.
+     A dirty checkout, stale target or failed preflight defers generation at zero cost. The
+     built-in adapter can retry while it records positive settled spend, has budget left,
+     and receives new gate feedback. Custom agent
      commands are tried at most twice. Before a scheduled paid attempt, generation rechecks
      recent incomplete incidents. It enforces the USD cap on cumulative
      reported spend rounded to 6 decimal places and preserves each valid USD or token count
@@ -97,8 +106,9 @@ verification gate**.
      confirm zero drift/rejects); summary triggers require baseline exit `0` and compare full
      unbounded `contract_diagnostic_counts` collected _before_ both the 8-diagnostic and 16-finding
      summary caps so neither new regressions beyond #8 nor surviving findings beyond #8/#16 are
-     misclassified), automatic Playwright Chromium installation whenever `validate-changes.ts --plan` schedules `test:e2e` or
-     `test:pricing-performance`, and `vp node scripts/validate-changes.ts <base_sha>`. Emits an
+     misclassified), and `vp node scripts/validate-changes.ts <base_sha> --with-browser` in CI.
+     The validator installs Playwright Chromium when the selected plan includes `test:e2e` or
+     `test:pricing-performance`, then runs that plan. Emits an
      exact-patch `verification-receipt.json` (exporting `verify_artifact_id`). A replay process
      failure, interrupted validator, explicit test/hook timeout or failed browser installation
      retries once on a fresh checkout of the same base using the same proposal and evidence,
@@ -106,7 +116,9 @@ verification gate**.
      verification without treating the proposal as a proven regression. Use the failed verify
      job's re-run option on the original workflow run, not a new generation, to reuse its
      artifacts while retained. Policy, digest and ordinary assertion failures still reject.
-     A new checkout at a different SHA cannot reuse an old proposal as if it were exact-base verified.
+     Re-running verification uses the original proposal, base SHA and triage artifact. Equal
+     provider response bodies can have different capture times that affect parsing. The complete
+     capture and paired context digests bind that evidence.
    - **`publish`** (`if: always()`, `contents: write`, `pull-requests: write`, `actions: write`,
      **no `SELF_HEAL_API_KEY`**, **never executes candidate code**): Downloads upstream artifacts by
      immutable `artifact-id`. Checks out only the pinned commit so settlement can proceed without

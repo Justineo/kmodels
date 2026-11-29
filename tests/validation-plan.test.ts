@@ -166,6 +166,24 @@ it("uses the unit fallback for filesystem-loaded fixtures without also running r
   ]);
 });
 
+it("keeps generated-data consumers of a shared manifest alongside the fixture unit gate", () => {
+  const manifest = "src/catalog/manifests.ts";
+  const commands = validationPlan(
+    [
+      manifest,
+      "src/catalog/openai.ts",
+      "tests/openai.test.ts",
+      "tests/fixtures/openai/compact-catalog.json",
+    ],
+    { ...inputs, generated: new Map([["tests/catalog.test.ts", new Set([manifest])]]) },
+  );
+  expect(commands).toEqual([
+    ["check"],
+    ["test", "--run", "--project", "unit"],
+    ["test", "--run", "--project", "generated", "tests/catalog.test.ts"],
+  ]);
+});
+
 it("selects harness tests for workflow edits without unrelated production builds", () => {
   const commands = validationPlan([".github/workflows/self-heal.yml"], inputs);
   expect(commands).toContainEqual([

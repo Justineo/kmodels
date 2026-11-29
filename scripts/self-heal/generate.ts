@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,7 +23,12 @@ import {
   readBudgetLedger,
   roundUsd,
 } from "./budget.ts";
-import { preflightEvidenceReplay, runSelfHealGate } from "./gate.ts";
+import {
+  candidateFiles,
+  isAutoPushAllowedPath,
+  preflightEvidenceReplay,
+  runSelfHealGate,
+} from "./gate.ts";
 import {
   assertOutsideRepo,
   parseCliFlag,
@@ -117,10 +123,15 @@ export function isBuiltinCodexAdapterCommand(agentCommand: string): boolean {
 }
 
 async function prepareCodexGeneration(
+  cwd: string,
   workDir: string,
   pricingLookup: OpenAIInferencePriceLookup | undefined,
   fetcher: typeof fetch | undefined,
 ) {
+  if (runGit(["status", "--porcelain", "-z", "--untracked-files=all"], cwd) !== "") {
+    throw new Error("Generation baseline requires a clean pinned checkout");
+  }
+  const base = runGit(["rev-parse", "HEAD"], cwd).trim();
   const apiKey = process.env.SELF_HEAL_API_KEY?.trim();
   if (!apiKey) throw new Error("Missing SELF_HEAL_API_KEY");
   const model = process.env.SELF_HEAL_MODEL?.trim() || DEFAULT_CODEX_MODEL;
@@ -129,23 +140,58 @@ async function prepareCodexGeneration(
   const codexBin = await resolveCodexBinary(fetcher === undefined ? undefined : { fetcher });
   const sandboxCodexHome = join(workDir, "sandbox-codex-home");
   await mkdir(sandboxCodexHome, { recursive: true });
+  // Resolve the pinned repository config before the first agent edit. The formatter only
+  // receives frozen JSON; candidate config, plugins and dependencies never run in this parent.
+  const configPath = join(cwd, "vite.config.ts");
+  const formatConfigPath = join(workDir, "oxfmt.json");
+  const { resolveConfigFromFile } = await import("vite-plus");
+  const fmt = existsSync(configPath) ? (await resolveConfigFromFile(configPath)).fmt : undefined;
+  await writeFile(formatConfigPath, JSON.stringify(fmt ?? {}));
+  const vp = fileURLToPath(import.meta.resolve("vite-plus/bin"));
+  const env = sanitizedUntrustedEnv();
+  delete env.RUNNER_TEMP;
+  env.CODEX_HOME = sandboxCodexHome;
+  env.GIT_TERMINAL_PROMPT = "0";
   return {
+    base,
     adapter: { apiKey, model, pricingLookup: prices, codexBin },
-    replayCommandWrapper: (replayArgs: readonly string[], replayCwd: string) => {
-      const env = sanitizedUntrustedEnv();
-      delete env.RUNNER_TEMP;
-      env.CODEX_HOME = sandboxCodexHome;
-      env.GIT_TERMINAL_PROMPT = "0";
-      return {
-        command: codexBin,
-        // The Vite+ shim can try to take a package-store lock in the read-only sandbox.
-        args: buildCodexSandboxArgs({
-          cwd: replayCwd,
-          command: [process.execPath, ...replayArgs],
+    formatCandidate(provider: string) {
+      const root = realpathSync(cwd);
+      const files = candidateFiles(cwd, base).changed_files.filter((file) => {
+        if (
+          !/\.(?:ts|md|json|html)$/.test(file) ||
+          !isAutoPushAllowedPath(file, provider, { repoRoot: cwd })
+        )
+          return false;
+        const path = join(root, file);
+        const stat = lstatSync(path, { throwIfNoEntry: false });
+        return stat?.isFile() && stat.nlink === 1 && realpathSync(path) === path;
+      });
+      if (!files.length) return;
+      const result = spawnSync(
+        codexBin,
+        buildCodexSandboxArgs({
+          cwd,
+          command: [process.execPath, vp, "fmt", "-c", formatConfigPath, "--", ...files],
+          writableFiles: files.map((file) => join(root, file)),
         }),
-        env,
-      };
+        { cwd, env, stdio: "inherit", timeout: 120_000, killSignal: "SIGKILL" },
+      );
+      // Syntax or formatter-process errors remain subject to replay and clean verification.
+      if (result.status !== 0) {
+        const reason = result.error?.message ?? result.signal ?? `exit ${result.status}`;
+        console.warn(`Candidate formatter failed (${reason}); checking the resulting diff.`);
+      }
     },
+    replayCommandWrapper: (replayArgs: readonly string[], replayCwd: string) => ({
+      command: codexBin,
+      // The Vite+ shim can try to take a package-store lock in the read-only sandbox.
+      args: buildCodexSandboxArgs({
+        cwd: replayCwd,
+        command: [process.execPath, ...replayArgs],
+      }),
+      env,
+    }),
   };
 }
 
@@ -323,7 +369,6 @@ export async function runGenerate(options: {
   if (!agentCommand) {
     throw new Error("SELF_HEAL_AGENT_CMD is required to generate a repair patch");
   }
-  const baseSha = runGit(["rev-parse", "HEAD"], cwd).trim();
   const runsBase = selfHealPrivateBaseDir("runs", cwd);
   await mkdir(runsBase, { recursive: true });
   const workDir = await mkdtemp(join(runsBase, "gen-"));
@@ -345,6 +390,7 @@ export async function runGenerate(options: {
     // Load trusted prices and resolve the executable before the candidate can edit the checkout.
     const codex = isBuiltinCodexAdapterCommand(agentCommand)
       ? await prepareCodexGeneration(
+          cwd,
           workDir,
           options.codexPricingLookup,
           options.codexFetcher,
@@ -355,26 +401,28 @@ export async function runGenerate(options: {
         })
       : undefined;
 
-    const preflightFailure =
+    const baseSha = codex?.base ?? runGit(["rev-parse", "HEAD"], cwd).trim();
+    const preflight =
       codex === undefined
         ? undefined
         : preflightEvidenceReplay(
             cwd,
+            baseSha,
             resolvedEvidenceRoot,
             hashMatchedEvidence,
             target.candidates,
             codex.replayCommandWrapper,
           );
-    if (preflightFailure !== undefined) {
+    if (typeof preflight === "string") {
       finalStatus = "deferred";
-      finalError = `Pre-call evidence replay failed: ${preflightFailure}`;
+      finalError = `Pre-call evidence replay failed: ${preflight}`;
     }
     let feedback: string | undefined;
     const attemptedFeedback = new Set<string>();
     const promptTarget: SelfHealTarget = { ...target, evidence_files: hashMatchedEvidence };
     for (
       let attempt = 1;
-      preflightFailure === undefined && (codex !== undefined || attempt <= 2);
+      typeof preflight !== "string" && (codex !== undefined || attempt <= 2);
       attempt += 1
     ) {
       const roundedTotalUsd = roundUsd(totalEstimatedUsd);
@@ -477,6 +525,7 @@ export async function runGenerate(options: {
 
       // A metered Codex session can leave a patch even when it exits early. Check its diff and
       // diagnostic changes with the same evidence replay for either exit status.
+      codex?.formatCandidate(target.provider_id);
       const verdict = runSelfHealGate({
         cwd,
         base: baseSha,
@@ -486,12 +535,8 @@ export async function runGenerate(options: {
         evidenceFiles: hashMatchedEvidence,
         requireEvidenceReplay: codex !== undefined && options.allowZeroEvidenceForTest !== true,
         skipEvidenceReplay: codex === undefined,
-        ...(codex === undefined
-          ? {}
-          : {
-              compareBaselineReplay: hashMatchedEvidence.length > 0,
-              replayCommandWrapper: codex.replayCommandWrapper,
-            }),
+        ...(preflight === undefined ? {} : { compareBaselineReplay: preflight }),
+        ...(codex === undefined ? {} : { replayCommandWrapper: codex.replayCommandWrapper }),
         skipValidation: true,
       });
 

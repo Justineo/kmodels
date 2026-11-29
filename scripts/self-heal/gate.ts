@@ -567,13 +567,6 @@ export function validationWasInterrupted(result: {
   );
 }
 
-export function needsBrowserPrerequisite(commands: readonly (readonly string[])[]): boolean {
-  return commands.some(
-    ([task, script]) =>
-      task === "run" && (script === "test:e2e" || script === "test:pricing-performance"),
-  );
-}
-
 /**
  * Preserve identifier casing (e.g. `Model-X` vs `model-x`) while canonicalizing collector/replay
  * redaction and whitespace so distinct case-sensitive registry keys remain distinguishable.
@@ -1188,7 +1181,7 @@ function verifyBoundFile(
   } catch {
     return { ok: false, violation: `${label} file unreadable for ${sourceId}: ${fullPath}` };
   }
-  if (expectedSha256 && actualHash !== expectedSha256) {
+  if (actualHash !== expectedSha256) {
     return {
       ok: false,
       violation: `${label} SHA-256 mismatch for ${sourceId}: expected ${expectedSha256}, got ${actualHash}`,
@@ -1245,13 +1238,21 @@ function runReplay(args: readonly string[], cwd: string, wrapper?: ReplayCommand
   });
 }
 
+interface PreflightBaseline {
+  base: string;
+  // Only the generator retains these exact triage entries, after verifying their file digests.
+  replays: ReadonlyMap<BoundEvidenceFile, ReturnType<typeof runReplay>>;
+}
+
 export function preflightEvidenceReplay(
   cwd: string,
+  base: string,
   evidenceRoot: string,
   evidenceFiles: readonly BoundEvidenceFile[],
   candidates: readonly CatalogRepairCandidate[],
   wrapper: ReplayCommandWrapper,
-): string | undefined {
+): PreflightBaseline | string {
+  const replays = new Map<BoundEvidenceFile, ReturnType<typeof runReplay>>();
   for (const entry of evidenceFiles) {
     const bound = boundReplayArgs(entry, evidenceRoot);
     if (!bound.ok) return bound.violation;
@@ -1295,7 +1296,9 @@ export function preflightEvidenceReplay(
         return `Baseline replay no longer reproduces repairable diagnostics for ${entry.source_id}`;
       }
     }
+    replays.set(entry, replay);
   }
+  return { base, replays };
 }
 
 function git(args: readonly string[], cwd?: string): string {
@@ -1312,6 +1315,20 @@ function gitOptionalShow(base: string, filePath: string, cwd?: string): string |
   return result.stdout;
 }
 
+export function candidateFiles(cwd: string, base: string) {
+  const trackedChanged = git(["diff", "--name-only", "-z", base, "--"], cwd)
+    .split("\0")
+    .filter(Boolean);
+  const untrackedList = git(["ls-files", "--others", "--exclude-standard", "-z"], cwd)
+    .split("\0")
+    .filter(Boolean);
+  return {
+    trackedChanged,
+    untrackedList,
+    changed_files: [...new Set([...trackedChanged, ...untrackedList])].sort(),
+  };
+}
+
 export function runSelfHealGate(options: {
   base?: string;
   cwd?: string;
@@ -1322,19 +1339,13 @@ export function runSelfHealGate(options: {
   requireEvidenceReplay?: boolean;
   skipEvidenceReplay?: boolean;
   replayCommandWrapper?: ReplayCommandWrapper;
-  compareBaselineReplay?: boolean;
+  compareBaselineReplay?: boolean | PreflightBaseline;
   installCiPrerequisites?: boolean;
   skipValidation?: boolean;
 }): GateVerdict {
   const cwd = resolve(options.cwd ?? ".");
   const base = options.base ?? "HEAD";
-  const trackedChanged = git(["diff", "--name-only", "-z", base, "--"], cwd)
-    .split("\0")
-    .filter(Boolean);
-  const untrackedList = git(["ls-files", "--others", "--exclude-standard", "-z"], cwd)
-    .split("\0")
-    .filter(Boolean);
-  const changed_files = [...new Set([...trackedChanged, ...untrackedList])].sort();
+  const { trackedChanged, untrackedList, changed_files } = candidateFiles(cwd, base);
 
   const classification = classifyChangedPaths(changed_files, options.targetProvider, {
     repoRoot: cwd,
@@ -1378,6 +1389,11 @@ export function runSelfHealGate(options: {
   const targetCandidates = options.targetCandidates ?? [];
   const readiness = inspectTargetReplayReadiness(targetCandidates, evidenceFiles);
   const mustReplay = options.requireEvidenceReplay ?? targetCandidates.length > 0;
+  const preflight =
+    typeof options.compareBaselineReplay === "object" ? options.compareBaselineReplay : undefined;
+  if (preflight && preflight.base !== base) {
+    violations.push("Preflight replay belongs to a different base SHA");
+  }
 
   if (mustReplay && readiness.unsupportedTriggers.length > 0) {
     violations.push(
@@ -1422,10 +1438,14 @@ export function runSelfHealGate(options: {
         }
         const replay = (replayCwd: string) =>
           runReplay(bound.args, replayCwd, options.replayCommandWrapper);
+        const cached = preflight?.replays.get(entry);
+        if (preflight && cached === undefined) {
+          violations.push(`Missing preflight replay for bound evidence: ${entry.source_id}`);
+          continue;
+        }
         const candidateReplay = replay(cwd);
-
-        if (baselineDir !== undefined) {
-          const baselineReplay = replay(baselineDir);
+        const baselineReplay = baselineDir === undefined ? cached : replay(baselineDir);
+        if (baselineReplay !== undefined) {
           const processError = candidateReplay.error ?? baselineReplay.error;
           if (
             processError !== undefined ||
@@ -1479,55 +1499,28 @@ export function runSelfHealGate(options: {
 
   let validationUnavailable = false;
   if (violations.length === 0 && options.skipValidation !== true) {
-    const shouldInstallPrereqs =
-      options.installCiPrerequisites ?? process.env.GITHUB_ACTIONS === "true";
-    if (shouldInstallPrereqs) {
-      const planRun = spawnSync("vp", ["node", "scripts/validate-changes.ts", base, "--plan"], {
-        cwd,
-        env: untrustedEnv,
-        encoding: "utf8",
-        maxBuffer: SELF_HEAL_MAX_BUFFER,
-      });
-      if (planRun.status === 0) {
-        try {
-          const parsedPlan = z
-            .object({ commands: z.array(z.array(z.string())) })
-            .parse(JSON.parse(planRun.stdout));
-          if (needsBrowserPrerequisite(parsedPlan.commands)) {
-            const installBrowser = spawnSync(
-              "vp",
-              ["exec", "playwright", "install", "--with-deps", "chromium", "--only-shell"],
-              { cwd, env: untrustedEnv, stdio: "inherit" },
-            );
-            if (installBrowser.status !== 0) {
-              validationUnavailable = true;
-              violations.push(
-                "Failed to install Playwright Chromium for planned browser validation",
-              );
-            }
-          }
-        } catch {
-          // If plan output cannot be parsed, let validate-changes itself run and report.
-        }
-      }
-    }
-    if (violations.length === 0) {
-      const validation = spawnSync("vp", ["node", "scripts/validate-changes.ts", base], {
-        cwd,
-        env: untrustedEnv,
-        encoding: "utf8",
-        maxBuffer: SELF_HEAL_MAX_BUFFER,
-      });
-      process.stdout.write(validation.stdout ?? "");
-      process.stderr.write(validation.stderr ?? "");
-      if (validation.status !== 0) {
-        validationUnavailable = validationWasInterrupted(validation);
-        violations.push(
-          validationUnavailable
-            ? `validate-changes interrupted: ${validation.error?.message ?? validation.signal ?? "test or hook timed out"}`
-            : "validate-changes failed",
-        );
-      }
+    const withBrowser = options.installCiPrerequisites ?? process.env.GITHUB_ACTIONS === "true";
+    const args = [
+      "node",
+      "scripts/validate-changes.ts",
+      base,
+      ...(withBrowser ? ["--with-browser"] : []),
+    ];
+    const validation = spawnSync("vp", args, {
+      cwd,
+      env: untrustedEnv,
+      encoding: "utf8",
+      maxBuffer: SELF_HEAL_MAX_BUFFER,
+    });
+    process.stdout.write(validation.stdout ?? "");
+    process.stderr.write(validation.stderr ?? "");
+    if (validation.status !== 0) {
+      validationUnavailable = validation.status === 75 || validationWasInterrupted(validation);
+      violations.push(
+        validationUnavailable
+          ? "validate-changes interrupted or prerequisites unavailable"
+          : "validate-changes failed",
+      );
     }
   }
 

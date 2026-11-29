@@ -239,8 +239,10 @@ jobs:
       - name: Hydrate accepted catalog for pricing lookup
         run: vp node scripts/catalog-snapshot.ts hydrate
 
-      - name: Check the pinned unit baseline before paying for generation
-        run: vp test --run --project unit --reporter=minimal --reporter=github-actions --silent=passed-only
+      - name: Check the target provider on the pinned baseline before paying for generation
+        env:
+          TARGET_PROVIDER: ${{ needs.triage.outputs.provider }}
+        run: vp node scripts/self-heal/baseline.ts "$TARGET_PROVIDER"
 
       - name: Restore rolling self-heal budget ledger (read-only re-check before paid generation)
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

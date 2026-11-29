@@ -359,9 +359,13 @@ superseded CI run.
   pointer, and full gates
   select the pricing browser check. This dependency closure includes both UI paths and their
   shared query code; unrelated collector-only changes do not force a browser run.
-- Filesystem-loaded fixtures cannot be fully traced by Vitest's import graph. Their change uses
-  the unit-project fallback, rather than pretending that an incomplete graph proves a narrower
-  scope. Focused tests remain preferable during editing when the actual readers are known.
+- A change under `tests/fixtures/` selects the full unit project once. For example,
+  `xai-capability-details.test.ts` reads an xAI excerpt directly, while
+  `provider-capability-details.test.ts` loads xAI data through `xai-inference-fixture.ts`.
+  That helper computes filenames, and `adapters.test.ts` accepts paths relative to the entire
+  fixture tree. Vitest follows module imports but cannot enumerate these filesystem reads.
+  Even a change to `src/catalog/xai.ts` reaches Mistral tests through the shared adapter registry.
+  Changes to shared manifests still select their generated-data consumers independently.
 - Shared configuration, runtime, lockfile and test-setup changes select the complete test suite,
   the production build and package gates. An unavailable/initial comparison also selects this
   complete gate. `vp run test:e2e` runs a Playwright browser smoke check against the built `dist/`

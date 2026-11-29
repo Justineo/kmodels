@@ -37,10 +37,11 @@ import {
   evaluateBeforeAfterReplay,
   extractSourceThresholds,
   findCrossProviderImporters,
-  needsBrowserPrerequisite,
+  preflightEvidenceReplay,
   runSelfHealGate,
   validationWasInterrupted,
 } from "../scripts/self-heal/gate.ts";
+import { baselineUnitTests } from "../scripts/self-heal/baseline.ts";
 import { runGenerate } from "../scripts/self-heal/generate.ts";
 import { runVerify } from "../scripts/self-heal/verify.ts";
 import { runPublish } from "../scripts/self-heal/publish.ts";
@@ -2847,11 +2848,34 @@ describe("self-heal ownership, reverse-deps, replay semantics & large-diff handl
         targetCandidates: fireworksParseFailureTarget,
       }).ok,
     ).toBe(false);
+  });
 
-    // Browser prerequisite planner detection
-    expect(needsBrowserPrerequisite([["check"], ["run", "test:e2e"]])).toBe(true);
-    expect(needsBrowserPrerequisite([["run", "test:pricing-performance"]])).toBe(true);
-    expect(needsBrowserPrerequisite([["check"], ["test", "related"]])).toBe(false);
+  it("selects existing target tests on the baseline and falls back to the full unit project", () => {
+    const files = [
+      "tests/bedrock.test.ts",
+      "tests/bedrock-services.test.ts",
+      "tests/mistral.test.ts",
+    ];
+    expect(baselineUnitTests("amazon-bedrock", files)).toEqual(files.slice(0, 2));
+    expect(baselineUnitTests("xai", files)).toEqual([]);
+    expect(baselineUnitTests("unregistered", files)).toEqual([]);
+  });
+
+  it("requires the paired context digest before caching a baseline replay", async () => {
+    const root = await makeTempDir("self-heal-unbound-context-");
+    await writeFile(join(root, "capture"), "{}");
+    await writeFile(join(root, "context"), "[]");
+    const entry = {
+      source_id: "openai-pricing",
+      source_hash: "a".repeat(64),
+      relative_path: "capture",
+      sha256: sha256("{}"),
+      context_relative_path: "context",
+    };
+    const result = preflightEvidenceReplay(process.cwd(), "b".repeat(40), root, [entry], [], () => {
+      throw new Error("Unbound context reached replay");
+    });
+    expect(result).toContain("Evidence context SHA-256 mismatch");
   });
 
   it("distinguishes runner interruptions from ordinary validation failures", () => {
@@ -2871,6 +2895,27 @@ describe("self-heal ownership, reverse-deps, replay semantics & large-diff handl
           stderr: ` FAIL  |unit| tests/example.test.ts > check\nError: ${kind} timed out in 20000ms.`,
         }),
       ).toBe(true);
+    }
+  });
+
+  it("keeps failed browser setup retryable and rejects a failed candidate check", async () => {
+    const bin = await makeTempDir("self-heal-validation-bin-");
+    const args = [join(process.cwd(), "scripts/validate-changes.ts"), "--with-browser"];
+    for (const [failedCommand, expectedStatus] of [
+      ["exec", 75],
+      ["check", 1],
+    ] as const) {
+      await writeFile(join(bin, "vp"), `#!/bin/sh\ntest "$1" != "${failedCommand}"\n`, {
+        mode: 0o755,
+      });
+      const result = spawnSync(process.execPath, args, {
+        encoding: "utf8",
+        env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ""}` },
+      });
+      expect(result.status, result.stderr).toBe(expectedStatus);
+      expect(result.stdout).toContain("vp exec playwright install");
+      expect(result.stdout).not.toContain("catalog-snapshot.ts hydrate");
+      expect(result.stdout.includes("Validation: vp check")).toBe(failedCommand === "check");
     }
   });
 
@@ -3927,7 +3972,10 @@ describe("self-heal 4-job workflow security boundary", () => {
     );
     expect(generateBlock).toContain("generate_attempt: ${{ github.run_attempt }}");
     expect(generateBlock).toContain("--budget-ledger");
-    const baseline = generateBlock.indexOf("vp test --run --project unit");
+    expect(generateBlock).toContain("TARGET_PROVIDER: ${{ needs.triage.outputs.provider }}");
+    const baseline = generateBlock.indexOf(
+      'vp node scripts/self-heal/baseline.ts "$TARGET_PROVIDER"',
+    );
     expect(baseline).toBeGreaterThan(0);
     expect(baseline).toBeLessThan(generateBlock.indexOf("SELF_HEAL_API_KEY:"));
     expect(generateBlock).toContain("steps.gen.outcome == 'skipped'");
