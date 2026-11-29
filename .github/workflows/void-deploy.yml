@@ -20,20 +20,28 @@ on:
       - "scripts/catalog-snapshot.ts"
       - "scripts/check-price-assets.ts"
       - "scripts/deployment-receipt.ts"
+      - "scripts/deploy-void.sh"
       - "src/**"
       - "tests/generated-data-tests.ts"
       - "tests/setup*.ts"
       - "tsconfig*.json"
       - "vite.config.ts"
   workflow_dispatch:
+    inputs:
+      stale_retry:
+        description: One recovery deployment after main advanced
+        type: boolean
+        default: false
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     concurrency:
       group: void-production
       cancel-in-progress: true
     outputs:
       receipt: ${{ steps.receipt.outputs.artifact-id }}
+      stale: ${{ steps.revision.outputs.stale || steps.publish.outputs.stale }}
     runs-on: ubuntu-latest
     env:
       VOID_API_URL: https://api.void.cloud
@@ -45,7 +53,7 @@ jobs:
           # Keep commit/tree history for the catalog update link, without historical blobs.
           fetch-depth: 0
           filter: blob:none
-          ref: main
+          ref: ${{ github.sha }}
           sparse-checkout-cone-mode: false
           # Keep the full TypeScript check scope and the checked-out snapshot pointer.
           sparse-checkout: |
@@ -58,6 +66,16 @@ jobs:
             !/tests/fixtures/
             /public/
             /data/catalog-snapshot.json
+
+      - name: Check deployment revision before building
+        id: revision
+        run: |
+          main=$(git rev-parse --verify refs/remotes/origin/main)
+          if [[ "$GITHUB_SHA" != "$main" ]]; then
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+            echo "::error::main advanced before this deployment could build."
+            exit 1
+          fi
 
       - name: Set up catalog toolchain
         uses: ./.github/actions/setup-catalog-toolchain
@@ -86,9 +104,8 @@ jobs:
           retention-days: 7
 
       - name: Deploy
-        run: |
-          vp exec void connect "$VOID_API_URL" --no-login
-          vp run deploy
+        id: publish
+        run: bash scripts/deploy-void.sh
 
       - name: Record the successfully deployed catalog identity
         env:
@@ -103,3 +120,29 @@ jobs:
           path: ${{ runner.temp }}/catalog-deployment/deployment.json
           if-no-files-found: error
           retention-days: 30
+
+  recover:
+    needs: deploy
+    if: failure() && needs.deploy.outputs.stale == 'true' && !inputs.stale_retry
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Request one deployment with a current OIDC identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$main" == "$GITHUB_SHA" ]]; then
+            echo "::error::Void rejected the current main revision. No recovery requested."
+            exit 1
+          fi
+          existing=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/void-deploy.yml/runs" \
+            -f head_sha="$main" -f branch=main --jq 'any(.workflow_runs[]; .status != "completed" or .conclusion == "success")')
+          if [[ "$existing" == true ]]; then
+            echo "A deployment already covers $main." >> "$GITHUB_STEP_SUMMARY"
+          else
+            gh workflow run void-deploy.yml --repo "$GITHUB_REPOSITORY" --ref main -f stale_retry=true
+            echo "Requested a recovery deployment on current main." >> "$GITHUB_STEP_SUMMARY"
+          fi

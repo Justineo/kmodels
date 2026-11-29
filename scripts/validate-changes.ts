@@ -79,6 +79,11 @@ export function validationPlan(paths: readonly string[], inputs: ValidationInput
         paths.includes("scripts/publish-catalog-refresh.sh")
       )
         related.add("tests/catalog-refresh-recovery.test.ts");
+      if (
+        paths.includes(".github/workflows/void-deploy.yml") ||
+        paths.includes("scripts/deploy-void.sh")
+      )
+        related.add("tests/void-deploy-recovery.test.ts");
       if (related.size > 0)
         commands.push(["test", "related", "--run", "--project", "unit", ...related]);
     }

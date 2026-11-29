@@ -188,6 +188,8 @@ it.each([
   [".github/workflows/self-heal.yml", "tests/self-heal.test.ts"],
   [".github/workflows/catalog.yml", "tests/catalog-refresh-recovery.test.ts"],
   ["scripts/publish-catalog-refresh.sh", "tests/catalog-refresh-recovery.test.ts"],
+  [".github/workflows/void-deploy.yml", "tests/void-deploy-recovery.test.ts"],
+  ["scripts/deploy-void.sh", "tests/void-deploy-recovery.test.ts"],
 ])("selects the harness for %s without unrelated production builds", (path, test) => {
   const commands = validationPlan([path], inputs);
   expect(commands).toContainEqual(["test", "related", "--run", "--project", "unit", test]);

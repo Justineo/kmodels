@@ -42,6 +42,12 @@ Status: implemented
 
 - Runs on pushes to `main` that touch site, deployment, snapshot or toolchain inputs, and on manual
   dispatch.
+- Builds the commit named in the workflow's OIDC identity. If `main` already moved at checkout,
+  the job stops before the build. If it moves later, Void can reject the old identity. Only that
+  specific OIDC branch-head rejection or a stale checkout can request one new deployment on
+  `main`. A separate job confirms the head changed and checks for an active or successful
+  deployment of that revision before dispatch. The new run repeats the build and performance
+  checks, and a failed recovery remains visible.
 - Hydrates the checked-out `data/catalog-snapshot.json` pointer, builds `dist/`, runs the browser
   pricing performance gate (`vp run test:pricing-performance`), deploys `dist/` to Void, and runs
   `vp node scripts/deployment-receipt.ts` to upload a 30-day `catalog-deployment-<run>-attempt-<n>`
