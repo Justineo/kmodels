@@ -18,8 +18,16 @@ const source: SourceManifest | undefined = manifest.sources.find(
 if (source?.linkedDocuments === undefined) throw new Error("Missing model source");
 const catalogSource: SourceManifest = {
   ...source,
+  url: "https://docs.mistral.ai/models.md",
   extractor: { kind: "mistral-catalog", minModels: 3, maxModels: 3 },
-  linkedDocuments: { ...source.linkedDocuments, minDocuments: 3, maxDocuments: 3 },
+  linkedDocuments: {
+    ...source.linkedDocuments,
+    path: /^\/models\/[a-z0-9-]+$/,
+    indexFormat: "markdown",
+    requestSuffix: ".md",
+    minDocuments: 3,
+    maxDocuments: 3,
+  },
 };
 
 async function bundle() {
@@ -47,6 +55,87 @@ async function bundle() {
     ],
   };
 }
+
+it("collects the public HTML inventory and retirement table from their rendered model props", () => {
+  const current = { ...catalogSource, url: "https://docs.mistral.ai/models" };
+  const active = {
+    slug: "mistral-large-4-0",
+    name: "Mistral Large 4",
+    modelIds: ["mistral-large-4", "mistral-large-latest"],
+    aliases: ["mistral-large-4-0"],
+    status: "ga",
+    catalogGroup: "generalist",
+    version: "26.10",
+    description: "Open-weight model with multimodal input.",
+    releasedAt: "2026-10-05T12:00:00.000Z",
+    deprecatedAt: null,
+    retiredAt: null,
+    replacedBy: null,
+    inputs: ["text", "image"],
+    outputs: ["text", "reasoning"],
+    features: ["chat-completions", "function-calling"],
+    contextWindow: 1000000,
+    maxOutputTokens: null,
+    isFree: false,
+    pricing: [{ label: "Input", direction: "input", unit: "/M Tokens", priceUsd: 0.7 }],
+    relatedModels: [{ slug: "unlisted", modelIds: ["unlisted"] }],
+  };
+  const retired = {
+    ...active,
+    slug: "codestral-24-05",
+    name: "Codestral 24.05",
+    modelIds: ["codestral-2405"],
+    status: "retired",
+    retiredAt: "2025-07-01T00:00:00.000Z",
+    replacedBy: active,
+  };
+  const weights = { slug: "ministral-3", modelIds: [] };
+  const parse = (
+    href: string,
+    historical: unknown[] = [retired],
+    reference = "/models/mistral-large-4-0",
+  ) => {
+    const record = JSON.stringify([
+      "$",
+      "div",
+      null,
+      {
+        children: [
+          ["$", "$L1", null, { model: active, href }],
+          ["$", "$L1", null, { model: "$3:props:model", href: reference }],
+          ["$", "$L1", null, { model: weights, href: "/models/ministral-3" }],
+          ["$", "$L2", null, { models: historical }],
+        ],
+      },
+    ]);
+    const body = `<script>self.__next_f.push(${JSON.stringify([1, `0:${record}\n`])})</script>`;
+    return parseSource({
+      provider,
+      source: current,
+      observedAt: "2026-11-29T00:00:00Z",
+      body: JSON.stringify({ index: { url: current.url, body }, documents: [] }),
+    });
+  };
+  const { models } = parse("/models/mistral-large-4-0");
+  expect(models.map(({ model_id }) => model_id)).toEqual(["codestral-2405", "mistral-large-4"]);
+  expect(models[0]).toMatchObject({
+    status: "retired",
+    retired_at: "2025-07-01",
+    replacement_model_ids: ["mistral-large-4"],
+    pricing_state: "not_applicable",
+  });
+  expect(models[1]).toMatchObject({
+    aliases: ["mistral-large-latest"],
+    limits: { context_tokens: 1000000 },
+    release_date: "2026-10-05",
+    price_facts: [expect.objectContaining({ meter: "input_text", price: "0.7" })],
+  });
+  expect(() => parse("/models/unrelated")).toThrow("href and model slug disagree");
+  expect(() => parse("/models/mistral-large-4-0", [])).toThrow("count_outside_bounds");
+  expect(() => parse("/models/mistral-large-4-0", [retired], "/models/unlisted")).toThrow(
+    "referenced an unobserved model",
+  );
+});
 
 it("migrates the official Markdown inventory without losing aliases, retired models, rates or routes", async () => {
   const evidence = await bundle();

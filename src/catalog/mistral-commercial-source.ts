@@ -1,6 +1,7 @@
 import { load } from "cheerio";
 import { z } from "zod";
-import { commercialResource, publishedRate, rawPricingFact } from "./pricing.ts";
+import { commercialResource, decimalsEqual, publishedRate, rawPricingFact } from "./pricing.ts";
+import { mistralModelProps } from "./mistral-documents.ts";
 import type { PricingReconciliationItem } from "./pricing-reconciliation.ts";
 import type {
   ParsedProviderModel,
@@ -38,6 +39,48 @@ const priceSchema = z.object({
   prefix: z.string().nullable().default(null),
   suffix: z.string().nullable().default(null),
 });
+const renderedTableModelSchema = z.object({
+  href: z.string().regex(/^\/models\/[a-z0-9-]+$/u),
+  pricing: z.array(z.unknown()).nullable(),
+});
+const renderedAmount = z
+  .number()
+  .nonnegative()
+  .transform(String)
+  .pipe(z.string().regex(/^(?:0|[1-9]\d*)(?:\.\d+)?$/u));
+const renderedTableRateSchema = z.object({
+  label: z.string(),
+  unit: z.string(),
+  priceUsd: renderedAmount,
+  priceEur: renderedAmount,
+});
+
+function renderedTableRates(body: string) {
+  const rates = new Map<string, z.infer<typeof renderedTableRateSchema>[]>();
+  try {
+    for (const { models } of mistralModelProps(body)) {
+      for (const entry of models ?? []) {
+        const model = renderedTableModelSchema.safeParse(entry);
+        if (!model.success) continue;
+        const { href, pricing } = model.data;
+        const entries = rates.get(href) ?? [];
+        for (const price of pricing ?? []) {
+          const rate = renderedTableRateSchema.safeParse(price);
+          if (rate.success) entries.push(rate.data);
+        }
+        rates.set(href, entries);
+      }
+    }
+  } catch {
+    // The independently visible USD rows remain readable if the client payload changes.
+    rates.clear();
+  }
+  return rates;
+}
+
+function priceUnit(value: string): string {
+  return value.replace(/\s+/gu, "").toLowerCase();
+}
 
 const serviceTitles = [
   "Enterprise APIs",
@@ -57,6 +100,7 @@ export function parseMistralPricingCards(
   const $ = load(body);
   const cards: MistralPricingCard[] = [];
   const seen = new Set<string>();
+  const reviewedFreeRows = new Set<unknown>();
   for (const card of $("mistral-block-card-model").toArray()) {
     const element = $(card);
     const id = compact(element.find("mistral-atom-button-copy-clipboard").attr("data-text") ?? "");
@@ -126,6 +170,7 @@ export function parseMistralPricingCards(
     cards.push(parsed);
   }
   if (cards.length === 0) {
+    const renderedRates = renderedTableRates(body);
     for (const table of $("table").toArray()) {
       const headers = $(table)
         .find("tr")
@@ -133,7 +178,9 @@ export function parseMistralPricingCards(
         .find("th")
         .toArray()
         .map((cell) => compact($(cell).text()));
-      if (!reviewedPriceTable(headers)) continue;
+      const singlePrice =
+        headers.length === 2 && headers[0] === "Model" && /^price$/iu.test(headers[1] ?? "");
+      if (!singlePrice && !reviewedPriceTable(headers)) continue;
       // The current page declares the row unit in the table's section heading instead of in
       // every cell, so a bare amount would otherwise inherit the token default.
       const sectionUnit = $(table)
@@ -145,12 +192,19 @@ export function parseMistralPricingCards(
       const sectionSuffix = sectionUnit === "Prices /1000 Pages" ? "/ 1000 pages" : undefined;
       for (const row of $(table).find("tr").slice(1).toArray()) {
         const cells = $(row).find("td").toArray();
-        if (cells.length !== 4) continue;
+        if (cells.length !== headers.length) continue;
         const modelCell = $(cells[0]);
         const title = compact(modelCell.find("a").first().text()).replace(/\s*↗$/u, "");
         const href = modelCell.find("a").first().attr("href");
         if (title === "" || href === undefined || !/^\/models\/[a-z0-9-]+\/?$/u.test(href))
           continue;
+        const free = cells
+          .slice(1)
+          .every((cell) => compact($(cell).text()).toLowerCase() === "free");
+        if (singlePrice) {
+          if (!free) continue;
+          reviewedFreeRows.add(row);
+        }
         const rows = cells.slice(1).flatMap((cell, index): MistralPricingRow[] => {
           const content = $(cell).clone();
           const sale = content.find("ins");
@@ -169,11 +223,12 @@ export function parseMistralPricingCards(
           // The page labels its struck-through amount as the original, superseded price.
           content.find("del,.sr-only").remove();
           const value = compact(content.text());
-          if (value === "—" || value.toLowerCase() === "free") return [];
+          if (value === "-" || value === "—" || value.toLowerCase() === "free") return [];
           const match = value.match(
             /^\$(\d+(?:\.\d+)?)(?:\s*(\/\s*1000\s*pages|\/\s*min|\/\s*m\s*chars|\/\s*m\s*tokens))?$/iu,
           );
-          if (match?.[1] === undefined) {
+          const priceUsd = match?.[1];
+          if (priceUsd === undefined) {
             reconcile?.({
               disposition: "unsupported",
               reason_code: "public_price_shape_unsupported",
@@ -181,7 +236,7 @@ export function parseMistralPricingCards(
             });
             return [];
           }
-          const suffix = match[2]
+          const suffix = match?.[2]
             ? match[2]
                 .toLowerCase()
                 .replace(/^\/\s*/u, "/ ")
@@ -189,6 +244,17 @@ export function parseMistralPricingCards(
             : sectionSuffix;
           const column = headers[index + 1];
           if (column === undefined) return [];
+          const prices = new Set(
+            (renderedRates.get(href) ?? [])
+              .filter(
+                (rate) =>
+                  rate.label === column &&
+                  priceUnit(rate.unit) === priceUnit(suffix ?? "/M Tokens") &&
+                  decimalsEqual(rate.priceUsd, priceUsd),
+              )
+              .map(({ priceEur }) => priceEur),
+          );
+          const priceEur = prices.size === 1 ? prices.values().next().value : undefined;
           const label =
             suffix === "/ 1000 pages"
               ? column === "Input"
@@ -204,15 +270,13 @@ export function parseMistralPricingCards(
           return [
             {
               label,
-              priceUsd: match[1],
+              priceUsd,
+              ...(priceEur === undefined ? {} : { priceEur }),
               prefix: null,
               suffix: suffix === "/ 1000 pages" ? "/ 1000 pages" : null,
             },
           ];
         });
-        const free = cells
-          .slice(1)
-          .every((cell) => compact($(cell).text()).toLowerCase() === "free");
         cards.push({
           id: "",
           modelUrls: [new URL(href, "https://docs.mistral.ai").href],
@@ -236,6 +300,7 @@ export function parseMistralPricingCards(
       .map((cell) => compact($(cell).text()));
     if (reviewedPriceTable(headers)) continue;
     for (const row of $(table).find("tr").slice(1).toArray()) {
+      if (reviewedFreeRows.has(row)) continue;
       const [title, ...amounts] = $(row)
         .find("td")
         .toArray()
@@ -293,8 +358,9 @@ export function extractMistralCommercialFacts(
   ] as const;
   for (const [key, name, path, marker] of services) {
     if (facts.some((fact) => fact.resource_key === key)) continue;
+    const guide = `https://docs.mistral.ai/studio/${path}.md`;
     const documents =
-      input.documents?.filter(({ url }) => url === `https://docs.mistral.ai/studio/${path}.md`) ??
+      input.documents?.filter(({ url }) => url === guide || url === guide.replaceAll("_", "-")) ??
       [];
     if (documents.length !== 1 || !documents[0]?.body.includes(marker)) continue;
     facts.push({

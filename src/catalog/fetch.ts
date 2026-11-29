@@ -65,6 +65,7 @@ import {
 } from "./dashscope-market.ts";
 import { linkedBundleSchema } from "./bundle.ts";
 import { xaiLanguageCardPaths } from "./xai.ts";
+import { parseMistralPricingCards } from "./mistral-commercial-source.ts";
 
 type AzurePortalModelsTransport = Extract<
   NonNullable<SourceManifest["transport"]>,
@@ -637,7 +638,11 @@ function linkedUrls(body: string, source: SourceManifest, pathPattern: RegExp): 
     for (const url of nvidiaNimCardUrls(body)) add(url);
   } else if (indexFormat === "html" || indexFormat === "mixed") {
     const $ = load(body);
-    $("a[href]").each((_index, element) => add($(element).attr("href")));
+    if (source.extractor.kind === "mistral-pricing") {
+      for (const card of parseMistralPricingCards(body)) for (const url of card.modelUrls) add(url);
+    } else {
+      $("a[href]").each((_index, element) => add($(element).attr("href")));
+    }
     if (crawl.includeScripts)
       $("script[src]").each((_index, element) => add($(element).attr("src")));
   }
@@ -1088,41 +1093,6 @@ function documentEntry(
     ...(document.optional === undefined ? {} : { optional: document.optional }),
     ...(document.claimLocal === undefined ? {} : { claimLocal: document.claimLocal }),
   };
-}
-
-async function fetchMistralGuides(
-  source: SourceManifest,
-  archiveUrl: string,
-  entries: readonly DocumentEntry[],
-  concurrency: number,
-): Promise<(FetchedDocument | DependencyFailure)[]> {
-  const archive = await fetchPayload(
-    linkedSource(
-      source,
-      `${source.id}/guide-archive`,
-      checkedUrl(archiveUrl, source),
-      8 * 1024 * 1024,
-      "markdown",
-    ),
-  ).catch(() => undefined);
-  const documents = new Map<string, string | undefined>();
-  if (archive && /^# Mistral AI — full documentation\r?\n/.test(archive.body)) {
-    const wanted = new Set(entries.map(({ url }) => url.href));
-    const sections = archive.body.split(/^\[[^\r\n]+\]\r?\nSource: (\S+)\r?\n/m);
-    for (let index = 1; index < sections.length; index += 2) {
-      const url = sections[index];
-      if (url === undefined || !wanted.has(url)) continue;
-      const body = sections[index + 1]?.trim();
-      documents.set(url, !documents.has(url) && body?.startsWith("# ") ? body : undefined);
-    }
-  }
-  return mapConcurrent(entries, concurrency, (entry) => {
-    const url = entry.url.href;
-    const body = documents.get(url);
-    return body === undefined || Buffer.byteLength(body) > entry.maxResponseBytes
-      ? fetchDocumentEntry(source, entry)
-      : Promise.resolve({ key: entry.key, url, payload: generatedFetchResult(body) });
-  });
 }
 
 async function fetchTogetherModelLibrary(
@@ -2483,24 +2453,10 @@ export async function fetchSource(
     throw new Error("Reviewed companion URL contained unsupported URL components");
   if (new Set(configured.map(({ key }) => key)).size !== configured.length)
     throw new Error("Linked document keys must be unique");
-  const mistralGuides =
-    crawl.mistralGuideArchive === undefined
-      ? []
-      : configured.filter(
-          ({ url }) => url.origin === "https://docs.mistral.ai" && url.pathname.endsWith(".md"),
-        );
-  const [directDocuments, archivedGuides, index] = await Promise.all([
-    mapConcurrent(
-      configured.filter((entry) => !mistralGuides.includes(entry)),
-      crawl.concurrency,
-      (entry) => fetchDocumentEntry(source, entry),
-    ),
-    crawl.mistralGuideArchive === undefined || mistralGuides.length === 0
-      ? []
-      : fetchMistralGuides(source, crawl.mistralGuideArchive, mistralGuides, crawl.concurrency),
+  const [configuredDocuments, index] = await Promise.all([
+    mapConcurrent(configured, crawl.concurrency, (entry) => fetchDocumentEntry(source, entry)),
     fetchPayload(indexSource),
   ]);
-  const configuredDocuments = [...directDocuments, ...archivedGuides];
   if (source.extractor.kind === "bedrock-catalog") {
     const page = configuredDocuments.find(
       (d) => "payload" in d && d.url === "https://aws.amazon.com/bedrock/pricing/",

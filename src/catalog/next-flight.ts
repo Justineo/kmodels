@@ -3,7 +3,7 @@ import { z } from "zod";
 import { assertSourceConstraint, parseSourceJson } from "./source-contract.ts";
 
 // React Flight text and binary records are length-framed and may contain newlines or record headers.
-export function fireworksFlightRecords(body: string) {
+export function nextFlightRecords(body: string, source: string) {
   const $ = load(body);
   const chunks = $("script")
     .toArray()
@@ -17,7 +17,7 @@ export function fireworksFlightRecords(body: string) {
         : [
             z
               .tuple([z.literal([1, 3]), z.string()])
-              .parse(parseSourceJson(frame, "Fireworks Flight frame")),
+              .parse(parseSourceJson(frame, `${source} Flight frame`)),
           ];
     });
   const parts: Buffer[] = [];
@@ -44,7 +44,7 @@ export function fireworksFlightRecords(body: string) {
       .subarray(offset, offset + 64)
       .toString()
       .match(/^([a-f0-9]*):/u)?.[0];
-    assertSourceConstraint("Fireworks Flight lost a record header", header !== undefined, offset);
+    assertSourceConstraint(`${source} Flight lost a record header`, header !== undefined, offset);
     offset += header.length;
     if ("TAOobUSsLlGgMmV".includes(String.fromCharCode(bytes[offset] ?? 0))) {
       const length = bytes
@@ -52,13 +52,13 @@ export function fireworksFlightRecords(body: string) {
         .toString()
         .match(/^.([a-f0-9]+),/u);
       assertSourceConstraint(
-        "Fireworks Flight lost a record length",
+        `${source} Flight lost a record length`,
         length?.[1] !== undefined,
         offset,
       );
       offset += length[0].length + Number.parseInt(length[1], 16);
       assertSourceConstraint(
-        "Fireworks Flight record was truncated",
+        `${source} Flight record was truncated`,
         offset <= bytes.length,
         offset,
       );
@@ -67,7 +67,7 @@ export function fireworksFlightRecords(body: string) {
     const newline = bytes.indexOf(10, offset);
     const end = newline < 0 ? bytes.length : newline;
     const payload = bytes.subarray(offset, end).toString();
-    if (/^[[{]/u.test(payload)) records.push(parseSourceJson(payload, "Fireworks Flight record"));
+    if (/^[[{]/u.test(payload)) records.push(parseSourceJson(payload, `${source} Flight record`));
     else if (payload.startsWith("E{")) errors.push(payload.slice(1));
     offset = end + 1;
   }

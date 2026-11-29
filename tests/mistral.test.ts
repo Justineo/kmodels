@@ -57,6 +57,7 @@ async function mistralSource(
     throw new Error("Missing Mistral source");
   const source: SourceManifest = {
     ...configured,
+    url: "https://raw.githubusercontent.com/mistralai/platform-docs-public/main/src/schema/models/models/index.ts",
     extractor: {
       kind: "mistral-catalog",
       minModels: 7,
@@ -712,6 +713,42 @@ describe("Mistral adapters", () => {
       { label: "Audio Input/min", suffix: null },
       { label: "Cached input (/1000 pages)", suffix: "/ 1000 pages" },
     ]);
+  });
+  it("binds exact EUR table amounts and recognizes explicit free rows and dash placeholders", () => {
+    const rows = [
+      "<table><tr><th>Model</th><th>Input</th><th>Cached input</th><th>Output</th></tr>",
+      '<tr><td><a href="/models/voxtral-small-25-07">Voxtral Small</a></td><td>$0.004 /Min</td><td>-</td><td>$0.3</td></tr></table>',
+      "<table><tr><th>Model</th><th>price</th></tr>",
+      '<tr><td><a href="/models/mistral-moderation-26-03">Mistral Moderation 2</a></td><td>Free</td></tr></table>',
+    ].join("");
+    const data = JSON.stringify([
+      "$",
+      "$L1",
+      null,
+      {
+        models: [
+          {
+            href: "/models/voxtral-small-25-07",
+            pricing: [
+              { label: "Input", unit: "/Min", priceUsd: 0.004, priceEur: 0.0034 },
+              { label: "Output", unit: "/M Tokens", priceUsd: 0.3, priceEur: 0.34 },
+            ],
+          },
+        ],
+      },
+    ]);
+    const frame = `<script>self.__next_f.push(${JSON.stringify([1, `0:${data}\n`])})</script>`;
+    const items: PricingReconciliationItem[] = [];
+    const cards = parseMistralPricingCards(rows + frame, (item) => items.push(item));
+    expect(cards[0]?.rows).toEqual([
+      expect.objectContaining({ label: "Audio Input/min", priceUsd: "0.004", priceEur: "0.0034" }),
+      expect.objectContaining({ label: "Output (/M tokens)", priceUsd: "0.3", priceEur: "0.34" }),
+    ]);
+    expect(cards[1]).toMatchObject({ title: "Mistral Moderation 2", free: true, rows: [] });
+    expect(items).toEqual([]);
+    const changed = parseMistralPricingCards(rows.replace("$0.3", "$0.4") + frame);
+    expect(changed[0]?.rows[1]).toMatchObject({ priceUsd: "0.4" });
+    expect(changed[0]?.rows[1]?.priceEur).toBeUndefined();
   });
   it("reads current sale amounts and keeps cached OCR cells separate from ordinary pages", async () => {
     const value = manifest("mistral");
@@ -2234,9 +2271,8 @@ describe("Mistral adapters", () => {
         source: ["repository", "website"],
         fields: expect.arrayContaining(["api_endpoints"]),
         linkedDocuments: {
-          indexFormat: "markdown",
-          minDocuments: 55,
-          maxDocuments: 90,
+          minDocuments: 0,
+          maxDocuments: 0,
           documents: expect.arrayContaining([
             expect.objectContaining({
               id: "prompt-caching",
@@ -2265,7 +2301,7 @@ describe("Mistral adapters", () => {
         id: "mistral-pricing",
         url: "https://docs.mistral.ai/inference/pricing",
         extractor: { kind: "mistral-pricing", minCards: 13, maxCards: 50 },
-        extractorVersion: "mistral-pricing-v17",
+        extractorVersion: "mistral-pricing-v18",
         fields: expect.arrayContaining(["pricing", "pricing_inputs"]),
         type: "website",
         scope: "global",

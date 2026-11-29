@@ -22,6 +22,9 @@ concurrency:
   group: kmodels-self-heal
   cancel-in-progress: false
 
+env:
+  VITEST_MAX_WORKERS: "2"
+
 jobs:
   # Job 1 (Read-only): download exact-attempt refresh-report.json & .json.gz public evidence
   # into $RUNNER_TEMP (outside checkout), check spend and open source repairs, and emit target.json.

@@ -18,7 +18,7 @@ import { priceDataExport } from "../src/catalog/pricing-lookup-export.ts";
 import { prepareCatalogPair } from "../src/catalog/pricing-publication.ts";
 import { togetherNextLibraryPage } from "../src/catalog/together-metadata.ts";
 import { fireworksConsoleModes } from "../src/catalog/fireworks-console.ts";
-import { fireworksFlightRecords } from "../src/catalog/fireworks-flight.ts";
+import { nextFlightRecords } from "../src/catalog/next-flight.ts";
 import { createInferencePriceLookup } from "../src/pricing/inference.ts";
 import {
   chatId,
@@ -715,9 +715,11 @@ describe("Fireworks AI Serverless", () => {
     const frames = [text.slice(0, 28), text.slice(28)]
       .map((chunk) => `<script>self.__next_f.push(${JSON.stringify([1, chunk])})</script>`)
       .join("");
-    expect(fireworksFlightRecords(frames)).toEqual({ records: [], errors: [] });
+    expect(nextFlightRecords(frames, "Fireworks")).toEqual({ records: [], errors: [] });
     expect(() => fireworksConsoleModes(frames, id)).toThrow(/unique price widget/);
-    expect(() => fireworksFlightRecords(frames.replace("a:T", "a:Tffff"))).toThrow(/truncated/);
+    expect(() => nextFlightRecords(frames.replace("a:T", "a:Tffff"), "Fireworks")).toThrow(
+      /truncated/,
+    );
   });
 
   it("allows only a typed login redirect for the exact profile to replace an absent widget", () => {

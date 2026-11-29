@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fireworksFlightRecords } from "./fireworks-flight.ts";
+import { nextFlightRecords } from "./next-flight.ts";
 import { modelIdSchema } from "./identity.ts";
 import { assertSourceConstraint, parseSourceJson } from "./source-contract.ts";
 
@@ -59,7 +59,7 @@ export function fireworksConsoleModes(body: string, id: string) {
     else if (value !== null && typeof value === "object")
       for (const child of Object.values(value)) visit(child, depth + 1);
   }
-  const { records, errors } = fireworksFlightRecords(body);
+  const { records, errors } = nextFlightRecords(body, "Fireworks");
   for (const record of records) visit(record, 0);
   if (widgets.length === 0 && errors.length > 0) {
     const profilePath = new URL(fireworksConsoleUrl(id)).pathname;

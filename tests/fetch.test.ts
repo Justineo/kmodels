@@ -552,36 +552,39 @@ it("retains distinct Anthropic reference paths sharing the overview filename", a
   expect(transport.calls.filter((url) => url.endsWith("/overview.md"))).toHaveLength(3);
 });
 
-it("reads only the exact Mistral archive section and falls back for ambiguous guides", async () => {
+it("keeps Mistral pricing discovery within the quoted rows and reviewed runtime", async () => {
   const source = reviewedPublicSource("mistral-pricing");
   const crawl = source.linkedDocuments;
   const priority = crawl?.documents?.find(({ id }) => id === "priority-tier");
-  const cache = crawl?.documents?.find(({ id }) => id === "prompt-caching");
-  if (!crawl?.mistralGuideArchive || !priority || !cache) throw new Error("Missing Mistral guides");
+  if (!crawl || !priority) throw new Error("Missing Mistral pricing guide");
   const ok = (body: string) => `HTTP/1.1 200 OK\r\n\r\n${body}`;
-  transport.responses.set(source.url, [ok("<html>Pricing</html>")]);
-  transport.responses.set(crawl.mistralGuideArchive, [
+  const model = "https://docs.mistral.ai/models/quoted-model";
+  const script = "https://docs.mistral.ai/_next/static/chunks/pricing.js";
+  transport.responses.set(source.url, [
     ok(
       [
-        "# Mistral AI — full documentation",
-        `[Priority Tier]\nSource: ${priority.url}\n\n# Priority Tier\nReviewed policy`,
-        "[Unrelated]\nSource: https://docs.mistral.ai/unrelated.md\n\nUnrelated prose",
-        ...["First", "Second"].map(
-          (label) => `[Caching]\nSource: ${cache.url}\n\n# Caching\n${label}`,
-        ),
-      ].join("\n\n"),
+        ...Array.from({ length: 81 }, (_, index) => `<a href="/models/sidebar-${index}">Model</a>`),
+        "<table><tr><th>Model</th><th>Input</th><th>Cached input</th><th>Output</th></tr>",
+        '<tr><td><a href="/models/quoted-model">Quoted Model</a></td><td>$1</td><td>—</td><td>$2</td></tr></table>',
+        '<script src="/_next/static/chunks/pricing.js"></script>',
+      ].join(""),
     ),
   ]);
-  transport.responses.set(cache.url, [ok("# Direct caching guide")]);
+  transport.responses.set(model, [ok("Model card")]);
+  transport.responses.set(script, [ok("Pricing runtime")]);
+  transport.responses.set(priority.url, [ok("# Current Priority guide")]);
   const result = await fetchSource({
     ...source,
-    linkedDocuments: { ...crawl, documents: [priority, cache] },
+    linkedDocuments: { ...crawl, documents: [priority] },
   });
-  expect(linkedBundleSchema.parse(JSON.parse(result.body)).documents).toEqual([
-    { url: priority.url, body: "# Priority Tier\nReviewed policy" },
-    { url: cache.url, body: "# Direct caching guide" },
-  ]);
-  expect(transport.calls).not.toContain(priority.url);
+  expect(transport.calls).toHaveLength(4);
+  expect(linkedBundleSchema.parse(JSON.parse(result.body)).documents).toEqual(
+    expect.arrayContaining([
+      { url: priority.url, body: "# Current Priority guide" },
+      { url: model, body: "Model card" },
+      { url: script, body: "Pricing runtime" },
+    ]),
+  );
   expect(result.dependencyFailures).toBeUndefined();
 });
 

@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vite-plus/test";
 import { collectProvider } from "../src/catalog/collector.ts";
 import { fetchSource } from "../src/catalog/fetch.ts";
-import { fireworksFlightRecords } from "../src/catalog/fireworks-flight.ts";
+import { nextFlightRecords } from "../src/catalog/next-flight.ts";
 import { compileInferencePriceMapping } from "../src/catalog/inference-pricing-compilation.ts";
 import { sha256 } from "../src/catalog/io.ts";
 import { manifests } from "../src/catalog/manifests.ts";
@@ -205,11 +205,11 @@ it("skips length-framed Flight bytes even when they look like another record", (
   const binary = `<script>self.__next_f.push([3,"${bytes.toString("base64")}"])</script>`;
   const start = consoleFlightFrame(`3:o${bytes.length.toString(16)},`);
   const end = consoleFlightFrame('5:{"success":true}\n');
-  expect(fireworksFlightRecords(start + binary + end)).toEqual({
+  expect(nextFlightRecords(start + binary + end, "Fireworks")).toEqual({
     records: [{ success: true }],
     errors: [],
   });
-  expect(() => fireworksFlightRecords(start + consoleFlightFrame("too"))).toThrow(
+  expect(() => nextFlightRecords(start + consoleFlightFrame("too"), "Fireworks")).toThrow(
     /record was truncated/,
   );
 });

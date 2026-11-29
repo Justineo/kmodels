@@ -121,7 +121,6 @@ export type Extractor =
 
 export interface LinkedDocuments {
   path: RegExp;
-  mistralGuideArchive?: string;
   includeScripts?: boolean;
   indexFormat?: "html" | "markdown" | "typescript" | "mixed";
   nestedIndexes?: {
@@ -3556,7 +3555,7 @@ export const manifests = [
     sources: [
       {
         id: "mistral-models",
-        url: "https://docs.mistral.ai/models.md",
+        url: "https://docs.mistral.ai/models",
         type: "website",
         source: ["repository", "website"],
         access: "public",
@@ -3567,7 +3566,7 @@ export const manifests = [
           minModels: 50,
           maxModels: 90,
         },
-        extractorVersion: "mistral-catalog-v25",
+        extractorVersion: "mistral-catalog-v26",
         pricingEvidence: firstPartyPricing("model_catalog", "exact_or_documented_alias"),
         fields: [
           "model_id",
@@ -3594,14 +3593,11 @@ export const manifests = [
         exhaustive: true,
         role: "catalog",
         linkedDocuments: {
-          path: /^\/models\/[a-z0-9-]+$/,
-          mistralGuideArchive: "https://docs.mistral.ai/llms-full.txt",
-          indexFormat: "markdown",
-          requestSuffix: ".md",
-          minDocuments: 55,
-          maxDocuments: 90,
+          path: /^$/,
+          minDocuments: 0,
+          maxDocuments: 0,
           concurrency: 8,
-          maxDocumentBytes: mebibytes(1),
+          maxDocumentBytes: mebibytes(4),
           documents: fixedDocuments([
             [
               "prompt-caching",
@@ -3667,7 +3663,7 @@ export const manifests = [
         format: "html",
         stability: "semi_structured",
         extractor: { kind: "mistral-pricing", minCards: 13, maxCards: 50 },
-        extractorVersion: "mistral-pricing-v17",
+        extractorVersion: "mistral-pricing-v18",
         pricingEvidence: firstPartyPricing("price_book", "exact_or_documented_alias"),
         fields: ["pricing", "pricing_inputs"],
         allowedHosts: ["mistral.ai", "docs.mistral.ai", "raw.githubusercontent.com"],
@@ -3680,7 +3676,6 @@ export const manifests = [
         retainOmittedFacts: true,
         linkedDocuments: {
           path: /^(?:\/models\/(?:model-cards\/)?[a-z0-9-]+\/?|\/_next\/static\/chunks\/[a-zA-Z0-9_-]+\.js)$/,
-          mistralGuideArchive: "https://docs.mistral.ai/llms-full.txt",
           includeScripts: true,
           indexFormat: "html",
           minDocuments: 0,
@@ -3716,7 +3711,7 @@ export const manifests = [
             ],
             [
               "code-interpreter",
-              "https://docs.mistral.ai/studio/agents/agent-tools/code_interpreter.md",
+              "https://docs.mistral.ai/studio/agents/agent-tools/code-interpreter.md",
               1,
               undefined,
               true,
@@ -3732,7 +3727,7 @@ export const manifests = [
             ],
             [
               "image-generation",
-              "https://docs.mistral.ai/studio/agents/agent-tools/image_generation.md",
+              "https://docs.mistral.ai/studio/agents/agent-tools/image-generation.md",
               1,
               undefined,
               true,

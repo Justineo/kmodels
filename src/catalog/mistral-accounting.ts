@@ -146,7 +146,10 @@ export function extractMistralPricingInputs(
           ? openApiPath
           : parsed.pathname === "/inference/conversations/advanced/prompt-caching.md"
             ? promptCachingPath
-            : `${repositoryRoot}/src/content/en/docs${parsed.pathname.replace(/\.md$/, "/page.mdx")}`
+            : `${repositoryRoot}/src/content/en/docs${parsed.pathname
+                .replace("/code-interpreter.md", "/code_interpreter.md")
+                .replace("/image-generation.md", "/image_generation.md")
+                .replace(/\.md$/, "/page.mdx")}`
         : parsed.pathname;
     bodies.set(path, bodies.has(path) ? undefined : body);
   }

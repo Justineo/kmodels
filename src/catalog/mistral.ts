@@ -29,6 +29,7 @@ import { assertItemCount, contractExtensionEvidence, recognizeItems } from "./so
 import { type Modality, type ModelTask, unknownCapabilities } from "./schema.ts";
 import type { SourceParseInput as Input, SourceParseResult } from "./source-parse.ts";
 import { regionalMistralPrices } from "./mistral-regional-pricing.ts";
+import { mistralModelProps } from "./mistral-documents.ts";
 
 type Direction = "input" | "output";
 type SourcePriceKind = Direction | "cached_input";
@@ -467,6 +468,139 @@ function indexSlugs(body: string): Set<string> {
   if (slugs.length !== imports.size || new Set(slugs).size !== slugs.length)
     throw new Error("Mistral imports and MODELS array disagree");
   return new Set(slugs);
+}
+
+const catalogIdentitySchema = z.object({
+  slug: z.string().regex(/^[a-z0-9-]+$/u),
+  modelIds: z.array(modelIdSchema),
+});
+const catalogModelSchema = catalogIdentitySchema.extend({
+  name: z.string().min(1),
+  version: z.string().min(1).nullish(),
+  status: z.enum(["ga", "publicPreview", "deprecated", "retired"]),
+  catalogGroup: z.string().min(1),
+  description: z.string().nullable(),
+  releasedAt: z.iso.datetime().nullable(),
+  deprecatedAt: z.iso.datetime().nullable(),
+  retiredAt: z.iso.datetime().nullable(),
+  replacedBy: z.object({ slug: catalogIdentitySchema.shape.slug }).nullable(),
+  inputs: z.array(z.string()),
+  outputs: z.array(z.string()),
+  features: z.array(z.string()),
+  contextWindow: z.number().int().positive().nullable(),
+  maxOutputTokens: z.number().int().positive().nullable(),
+  isFree: z.boolean(),
+  pricing: z.array(z.unknown()).nullable(),
+});
+const catalogPriceSchema = z.object({
+  label: z.string(),
+  direction: z.enum(["input", "output"]),
+  priceUsd: z.number().nonnegative(),
+  unit: z.string(),
+});
+
+function renderedCatalogDrafts(body: string, signal: (path: string) => void) {
+  const rows = new Map<string, unknown>();
+  const references = new Set<string>();
+  for (const props of mistralModelProps(body)) {
+    // The retired table owns its models array. A live card owns one model and its href.
+    // Fields such as relatedModels and replacedBy are not independent inventory entries.
+    const candidates = props.models ?? (props.model === undefined ? [] : [props.model]);
+    for (const row of candidates) {
+      if (
+        props.models === undefined &&
+        typeof row === "string" &&
+        /^\$[a-f0-9]+:props:/u.test(row)
+      ) {
+        const slug = props.href?.match(/^\/models\/([a-z0-9-]+)$/u)?.[1];
+        if (slug === undefined)
+          throw new Error("Mistral documentation model reference omitted its href");
+        references.add(slug);
+        continue;
+      }
+      const identity = catalogIdentitySchema.safeParse(row);
+      if (!identity.success)
+        throw new Error("Mistral documentation model row omitted its identity");
+      const { slug } = identity.data;
+      if (props.models === undefined && props.href !== `/models/${slug}`)
+        throw new Error("Mistral documentation card href and model slug disagree");
+      const prior = rows.get(slug);
+      if (prior !== undefined && JSON.stringify(prior) !== JSON.stringify(row))
+        throw new Error(`Mistral documentation repeated conflicting model ${slug}`);
+      rows.set(slug, row);
+    }
+  }
+  if ([...references].some((slug) => !rows.has(slug)))
+    throw new Error("Mistral documentation referenced an unobserved model");
+  const statuses: Record<z.infer<typeof catalogModelSchema>["status"], Draft["status"]> = {
+    ga: "active",
+    publicPreview: "preview",
+    deprecated: "deprecated",
+    retired: "retired",
+  };
+  const drafts = [...rows].flatMap(([slug, row]): Draft[] => {
+    if (catalogIdentitySchema.parse(row).modelIds.length === 0) return [];
+    const parsed = catalogModelSchema.safeParse(row);
+    if (!parsed.success) {
+      signal(`/models/${slug}`);
+      return [];
+    }
+    const model = parsed.data;
+    const prices: SourcePrice[] = [];
+    let unsupported = 0;
+    for (const item of model.pricing ?? []) {
+      const price = catalogPriceSchema.safeParse(item);
+      if (!price.success) {
+        unsupported += 1;
+        continue;
+      }
+      const { label, direction, unit, priceUsd } = price.data;
+      try {
+        prices.push({
+          kind: sourcePriceKind(direction, label),
+          price: String(priceUsd),
+          denominator: unit,
+        });
+      } catch {
+        unsupported += 1;
+      }
+    }
+    const releaseDate = model.releasedAt?.slice(0, 10);
+    const deprecatedAt = model.deprecatedAt?.slice(0, 10);
+    const retiredAt = model.retiredAt?.slice(0, 10);
+    return [
+      {
+        sourceSlug: slug,
+        name: model.name,
+        catalogType: model.catalogGroup,
+        status: statuses[model.status],
+        apiNames: unique(model.modelIds),
+        input: model.inputs,
+        output: model.outputs,
+        features: model.features.map((feature) =>
+          feature === "transcriptions" && /\brealtime\b/i.test(model.name)
+            ? "realtime-transcriptions"
+            : feature,
+        ),
+        ...(model.description ? { description: model.description } : {}),
+        ...(model.version == null ? {} : { version: model.version }),
+        ...(model.contextWindow === null ? {} : { contextTokens: model.contextWindow }),
+        ...(model.maxOutputTokens === null ? {} : { maxOutputTokens: model.maxOutputTokens }),
+        ...(releaseDate === undefined ? {} : { releaseDate }),
+        ...(deprecatedAt === undefined ? {} : { deprecatedAt }),
+        ...(retiredAt === undefined ? {} : { retiredAt }),
+        ...(model.replacedBy === null ? {} : { replacementSlug: model.replacedBy.slug }),
+        pricing: {
+          free: model.isFree,
+          prices,
+          unsupported,
+          valid: model.isFree || prices.length > 0,
+          ...(!model.isFree && !model.pricing?.length ? { absent: true } : {}),
+        },
+      },
+    ];
+  });
+  return { drafts, definitions: rows.size };
 }
 
 function markdownDraft(sourceSlug: string, body: string): Draft | undefined {
@@ -1376,12 +1510,13 @@ function relatedRate(candidate: SourcePriceFact, selected: SourcePriceFact): boo
   );
 }
 
-export function parseMistralCatalog(input: Input): SourceParseResult {
-  if (input.source.extractor.kind !== "mistral-catalog")
-    throw new Error("Wrong Mistral catalog extractor");
-  const bundle = linkedBundleSchema.parse(JSON.parse(input.body));
+function historicalCatalogDrafts(
+  bundle: z.infer<typeof linkedBundleSchema>,
+  markdown: boolean,
+  reconcile: Reconcile,
+  signal: (path: string) => void,
+) {
   const expected = indexSlugs(bundle.index.body);
-  const markdown = bundle.index.body.startsWith("# Models Overview");
   const inventoryIds = new Map(
     [
       ...bundle.index.body.matchAll(/^\|\s*\[[^\]]+\]\(\/models\/([a-z0-9-]+)\)\s*\|([^|]*)\|/gm),
@@ -1406,6 +1541,37 @@ export function parseMistralCatalog(input: Input): SourceParseResult {
     [...expected].some((slug) => !observed.has(slug))
   )
     throw new Error("Mistral index and model documents disagree");
+  const drafts = modelDocuments.flatMap(({ slug, body }): Draft[] => {
+    try {
+      const draft = markdown
+        ? inventoryIds.get(slug) === ""
+          ? undefined
+          : markdownDraft(slug, body)
+        : parseDraft(slug, body);
+      if (markdown && draft !== undefined && draft.apiNames[0] !== inventoryIds.get(slug))
+        throw new Error("Mistral model card and inventory API identity disagree");
+      if (draft !== undefined) return [draft];
+      reconcile?.({
+        disposition: "excluded",
+        reason_code: "definition_without_api_name",
+        sample: slug,
+      });
+      return [];
+    } catch {
+      signal(`/models/${slug}`);
+      return [];
+    }
+  });
+  return { drafts, definitions: modelDocuments.length };
+}
+
+export function parseMistralCatalog(input: Input): SourceParseResult {
+  if (input.source.extractor.kind !== "mistral-catalog")
+    throw new Error("Wrong Mistral catalog extractor");
+  const bundle = linkedBundleSchema.parse(JSON.parse(input.body));
+  const html = bundle.index.url === "https://docs.mistral.ai/models";
+  const markdown = bundle.index.body.startsWith("# Models Overview");
+  const publicDocs = html || markdown;
   const document = (path: string): string =>
     linkedDocumentBody(bundle, path, `Mistral bundle did not contain exactly one ${path}`);
   const optionalDocument = (path: string): string | undefined => {
@@ -1417,28 +1583,10 @@ export function parseMistralCatalog(input: Input): SourceParseResult {
   const signal = (path: string): void => {
     extensions.add(path);
   };
-  const drafts = modelDocuments.flatMap(({ slug, body }): Draft[] => {
-    try {
-      const draft = markdown
-        ? inventoryIds.get(slug) === ""
-          ? undefined
-          : markdownDraft(slug, body)
-        : parseDraft(slug, body);
-      if (markdown && draft !== undefined && draft.apiNames[0] !== inventoryIds.get(slug))
-        throw new Error("Mistral model card and inventory API identity disagree");
-      if (draft !== undefined) return [draft];
-      input.onPricingReconciliation?.({
-        disposition: "excluded",
-        reason_code: "definition_without_api_name",
-        sample: slug,
-      });
-      return [];
-    } catch {
-      signal(`/models/${slug}`);
-      return [];
-    }
-  });
-  const endpointsByFeature = markdown
+  const { drafts, definitions } = html
+    ? renderedCatalogDrafts(bundle.index.body, signal)
+    : historicalCatalogDrafts(bundle, markdown, input.onPricingReconciliation, signal);
+  const endpointsByFeature = publicDocs
     ? markdownFeatureEndpoints()
     : featureEndpoints(
         document("/mistralai/platform-docs-public/main/src/schema/models/schema.ts"),
@@ -1446,7 +1594,7 @@ export function parseMistralCatalog(input: Input): SourceParseResult {
         signal,
       );
   if (
-    markdown &&
+    publicDocs &&
     !optionalDocument("/studio/audio/speech-to-text/transcribe-in-realtime.md")?.includes(
       "wss://api.mistral.ai/v1/audio/transcriptions/realtime?model=",
     )
@@ -1454,8 +1602,8 @@ export function parseMistralCatalog(input: Input): SourceParseResult {
     endpointsByFeature.delete("realtime-transcriptions");
   const companion = (path: string, markdownPath: string, previousPath?: string): string =>
     (
-      optionalDocument(markdown ? markdownPath : path) ??
-      (markdown && previousPath !== undefined ? optionalDocument(previousPath) : undefined) ??
+      optionalDocument(publicDocs ? markdownPath : path) ??
+      (publicDocs && previousPath !== undefined ? optionalDocument(previousPath) : undefined) ??
       ""
     ).replace(/\s+/g, " ");
   const discounts = {
@@ -1514,7 +1662,7 @@ export function parseMistralCatalog(input: Input): SourceParseResult {
   const modelCount = new Set(models.map((model) => model.uid)).size;
   assertItemCount(
     "Mistral model definitions",
-    modelDocuments.length,
+    definitions,
     input.source.extractor.minModels,
     input.source.extractor.maxModels,
   );

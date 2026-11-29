@@ -56,6 +56,8 @@ verification gate**.
      Runs the unit suite once on the pinned, unpatched base before exposing `SELF_HEAL_API_KEY`
      to the generator step. A red or interrupted baseline skips the paid step entirely. This
      catches shared test failures without building or running browser checks on every baseline.
+     Baseline and candidate unit tests use the same two-worker limit as ordinary CI to reduce
+     contention during concurrent provider fixture preparation.
      Rechecks the rolling budget before invoking a paid agent
      (emitting `status: "deferred"`, `attempts: 0`, `$0` on pre-call budget refusal) and refuses
      unsupported/unverifiable triggers or missing/hash-mismatched/invalid replay context at `$0`.

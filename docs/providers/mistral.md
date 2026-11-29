@@ -27,17 +27,16 @@ are discarded as out of scope rather than preserved as raw or unknown pricing.
 
 ## Sources and identity
 
-- The exhaustive public catalog follows the official [Markdown inventory](https://docs.mistral.ai/models.md)
-  to every linked Markdown model card. Each card's first API name must agree with the inventory;
-  later API names are aliases. Empty inventory API cells exclude weights-only models. The current
-  cards declare lifecycle, modalities, features, context and USD prices. Reviewed feature-to-route
-  mappings follow the endpoints displayed on the corresponding HTML cards; unknown features remain
-  signaled. Retired/deprecated cards can omit current features and prices without losing identity.
-  A replacement link identifies the target card by its exact path. When the target is itself
-  deprecated, preserve the documented immediate successor and its lifecycle. A retired or
-  unavailable target does not establish a callable replacement, and matching link text cannot
-  substitute for the linked card.
-  Historical repository bundles remain replayable through the static TypeScript parser.
+- The official [Models page](https://docs.mistral.ai/models) supplies the catalog through the
+  serialized props of its model cards and retirement table. Extract the framed JSON statically.
+  Require exact card path agreement and a bounded inventory. A reference to a repeated card needs
+  a full observed row for that path. The first `modelIds` entry is canonical, with later entries
+  establishing API aliases. An empty list excludes weights-only records. These props supply
+  lifecycle, modalities, features, context and fallback USD prices. Reviewed feature-to-route
+  mappings follow the public API surfaces. Replacements resolve by exact slug to an independently
+  observed callable model. The Markdown index now carries section headings without model links,
+  and individual Markdown card paths can redirect to HTML. Historical Markdown and repository
+  bundles remain replayable.
 - Every indexed definition document must be present exactly once. A malformed definition is
   isolated and signaled without hiding recognized siblings. The first API name is canonical, later
   API names are aliases. An explicitly empty API-name list excludes a weights-only definition before
@@ -48,18 +47,18 @@ are discarded as out of scope rather than preserved as raw or unknown pricing.
   source. The model cards remain the fallback amount source and own model identity, lifecycle,
   capabilities, and routes. For the exact overlapping claim, a price-page amount supersedes a
   conflicting model-card amount; the losing observation remains local conflict evidence.
-- The current pricing page renders four reviewed `Model`/`Input`/`Cached input`/`Output` HTML
-  tables instead of the former model-card elements. Table links provide navigation only; each
-  row still binds through its unique exact active catalog title. Dollar-prefixed cells establish
-  USD; EUR requires the separately verified source-owned conversion described below. Explicit page units remain scoped to
+- The current pricing page renders `Model`/`Input`/`Cached input`/`Output` HTML tables and a
+  two-column table with an explicit Free row. Each model binds through the exact linked ID or
+  unique active catalog title. Dollar-prefixed cells establish USD. A EUR amount in the table's
+  serialized props binds through the same path, rate label, unit and USD amount. A dash only
+  indicates the absence of a displayed amount. Explicit page units remain scoped to
   their row: tokens, OCR pages, audio minutes, or speech characters. A table's `Prices …` section
   heading owns the unit of every cell that omits its own denominator, so a bare OCR amount under
   `Prices /1000 Pages` stays a per-page rate instead of inheriting the token default; a cell
   suffix always wins over the section heading.
-  The manifest uses the canonical documentation URL directly. Relative model-card links resolve
-  on `docs.mistral.ai`; resolving them against the former `mistral.ai/pricing/api/` entry point
-  silently lost every discovered companion after its cross-host redirect. The Markdown view has
-  a different layout and is not the HTML parser's input.
+  The manifest uses the canonical documentation URL directly. Model-card discovery follows only
+  links from reviewed pricing rows, leaving site-wide navigation out of the crawl. Runtime
+  scripts stay bounded to the reviewed documentation host and chunk path.
   A promotional cell's single `ins` amount is current; its paired `del` amount is the superseded
   regular price. Screen-reader labels do not become part of either amount. Malformed, duplicate,
   or otherwise unreadable sale markup is isolated to the affected cell and signaled.
@@ -92,20 +91,16 @@ are discarded as out of scope rather than preserved as raw or unknown pricing.
 - Prompt-caching and Batch guides are claim-local catalog companions. The central price page and
   its optional OpenAPI, built-in-tool, currency and Priority companions form a separate pricing overlay. This
   lets catalog identity advance when pricing acquisition fails. The public documentation OpenAPI
-  and Markdown guides replace the unavailable repository companions. Fixed guides can be read
-  from the provider's [full Markdown documentation](https://docs.mistral.ai/llms-full.txt).
-  Some individual Markdown routes return 404 even though their guides are present in the archive.
-  Only a unique section with the exact configured source URL, a Markdown heading and a body
-  within the guide's size limit qualifies. Otherwise fetch that guide directly and apply its
-  normal failure policy. The current prompt-caching guide is under
+  and individual Markdown guides supply the fixed companions. The docs redirect the reviewed
+  guide paths to their Markdown views. Use the canonical hyphenated Code Interpreter and Image
+  Generation guide paths. The current prompt-caching guide is under
   `/inference/conversations/advanced/prompt-caching.md`. The current Batch guide lives
   at `/inference/batch-processing.md`; the former `/studio/batch-processing.md` path returns 404, so
   the Markdown parser reads the relocated path while historical repository bundles keep resolving
   their `/studio/batch-processing/page.mdx` document. Priority carries numeric
-  price policy and remains a non-claim-local companion. EUR conversion is read from the pricing
-  page's linked JavaScript chunks, bounded to the same documentation host and static chunk path.
-  Downloaded JavaScript is parsed, never executed. An uninterpretable currency policy produces
-  scoped raw fallback; recognized USD rates survive. Accounting-only
+  price policy and remains a non-claim-local companion. Historical prices can use verified
+  conversion policy from the linked JavaScript. Current EUR rows use published amounts.
+  An unverified amount has a scoped raw fallback. Accounting-only
   companions remain claim-local, so their failure withholds only the affected mappings.
 - Optional authenticated `/v1/models` confirms only exact existing public base models or aliases.
   Private fine-tunes never create rows or enter durable data. Enable it with `MISTRAL_API_KEY`.

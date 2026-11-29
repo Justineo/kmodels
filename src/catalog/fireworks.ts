@@ -7,7 +7,7 @@ import {
   fireworksConsoleUrl,
   fireworksPublicId,
 } from "./fireworks-console.ts";
-import { fireworksFlightRecords } from "./fireworks-flight.ts";
+import { nextFlightRecords } from "./next-flight.ts";
 import { hostedInferencePrice, hostedUsageRate, usdAmount } from "./hosted-usage-rate.ts";
 import { modelIdSchema } from "./identity.ts";
 import { markdownSection, markdownTableRows } from "./markdown.ts";
@@ -50,7 +50,7 @@ function documentedId(value: string | undefined): string {
 
 function libraryEntries(body: string) {
   const lists: unknown[][] = [];
-  for (const record of fireworksFlightRecords(body).records) {
+  for (const record of nextFlightRecords(body, "Fireworks").records) {
     const frame = libraryFrame.safeParse(record);
     if (frame.success) lists.push(frame.data[3].models);
   }
