@@ -15,7 +15,7 @@ additional user-selectable agreements. Migration preserves monetary facts, condi
 source revisions and independently charged subjects.
 
 The [Serverless model catalog](https://docs.together.ai/docs/serverless/models) owns public
-admission. Accept exact API model strings from the model tables. When Chat and Vision list
+admission. Accept exact API model strings from the model tables. Regional rows with only a name need the Serverless library identity proof below. When Chat and Vision list
 the same ID, retain one model and add image input from Vision. The dedicated catalog is a
 separate product. The catalog is non-exhaustive and describes the shared Serverless API.
 The organization column supplies the publisher label.
@@ -56,8 +56,8 @@ labels stay separate from exact token limits. The optional
 Serverless launch entries for exact catalog IDs.
 
 The primary pricing collector separately checks the public Model Library for Chat/Vision IDs
-whose directory rows lack a cached rate. It completes the bounded library pagination and fetches
-only their Serverless cards. Pricing evidence requires the library's exact ID, the detail card's
+whose directory rows lack a cached rate and for US price labels absent from the Chat/Vision tables. It completes the bounded library pagination and fetches
+only matching Serverless cards. For the cache supplement, pricing evidence requires the library's exact ID, the detail card's
 same copyable endpoint and standard Together playground route, explicit per-million token units,
 and ordinary input/output amounts matching the directory. A card can then fill the missing
 cached quote without replacing published directory rates, adding another model, or transferring
@@ -76,8 +76,14 @@ models. It has no synchronous response usage binding. Discounted Batch transcrip
 standard amount for the same model. An absent or ambiguous standard rate on a discounted
 model rejects the candidate. Cached input is an independent quantity where Together publishes a cached rate.
 US-only token pricing joins a unique exact catalog label in the dedicated US table and
-keeps its endpoint selector separate from the standard endpoint. Exact API IDs bind these
-offers through the shared inference-price lookup.
+keeps its endpoint selector separate from the standard endpoint. When a US label has no
+Chat/Vision row, require a unique exact name on a Serverless Chat library card, its literal API
+ID and its own US tariff row. A dated deprecation qualifies that ID without transferring its
+rates to the replacement. For example, Together's [US endpoint guide](https://docs.together.ai/docs/serverless/geo-specific-inference.md)
+also lists `deepseek-ai/DeepSeek-V4-Pro-0813`. Standard quotes for such a model require
+independent detail-card evidence with the matching standard playground, API ID and token units.
+An absent detail card leaves the US quotes usable. A dedicated-only card, ambiguous name or
+unmatched label cannot bind the regional tariff.
 
 Image estimates, step-dependent megapixel rates and video examples remain raw when the
 published headline does not establish an exact tariff configuration or default-step scope. Missing

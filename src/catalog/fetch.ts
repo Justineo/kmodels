@@ -3,7 +3,7 @@ import { load } from "cheerio";
 import { fireworksConsoleTargets, fireworksModelPaths } from "./fireworks.ts";
 import { nvidiaNimCandidateSlugs, nvidiaNimCardUrls } from "./nvidia-nim.ts";
 import { nvidiaBuildPage, nvidiaBuildUrl, nvidiaEndpointBase } from "./nvidia-build.ts";
-import { togetherCatalogIds, togetherMissingCacheIds } from "./together.ts";
+import { togetherCatalogIds, togetherPriceCardTargets } from "./together.ts";
 import { togetherLibraryPage, togetherNextLibraryPage } from "./together-metadata.ts";
 import { z } from "zod";
 import { bedrockFoundationMapUrls } from "./bedrock-geo-pricing.ts";
@@ -1098,7 +1098,11 @@ function documentEntry(
 async function fetchTogetherModelLibrary(
   source: SourceManifest,
   catalogUrl: string,
-  pricing?: { catalog: FetchPayload; ids: ReadonlySet<string> },
+  pricing?: {
+    catalog: FetchPayload;
+    ids: ReadonlySet<string>;
+    unlistedUsNames: ReadonlySet<string>;
+  },
 ): Promise<FetchResult> {
   const catalogKey = `${source.id}/serverless`;
   const catalog =
@@ -1118,7 +1122,9 @@ async function fetchTogetherModelLibrary(
     );
     pages.push({ key, url: pageUrl.href, payload });
     const { cards, next } = togetherLibraryPage(payload.body);
-    for (const card of cards) if (ids.has(card.id)) urls.add(card.url);
+    for (const card of cards)
+      if (ids.has(card.id) || (card.chat && pricing?.unlistedUsNames.has(card.name)))
+        urls.add(card.url);
     pageUrl = next === undefined ? undefined : togetherNextLibraryPage(next, pageUrl);
   }
   if (pageUrl !== undefined)
@@ -1164,8 +1170,8 @@ async function fetchTogetherServerless(source: SourceManifest): Promise<FetchRes
   const { transport: _transport, ...documentsSource } = source;
   const documents = await fetchSource(documentsSource);
   const bundle = linkedBundleSchema.parse(json(documents.body));
-  const ids = togetherMissingCacheIds(bundle.index.body);
-  if (ids.size === 0) return documents;
+  const targets = togetherPriceCardTargets(bundle.index.body);
+  if (targets.ids.size === 0 && targets.unlistedUsNames.size === 0) return documents;
   const library = await fetchTogetherModelLibrary(
     requestSource(
       source,
@@ -1177,7 +1183,7 @@ async function fetchTogetherServerless(source: SourceManifest): Promise<FetchRes
     source.url,
     {
       catalog: { ...documents, body: bundle.index.body, contentHash: sha256(bundle.index.body) },
-      ids,
+      ...targets,
     },
   );
   const cards = linkedBundleSchema.parse(json(library.body));

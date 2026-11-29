@@ -385,8 +385,8 @@ it.each(["complete", "profile failure"])(
   },
 );
 
-it.each(["complete", "card failure"])(
-  "acquires missing Together cache price cards with %s evidence",
+it.each(["complete", "card failure", "US row only"])(
+  "acquires Together price cards with %s evidence",
   async (scenario) => {
     const source = reviewedPublicSource("together-serverless");
     const library = await readFile(
@@ -401,7 +401,15 @@ it.each(["complete", "card failure"])(
       "## Chat models",
       "| Model name | API model string | Cached input pricing (per 1M tokens) |",
       "| - | - | - |",
-      "| Ripple | ricursive-ai/Ripple-65B-Preview | - |",
+      ...(scenario === "US row only"
+        ? [
+            "| Unrelated | Example/Other-Chat | $0.1 |",
+            "## US-only inference",
+            "| Model | Input | Cached input | Output |",
+            "| - | - | - | - |",
+            "| Ripple (US-only) | $0.25 | $0.025 | $0.75 |",
+          ]
+        : ["| Ripple | ricursive-ai/Ripple-65B-Preview | - |"]),
       "## Vision models",
       "| Model name | API model string | Cached input pricing (per 1M tokens) |",
       "| - | - | - |",
@@ -411,7 +419,7 @@ it.each(["complete", "card failure"])(
     transport.responses.set("www.together.ai", [
       `HTTP/1.1 200 OK\r\n\r\n${library.replace("</main>", '<a class="w-pagination-next" href="?dac2a22c_page=2">Next</a></main>')}`,
       `HTTP/1.1 200 OK\r\n\r\n${library}`,
-      scenario === "complete"
+      scenario !== "card failure"
         ? `HTTP/1.1 200 OK\r\n\r\n${card}`
         : "HTTP/1.1 404 Not Found\r\n\r\nmissing",
     ]);

@@ -4,7 +4,7 @@ import { hostedInferencePrice, hostedUsageRate, usdAmount } from "./hosted-usage
 import { modelIdSchema } from "./identity.ts";
 import { markdownProse, markdownSection, markdownTableRows } from "./markdown.ts";
 import { baseModel } from "./model.ts";
-import { togetherCardTokenPrices } from "./together-metadata.ts";
+import { togetherPricingCards } from "./together-metadata.ts";
 import {
   decimalsEqual,
   multiplyDecimal,
@@ -257,7 +257,7 @@ export function togetherCatalogIds(body: string): Set<string> {
   ]);
 }
 
-export function togetherMissingCacheIds(body: string): Set<string> {
+export function togetherPriceCardTargets(body: string) {
   const rows = ["Chat models", "Vision models"].flatMap((heading) =>
     catalogRows(body, heading, "API model string"),
   );
@@ -269,9 +269,13 @@ export function togetherMissingCacheIds(body: string): Set<string> {
       })
       .map((row) => tableModelId(row, "API model string")),
   );
-  return new Set(
-    rows.map((row) => tableModelId(row, "API model string")).filter((id) => !known.has(id)),
-  );
+  const listed = new Set(rows.map((row) => cell(row, "Model name")));
+  return {
+    ids: new Set(
+      rows.map((row) => tableModelId(row, "API model string")).filter((id) => !known.has(id)),
+    ),
+    unlistedUsNames: new Set([...usPriceRows(body).keys()].filter((name) => !listed.has(name))),
+  };
 }
 
 function togetherModel(input: SourceParseInput, row: Row, idColumn: string): ParsedProviderModel {
@@ -296,7 +300,7 @@ function tokenRates(
   id: string,
   values: readonly [string, string | undefined, string | undefined],
   conditions: SourcePriceFact["conditions"],
-  sectionName: string,
+  sectionName: string | PriceSourceLocator,
   cacheLocator?: PriceSourceLocator,
 ): SourcePriceFact[] {
   const [standard, cached, output] = values;
@@ -319,7 +323,9 @@ function tokenRates(
         publishedRate(meter, amount, "million_tokens", input.source.id, usdTokenUnit, conditions),
         cacheLocator !== undefined && meter !== "output_text"
           ? cacheLocator
-          : { kind: "table", value: `${sectionName}/${id}/${label}` },
+          : typeof sectionName === "string"
+            ? { kind: "table", value: `${sectionName}/${id}/${label}` }
+            : sectionName,
         signal,
       ),
     ];
@@ -455,15 +461,7 @@ function audioModel(input: SourceParseInput, row: Row): ParsedProviderModel {
   return model;
 }
 
-export function parseTogetherServerless(input: SourceParseInput): SourceParseResult {
-  const bundle = linkedBundleSchema.parse(
-    parseSourceJson(input.body, "Together Serverless bundle"),
-  );
-  const docs = (path: string) =>
-    linkedDocumentBody(bundle, path, `Together bundle omitted ${path}`);
-  const body = bundle.index.body;
-  const cardPrices = togetherCardTokenPrices(bundle.documents);
-  const models = new Map<string, ParsedProviderModel>();
+function usPriceRows(body: string): Map<string, Row> {
   const usPrices = new Map<string, Row>();
   const usSection = markdownSection(body, 2, "US-only inference");
   if (usSection !== undefined) {
@@ -477,6 +475,29 @@ export function parseTogetherServerless(input: SourceParseInput): SourceParseRes
       usPrices.set(label, row);
     }
   }
+  return usPrices;
+}
+
+function usTokenRates(input: SourceParseInput, id: string, row: Row) {
+  return tokenRates(
+    input,
+    id,
+    [cell(row, "Input"), cell(row, "Cached input"), cell(row, "Output")],
+    { endpoint: "us-api.together.ai" },
+    "US-only inference",
+  );
+}
+
+export function parseTogetherServerless(input: SourceParseInput): SourceParseResult {
+  const bundle = linkedBundleSchema.parse(
+    parseSourceJson(input.body, "Together Serverless bundle"),
+  );
+  const docs = (path: string) =>
+    linkedDocumentBody(bundle, path, `Together bundle omitted ${path}`);
+  const body = bundle.index.body;
+  const { cards, prices: cardPrices } = togetherPricingCards(bundle.documents);
+  const models = new Map<string, ParsedProviderModel>();
+  const usPrices = usPriceRows(body);
   const boundUs = new Set<string>();
   for (const [heading, task, endpoint, path, inputs, outputs] of sectionRoutes) {
     const isText = task === "text_generation";
@@ -590,15 +611,7 @@ export function parseTogetherServerless(input: SourceParseInput): SourceParseRes
             undefined,
           );
           boundUs.add(model.name);
-          model.price_facts.push(
-            ...tokenRates(
-              input,
-              id,
-              [cell(us, "Input"), cell(us, "Cached input"), cell(us, "Output")],
-              { endpoint: "us-api.together.ai" },
-              "US-only inference",
-            ),
-          );
+          model.price_facts.push(...usTokenRates(input, id, us));
         }
       } else if (isMedia) {
         mediaPrice(model, row, input.source.id, task);
@@ -623,11 +636,45 @@ export function parseTogetherServerless(input: SourceParseInput): SourceParseRes
     );
     models.set(model.model_id, model);
   }
-  assertSourceConstraint(
-    "Together US prices did not match the serverless catalog",
-    boundUs.size === usPrices.size,
-    undefined,
-  );
+  for (const [name, us] of usPrices) {
+    if (boundUs.has(name)) continue;
+    const matches = cards.filter((card) => card.name === name && card.chat);
+    const card = matches[0];
+    assertSourceConstraint(
+      "Together US prices did not match a unique Serverless chat model",
+      matches.length === 1 &&
+        card !== undefined &&
+        !models.has(card.id) &&
+        cards.filter((item) => item.id === card.id).length === 1,
+      name,
+    );
+    const model = baseModel({
+      providerId: input.provider.id,
+      id: card.id,
+      name,
+      sourceId: input.source.id,
+      observedAt: input.observedAt,
+    });
+    model.status = "active";
+    model.tasks = ["text_generation"];
+    model.modalities = { input: card.input, output: card.output };
+    model.api_endpoints = [{ name: "Chat completions", path: "/v1/chat/completions" }];
+    model.price_facts = usTokenRates(input, card.id, us);
+    const standard = cardPrices.get(card.id);
+    if (standard !== undefined)
+      model.price_facts.push(
+        ...tokenRates(
+          input,
+          card.id,
+          [`$${standard.input}`, `$${standard.cached}`, `$${standard.output}`],
+          { endpoint: "api.together.ai" },
+          { kind: "provider_key", value: standard.url },
+        ),
+      );
+    if (model.price_facts.some(({ meter }) => meter === "cache_read_text"))
+      model.capabilities.prompt_cache = true;
+    models.set(card.id, model);
+  }
   assertItemCount("Together serverless models", models.size, 1, 500);
   bindLifecycle(models, docs("/docs/deprecations.md"));
   bindBatchPricing(models, docs("/docs/inference/batch/overview.md"));

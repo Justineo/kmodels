@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { readFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 import { linkedBundleSchema } from "../src/catalog/bundle.ts";
-import { togetherMissingCacheIds } from "../src/catalog/together.ts";
+import { togetherPriceCardTargets } from "../src/catalog/together.ts";
 import { projectCatalogPair } from "../src/catalog/projections.ts";
 import { compressedAsset } from "../src/catalog/asset-pack.ts";
 import { websiteDetailChunkSchema } from "../src/catalog/website-schema.ts";
@@ -221,9 +221,61 @@ describe("Together AI Serverless", () => {
     return bundle;
   }
 
+  it("binds a US-only directory row to one named Serverless chat card and keeps endpoint tariffs separate", async () => {
+    const bundle = await cacheBundle();
+    const id = "ricursive-ai/Ripple-65B-Preview";
+    bundle.index.body = bundle.index.body
+      .replace(/^\| Ripple \|.*\n/mu, "")
+      .replace(
+        "## Vision models",
+        "| Ripple (US-only) | $0.25 | $0.025 | $0.75 |\n## Vision models",
+      );
+    const lifecycle = bundle.documents.find(({ url }) => url.endsWith("/deprecations.md"));
+    const library = bundle.documents.find(({ url }) => url === "https://www.together.ai/models");
+    if (!lifecycle || !library) throw new Error("Missing Together fixture");
+    lifecycle.body = lifecycle.body.replace(
+      "2026-10-28 | `Example/Text-Chat`",
+      `2026-10-28 | \`${id}\``,
+    );
+    const read = () =>
+      parse("together", JSON.stringify(bundle)).models.find((model) => model.model_id === id);
+    const model = read();
+    expect(model).toMatchObject({
+      status: "deprecated",
+      replacement_model_ids: ["Example/Vision-Chat"],
+      limits: {},
+    });
+    expect(
+      model?.price_facts.map(({ meter, price, conditions }) => [meter, price, conditions.endpoint]),
+    ).toEqual([
+      ["input_text", "0.25", "us-api.together.ai"],
+      ["cache_read_text", "0.025", "us-api.together.ai"],
+      ["output_text", "0.75", "us-api.together.ai"],
+      ["input_text", "0.20", "api.together.ai"],
+      ["cache_read_text", "0.02", "api.together.ai"],
+      ["output_text", "0.60", "api.together.ai"],
+    ]);
+    bundle.documents = bundle.documents.filter(
+      ({ url }) => !url.endsWith("/models/ripple-65b-preview"),
+    );
+    expect(read()?.price_facts.map(({ conditions }) => conditions.endpoint)).toEqual(
+      Array(3).fill("us-api.together.ai"),
+    );
+    const original = library.body;
+    for (const wrong of [
+      original.replace("Serverless", "Dedicated"),
+      original.replace(">Chat<", ">Embeddings<"),
+      original.replace(">Ripple<", ">Other<"),
+      original.replace("</main>", original.replace(id, "Example/Different") + "</main>"),
+    ]) {
+      library.body = wrong;
+      expect(read).toThrow(/did not match a unique Serverless chat model/);
+    }
+  });
+
   it("collects exact model-card cache prices and excludes cached tokens from ordinary input", async () => {
     const bundle = await cacheBundle();
-    expect([...togetherMissingCacheIds(bundle.index.body)]).toEqual([
+    expect([...togetherPriceCardTargets(bundle.index.body).ids]).toEqual([
       "ricursive-ai/Ripple-65B-Preview",
     ]);
     const parsed = parse("together", JSON.stringify(bundle));

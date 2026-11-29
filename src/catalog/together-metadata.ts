@@ -10,7 +10,7 @@ import type { SourceParseInput } from "./source-parse.ts";
 
 const libraryUrl = "https://www.together.ai/models";
 
-export function togetherCardTokenPrices(documents: readonly { url: string; body: string }[]) {
+export function togetherPricingCards(documents: readonly { url: string; body: string }[]) {
   const prices = new Map<string, { input: string; cached: string; output: string; url: string }>();
   const cards = documents
     .filter(({ url }) => url === libraryUrl || url.startsWith(libraryUrl + "?"))
@@ -71,7 +71,7 @@ export function togetherCardTokenPrices(documents: readonly { url: string; body:
       continue;
     prices.set(id, { input: inputPrice, cached: cachePrice, output: outputPrice, url: card.url });
   }
-  return prices;
+  return { cards, prices };
 }
 
 export function togetherLibraryPage(body: string) {
@@ -108,6 +108,11 @@ export function togetherLibraryPage(body: string) {
       return [
         {
           id: id.data,
+          name: card.find('[fs-list-field="name"]').text().trim(),
+          chat: card
+            .find('[fs-list-field="category"]')
+            .toArray()
+            .some((tag) => $(tag).text().trim() === "Chat"),
           url: new URL(path, libraryUrl).href,
           reasoning: card
             .find('[fs-list-field="category"]')
