@@ -223,7 +223,9 @@ Production collection uses only Alibaba Cloud first-party sources:
   from the regional inventory rather than from an inferred suffix. The recommended-model Markdown
   page now renders its listing as `<Card>` components, so each card supplies its exact ID from the
   `title` attribute and its region from a Model Plaza detail link. Cards that link to the exact
-  model guide supply no region. Missing or mismatched links are recorded as contract findings;
+  model guide supply no region. The World models group intentionally publishes
+  `happyoyster-1.0-acting` without a link, so that card contributes no overlay facts and is not a
+  contract finding. Other missing links, malformed links, and mismatched targets remain findings;
 - the [model price book](https://www.alibabacloud.com/help/en/model-studio/model-pricing) owns
   current public invocation prices, including USD-prefixed Qwen3.8 Omni token and cache-hit rows
   scoped by the table's region and deployment column. The same price parser accepts explicit

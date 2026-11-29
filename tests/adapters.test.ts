@@ -10655,6 +10655,39 @@ describe("DashScope adapters", () => {
     expect(models.every(({ availability }) => (availability?.length ?? 0) === 1)).toBe(true);
   });
 
+  it("leaves the reviewed unlinked Happyoyster card unbound without a contract finding", async () => {
+    const body = await fixture("dashscope/recommended-world-models.md");
+    const parseCards = (content: string) => {
+      const findings: SourceContractEvidence[] = [];
+      const models = parse(source("dashscope-recommended"), content, undefined, (finding) =>
+        findings.push(finding),
+      );
+      return { models, findings: findings.flatMap(({ diagnostics }) => diagnostics) };
+    };
+    const { models, findings } = parseCards(body);
+    expect(findings).toEqual([]);
+    expect(models.map(({ model_id }) => model_id)).toEqual([
+      "happyoyster-1.0-adventure",
+      "happyoyster-1.0-directing",
+    ]);
+    for (const model of models) {
+      expect(model.availability).toEqual([{ region: "Singapore", deployment_type: "model_api" }]);
+      expect(model.api_endpoints).toBeUndefined();
+      expect(model.status).toBe("active");
+    }
+
+    for (const invalid of [
+      'title="happyoyster-1.0-other"',
+      'title="happyoyster-1.0-acting" href=""',
+      `title="happyoyster-1.0-acting" href='/unexpected'`,
+      'title="happyoyster-1.0-acting" href="https://modelstudio.console.alibabacloud.com/ap-southeast-1/model/market/detail/happyoyster-1.0-directing"',
+    ]) {
+      const result = parseCards(body.replace('title="happyoyster-1.0-acting"', invalid));
+      expect(result.models).toEqual(models);
+      expect(result.findings).toEqual([expect.objectContaining({ kind: "unknown_value" })]);
+    }
+  });
+
   it("recognizes exact model-guide cards without assigning a region", async () => {
     const body =
       (await fixture("dashscope/recommended-components.md")) +

@@ -1054,6 +1054,9 @@ function parseDashscopeRecommendedComponents(input: ParseInput): Map<string, Pro
     const id = exactId(text(title));
     const href = attributes.get("href");
     if (id !== undefined && href === `/help/en/model-studio/${id.replaceAll(".", "-")}`) continue;
+    // The World models group publishes this exact card as plain text, not a Model Plaza link.
+    if (id === "happyoyster-1.0-acting" && href === undefined && !/(?:^|\s)href\b/i.test(tag))
+      continue;
     let region: string | undefined;
     if (href !== undefined && href.startsWith("https://modelstudio.console.alibabacloud.com/")) {
       try {
