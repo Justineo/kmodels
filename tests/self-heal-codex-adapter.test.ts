@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { EventEmitter, once } from "node:events";
-import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -1426,12 +1426,14 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
     "handoff truncated replay",
     "defer malformed baseline",
     "defer dirty baseline",
+    "defer failed formatter",
   ] as const;
   it.each(replayScenarios)("keeps candidate replay isolated: %s", async (scenario) => {
     const oversizedRequest = scenario === "accept oversized request patch";
     const truncatedReplay = scenario === "handoff truncated replay";
     const malformedBaseline = scenario === "defer malformed baseline";
     const dirtyBaseline = scenario === "defer dirty baseline";
+    const failedFormatter = scenario === "defer failed formatter";
     const budgetStop = scenario === "accept stopped patch" || scenario === "reject stopped patch";
     // Distinct replay failures can lead to a third attempt without reloading tampered dependencies.
     const root = await makeTempDir("self-heal-isolation-");
@@ -1442,9 +1444,20 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
     const promptAttempt2Dump = join(ext, "prompt-attempt-2.txt");
     const attemptCounter = join(ext, "codex-attempts.txt");
     const fakeCodexBin = join(ext, "fake-codex-bin.mjs");
+    const parserFile = "src/catalog/openai.ts";
+    const formatterFixtures = {
+      "tests/fixtures/openai/cards.html":
+        '<section><div id="card"><b>Model</b></div><script>const labels=["model","card"];</script></section>',
+      "tests/fixtures/openai/cards.json": '{"models":[{"id":"example"}]}',
+      "tests/fixtures/openai/cards.md": "# Models\n\n-   Example\n",
+      "tests/fixtures/openai/empty.md": "    \n",
+      "tests/fixtures/openai/empty.ts": ";",
+    };
+    const repairedParser = "export   const v=3; // FIXED_PARSER\n";
     await mkdir(join(repo, "scripts/self-heal/adapters"), { recursive: true });
     await mkdir(join(repo, "node_modules/zod"), { recursive: true });
     await mkdir(join(repo, "src/catalog"), { recursive: true });
+    await mkdir(join(repo, "tests/fixtures/openai"), { recursive: true });
     await mkdir(join(ext, "evidence"), { recursive: true });
 
     await writeFile(
@@ -1461,7 +1474,7 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
       "utf8",
     );
     await writeFile(join(repo, "package.json"), '{"name":"offline-repair","private":true}');
-    await writeFile(join(repo, ".gitignore"), "node_modules/\n", "utf8");
+    await writeFile(join(repo, ".gitignore"), "node_modules/\n.editorconfig\n", "utf8");
     await writeFile(join(repo, "src/catalog/openai.ts"), "export const v = 1;\n", "utf8");
     await writeFile(join(repo, "node_modules/zod/index.js"), "export const stub = true;\n", "utf8");
 
@@ -1470,7 +1483,7 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
       [
         "#!/usr/bin/env node",
         "import { spawnSync } from 'node:child_process';",
-        "import { appendFileSync, existsSync, linkSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';",
+        "import { appendFileSync, chmodSync, existsSync, linkSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';",
         "import { join } from 'node:path';",
         `const counterPath = ${JSON.stringify(attemptCounter)};`,
         `const sandboxLog = ${JSON.stringify(sandboxInvocations)};`,
@@ -1480,14 +1493,18 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
         "  const sep = process.argv.indexOf('--');",
         "  const sandboxFlags = process.argv.slice(2, sep);",
         "  const cmd = process.argv.slice(sep + 1);",
+        "  const stdinFile = cmd.includes('--stdin-filepath') ? cmd[cmd.indexOf('--stdin-filepath') + 1] : null;",
         "  appendFileSync(sandboxLog, JSON.stringify({",
         "    flags: sandboxFlags,",
         "    cmd,",
+        "    stdinFile,",
+        "    cwd: process.cwd(),",
         "    attempts: existsSync(counterPath) ? readFileSync(counterPath, 'utf8').trim().split('\\n').length : 0,",
         "    hasSelfHealApiKey: 'SELF_HEAL_API_KEY' in process.env,",
         "    hasRunnerTemp: 'RUNNER_TEMP' in process.env,",
         "    codexHome: process.env.CODEX_HOME ?? null,",
         "  }) + '\\n');",
+        ...(failedFormatter ? ["  if (stdinFile) process.exit(101);"] : []),
         "  const child = spawnSync(cmd[0], cmd.slice(1), { stdio: 'inherit', env: process.env });",
         "  process.exit(child.status ?? 1);",
         "}",
@@ -1510,6 +1527,9 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
               "writeFileSync('src/catalog/azure.ts', 'export * from \"./openai-shared.ts\";');",
               "symlinkSync('shared.ts', 'src/catalog/openai-linked.ts');",
               "linkSync('src/catalog/shared.ts', 'src/catalog/openai-hardlink.ts');",
+              `for (const [file, body] of Object.entries(${JSON.stringify(formatterFixtures)})) writeFileSync(file, body);`,
+              "chmodSync('tests/fixtures/openai/cards.html', 0o755);",
+              "writeFileSync('.editorconfig', 'root = true\\n[*]\\nindent_style = tab\\nend_of_line = crlf\\n');",
             ]
           : []),
         ...(budgetStop || oversizedRequest || truncatedReplay
@@ -1517,7 +1537,7 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
               `writeFileSync(join(process.cwd(), 'src/catalog/openai.ts'), ${JSON.stringify(
                 scenario === "reject stopped patch"
                   ? "export const v = 2; // still broken\n"
-                  : "export   const v=3; // FIXED_PARSER\n",
+                  : repairedParser,
               )});`,
               ...(truncatedReplay
                 ? ["process.exit(0);"]
@@ -1608,14 +1628,8 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
     process.env.SELF_HEAL_CODEX_BIN = fakeCodexBin;
     if (budgetStop) process.env.SELF_HEAL_MAX_RUN_USD = "0.1";
     try {
-      const generation = runGenerate({
-        cwd: repo,
-        triageFile,
-        evidenceRoot: join(ext, "evidence"),
-        outputDir: join(ext, "out"),
-        agentCommand: "vp node scripts/self-heal/adapters/codex.ts",
-        codexPricingLookup: syntheticLookup,
-        codexFetcher: async () =>
+      const codexFetcher = vi.fn(
+        async () =>
           new Response(
             buildCompletedSse({
               model: DEFAULT_CODEX_MODEL,
@@ -1626,16 +1640,41 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
             }),
             { status: 200, headers: { "content-type": "text/event-stream" } },
           ),
+      );
+      const generation = runGenerate({
+        cwd: repo,
+        triageFile,
+        evidenceRoot: join(ext, "evidence"),
+        outputDir: join(ext, "out"),
+        agentCommand: "vp node scripts/self-heal/adapters/codex.ts",
+        codexPricingLookup: syntheticLookup,
+        codexFetcher,
       });
-      if (dirtyBaseline) {
-        await expect(generation).rejects.toThrow("clean pinned checkout");
+      if (dirtyBaseline || failedFormatter) {
+        await expect(generation).rejects.toThrow(
+          dirtyBaseline ? "clean pinned checkout" : /Candidate formatter preflight failed.*101/,
+        );
         expect(JSON.parse(await readFile(join(ext, "out", "usage.json"), "utf8"))).toMatchObject({
           status: "deferred",
+          usage_known: true,
           attempts: 0,
+          input_tokens: 0,
+          output_tokens: 0,
           estimated_usd: 0,
         });
-        await expect(readFile(sandboxInvocations)).rejects.toThrow(/ENOENT/);
+        if (dirtyBaseline) {
+          await expect(readFile(sandboxInvocations)).rejects.toThrow(/ENOENT/);
+        } else {
+          // A single probe record proves the failed formatter stopped baseline replay.
+          expect(JSON.parse(await readFile(sandboxInvocations, "utf8"))).toMatchObject({
+            stdinFile: "probe.html",
+            attempts: 0,
+            hasSelfHealApiKey: false,
+          });
+        }
+        expect(codexFetcher).not.toHaveBeenCalled();
         await expect(readFile(attemptCounter)).rejects.toThrow(/ENOENT/);
+        await expect(readFile(join(ext, "out", "candidate.patch"))).rejects.toThrow(/ENOENT/);
         return;
       }
       const genResult = await generation;
@@ -1691,6 +1730,32 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
           expect(await readFile(join(repo, "src/catalog/shared.ts"), "utf8")).toBe(
             "export   const shared=1;",
           );
+          const inputs = Object.entries({
+            [parserFile]: repairedParser,
+            ...formatterFixtures,
+          });
+          const referenceDir = join(ext, "reference");
+          for (const [file, input] of inputs) {
+            await mkdir(dirname(join(referenceDir, file)), { recursive: true });
+            await writeFile(join(referenceDir, file), input);
+          }
+          const reference = spawnSync(
+            "vp",
+            ["fmt", "--", ...inputs.map(([file]) => join(referenceDir, file))],
+            {
+              cwd: resolve(import.meta.dirname, ".."),
+              encoding: "utf8",
+            },
+          );
+          expect(reference.status, reference.stderr).toBe(0);
+          for (const [file, input] of inputs) {
+            const expected = await readFile(join(referenceDir, file), "utf8");
+            expect(expected).not.toBe(input);
+            expect(await readFile(join(repo, file), "utf8")).toBe(expected);
+          }
+          expect((await stat(join(repo, "tests/fixtures/openai/cards.html"))).mode & 0o777).toBe(
+            0o755,
+          );
         }
       }
 
@@ -1705,32 +1770,30 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
         .trim()
         .split("\n")
         .map((line) => JSON.parse(line) as Record<string, unknown>);
-      expect(
-        sandboxCalls.map((call) => [
-          call.attempts,
-          Array.isArray(call.cmd) && call.cmd.includes("fmt") ? "format" : "replay",
-        ]),
-      ).toEqual([
-        [0, "replay"],
+      const formattedFiles =
+        scenario === "accept stopped patch"
+          ? [parserFile, ...Object.keys(formatterFixtures)]
+          : [parserFile];
+      expect(sandboxCalls.map((call) => [call.attempts, call.stdinFile])).toEqual([
+        [0, "probe.html"],
+        [0, null],
         ...Array.from({ length: attempts }, (_, i) => [
-          [i + 1, "format"],
-          [i + 1, "replay"],
+          ...formattedFiles.map((file) => [i + 1, file]),
+          [i + 1, null],
         ]).flat(),
       ]);
       for (const call of sandboxCalls) {
         expect(call.hasSelfHealApiKey).toBe(false);
         expect(call.hasRunnerTemp).toBe(false);
-        const fileRules =
-          Array.isArray(call.cmd) && call.cmd.includes("fmt")
-            ? `,"${await realpath(join(repo, "src/catalog/openai.ts"))}"="write"`
-            : "";
-        const profile = fileRules ? "format" : "ro";
-        expect(call.flags).toContain(
-          `permissions.${profile}.filesystem={":root"="read"${fileRules}}`,
-        );
-        expect(call.flags).toContain(`permissions.${profile}.network={enabled=false}`);
-        expect(call.flags).toContain(profile);
+        expect(call.flags).toContain('permissions.ro.filesystem={":root"="read"}');
+        expect(call.flags).toContain("permissions.ro.network={enabled=false}");
+        expect(call.flags).toContain("ro");
         expect(call.cmd).toEqual(expect.arrayContaining([process.execPath]));
+        if (call.stdinFile) {
+          expect(call.cwd).toEqual(expect.stringContaining(selfHealPrivateBaseDir("runs", repo)));
+          expect(call.flags).toContain(call.cwd);
+          expect(call.cmd).toContain(join(String(call.cwd), "node_modules/oxfmt/bin/oxfmt"));
+        }
       }
 
       if (scenario !== "retry") return;

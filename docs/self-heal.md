@@ -64,13 +64,16 @@ verification gate**.
      unsupported/unverifiable triggers or missing/hash-mismatched/invalid replay context at `$0`.
      Checks out pinned `base_sha`, passes only hash-matched evidence into the agent prompt, strips
      `GH_TOKEN`/`GITHUB_TOKEN` from the agent subprocess and passes the remaining USD to each
-     attempt. The built-in adapter first checks that the pinned parser can replay the bound capture
-     in the read-only sandbox and still reproduce the reported failure. It keeps the clean baseline
-     output in parent memory for this generation. Each local attempt rechecks the bound capture
+     attempt. Before the first paid call, the built-in adapter runs the pinned formatter on a small
+     HTML input and checks the output. It also checks that the pinned parser can replay the bound
+     capture in the read-only sandbox and still reproduce the reported failure. It keeps the clean
+     baseline output in parent memory for this generation. Each local attempt rechecks the bound capture
      and context hashes and compares a fresh candidate replay to that baseline. Before each local
-     audit and replay, the built-in adapter runs `vp fmt` with formatting options captured from
-     the clean base. Its secret-free, network-disabled sandbox grants writes only to changed
-     provider-owned regular TypeScript, Markdown, HTML and JSON files with no linked paths.
+     audit and replay, a private copy of the formatter used by `vp fmt` reads candidate bytes on
+     stdin with the clean baseline's formatting options. The formatter and replay both run with a
+     read-only filesystem and networking disabled. The generator writes successful formatter
+     output back only to changed, provider-owned regular TypeScript, Markdown, HTML and JSON files
+     with no linked paths.
      Shared files and custom adapters retain the independent formatter check. The verifier
      replays and validates the frozen patch bytes from a clean checkout before issuing its receipt.
      A dirty checkout, stale target or failed preflight defers generation at zero cost. The

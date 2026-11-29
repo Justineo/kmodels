@@ -1,5 +1,4 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,12 +22,8 @@ import {
   readBudgetLedger,
   roundUsd,
 } from "./budget.ts";
-import {
-  candidateFiles,
-  isAutoPushAllowedPath,
-  preflightEvidenceReplay,
-  runSelfHealGate,
-} from "./gate.ts";
+import { prepareCandidateFormatter } from "./format.ts";
+import { preflightEvidenceReplay, runSelfHealGate } from "./gate.ts";
 import {
   assertOutsideRepo,
   parseCliFlag,
@@ -140,14 +135,6 @@ async function prepareCodexGeneration(
   const codexBin = await resolveCodexBinary(fetcher === undefined ? undefined : { fetcher });
   const sandboxCodexHome = join(workDir, "sandbox-codex-home");
   await mkdir(sandboxCodexHome, { recursive: true });
-  // Resolve the pinned repository config before the first agent edit. The formatter only
-  // receives frozen JSON; candidate config, plugins and dependencies never run in this parent.
-  const configPath = join(cwd, "vite.config.ts");
-  const formatConfigPath = join(workDir, "oxfmt.json");
-  const { resolveConfigFromFile } = await import("vite-plus");
-  const fmt = existsSync(configPath) ? (await resolveConfigFromFile(configPath)).fmt : undefined;
-  await writeFile(formatConfigPath, JSON.stringify(fmt ?? {}));
-  const vp = fileURLToPath(import.meta.resolve("vite-plus/bin"));
   const env = sanitizedUntrustedEnv();
   delete env.RUNNER_TEMP;
   env.CODEX_HOME = sandboxCodexHome;
@@ -155,34 +142,7 @@ async function prepareCodexGeneration(
   return {
     base,
     adapter: { apiKey, model, pricingLookup: prices, codexBin },
-    formatCandidate(provider: string) {
-      const root = realpathSync(cwd);
-      const files = candidateFiles(cwd, base).changed_files.filter((file) => {
-        if (
-          !/\.(?:ts|md|json|html)$/.test(file) ||
-          !isAutoPushAllowedPath(file, provider, { repoRoot: cwd })
-        )
-          return false;
-        const path = join(root, file);
-        const stat = lstatSync(path, { throwIfNoEntry: false });
-        return stat?.isFile() && stat.nlink === 1 && realpathSync(path) === path;
-      });
-      if (!files.length) return;
-      const result = spawnSync(
-        codexBin,
-        buildCodexSandboxArgs({
-          cwd,
-          command: [process.execPath, vp, "fmt", "-c", formatConfigPath, "--", ...files],
-          writableFiles: files.map((file) => join(root, file)),
-        }),
-        { cwd, env, stdio: "inherit", timeout: 120_000, killSignal: "SIGKILL" },
-      );
-      // Syntax or formatter-process errors remain subject to replay and clean verification.
-      if (result.status !== 0) {
-        const reason = result.error?.message ?? result.signal ?? `exit ${result.status}`;
-        console.warn(`Candidate formatter failed (${reason}); checking the resulting diff.`);
-      }
-    },
+    formatCandidate: await prepareCandidateFormatter(cwd, workDir, codexBin, env),
     replayCommandWrapper: (replayArgs: readonly string[], replayCwd: string) => ({
       command: codexBin,
       // The Vite+ shim can try to take a package-store lock in the read-only sandbox.
@@ -525,7 +485,7 @@ export async function runGenerate(options: {
 
       // A metered Codex session can leave a patch even when it exits early. Check its diff and
       // diagnostic changes with the same evidence replay for either exit status.
-      codex?.formatCandidate(target.provider_id);
+      codex?.formatCandidate(target.provider_id, baseSha);
       const verdict = runSelfHealGate({
         cwd,
         base: baseSha,
