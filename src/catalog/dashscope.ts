@@ -1030,13 +1030,6 @@ function recommendedListingTarget(raw: string): { id: string; region: string } {
   return { id, region };
 }
 
-function recommendedCardAttributes(raw: string): Map<string, string> {
-  const attributes = new Map<string, string>();
-  for (const match of raw.matchAll(/([A-Za-z]+)="([^"]*)"/g))
-    if (match[1] !== undefined && match[2] !== undefined) attributes.set(match[1], match[2]);
-  return attributes;
-}
-
 /**
  * The Markdown overview renders its model listing as `Card` components. A card
  * titled with an exact ID and linked to a regional Model Plaza detail page carries
@@ -1045,15 +1038,26 @@ function recommendedCardAttributes(raw: string): Map<string, string> {
 function parseDashscopeRecommendedComponents(input: ParseInput): Map<string, ProviderModel> {
   const models = new Map<string, ProviderModel>();
   const findings: string[] = [];
-  for (const [index, line] of input.body.split(/\r?\n/).entries()) {
-    const tag = line.match(/<Card\s+([^>]*?)\/?>\s*$/)?.[1];
-    if (tag === undefined) continue;
-    const attributes = recommendedCardAttributes(tag);
-    const title = attributes.get("title");
-    if (title === undefined) continue;
-    const id = exactId(text(title));
-    const href = attributes.get("href");
+  const body = markdownProse(input.body);
+  const $ = load(body, { xml: { xmlMode: true, withStartIndices: true } });
+  let findingLine = 0;
+  let findingOffset = 0;
+  for (const card of $("Card[title]").toArray()) {
+    const offset = card.startIndex;
+    if (offset === null || offset === undefined) continue;
+    const prefix = body.slice(body.lastIndexOf("\n", offset - 1) + 1, offset).trim();
+    // Component declarations start a line or immediately follow another component tag.
+    if (prefix && (!/^<\/?Card(?:Group)?[\s/>]/.test(prefix) || !prefix.endsWith(">"))) continue;
+    const id = exactId(text(card.attribs.title ?? ""));
+    const href = card.attribs.href;
     if (id !== undefined && href === `/help/en/model-studio/${id.replaceAll(".", "-")}`) continue;
+    // The World models group explicitly styles cards without links.
+    if (
+      id === "happyoyster-1.0-acting" &&
+      $(card).is("div#models-world-cards > CardGroup > Card") &&
+      !Object.keys(card.attribs).some((name) => /^href\b/i.test(name))
+    )
+      continue;
     let region: string | undefined;
     if (href !== undefined && href.startsWith("https://modelstudio.console.alibabacloud.com/")) {
       try {
@@ -1064,7 +1068,10 @@ function parseDashscopeRecommendedComponents(input: ParseInput): Map<string, Pro
       }
     }
     if (id === undefined || region === undefined) {
-      findings.push(`/cards/${index}`);
+      // Preserve the Markdown source line used by captured incident diagnostics.
+      findingLine += body.slice(findingOffset, offset).split("\n").length - 1;
+      findingOffset = offset;
+      findings.push(`/cards/${findingLine}`);
       continue;
     }
     add(models, {
@@ -3187,33 +3194,30 @@ export function parseDashscopeReleases(input: ParseInput): SourceParseResult {
         // Monthly notice blocks also use rkb-update; only regional model entries publish a date.
         if (!anchor.startsWith("region-")) continue;
         const path = `/documents/${documentIndex}/updates/${entryIndex}`;
-        const regionalAnchor = /^region-\d+-(\d{4}-\d{2}-\d{2})(?:-([a-z0-9.-]+)-local)?$/.exec(
-          anchor,
-        );
+        const regionalAnchor =
+          /^region-\d+-(\d{4}-\d{2}-\d{2})(?:-([a-z0-9][a-z0-9.-]*?)(-local)?)?$/.exec(anchor);
         const parsedDate = z.iso.date().safeParse(regionalAnchor?.[1]);
-        const entryIds = unique(
-          entry
-            .find("h4")
-            .first()
-            .text()
-            .split(",")
-            .flatMap((candidate) => exactId(candidate) ?? []),
+        const suffix = regionalAnchor?.[2];
+        const localId = regionalAnchor?.[3] === undefined ? undefined : suffix;
+        // Dated regional entries can group independently released models under one anchor.
+        const headings = entry.children(".rkb-update-body").children("h4");
+        const displayedDate = text(
+          entry.children(".rkb-update-meta").children(".rkb-update-label").text(),
         );
-        const localId = regionalAnchor?.[2];
+        const parsedIds = headings
+          .toArray()
+          .flatMap((heading) => $(heading).text().split(",").map(exactId));
+        const entryIds = unique(parsedIds.filter((id) => id !== undefined));
+        const missingId = entryIds.length === 0 || parsedIds.includes(undefined);
         if (
           !parsedDate.success ||
-          (localId !== undefined &&
-            (entryIds.length !== 1 ||
-              entryIds[0] !== localId ||
-              text(entry.find(".rkb-update-meta .rkb-update-label").text()) !== parsedDate.data))
+          ((suffix !== undefined || displayedDate !== "") && displayedDate !== parsedDate.data) ||
+          (localId !== undefined && (missingId || entryIds.length !== 1 || entryIds[0] !== localId))
         ) {
           findings.push(`${path}/release_date`);
           continue;
         }
-        if (entryIds.length === 0) {
-          findings.push(`${path}/model`);
-          continue;
-        }
+        if (missingId) findings.push(`${path}/model`);
         for (const id of entryIds) {
           const current = dates.get(id);
           if (current === undefined || parsedDate.data < current) dates.set(id, parsedDate.data);

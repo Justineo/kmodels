@@ -223,7 +223,10 @@ Production collection uses only Alibaba Cloud first-party sources:
   from the regional inventory rather than from an inferred suffix. The recommended-model Markdown
   page now renders its listing as `<Card>` components, so each card supplies its exact ID from the
   `title` attribute and its region from a Model Plaza detail link. Cards that link to the exact
-  model guide supply no region. Missing or mismatched links are recorded as contract findings;
+  model guide supply no region. The unlinked `happyoyster-1.0-acting` card inside the
+  `models-world-cards` group's `CardGroup` contributes no overlay facts. The same unlinked
+  title outside that group, other missing links, and malformed or mismatched links remain findings.
+  Fenced, inline-code and quoted Markdown examples do not establish a model listing;
 - the [model price book](https://www.alibabacloud.com/help/en/model-studio/model-pricing) owns
   current public invocation prices, including USD-prefixed Qwen3.8 Omni token and cache-hit rows
   scoped by the table's region and deployment column. The same price parser accepts explicit
@@ -271,8 +274,7 @@ Production collection uses only Alibaba Cloud first-party sources:
 - the fixed
   [international](https://www.alibabacloud.com/help/en/model-studio/model-release-notes) and
   [China](https://help.aliyun.com/zh/model-studio/newly-released-models) update pages provide
-  release dates. A model-qualified local release anchor requires agreement with the row's
-  displayed date and exact model ID. The earliest evidenced release remains the catalog date; and
+  release dates. The earliest evidenced release remains the catalog date; and
 - the documented, authenticated regional deployment inventory is an optional availability
   cross-check when `DASHSCOPE_API_KEY` is configured.
 
@@ -348,16 +350,17 @@ notice links and no exact model rows; that is a valid empty non-exhaustive obser
 the last accepted lifecycle facts. The collector never guesses IDs from notice titles or depends on
 unstable announcement DOM or OCR.
 
-The release pages now publish dated regional update entries rather than a table. The article body is
-embedded in the page's `window.__ICE_PAGE_PROPS__` payload at `docDetailData.storeData.data.content`,
-so the parser reads that payload, then takes each `div.rkb-update` whose `id` is
-`region-<n>-<YYYY-MM-DD>`. The entry's `h4` supplies the exact model ID and the anchor date supplies
-the release date; the earliest date per exact ID wins across regions. Monthly notice blocks share the
-`rkb-update` class but use `release-month-<n>` anchors and an `h3` notice heading, so they never
-create identities. Entries with an unparseable date or without an exact model ID are skipped at
-entry scope and reported. Legacy HTML tables with `Time`/`Date` and `Model` columns are still read
-from any reviewed document, including the shifted-column recovery used when a row omits its
-optional deployment-scope cell.
+Regional update entries are embedded in the page's `window.__ICE_PAGE_PROPS__` payload at
+`docDetailData.storeData.data.content`. A `div.rkb-update` with a
+`region-<n>-<YYYY-MM-DD>` anchor takes exact model IDs from every direct `h4` in its
+update body, including entries with no suffix. The displayed date must agree with the anchor
+when present and is required for suffixed anchors. A `-<model-id>-local` suffix must match
+the entry's single exact model ID. Other release slugs are navigation labels. The earliest date per exact ID wins across regions. Monthly notices use
+`release-month-<n>` anchors and never create identities. Entries with invalid or conflicting
+dates or without an exact model ID are skipped and reported. A malformed heading in a grouped
+release is reported while other exact headings retain their dates. HTML tables with `Time`/`Date`
+and `Model` columns are still read from reviewed documents, including shifted-column recovery
+when a row omits its optional deployment-scope cell.
 
 The authenticated deployment response requires a complete pagination envelope, but its model rows
 and plan entries are recognized independently. Unknown response fields are ignored, an unknown plan

@@ -10634,9 +10634,16 @@ describe("DashScope adapters", () => {
   });
 
   it("reads Markdown recommended-model cards by their Model Plaza detail link", async () => {
-    const models = parse(
-      source("dashscope-recommended"),
-      await fixture("dashscope/recommended-components.md"),
+    const body = await fixture("dashscope/recommended-components.md");
+    const findings: SourceContractEvidence[] = [];
+    const models = parse(source("dashscope-recommended"), body, undefined, (finding) =>
+      findings.push(finding),
+    );
+    const actingLine = body
+      .split("\n")
+      .findIndex((line) => line.includes('title="happyoyster-1.0-acting"'));
+    expect(findings.flatMap(({ diagnostics }) => diagnostics)).toContainEqual(
+      expect.objectContaining({ kind: "unknown_value", path: `/cards/${actingLine}` }),
     );
     expect(models).toHaveLength(17);
     expect(models.find(({ model_id }) => model_id === "MiniMax-M2.5")).toMatchObject({
@@ -10653,6 +10660,69 @@ describe("DashScope adapters", () => {
     expect(models.map(({ model_id }) => model_id)).not.toContain("happyoyster-1.0-acting");
     expect(models.map(({ model_id }) => model_id)).not.toContain("qwen-audio-3.1-realtime-flash");
     expect(models.every(({ availability }) => (availability?.length ?? 0) === 1)).toBe(true);
+  });
+
+  it("leaves the reviewed unlinked Happyoyster card unbound without a contract finding", async () => {
+    const body = await fixture("dashscope/recommended-world-models.md");
+    const parseCards = (content: string) => {
+      const findings: SourceContractEvidence[] = [];
+      const models = parse(source("dashscope-recommended"), content, undefined, (finding) =>
+        findings.push(finding),
+      );
+      return { models, findings: findings.flatMap(({ diagnostics }) => diagnostics) };
+    };
+    const { models, findings } = parseCards(body);
+    expect(findings).toEqual([]);
+    expect(models.map(({ model_id }) => model_id)).toEqual([
+      "happyoyster-1.0-adventure",
+      "happyoyster-1.0-directing",
+    ]);
+    for (const model of models) {
+      expect(model.availability).toEqual([{ region: "Singapore", deployment_type: "model_api" }]);
+      expect(model.api_endpoints).toBeUndefined();
+      expect(model.status).toBe("active");
+    }
+
+    const adjacent = parseCards(
+      body.replace(
+        /(<Card title="happyoyster-1\.0-acting"[^>]*>)[\s\S]*?<\/Card>/,
+        '$1</Card><Card title="happyoyster-1.0-other" />',
+      ),
+    );
+    expect(adjacent.models).toEqual(models);
+    expect(adjacent.findings).toEqual([expect.objectContaining({ kind: "unknown_value" })]);
+    const unlinkedAdventure = parseCards(body.replace(' href="', ' data-href="'));
+    expect(unlinkedAdventure.models.map(({ model_id }) => model_id)).toEqual([
+      "happyoyster-1.0-directing",
+    ]);
+    expect(unlinkedAdventure.findings).toEqual([
+      expect.objectContaining({ kind: "unknown_value" }),
+    ]);
+    const example =
+      '<Card title="example-only" href="https://modelstudio.console.alibabacloud.com/ap-southeast-1/model/market/detail/example-only" />';
+    const examples = ["```mdx", example, "```", "Example: `" + example + "`", "> " + example].join(
+      "\n",
+    );
+    const baseline = parseCards(
+      body.replace('title="happyoyster-1.0-acting"', 'title="unlinked-sibling"'),
+    );
+    const withExamples = parseCards(
+      examples + "\n" + body.replace('title="happyoyster-1.0-acting"', 'title="unlinked-sibling"'),
+    );
+    expect(withExamples.models).toEqual(models);
+    expect(withExamples.findings.map(({ path }) => path)).toEqual(
+      baseline.findings.map(({ path }) => path.replace(/\d+$/, (line) => String(Number(line) + 5))),
+    );
+    for (const invalid of [
+      'title="happyoyster-1.0-other"',
+      'title="happyoyster-1.0-acting" href=""',
+      `title="happyoyster-1.0-acting" href='/unexpected'`,
+      'title="happyoyster-1.0-acting" href="https://modelstudio.console.alibabacloud.com/ap-southeast-1/model/market/detail/happyoyster-1.0-directing"',
+    ]) {
+      const result = parseCards(body.replace('title="happyoyster-1.0-acting"', invalid));
+      expect(result.models).toEqual(models);
+      expect(result.findings).toEqual([expect.objectContaining({ kind: "unknown_value" })]);
+    }
   });
 
   it("recognizes exact model-guide cards without assigning a region", async () => {
@@ -11883,6 +11953,69 @@ describe("DashScope adapters", () => {
     expect(parseRelease(local.replace(">2026-05-21<", ">2026-05-22<"))).toBeUndefined();
   });
 
+  it("reads exact model headings under dated DashScope release slugs", async () => {
+    const content = await fixture("dashscope/release-slug-updates.html");
+    const releaseSource = source("dashscope-releases");
+    function parseRelease(article: string) {
+      const findings: SourceContractEvidence[] = [];
+      const page = `<script>window.__ICE_PAGE_PROPS__=${JSON.stringify({
+        docDetailData: { storeData: { data: { content: article } } },
+      })}</script>`;
+      const body = documentBundle(releaseSource, "<main>Model Studio release notes</main>", [
+        { url: "https://help.aliyun.com/zh/model-studio/newly-released-models", body: page },
+      ]);
+      const models = parse(releaseSource, body, undefined, (finding) => findings.push(finding)).map(
+        ({ model_id, release_date }) => ({ model_id, release_date }),
+      );
+      return { models, findings };
+    }
+
+    const audio = [
+      { model_id: "qwen-audio-3.1-captioner", release_date: "2026-11-23" },
+      { model_id: "qwen-audio-3.1-live", release_date: "2026-11-23" },
+    ];
+    expect(parseRelease(content)).toEqual({
+      models: [...audio, { model_id: "Xing/Xing4.1-Preview", release_date: "2026-11-23" }],
+      findings: [],
+    });
+
+    const grouped = content.replace(
+      "region-0-2026-11-23-qwen-audio-3.1-live",
+      "region-0-2026-11-23",
+    );
+    expect(parseRelease(grouped)).toEqual(parseRelease(content));
+    expect(
+      parseRelease(grouped.replace("<hr />", "<section><h4>unrelated-model</h4></section>")),
+    ).toEqual(parseRelease(content));
+    const wrongLocal = grouped.replace(
+      'id="region-0-2026-11-23"',
+      'id="region-0-2026-11-23-qwen-audio-3.1-live-local"',
+    );
+    const invalidHeading = parseRelease(
+      grouped.replace("<hr />", "<h4>Unknown heading shape</h4>"),
+    );
+    expect(invalidHeading.models).toEqual(parseRelease(content).models);
+    expect(invalidHeading.findings.flatMap(({ diagnostics }) => diagnostics)).toMatchObject([
+      { kind: "unknown_value", path: "/documents/1/updates/0/model" },
+    ]);
+    const conflicting = parseRelease(wrongLocal);
+    expect(conflicting.models.map(({ model_id }) => model_id)).toEqual([
+      "qwen-audio-3.1-live",
+      "Xing/Xing4.1-Preview",
+    ]);
+    expect(conflicting.findings.flatMap(({ diagnostics }) => diagnostics)).toMatchObject([
+      { kind: "unknown_value", path: "/documents/1/updates/0/release_date" },
+    ]);
+
+    const inconsistent = parseRelease(
+      content.replace("region-0-2026-11-23-xing", "region-0-2026-11-24-xing"),
+    );
+    expect(inconsistent.models).toEqual(audio);
+    expect(inconsistent.findings.flatMap(({ diagnostics }) => diagnostics)).toMatchObject([
+      { kind: "unknown_value", path: "/documents/1/updates/1/release_date" },
+    ]);
+  });
+
   it("unions the stable international and China lifecycle tables", async () => {
     const body = JSON.stringify({
       index: {
@@ -12079,7 +12212,7 @@ describe("DashScope adapters", () => {
       markdownSources.every(({ format, url }) => format === "markdown" && url.endsWith(".md")),
     ).toBe(true);
     expect(source("dashscope-recommended")).toMatchObject({
-      extractorVersion: "dashscope-recommended-v11",
+      extractorVersion: "dashscope-recommended-v12",
       fields: expect.arrayContaining(["status"]),
       retainOmittedFacts: true,
     });
@@ -12135,7 +12268,7 @@ describe("DashScope adapters", () => {
     expect(source("dashscope-releases")).toMatchObject({
       url: "https://www.alibabacloud.com/help/en/model-studio/model-release-notes",
       format: "html",
-      extractorVersion: "dashscope-releases-v6",
+      extractorVersion: "dashscope-releases-v7",
       optional: true,
       retainOmittedFacts: true,
       linkedDocuments: {
