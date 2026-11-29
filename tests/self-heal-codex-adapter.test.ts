@@ -1427,6 +1427,7 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
     "defer malformed baseline",
     "defer dirty baseline",
     "defer failed formatter",
+    "defer failed config sandbox",
   ] as const;
   it.each(replayScenarios)("keeps candidate replay isolated: %s", async (scenario) => {
     const oversizedRequest = scenario === "accept oversized request patch";
@@ -1434,6 +1435,7 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
     const malformedBaseline = scenario === "defer malformed baseline";
     const dirtyBaseline = scenario === "defer dirty baseline";
     const failedFormatter = scenario === "defer failed formatter";
+    const failedConfig = scenario === "defer failed config sandbox";
     const budgetStop = scenario === "accept stopped patch" || scenario === "reject stopped patch";
     // Distinct replay failures can lead to a third attempt without reloading tampered dependencies.
     const root = await makeTempDir("self-heal-isolation-");
@@ -1474,6 +1476,14 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
       "utf8",
     );
     await writeFile(join(repo, "package.json"), '{"name":"offline-repair","private":true}');
+    const hasConfig = failedConfig || scenario === "accept stopped patch";
+    const fmt = { tabWidth: 4 };
+    if (hasConfig) {
+      await writeFile(
+        join(repo, "vite.config.ts"),
+        `if (process.env.SELF_HEAL_API_KEY) throw new Error("Formatter config received the paid key");\nexport default { fmt: ${JSON.stringify(fmt)} };\n`,
+      );
+    }
     await writeFile(join(repo, ".gitignore"), "node_modules/\n.editorconfig\n", "utf8");
     await writeFile(join(repo, "src/catalog/openai.ts"), "export const v = 1;\n", "utf8");
     await writeFile(join(repo, "node_modules/zod/index.js"), "export const stub = true;\n", "utf8");
@@ -1504,6 +1514,7 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
         "    hasRunnerTemp: 'RUNNER_TEMP' in process.env,",
         "    codexHome: process.env.CODEX_HOME ?? null,",
         "  }) + '\\n');",
+        ...(failedConfig ? ["  if (sandboxFlags.includes(':workspace')) process.exit(101);"] : []),
         ...(failedFormatter ? ["  if (stdinFile) process.exit(101);"] : []),
         "  const child = spawnSync(cmd[0], cmd.slice(1), { stdio: 'inherit', env: process.env });",
         "  process.exit(child.status ?? 1);",
@@ -1650,9 +1661,11 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
         codexPricingLookup: syntheticLookup,
         codexFetcher,
       });
-      if (dirtyBaseline || failedFormatter) {
+      if (dirtyBaseline || failedFormatter || failedConfig) {
         await expect(generation).rejects.toThrow(
-          dirtyBaseline ? "clean pinned checkout" : /Candidate formatter preflight failed.*101/,
+          dirtyBaseline
+            ? "clean pinned checkout"
+            : /Candidate formatter (?:config )?preflight failed.*101/,
         );
         expect(JSON.parse(await readFile(join(ext, "out", "usage.json"), "utf8"))).toMatchObject({
           status: "deferred",
@@ -1665,9 +1678,10 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
         if (dirtyBaseline) {
           await expect(readFile(sandboxInvocations)).rejects.toThrow(/ENOENT/);
         } else {
-          // A single probe record proves the failed formatter stopped baseline replay.
+          // The failed startup is the only sandbox command and precedes baseline replay.
           expect(JSON.parse(await readFile(sandboxInvocations, "utf8"))).toMatchObject({
-            stdinFile: "probe.html",
+            flags: expect.arrayContaining(["-P", failedConfig ? ":workspace" : "ro"]),
+            stdinFile: failedConfig ? null : "probe.html",
             attempts: 0,
             hasSelfHealApiKey: false,
           });
@@ -1739,9 +1753,17 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
             await mkdir(dirname(join(referenceDir, file)), { recursive: true });
             await writeFile(join(referenceDir, file), input);
           }
+          const referenceConfig = join(referenceDir, "oxfmt.json");
+          await writeFile(referenceConfig, JSON.stringify(fmt));
           const reference = spawnSync(
             "vp",
-            ["fmt", "--", ...inputs.map(([file]) => join(referenceDir, file))],
+            [
+              "fmt",
+              "-c",
+              referenceConfig,
+              "--",
+              ...inputs.map(([file]) => join(referenceDir, file)),
+            ],
             {
               cwd: resolve(import.meta.dirname, ".."),
               encoding: "utf8",
@@ -1775,6 +1797,7 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
           ? [parserFile, ...Object.keys(formatterFixtures)]
           : [parserFile];
       expect(sandboxCalls.map((call) => [call.attempts, call.stdinFile])).toEqual([
+        ...(hasConfig ? [[0, null]] : []),
         [0, "probe.html"],
         [0, null],
         ...Array.from({ length: attempts }, (_, i) => [
@@ -1785,10 +1808,16 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
       for (const call of sandboxCalls) {
         expect(call.hasSelfHealApiKey).toBe(false);
         expect(call.hasRunnerTemp).toBe(false);
+        expect(call.cmd).toEqual(expect.arrayContaining([process.execPath]));
+        if (hasConfig && call === sandboxCalls[0]) {
+          expect(call.flags).toContain(":workspace");
+          expect(call.flags).toContain(call.cwd);
+          expect(call.cmd).toContain(join(String(call.cwd), "vite.config.ts"));
+          continue;
+        }
         expect(call.flags).toContain('permissions.ro.filesystem={":root"="read"}');
         expect(call.flags).toContain("permissions.ro.network={enabled=false}");
         expect(call.flags).toContain("ro");
-        expect(call.cmd).toEqual(expect.arrayContaining([process.execPath]));
         if (call.stdinFile) {
           expect(call.cwd).toEqual(expect.stringContaining(selfHealPrivateBaseDir("runs", repo)));
           expect(call.flags).toContain(call.cwd);

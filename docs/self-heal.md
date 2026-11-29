@@ -64,9 +64,11 @@ verification gate**.
      unsupported/unverifiable triggers or missing/hash-mismatched/invalid replay context at `$0`.
      Checks out pinned `base_sha`, passes only hash-matched evidence into the agent prompt, strips
      `GH_TOKEN`/`GITHUB_TOKEN` from the agent subprocess and passes the remaining USD to each
-     attempt. Before the first paid call, the built-in adapter runs the pinned formatter on a small
-     HTML input and checks the output. It also checks that the pinned parser can replay the bound
-     capture in the read-only sandbox and still reproduce the reported failure. It keeps the clean
+     attempt. Before the first paid call, the built-in adapter reads the clean Vite configuration
+     in the agent's network-disabled workspace sandbox to obtain the formatting options. This
+     exercises the same Git revision lookup that scoped tests run at startup. The adapter then
+     checks the formatter's output on a small HTML input and replays the bound capture in the
+     read-only sandbox to confirm that the pinned parser reproduces the reported failure. It keeps the clean
      baseline output in parent memory for this generation. Each local attempt rechecks the bound capture
      and context hashes and compares a fresh candidate replay to that baseline. Before each local
      audit and replay, a private copy of the formatter used by `vp fmt` reads candidate bytes on

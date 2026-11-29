@@ -69,6 +69,44 @@ function formatFile(
   }
 }
 
+function baselineFormatterConfig(root: string, codexBin: string, env: NodeJS.ProcessEnv): string {
+  const config = join(root, "vite.config.ts");
+  if (!existsSync(config)) return "{}";
+  // Vite bundles the clean config under node_modules/.vite-temp, inside the workspace.
+  const result = spawnSync(
+    codexBin,
+    [
+      "sandbox",
+      "-P",
+      ":workspace",
+      "-C",
+      root,
+      "--",
+      process.execPath,
+      "--input-type=module",
+      "-e",
+      `import { writeFileSync } from "node:fs";
+       const { resolveConfigFromFile } = await import(process.argv[1]);
+       writeFileSync(1, JSON.stringify((await resolveConfigFromFile(process.argv[2])).fmt ?? {}));`,
+      import.meta.resolve("vite-plus"),
+      config,
+    ],
+    { cwd: root, env, encoding: "utf8", timeout: 120_000, killSignal: "SIGKILL" },
+  );
+  if (result.error || result.status !== 0) {
+    const detail =
+      result.error?.message ??
+      (result.stderr?.trim().slice(0, 500) || `exit ${result.signal ?? result.status}`);
+    throw new Error(`Candidate formatter config preflight failed: ${detail}`);
+  }
+  if (!result.stdout.trim())
+    throw new Error("Candidate formatter config preflight failed: empty output");
+  const fmt: unknown = JSON.parse(result.stdout);
+  if (fmt === null || typeof fmt !== "object" || Array.isArray(fmt))
+    throw new Error("Candidate formatter config preflight failed: expected an object");
+  return result.stdout;
+}
+
 /** Freeze the Vite+ formatter before the agent can write to the repository or its dependencies. */
 export async function prepareCandidateFormatter(
   cwd: string,
@@ -80,10 +118,7 @@ export async function prepareCandidateFormatter(
   const directory = join(workDir, "formatter");
   await mkdir(directory, { mode: 0o700 });
   const config = join(directory, "oxfmt.json");
-  const viteConfig = join(root, "vite.config.ts");
-  const { resolveConfigFromFile } = await import("vite-plus");
-  const fmt = existsSync(viteConfig) ? (await resolveConfigFromFile(viteConfig)).fmt : undefined;
-  await writeFile(config, JSON.stringify(fmt ?? {}));
+  await writeFile(config, baselineFormatterConfig(root, codexBin, env));
 
   const require = createRequire(import.meta.resolve("vite-plus/bin"));
   // pnpm links the platform binding and worker pool next to the pinned oxfmt package.

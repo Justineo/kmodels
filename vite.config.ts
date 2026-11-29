@@ -20,7 +20,8 @@ let developmentExportAssets: Promise<PublishedAssetProfile> | undefined;
 
 function gitOutput(arguments_: string[]): string | undefined {
   try {
-    return execFileSync("git", arguments_, { encoding: "utf8" });
+    // These reads need no stdin. A piped stdin can report EPERM after Git succeeds in Codex.
+    return execFileSync("git", arguments_, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   } catch {
     return undefined;
   }
