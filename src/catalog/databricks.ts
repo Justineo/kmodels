@@ -455,7 +455,8 @@ const ignoredIdentityTokens = new Set([
 ]);
 
 function identity(value: string): string[] {
-  return (value.toLowerCase().match(/[a-z]+|\d+(?:\.\d+)*/g) ?? [])
+  const label = value.replace(/^Moonshot AI\s+/i, "");
+  return (label.toLowerCase().match(/[a-z]+|\d+(?:\.\d+)*/g) ?? [])
     .map((token) => (/^\d+(?:\.\d+)*$/.test(token) ? token.replace(/(?:\.0)+$/, "") : token))
     .filter((token) => !ignoredIdentityTokens.has(token));
 }
@@ -1601,9 +1602,9 @@ function applyReleases(models: ProviderModel[], body: string): void {
 function applyUnityReleases(models: ProviderModel[], body: string): void {
   const $ = load(body);
   let observed = 0;
-  $("main h2").each((_index, heading) => {
+  $("main h2, main h3").each((_index, heading) => {
     if (!/ is now available on Unity Gateway$/i.test(text($(heading).text()))) return;
-    const scope = $(heading).nextUntil("h2");
+    const scope = $(heading).nextUntil(":header");
     const dateText = text(scope.filter("p").first().text());
     if (!/^[A-Z][a-z]+ \d{1,2}, \d{4}$/.test(dateText)) return;
     const released = date(dateText);

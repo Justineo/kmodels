@@ -127,11 +127,12 @@ pricing joins remain required.
 - Lifecycle affects this catalog only when the official row publishes a pay-per-token date. A
   provisioned-throughput-only retirement does not retire the callable pay-per-token endpoint.
   Documented redirects keep the old ID deprecated through the redirect interval.
-- Release-feed links may supply exact dates. Unity Gateway launch entries supply their own dated
-  model-availability announcement and exact supported-model link. Feature-change headlines,
-  unowned links and invalid dates cannot establish a launch. The earliest explicitly observed
-  launch remains authoritative; staged workspace rollout is a separate access fact. Missing dates
-  remain unknown.
+- Release-feed links may supply exact dates. Unity Gateway launch entries can be level-two
+  headings or level-three headings grouped by month. A launch date requires a dated
+  model-availability announcement and an exact supported-model link in the same entry.
+  Feature-change headlines, unowned links and invalid dates cannot establish a launch. The
+  earliest explicitly observed launch remains authoritative; staged workspace rollout is a
+  separate access fact. Missing dates remain unknown.
 - Databricks delegates partner-model limits to their originating providers, but Kmodels does not
   copy values through fuzzy cross-provider name matching.
 
@@ -203,8 +204,9 @@ pricing joins remain required.
 - Blank, `-`, `n/a`, and `Coming soon` cells publish no numeric rate. One malformed amount loses only
   that numeric amount; tiered tables retain its raw evidence. A malformed pricing page loses only that page; catalog identity and the independent
   pricing page survive.
-- Rows bind through a unique reviewed label. Zero-match rows are out-of-catalog observations;
-  ambiguous matches are never guessed.
+- Rows bind through a unique reviewed label. The supported-model heading prefix `Moonshot AI`
+  is vendor branding, not part of the Kimi tariff label; keep endpoint qualifiers such as `Fast`
+  distinct. Zero-match rows are out-of-catalog observations; ambiguous matches are never guessed.
 - Same-scope conflicting numeric observations are retained for canonical conflict resolution. They
   do not erase valid sibling meters.
 

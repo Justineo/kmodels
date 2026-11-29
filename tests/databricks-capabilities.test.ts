@@ -54,13 +54,11 @@ function inventory(endpoints: unknown, findings: SourceContractEvidence[] = []) 
     onContractFinding: (f) => findings.push(f),
   });
 }
+const unityReleaseFixtures = ["databricks-unity-releases", "databricks-unity-releases-by-month"];
 describe("Databricks first-party capabilities", () => {
-  it("reads exact model-launch entries without treating other feature dates as releases", async () => {
+  it.each(unityReleaseFixtures)("reads only owned Unity launch dates (%s)", async (fixture) => {
     if (!manifest || !catalog) throw new Error("Missing source");
-    const body = await readFile(
-      new URL("./fixtures/databricks-unity-releases.html", import.meta.url),
-      "utf8",
-    );
+    const body = await readFile(new URL(`./fixtures/${fixture}.html`, import.meta.url), "utf8");
     const bundle = await databricksInferenceFixture();
     const parse = (release: string) =>
       parseSource({
