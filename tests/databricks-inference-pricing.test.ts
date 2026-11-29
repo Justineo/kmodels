@@ -303,6 +303,70 @@ it("keeps prices when optional API and task documents are absent or drift", asyn
     }),
   );
 }, 15000);
+it("binds the Kimi K3.1 Pro tariff without pricing the Fast endpoint", async () => {
+  const bundle = await databricksInferenceFixture();
+  const proSection = `<h2>Moonshot AI Kimi K3.1 Pro</h2>
+    <p><strong>Endpoint name</strong>: <code>databricks-kimi-k3-1-pro</code></p>`;
+  bundle.index.body = bundle.index.body.replace(
+    "</main>",
+    `${proSection}<h2>Moonshot AI Kimi K3.1 Pro Fast</h2>
+    <p><strong>Endpoint name</strong>: <code>databricks-kimi-k3-1-pro-fast</code></p>
+    </main>`,
+  );
+  const doc = bundle.documents.find(({ url }) => url.endsWith("/foundation-model-serving"));
+  if (!doc) throw new Error("Missing open prices");
+  doc.body = await readFile(
+    new URL("./fixtures/databricks/pricing-open-kimi-k3-1.html", import.meta.url),
+    "utf8",
+  );
+  const parse = () =>
+    parseSource({
+      provider: { ...manifest.provider, source_ids: [source.id] },
+      source,
+      observedAt: at,
+      body: JSON.stringify(bundle),
+    }).models;
+  const parsed = parse();
+  const model = (id: string) => parsed.find(({ model_id }) => model_id === id);
+  const facts = model("databricks-kimi-k3-1-pro")?.price_facts;
+  expect(facts).toHaveLength(6);
+  for (const [meter, published, regional] of [
+    ["input_text", "28.571", "31.4281"],
+    ["output_text", "142.857", "157.1427"],
+    ["cache_read_text", "2.857", "3.1427"],
+  ]) {
+    for (const [deployment_scope, price] of [
+      ["non_regional_processing", published],
+      ["regional_processing", regional],
+    ]) {
+      expect(facts).toContainEqual(
+        expect.objectContaining({
+          meter,
+          price,
+          currency: "DBU",
+          unit: "million_tokens",
+          conditions: expect.objectContaining({ service_tier: "standard", deployment_scope }),
+        }),
+      );
+    }
+  }
+  expect(model("databricks-kimi-k3-1-pro-fast")).toMatchObject({
+    pricing_state: "unknown",
+    price_facts: [],
+    raw_price_facts: [],
+  });
+  expect(model("databricks-kimi-k3")?.price_facts).toContainEqual(
+    expect.objectContaining({ meter: "input_text", price: "42.857" }),
+  );
+  bundle.index.body = bundle.index.body.replace(proSection, "");
+  expect(
+    parse().find(({ model_id }) => model_id === "databricks-kimi-k3-1-pro-fast"),
+  ).toMatchObject({
+    pricing_state: "unknown",
+    price_facts: [],
+    raw_price_facts: [],
+  });
+});
 it("withdraws a price association when its exact price row disappears", async () => {
   const current = await collect((bundle) => {
     const doc = bundle.documents.find(({ url }) => url.endsWith("/foundation-model-serving"));

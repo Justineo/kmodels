@@ -147,7 +147,7 @@ function dimensions(value: string): number[] | undefined {
   return Number.isSafeInteger(parsed) && parsed > 0 ? [parsed] : undefined;
 }
 
-function parseModels(input: Input): ProviderModel[] {
+function parseModels(input: Input) {
   const $ = load(input.body);
   const catalogText = text($("main").text());
   if (
@@ -157,6 +157,7 @@ function parseModels(input: Input): ProviderModel[] {
   )
     throw new Error("Databricks partner-model limit boundary changed");
   const models: ProviderModel[] = [];
+  const anchors = new Map<string, string>();
   $("main h2").each((_index, element) => {
     const heading = $(element);
     const section = heading.nextUntil("h2");
@@ -171,6 +172,10 @@ function parseModels(input: Input): ProviderModel[] {
       ?.slice("Endpoint name:".length)
       .trim();
     if (id === undefined || !modelIdSchema.safeParse(id).success) return;
+    for (const element of heading.add(heading.find("a[id]")).toArray()) {
+      const anchor = $(element).attr("id");
+      if (anchor) anchors.set(anchor, id);
+    }
     const name = text(heading.text());
     const inputText = paragraphs
       .find((value) => value.startsWith("Supported inputs:"))
@@ -251,7 +256,7 @@ function parseModels(input: Input): ProviderModel[] {
   );
   const ids = new Set(models.map((model) => model.model_id));
   if (ids.size !== models.length) throw new Error("Databricks catalog repeated an endpoint ID");
-  return models.sort((left, right) => left.uid.localeCompare(right.uid));
+  return { models: models.sort((left, right) => left.uid.localeCompare(right.uid)), anchors };
 }
 
 function document(bundle: z.infer<typeof linkedBundleSchema>, path: string): string | undefined {
@@ -455,7 +460,8 @@ const ignoredIdentityTokens = new Set([
 ]);
 
 function identity(value: string): string[] {
-  return (value.toLowerCase().match(/[a-z]+|\d+(?:\.\d+)*/g) ?? [])
+  const label = value.replace(/^Moonshot AI\s+(?=Kimi\b)/i, "");
+  return (label.toLowerCase().match(/[a-z]+|\d+(?:\.\d+)*/g) ?? [])
     .map((token) => (/^\d+(?:\.\d+)*$/.test(token) ? token.replace(/(?:\.0)+$/, "") : token))
     .filter((token) => !ignoredIdentityTokens.has(token));
 }
@@ -485,7 +491,7 @@ function matches(models: ProviderModel[], label: string, loose: boolean): Provid
     const actual = identity(model.name);
     return (
       expected.every((token) => actual.includes(token)) &&
-      (loose || actual.every((token) => expected.includes(token)))
+      ((loose && expected[0] !== "kimi") || actual.every((token) => expected.includes(token)))
     );
   });
   return candidates;
@@ -1598,12 +1604,18 @@ function applyReleases(models: ProviderModel[], body: string): void {
   if (observed === 0) throw new Error("Databricks release feed contained no matching models");
 }
 
-function applyUnityReleases(models: ProviderModel[], body: string): void {
+function applyUnityReleases(
+  models: ProviderModel[],
+  body: string,
+  anchors: ReadonlyMap<string, string>,
+): void {
   const $ = load(body);
   let observed = 0;
-  $("main h2").each((_index, heading) => {
-    if (!/ is now available on Unity Gateway$/i.test(text($(heading).text()))) return;
-    const scope = $(heading).nextUntil("h2");
+  $("main h2, main h3").each((_index, heading) => {
+    const name = text($(heading).text()).match(/^(.+) is now available on Unity Gateway$/i)?.[1];
+    if (!name) return;
+    const announced = matched(models, name, false);
+    const scope = $(heading).nextUntil(":header");
     const dateText = text(scope.filter("p").first().text());
     if (!/^[A-Z][a-z]+ \d{1,2}, \d{4}$/.test(dateText)) return;
     const released = date(dateText);
@@ -1617,7 +1629,8 @@ function applyUnityReleases(models: ProviderModel[], body: string): void {
         !url.hash
       )
         return;
-      for (const model of matched(models, text($(link).text()), false)) {
+      for (const model of matched(announced, text($(link).text()), false)) {
+        if (anchors.get(url.hash.slice(1)) !== model.model_id) continue;
         if (model.release_date === undefined || released < model.release_date)
           model.release_date = released;
         observed++;
@@ -1634,7 +1647,7 @@ export function parseDatabricksCatalog(input: Input): SourceParseResult {
     bundle,
     "/aws/en/machine-learning/foundation-model-apis/api-reference",
   );
-  const models = parseModels({ ...input, body: bundle.index.body });
+  const { models, anchors } = parseModels({ ...input, body: bundle.index.body });
   try {
     const calling = document(bundle, "/aws/en/machine-learning/model-serving/function-calling");
     if (calling !== undefined) applyFunctionCalling(models, calling);
@@ -1664,7 +1677,7 @@ export function parseDatabricksCatalog(input: Input): SourceParseResult {
   if (releases !== undefined) applyReleases(models, releases);
   try {
     const unity = document(bundle, "/aws/en/release-notes/unity-gateway/");
-    if (unity !== undefined) applyUnityReleases(models, unity);
+    if (unity !== undefined) applyUnityReleases(models, unity, anchors);
   } catch {
     input.onContractFinding?.(contractExtensionEvidence(["/documents/unity-releases"]));
   }

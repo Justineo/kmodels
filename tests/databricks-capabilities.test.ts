@@ -54,13 +54,11 @@ function inventory(endpoints: unknown, findings: SourceContractEvidence[] = []) 
     onContractFinding: (f) => findings.push(f),
   });
 }
+const unityReleaseFixtures = ["databricks-unity-releases", "databricks-unity-releases-by-month"];
 describe("Databricks first-party capabilities", () => {
-  it("reads exact model-launch entries without treating other feature dates as releases", async () => {
+  it.each(unityReleaseFixtures)("reads only owned Unity launch dates (%s)", async (fixture) => {
     if (!manifest || !catalog) throw new Error("Missing source");
-    const body = await readFile(
-      new URL("./fixtures/databricks-unity-releases.html", import.meta.url),
-      "utf8",
-    );
+    const body = await readFile(new URL(`./fixtures/${fixture}.html`, import.meta.url), "utf8");
     const bundle = await databricksInferenceFixture();
     const parse = (release: string) =>
       parseSource({
@@ -85,6 +83,25 @@ describe("Databricks first-party capabilities", () => {
     expect(good.models.find((m) => m.model_id === "databricks-gpt-6-1-terra")?.release_date).toBe(
       "2026-10-27",
     );
+    // A second model linked from the Sol announcement did not launch on Sol's date.
+    const comparison = parse(
+      body.replace(
+        "GPT-6.1 Sol</a",
+        'GPT-6.1 Sol</a> (compare <a href="/aws/en/machine-learning/foundation-model-apis/supported-models#openai-gpt-6-1-terra">GPT-6.1 Terra</a',
+      ),
+    );
+    expect(
+      comparison.models.find((m) => m.model_id === "databricks-gpt-6-1-terra")?.release_date,
+    ).toBe("2026-10-27");
+    const wrongDestination = parse(
+      body.replaceAll(
+        "supported-models#openai-gpt-6-1-sol",
+        "supported-models#openai-gpt-6-1-terra",
+      ),
+    );
+    expect(
+      wrongDestination.models.find((m) => m.model_id === "databricks-gpt-6-1-sol")?.release_date,
+    ).toBeUndefined();
     const unrelated = parse(
       body.replaceAll("is now available on Unity Gateway", "supports a new optional feature"),
     );
