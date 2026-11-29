@@ -27,7 +27,10 @@ verification gate**.
      retry 3 times and fail explicitly rather than silently falling back or ignoring missing
      shards), and validates `refresh-evidence-manifest.json` (`report_attempt`, shard identity,
      `shard.attempt <= report_attempt`, and exact GitHub `artifact_id` + `artifact_name` match,
-     allowing legal reuse of earlier successful shards). On `workflow_dispatch`, fetches reviewed
+     allowing legal reuse of earlier successful shards). A catch-up refresh triggered by
+     `repository_dispatch` uses a separate concurrency group and skips self-heal triage,
+     artifact uploads and paid generation.
+     On `workflow_dispatch`, fetches reviewed
      public evidence via `scripts/fetch-catalog-evidence.ts` and materializes paired public catalog
      context from `data/catalog.json` (excluding `azure-retail-prices`) for an independently
      replayable public source. Ranks incidents by severity and selects one source. It keeps all

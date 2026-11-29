@@ -19,7 +19,7 @@ on:
         type: boolean
 
 concurrency:
-  group: kmodels-self-heal
+  group: kmodels-self-heal${{ github.event.workflow_run.event == 'repository_dispatch' && '-catch-up' || '' }}
   cancel-in-progress: false
 
 env:
@@ -29,7 +29,11 @@ jobs:
   # Job 1 (Read-only): download exact-attempt refresh-report.json & .json.gz public evidence
   # into $RUNNER_TEMP (outside checkout), check spend and open source repairs, and emit target.json.
   triage:
-    if: github.repository == 'Justineo/kmodels' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.head_branch == 'main')
+    if: >-
+      github.repository == 'Justineo/kmodels' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.event != 'repository_dispatch'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

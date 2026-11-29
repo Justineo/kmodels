@@ -8,6 +8,8 @@ on:
   schedule:
     - cron: "0 * * * *"
   workflow_dispatch:
+  repository_dispatch:
+    types: [recover_catalog_refresh]
 
 concurrency:
   group: catalog-main-publication
@@ -30,14 +32,29 @@ jobs:
           ref: main
           persist-credentials: false
 
+      - name: Check whether the requested recovery is still needed
+        id: recovery
+        if: github.event_name == 'repository_dispatch'
+        env:
+          REQUESTED_POINTER: ${{ github.event.client_payload.pointer }}
+        run: |
+          current_pointer=$(git rev-parse --verify HEAD:data/catalog-snapshot.json)
+          if [[ "$REQUESTED_POINTER" != "$current_pointer" ]]; then
+            echo "superseded=true" >> "$GITHUB_OUTPUT"
+            echo "Another refresh replaced the snapshot before recovery started." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Set up catalog toolchain
+        if: steps.recovery.outputs.superseded != 'true'
         uses: ./.github/actions/setup-catalog-toolchain
 
       - name: Freeze collection plan
+        if: steps.recovery.outputs.superseded != 'true'
         id: plan
         run: vp node scripts/collect-shards.ts plan "$RUNNER_TEMP/collection-plan"
 
       - name: Upload collection plan
+        if: steps.recovery.outputs.superseded != 'true'
         id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -48,6 +65,7 @@ jobs:
 
   collect:
     needs: prepare
+    if: needs.prepare.outputs.sha != ''
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -347,37 +365,7 @@ jobs:
         id: commit
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          test "$(git ls-files -- data/)" = data/catalog-snapshot.json
-          git fetch --no-tags origin main
-          if [ "$(git rev-parse FETCH_HEAD)" != "$(git rev-parse HEAD)" ]; then
-            echo "::warning::main advanced during collection; skipping this stale refresh."
-            echo "### Publication skipped" >> "$GITHUB_STEP_SUMMARY"
-            echo "main advanced during collection. The next scheduled refresh will use the latest main." >> "$GITHUB_STEP_SUMMARY"
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          vp node scripts/catalog-snapshot.ts publish-staged "$RUNNER_TEMP/catalog-candidate" "$RUNNER_TEMP/catalog-snapshot"
-          cp "$RUNNER_TEMP/catalog-snapshot/catalog-snapshot.json" data/catalog-snapshot.json
-          git add data/catalog-snapshot.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore(data): refresh provider catalog" \
-            --trailer "Kmodels-Refresh-Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
-            --trailer "Kmodels-Refresh-Attempt: ${GITHUB_RUN_ATTEMPT}"
-          if ! git push origin HEAD:refs/heads/main; then
-            git fetch --no-tags origin main
-            if [ "$(git rev-parse FETCH_HEAD)" != "$(git rev-parse HEAD^)" ]; then
-              echo "::warning::main advanced during collection; skipping this stale refresh. The next scheduled refresh will use the latest main."
-              echo "### Publication skipped" >> "$GITHUB_STEP_SUMMARY"
-              echo "main advanced during collection. This run's generated data was not published; the next scheduled refresh will use the latest main." >> "$GITHUB_STEP_SUMMARY"
-              echo "changed=false" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            exit 1
-          fi
-          echo "changed=true" >> "$GITHUB_OUTPUT"
+        run: bash scripts/publish-catalog-refresh.sh
 
       - name: Deploy refreshed catalog
         if: steps.commit.outputs.changed == 'true'
@@ -386,7 +374,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   prune:
-    if: github.repository == 'Justineo/kmodels' && github.ref == 'refs/heads/main'
+    if: github.repository == 'Justineo/kmodels' && github.ref == 'refs/heads/main' && github.event_name != 'repository_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

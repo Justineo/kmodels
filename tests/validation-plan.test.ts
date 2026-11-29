@@ -184,16 +184,13 @@ it("keeps generated-data consumers of a shared manifest alongside the fixture un
   ]);
 });
 
-it("selects harness tests for workflow edits without unrelated production builds", () => {
-  const commands = validationPlan([".github/workflows/self-heal.yml"], inputs);
-  expect(commands).toContainEqual([
-    "test",
-    "related",
-    "--run",
-    "--project",
-    "unit",
-    "tests/self-heal.test.ts",
-  ]);
+it.each([
+  [".github/workflows/self-heal.yml", "tests/self-heal.test.ts"],
+  [".github/workflows/catalog.yml", "tests/catalog-refresh-recovery.test.ts"],
+  ["scripts/publish-catalog-refresh.sh", "tests/catalog-refresh-recovery.test.ts"],
+])("selects the harness for %s without unrelated production builds", (path, test) => {
+  const commands = validationPlan([path], inputs);
+  expect(commands).toContainEqual(["test", "related", "--run", "--project", "unit", test]);
   expect(commands.some(([command]) => command === "run")).toBe(false);
 });
 

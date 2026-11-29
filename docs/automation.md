@@ -19,14 +19,24 @@ Status: implemented
 
 ## Scheduled catalog refresh (`.github/workflows/catalog.yml`)
 
-- Runs on schedule and manual dispatch in sharded collection jobs (`collect-shard`) followed by a
-  final assembly/publication job (`publish`).
+- Every hour the refresh freezes the current `main` revision and snapshot pointer, collects five
+  provider shards, and assembles one candidate. Generated-data checks, the production build and
+  browser pricing performance run against that exact candidate before publication.
 - Preserves failed provider partitions from the last accepted snapshot, records provider quarantine
   and structured refresh telemetry (`refresh-summary.json`, `quarantine.json`), and uploads
   captured public evidence shards as workflow artifacts.
 - Publishes mutually consistent `catalog.json`, `pricing.json.gz`, `inference-pricing.json`,
   `website-assets.{json,pack}`, and `export-assets.{json,pack}` as one immutable archive in the
   `catalog-snapshots` GitHub Release and commits the updated `data/catalog-snapshot.json` pointer.
+- Publication checks the collection revision against current `main` and pushes without force.
+  If the push reports an error, finding the exact new commit on remote `main` confirms publication.
+  If `main` advances, the candidate is skipped. An hourly run waits for the next hour while the
+  accepted snapshot is under 90 minutes old. Beyond that grace period it requests one recovery
+  through the `recover_catalog_refresh` event, naming the Git blob of the current pointer.
+- Recovery shares the refresh queue. If another run has replaced that pointer, recovery yields
+  to the newer snapshot. Otherwise it collects and validates from current `main`. Another
+  publication race on the same overdue snapshot fails the recovery visibly. Recovery neither
+  queues another attempt nor starts paid self-healing. Successful publication dispatches deployment.
 
 ## Static deployment (`.github/workflows/void-deploy.yml`)
 

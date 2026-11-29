@@ -3936,6 +3936,13 @@ describe("self-heal 4-job workflow security boundary", () => {
     const verifyBlock = workflow.slice(verifyStart, publishStart);
     const publishBlock = workflow.slice(publishStart);
 
+    expect(triageBlock.split("    steps:")[0]?.replace(/\s+/g, " ")).toContain(
+      "(github.event_name == 'workflow_dispatch' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event != 'repository_dispatch'))",
+    );
+    expect(workflow.slice(0, triageStart)).toContain(
+      "group: kmodels-self-heal${{ github.event.workflow_run.event == 'repository_dispatch' && '-catch-up' || '' }}",
+    );
+
     // Triage queries all artifact pages via --paginate --slurp, traces exact shards via refresh-evidence-manifest.json,
     // fetches public evidence on manual dispatch (excluding azure-retail-prices from plain array context), requires source evidence, and surfaces missing config.
     expect(triageBlock).toContain("--paginate --slurp");
