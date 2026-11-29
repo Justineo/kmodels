@@ -112,6 +112,15 @@ const openAiEndpointDefinitions = new Map<string, { name: string; tasks: ModelTa
   ["v1/completions", { name: "Completions (legacy)", tasks: ["text_generation"] }],
 ]);
 
+const compactCardOmissibleEndpoints = new Set([
+  "v1/completions",
+  "v1/embeddings",
+  "v1/live/sessions",
+  "v1/moderations",
+  "v1/realtime/transcription_sessions",
+  "v1/realtime/translations",
+]);
+
 interface OpenAiEndpointEvidence {
   endpoints: NonNullable<ProviderModel["api_endpoints"]>;
   tasks: ModelTask[];
@@ -125,6 +134,7 @@ function markdownSection(body: string, heading: string): string | undefined {
 function openAiEndpointEvidence(
   body: string,
   fallback: ModelTask[],
+  compactCard: boolean,
   onFinding: ParseInput["onContractFinding"],
 ): OpenAiEndpointEvidence {
   const content = markdownSection(body, "Endpoints");
@@ -182,8 +192,10 @@ function openAiEndpointEvidence(
       tasks.push(...definition.tasks);
     }
   }
-  for (const path of openAiEndpointDefinitions.keys())
+  for (const path of openAiEndpointDefinitions.keys()) {
+    if (compactCard && compactCardOmissibleEndpoints.has(path)) continue;
     if (!groupedSupport.has(path)) findings.push(`/models/endpoints/${path}/missing`);
+  }
   if (findings.length > 0) onFinding?.(contractExtensionEvidence(findings));
   return {
     endpoints,
@@ -1995,10 +2007,8 @@ function openAiListSection(body: string, heading: string): Set<string> | undefin
 function openAiAliasesFromMarkdown(
   body: string,
   id: string,
-  onFinding: ParseInput["onContractFinding"],
+  snapshots: string | undefined,
 ): string[] {
-  const snapshots = markdownSection(body, "Snapshots");
-  if (snapshots === undefined) onFinding?.(contractExtensionEvidence([`/models/${id}/snapshots`]));
   const aliases = markdownCodeValues(snapshots ?? "").filter(
     (value) => value !== id && modelIdSchema.safeParse(value).success,
   );
@@ -2061,9 +2071,16 @@ function openAiMarkdownModel(
     modalities: observedModalities,
     fallback: "text_generation",
   });
+  const snapshots = markdownSection(body, "Snapshots");
+  const compactCard =
+    snapshots === undefined &&
+    markdownSection(body, "Model IDs") === `- \`${id}\`` &&
+    !/^## Snapshots[ \t]*\r?$/m.test(markdownProse(body)) &&
+    !/^- Default snapshot:/m.test(markdownProse(details));
   const endpointEvidence = openAiEndpointEvidence(
     body,
     classifiedOperations,
+    compactCard,
     input.onContractFinding,
   );
   const tasks = endpointEvidence.tasks;
@@ -2084,6 +2101,8 @@ function openAiMarkdownModel(
         : [match[1]],
     )
     .at(-1);
+  if (snapshots === undefined && !compactCard)
+    input.onContractFinding?.(contractExtensionEvidence([`/models/${id}/snapshots`]));
   return {
     ...baseModel({
       providerId: input.provider.id,
@@ -2093,7 +2112,7 @@ function openAiMarkdownModel(
       observedAt: input.observedAt,
     }),
     ...(description === undefined ? {} : { description: normalizedText(description) }),
-    aliases: openAiAliasesFromMarkdown(body, id, input.onContractFinding),
+    aliases: openAiAliasesFromMarkdown(body, id, snapshots),
     tasks,
     api_endpoints: endpointEvidence.endpoints,
     ...(tools === undefined ? {} : { openai_responses_tools: [...tools] }),

@@ -2435,6 +2435,67 @@ describe("OpenAI adapters", () => {
       ],
     });
   });
+  it.each([
+    { name: "reviewed compact card", original: "", replacement: "", diagnostics: [] },
+    {
+      name: "Model IDs list with an extra ID",
+      original: "- `gpt-6.2-astra`",
+      replacement: "- `gpt-6.2-astra`\\n- `unreviewed-model`",
+      diagnostics: ["/models/gpt-6.2-astra/snapshots", "/models/endpoints/v1/embeddings/missing"],
+    },
+    {
+      name: "ambiguous Snapshots sections alongside the compact ID",
+      original: "## Model IDs",
+      replacement:
+        "## Snapshots\\n\\n- `one-snapshot`\\n\\n## Snapshots\\n\\n- `other-snapshot`\\n\\n## Model IDs",
+      diagnostics: ["/models/gpt-6.2-astra/snapshots", "/models/endpoints/v1/embeddings/missing"],
+    },
+    {
+      name: "compact ID alongside a default snapshot without its section",
+      original: "## Model details\\n\\n",
+      replacement: "## Model details\\n\\n- Default snapshot: `other-snapshot`\\n",
+      diagnostics: ["/models/gpt-6.2-astra/snapshots", "/models/endpoints/v1/embeddings/missing"],
+    },
+    {
+      name: "compact card with an unreviewed endpoint omission",
+      original: "| Realtime | `v1/realtime` | Not supported |\\n",
+      replacement: "",
+      diagnostics: ["/models/endpoints/v1/realtime/missing"],
+    },
+  ])(
+    "reads only published model facts from a $name",
+    async ({ original, replacement, diagnostics }) => {
+      const value = manifest("openai");
+      const source = value.sources.find(({ id }) => id === "openai-models");
+      if (source === undefined) throw new Error("Missing OpenAI catalog source");
+      const body = (await fixture("openai/compact-catalog.json")).replace(original, replacement);
+      const findings: SourceContractEvidence[] = [];
+      const { models } = parseSource({
+        provider: provider(value),
+        source,
+        body,
+        observedAt,
+        onContractFinding: (finding) => findings.push(finding),
+      });
+      expect(models).toHaveLength(1);
+      expect(models[0]).toMatchObject({
+        model_id: "gpt-6.2-astra",
+        aliases: [],
+        tasks: ["text_generation"],
+        api_endpoints: [
+          { name: "Chat Completions", path: "v1/chat/completions" },
+          { name: "Responses", path: "v1/responses" },
+          { name: "Batch", path: "v1/batch" },
+        ],
+        capabilities: { batch: true, fine_tuning: false },
+        pricing_state: "unknown",
+      });
+      const paths = findings.flatMap((finding) => finding.diagnostics.map(({ path }) => path));
+      if (diagnostics.length === 0) expect(paths).toEqual([]);
+      else expect(paths).toEqual(expect.arrayContaining(diagnostics));
+    },
+  );
+
   it("accepts reviewed Live endpoints and names identical to model IDs", async () => {
     const value = manifest("openai");
     const source = value.sources[0];
