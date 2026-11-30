@@ -1601,8 +1601,10 @@ function rowPrices(
     const baseConditions = priceConditions(table, row, effectiveHeader);
     const discounts = [...raw.matchAll(/(?<![\w.,+-])(?:(night|daytime)\s+)?(\d+)% off\b/gi)];
     const discountClaim = /%\s*off\b/i.test(raw);
+    const originalQuote =
+      currency === "USD" && /^Original\s*\$[\d,.]+\s*\(\d+% off for a limited time\)$/i.test(raw);
     const discountKnown =
-      /^List price\s/i.test(raw) &&
+      (/^List price\s/i.test(raw) || originalQuote) &&
       segments.length === 1 &&
       discounts.length > 0 &&
       discounts.length === [...raw.matchAll(/%\s*off\b/gi)].length &&

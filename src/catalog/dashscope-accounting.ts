@@ -215,13 +215,16 @@ export function extractDashscopePricingInputs(
   });
   // Model-specific wire shapes are alternatives for one protocol's logical input.
   // Keep every supported locator, but require only one to establish that input.
-  const keys = new Set(contracts.map(({ key }) => key));
-  const bound = new Set(facts.map(({ key }) => key));
+  // Wan versions report effective resolution as either SR or size.
+  const coverageKey = (key: string) =>
+    key === "video.effective_size" ? "video.effective_resolution" : key;
+  const keys = new Set(contracts.map(({ key }) => coverageKey(key)));
+  const bound = new Set(facts.map(({ key }) => coverageKey(key)));
   for (const key of keys) {
     if (bound.has(key)) continue;
     const paths = contracts
-      .filter((item) => item.key === key)
-      .map((item) => `/documents${item.document}/${key}`);
+      .filter((item) => coverageKey(item.key) === key)
+      .map((item) => `/documents${item.document}/${item.key}`);
     onFinding?.(contractExtensionEvidence([...new Set(paths)]));
   }
   const complete = bound.size === keys.size;
@@ -328,7 +331,7 @@ function nativeUsage(field: string, key: string): Contract[] {
     contract(`native.${key}`, nativePath, "response", `/usage/${pointer(field)}`, [marker(field)]),
     contract(`native.stream.${key}`, nativePath, "stream_event", `/usage/${pointer(field)}`, [
       marker(field),
-      /streaming\s+and\s+non-streaming\s+(?:responses\s+use\s+the\s+same\s+usage\s+fields|output\s+formats\s+are\s+consistent)/i,
+      /streaming\s+and\s+non-streaming\s+(?:responses\s+use\s+the\s+same\s+usage\s+fields|output\s+formats\s+are\s+(?:consistent|the\s+same))/i,
     ]),
   ];
 }
@@ -498,7 +501,7 @@ function propertyFields(body: string): string[] {
       (_line, level: string, title: string) => `<h${level.length}>${title}</h${level.length}>`,
     )
     .replace(
-      /^[ \t]*<strong>([a-zA-Z0-9_\\]+)<\/strong>[ \t]*`([^`]+)`([ \t]*(?:\((?:Optional|Required)\))?)[ \t]*$/gm,
+      /^[ \t]*<strong>([a-zA-Z0-9_\\]+)<\/strong>[ \t]*`([^`]+)`([ \t]*(?:\((?:[Oo]ptional|[Rr]equired)\))?)[ \t]*$/gm,
       "<p><strong>$1</strong><code>$2</code>$3</p>",
     );
   const $ = load(markup);
@@ -517,7 +520,7 @@ function propertyFields(body: string): string[] {
       code.length > 2 ||
       !/^[a-z][a-z0-9_]*$/.test(key) ||
       !new RegExp(
-        `^${escapeRegExp(strong.text())}\\s*${escapeRegExp(type)}(?:\\s*\\((?:Optional|Required)\\))?(?:\\s*Default value:\\s*.+)?$`,
+        `^${escapeRegExp(strong.text())}\\s*${escapeRegExp(type)}(?:\\s*\\((?:[Oo]ptional|[Rr]equired)\\))?(?:\\s*Default value:\\s*.+)?$`,
       ).test(node.text().trim())
     )
       return;
