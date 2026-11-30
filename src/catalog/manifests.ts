@@ -4698,7 +4698,7 @@ export const manifests = [
         format: "html",
         stability: "semi_structured",
         extractor: { kind: "deepseek-catalog", minModels: 1, maxModels: 100 },
-        extractorVersion: "deepseek-catalog-v32",
+        extractorVersion: "deepseek-catalog-v33",
         pricingEvidence: firstPartyPricing("price_book", "exact_id"),
         fields: [
           "model_id",
@@ -4734,7 +4734,14 @@ export const manifests = [
               ["fim-completion", "https://api-docs.deepseek.com/api/create-completion", 1],
               ["anthropic-api", "https://api-docs.deepseek.com/guides/anthropic_api", 1],
               ["vision", "https://api-docs.deepseek.com/guides/vision", 1],
-              ["model-inventory", "https://api-docs.deepseek.com/api/list-models", 1],
+              [
+                "model-inventory",
+                "https://api-docs.deepseek.com/api/list-models",
+                1,
+                undefined,
+                undefined,
+                true, // claimLocal
+              ],
               ["cny-pricing", "https://api-docs.deepseek.com/zh-cn/quick_start/pricing/", 1],
               ["search-billing", "https://api-docs.deepseek.com/guides/search/", 1],
               ["messages", "https://api-docs.deepseek.com/api/create-message", 1],

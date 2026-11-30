@@ -783,7 +783,7 @@ describe("DeepSeek adapters", () => {
     expect(manifest("deepseek")).not.toHaveProperty("supersededModelIds");
     const catalogSource = source("deepseek-catalog");
     expect(catalogSource).toMatchObject({
-      extractorVersion: "deepseek-catalog-v32",
+      extractorVersion: "deepseek-catalog-v33",
       fields: expect.arrayContaining(["api_endpoints", "pricing_inputs"]),
       linkedDocuments: {
         minDocuments: 0,
@@ -816,6 +816,9 @@ describe("DeepSeek adapters", () => {
       { id: "asr-billing", url: "https://api-docs.deepseek.com/guides/asr.md" },
       { id: "web-tools", url: "https://api-docs.deepseek.com/guides/web_tools" },
     ]);
+    expect(
+      catalogSource.linkedDocuments?.documents?.find(({ id }) => id === "model-inventory"),
+    ).toMatchObject({ optional: true, claimLocal: true });
     expect(
       catalogSource.linkedDocuments?.documents
         ?.filter(({ optional }) => !optional)

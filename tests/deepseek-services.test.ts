@@ -428,6 +428,48 @@ describe("DeepSeek native Search and Fetch charges", () => {
   });
 });
 describe("DeepSeek owned exact model limits", () => {
+  it.each(["unavailable", "duplicate"])(
+    "keeps table limits and tariffs when the model-list witness is %s",
+    async (witness) => {
+      const catalog = await fixture("catalog-inventory-unavailable");
+      const { result, findings } = await parsed((bundle) => {
+        bundle.index.body = catalog;
+        const doc = bundle.documents.find(({ url }) => url.endsWith("/api/list-models"));
+        if (doc === undefined) throw new Error("Missing model reference");
+        if (witness === "duplicate") bundle.documents.push({ ...doc, url: doc.url + "/" });
+        else bundle.documents = bundle.documents.filter((document) => document !== doc);
+      });
+      expect(result.models.map(({ model_id }) => model_id)).toEqual([
+        "deepseek-flash",
+        "deepseek-v4-flash",
+        "deepseek-v4-flash-vision-exp",
+        "deepseek-v4-pro",
+      ]);
+      for (const model of result.models) {
+        expect(model.limits).toEqual({ context_tokens: 1000000, max_output_tokens: 384000 });
+        expect(
+          model.price_facts
+            .filter(({ currency }) => currency === "USD")
+            .map(({ price }) => price)
+            .sort(),
+        ).toEqual(
+          model.model_id === "deepseek-v4-pro"
+            ? ["0.022", "0.044", "0.66", "1.32", "1.98", "3.96"]
+            : ["0.003", "0.006", "0.15", "0.3", "0.6", "1.2"],
+        );
+      }
+      expect(
+        findings
+          .flatMap(({ diagnostics }) => diagnostics.map(({ path }) => path))
+          .filter((path) => path.endsWith("//api/list-models")),
+      ).toEqual(
+        witness === "duplicate"
+          ? ["/deepseek/commercial_companion_duplicate//api/list-models"]
+          : [],
+      );
+    },
+  );
+
   it("does not select a last value from duplicate example properties", async () => {
     const { result, findings } = await parsed((bundle) => {
       const doc = bundle.documents.find((doc) => doc.url.includes("/api/list-models"));

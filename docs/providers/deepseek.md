@@ -44,7 +44,7 @@ The fetch bundle contains only companions that contribute a current catalog or r
   for its owned response usage and terminal `message_delta` envelope;
 - the [Vision guide](https://api-docs.deepseek.com/guides/vision) for the exact image-input model and
   its image-to-token billing rule;
-- the public [Lists Models](https://api-docs.deepseek.com/api/list-models) example as a second
+- the optional public [Lists Models](https://api-docs.deepseek.com/api/list-models) example as a second
   current-inventory witness and typed, exact token-limit evidence; and
 - the [Search & Fetch guide](https://api-docs.deepseek.com/guides/search/) for successful-request
   qualification and the distinction between direct client API calls and model-triggered
@@ -328,10 +328,12 @@ share one global billing-period definition when they disagree.
 
 The public Models reference independently defines `context_window` as total input/output token
 capacity and `max_output_tokens` as the per-response output limit. Its unique current response
-example can refine the price table's rounded labels for exact matching IDs. Each value requires
-the owned integer schema and a positive safe integer; field drift withholds that limit locally,
-while unreadable or duplicate JSON properties cannot select a last value. The price-table limit
-remains the fallback. Explicit legacy redirects inherit the verified target's limits.
+example can refine the price table's rounded labels for exact matching IDs. A fetch failure is
+reported as a claim-local dependency failure, not as parser contract drift or a pricing failure.
+The price-table limits remain the fallback, and explicit legacy redirects inherit the verified
+target's limits. A present but malformed, duplicate, or disagreeing witness still produces a
+contract finding. Each limit requires the owned integer schema and a positive safe integer;
+field drift withholds that limit locally, and duplicate JSON properties cannot select a last value.
 This authority is limited to these documented token fields: example names, modalities, effort
 settings and other additive metadata cannot overwrite independently established catalog facts or
 create identities. The table remains the identity and served-version authority.
