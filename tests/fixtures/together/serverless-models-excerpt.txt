@@ -1,0 +1,49 @@
+# Available models
+
+## Models
+
+> [card] [Chat](#chat-models)
+
+> [card] [Image](#image-models)
+
+> [card] [Vision](#vision-models)
+
+> [card] [Video](#video-models)
+
+> [card] [Audio](#audio-models)
+
+## Chat models
+
+| Organization | Model name | API model string | Context length | Input pricing (per 1M tokens) | Cached input pricing (per 1M tokens) | Output pricing (per 1M tokens) | Quantization | Function calling | Structured outputs |
+| :- | :- | :- | :- | :- | :- | :- | :- | :- | :- |
+| DeepSeek | DeepSeek V4.1 Flash | deepseek-ai/DeepSeek-V4.1-Flash | 1000000 | \$0.30 | \$0.006 | \$1.20 | FP8 | Yes | Yes |
+
+## US-only inference
+
+| Model | Input | Cached input | Output |
+| :- | -: | -: | -: |
+| Kimi K3 (US-only) | \$3.75 | \$0.375 | \$18.75 |
+
+## Image models
+
+| Organization | Model name | Model string for API | Unit | Price | Output per \$1 |
+| :- | :- | :- | :- | :- | :- |
+| Black Forest Labs | Flux.1 Kontext \[max] | black-forest-labs/FLUX.1-kontext-max | `megapixel` | \$0.08 | 12 megapixels |
+
+## Vision models
+
+| Organization | Model name | API model string | Context length | Input pricing (per 1M tokens) | Output pricing (per 1M tokens) |
+| :- | :- | :- | :- | :- | :- |
+| Moonshot | Kimi K3 | moonshotai/Kimi-K3 | 1048576 | \$3.00 | \$15.00 |
+
+## Video models
+
+| Organization | Model name | Model string for API | Price per video | Resolution / duration |
+| :- | :- | :- | :- | :- |
+| Alibaba | HappyHorse 1.0 I2V | alibaba/happyhorse-1.0-i2v | \$0.24 | - |
+
+## Audio models
+
+| Organization | Modality | Model name | Model string for API | Pricing |
+| :- | :- | :- | :- | :- |
+| Canopy Labs | Text-to-Speech | Orpheus 3B | canopylabs/orpheus-3b-0.1-ft | \$15.00 per 1M chars |
