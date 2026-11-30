@@ -1,0 +1,1 @@
+- [o3-mini](/api/docs/models/o3-mini.md): Shut down. A small model alternative to o3

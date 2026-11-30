@@ -2185,7 +2185,8 @@ export function parseOpenAiCatalog(input: ParseInput): SourceParseResult {
         } catch {
           input.onContractFinding?.(contractExtensionEvidence([`/models/${id}/card`]));
         }
-      else input.onContractFinding?.(contractExtensionEvidence([`/models/${id}/document`]));
+      else if (matches.length > 0 || lifecycle.status !== "retired")
+        input.onContractFinding?.(contractExtensionEvidence([`/models/${id}/document`]));
       return {
         ...baseModel({
           providerId: input.provider.id,

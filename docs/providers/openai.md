@@ -136,7 +136,10 @@ is inferred from an API path, and no snapshot or alias borrows a price by name s
   confirms API access for the current Astra for Law configuration. A tariff for another
   configuration, including the older Astra for Law, leaves lifecycle unresolved without its
   own current availability evidence. Program eligibility remains separate from lifecycle.
-- A card contributes rich facts only when its URL and single `Model ID` agree.
+- A card contributes rich facts only when its URL and single `Model ID` agree. An explicitly
+  shut-down entry may have no card (as observed for `o3-mini`). The index still establishes its
+  identity and retirement, but card-only facts remain unknown. Missing cards for active or
+  deprecated entries, and duplicate or malformed cards for any entry, still signal drift.
 - Display name, description, snapshots, routed aliases, modalities, limits, endpoint support,
   capabilities, and tool support are parsed independently where possible.
 - A model card can admit its explicitly declared default snapshot when the exact ID also occurs in
