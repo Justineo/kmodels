@@ -20,6 +20,7 @@ import {
   type BedrockGeoPrice,
 } from "./bedrock-geo-pricing.ts";
 import { uniqueCanonicalValues } from "./canonical-value.ts";
+import { coversPriceDomain } from "./pricing-condition-domain.ts";
 import {
   bedrockAliasGeographies,
   bedrockSoleGeoProfile,
@@ -74,6 +75,7 @@ interface Card {
   ids: Map<string, CardId>;
   modalities: ProviderModel["modalities"];
   apiEndpoints: BedrockApiEndpoint[];
+  runtimeApiDomain: string[] | undefined;
   availability: BedrockAvailability[];
   capabilities: ProviderModel["capabilities"];
   limits: ProviderModel["limits"];
@@ -115,6 +117,7 @@ interface BedrockAvailability {
 interface BedrockCardSupport {
   modalities: ProviderModel["modalities"];
   apiEndpoints: BedrockApiEndpoint[];
+  runtimeApiDomain: string[] | undefined;
   modelEndpoints: Set<BedrockModelEndpoint>;
   endpointEvidenceComplete: boolean;
 }
@@ -471,6 +474,10 @@ function supported(cell: string): boolean {
   return cell.includes("icon-yes.png");
 }
 
+function hasSupportDecision(cell: string): boolean {
+  return supported(cell) !== cell.includes("icon-no.png");
+}
+
 function isCardEndpoint(value: string | undefined): value is "bedrock-runtime" | "bedrock-mantle" {
   return value === "bedrock-runtime" || value === "bedrock-mantle";
 }
@@ -565,6 +572,8 @@ function splitCardSupport(
 
   const apiEndpoints = new Map<string, BedrockApiEndpoint>();
   const apiTables = new Set<BedrockModelEndpoint>();
+  const runtimeApis = new Set<string>();
+  let runtimeComplete = true;
   const headings = [
     ...content.matchAll(
       /^\*\*APIs supported on (?:the )?`(bedrock-runtime|bedrock-mantle)`(?: endpoint)?\*\*$/gm,
@@ -583,11 +592,23 @@ function splitCardSupport(
     const table = markdownTable(content.slice(start, end), []);
     if (table === undefined)
       throw new Error(`Bedrock model card omitted API support for ${endpoint}`);
+    if (
+      endpoint === "bedrock-runtime" &&
+      (apiTables.has(endpoint) ||
+        table.rows.length !== 1 ||
+        new Set(table.header).size !== table.header.length)
+    )
+      runtimeComplete = false;
     apiTables.add(endpoint);
     for (const cells of table.rows)
       for (let cellIndex = 0; cellIndex < table.header.length; cellIndex++) {
         const apiLabel = table.header[cellIndex];
-        if (apiLabel !== undefined && supported(cells[cellIndex] ?? ""))
+        const cell = cells[cellIndex] ?? "";
+        if (endpoint === "bedrock-runtime" && apiLabel !== undefined) {
+          if (!hasSupportDecision(cell)) runtimeComplete = false;
+          if (supported(cell)) runtimeApis.add(apiLabel);
+        }
+        if (apiLabel !== undefined && supported(cell))
           addSupportedApi(apiEndpoints, apiLabel, endpoint, onPricingReconciliation);
       }
   }
@@ -598,6 +619,10 @@ function splitCardSupport(
   return {
     modalities,
     apiEndpoints: cardApiEndpoints(body, apiEndpoints),
+    runtimeApiDomain:
+      runtimeComplete && modelEndpoints.has("bedrock-runtime") && runtimeApis.size
+        ? [...runtimeApis]
+        : undefined,
     modelEndpoints,
     endpointEvidenceComplete,
   };
@@ -631,13 +656,28 @@ function cardTable(
   const apiEndpoints = new Map<string, BedrockApiEndpoint>();
   const modelEndpoints = new Set<BedrockModelEndpoint>();
   let endpointEvidenceComplete = true;
+  const supportedApis = new Set<string>();
+  const apiLabels = new Set<string>();
+  let apisComplete = true;
   for (const cells of table.rows) {
-    const apiLabel = tableLabel(cells[apiIndex] ?? "");
-    if (apiLabel !== undefined && supported(cells[apiIndex] ?? ""))
+    const cell = cells[apiIndex] ?? "";
+    const apiLabel = tableLabel(cell);
+    if (
+      cell !== "" &&
+      (apiLabel === undefined || apiLabels.has(apiLabel) || !hasSupportDecision(cell))
+    )
+      apisComplete = false;
+    if (apiLabel !== undefined) apiLabels.add(apiLabel);
+    if (apiLabel !== undefined && supported(cell)) {
+      supportedApis.add(apiLabel);
       addSupportedApi(apiEndpoints, apiLabel, undefined, onPricingReconciliation);
-    const endpointLabel = tableLabel(cells[endpointIndex] ?? "");
+    }
+    const endpointCell = cells[endpointIndex] ?? "";
+    const endpointLabel = tableLabel(endpointCell);
+    if (endpointCell !== "" && (endpointLabel === undefined || !hasSupportDecision(endpointCell)))
+      apisComplete = false;
     if (endpointLabel !== undefined) {
-      const isSupported = supported(cells[endpointIndex] ?? "");
+      const isSupported = supported(endpointCell);
       if (!isCardEndpoint(endpointLabel)) {
         if (isSupported) {
           endpointEvidenceComplete = false;
@@ -655,6 +695,14 @@ function cardTable(
   return {
     modalities,
     apiEndpoints: cardApiEndpoints(body, apiEndpoints),
+    runtimeApiDomain:
+      apisComplete &&
+      supportedApis.size &&
+      endpointEvidenceComplete &&
+      modelEndpoints.size === 1 &&
+      modelEndpoints.has("bedrock-runtime")
+        ? [...supportedApis]
+        : undefined,
     modelEndpoints,
     endpointEvidenceComplete,
   };
@@ -890,24 +938,33 @@ function modelCardRates(
     tierProse?.includes(
       "Priority and Flex are available on the `Responses`, `Chat Completions`, and `Invoke` APIs only",
     ) === true && tierProse.includes("API supports Standard only.");
-  let operations: (string | undefined)[] | undefined;
+  const apiOperations = {
+    Responses: "responses",
+    "Chat Completions": "chat_completions",
+    Converse: "converse",
+    Invoke: "invoke_model",
+  } as const;
+  let tierApis: (keyof typeof apiOperations)[] | undefined;
   if (invokeWithoutConverse && !restrictedApis && !allApis)
-    operations = ["responses", "chat_completions", "invoke_model"];
+    tierApis = ["Responses", "Chat Completions", "Invoke"];
   else if (!invokeWithoutConverse && restrictedApis !== allApis)
-    operations = restrictedApis
-      ? ["responses", "chat_completions"]
-      : ["responses", "chat_completions", "converse", "invoke_model"];
-  else if (!invokeWithoutConverse && !restrictedApis && apiScoped === null)
-    operations = [undefined];
-  const multipliers =
-    operations === undefined ? null : (apiScoped ?? premiumScoped ?? unrestricted);
+    tierApis = restrictedApis
+      ? ["Responses", "Chat Completions"]
+      : ["Responses", "Chat Completions", "Converse", "Invoke"];
+  else if (!invokeWithoutConverse && !restrictedApis && apiScoped === null) tierApis = [];
+  const multipliers = tierApis === undefined ? null : (apiScoped ?? premiumScoped ?? unrestricted);
   if (multipliers === null && prose.includes("Priority is billed at"))
     onPricingReconciliation?.({
       disposition: "unsupported",
       reason_code: "model_card_service_tier_scope_unresolved",
       sample: "Priority/Flex API applicability",
     });
-  if (multipliers?.[1] !== undefined && multipliers[2] !== undefined && operations !== undefined) {
+  if (multipliers?.[1] !== undefined && multipliers[2] !== undefined && tierApis !== undefined) {
+    const operations = tierApis.map((api) => apiOperations[api]);
+    const covered = coversPriceDomain(card.runtimeApiDomain, new Set(tierApis))
+      ? operations.map((value) => ({ dimension: "operation" as const, value }))
+      : undefined;
+    const scopes = operations.length && !covered ? operations : [undefined];
     const standard =
       apiScoped === null
         ? [...prices]
@@ -922,7 +979,7 @@ function modelCardRates(
     ] as const)
       prices.push(
         ...standard.flatMap((rate) =>
-          operations.map((operation) => ({
+          scopes.map((operation) => ({
             ...rate,
             price: multiplyDecimal(rate.price, multiplier),
             conditions: {
@@ -931,6 +988,7 @@ function modelCardRates(
               ...(operation === undefined ? {} : { operation }),
             },
             derived: true,
+            ...(covered ? { covered_categories: covered } : {}),
             derivation: `${multiplier} × model-card Standard rate`,
             raw_price: undefined,
             raw_unit: "published service-tier multiplier",
@@ -1421,12 +1479,10 @@ function mantleRegions(documents: z.infer<typeof linkedBundleSchema>["documents"
           /^([a-z]{2}(?:-[a-z0-9]+)+-\d) \([^)]+\)$/,
         )?.[1];
         const cell = row[table.header.indexOf("bedrock-mantle")] ?? "";
-        const yes = supported(cell);
-        const no = cell.includes("icon-no.png");
-        if (region === undefined || seen.has(region) || yes === no)
+        if (region === undefined || seen.has(region) || !hasSupportDecision(cell))
           throw new Error("Invalid Bedrock Mantle regional support row");
         seen.add(region);
-        if (yes) regions.add(region);
+        if (supported(cell)) regions.add(region);
       }
     }
     if (regions.size === 0)
@@ -1681,6 +1737,7 @@ function parseCard(
     ids: cardIds,
     modalities: cardSupport.modalities,
     apiEndpoints,
+    runtimeApiDomain: cardSupport.runtimeApiDomain,
     availability: cardAvailability(
       regionalSection,
       observedAt,
@@ -1758,6 +1815,7 @@ function supplementalRerankCards(documents: BedrockDocuments): Card[] {
         ids,
         modalities: { input: ["text"], output: ["text"] },
         apiEndpoints: [rerankApi],
+        runtimeApiDomain: undefined,
         availability: regions.map((region) => ({ region, deploymentType: "in-region" })),
         capabilities: { ...unknownCapabilities(), streaming: false },
         limits: {},

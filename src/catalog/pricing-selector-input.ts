@@ -1,6 +1,6 @@
 import { isPricingDecimal } from "./pricing-constants.ts";
 import { canonicalJsonKey } from "./canonical-value.ts";
-import { isWholeNumberDimension } from "./pricing-presentation.ts";
+import { isWholeNumberDimension } from "./pricing-dimension-kind.ts";
 import { evaluateApplicability, type PricingSelection } from "./pricing-applicability.ts";
 import type { WebsitePricingSelector } from "./website-schema.ts";
 import type { AvailableCommercialChoice } from "../pricing/commercial-matching.ts";

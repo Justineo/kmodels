@@ -235,7 +235,10 @@ function isInvariantRate(
   const rateScopes = rows.map(remainingScope);
   try {
     const covered = unionApplicabilities(rateScopes);
-    return numericScopes.every((scope) => applicabilityContainedIn(scope, covered));
+    return (
+      evaluate(covered, modelRef, selections).state === "true" ||
+      numericScopes.every((scope) => applicabilityContainedIn(scope, covered))
+    );
   } catch {
     return false;
   }

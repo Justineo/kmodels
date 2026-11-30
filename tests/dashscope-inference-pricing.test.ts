@@ -514,7 +514,6 @@ it("publishes single-band models and TTL-specific cache tariffs through the real
   const base = [
     condition("region", "Singapore"),
     condition("deployment_scope", "International"),
-    condition("operation", "non_thinking_and_thinking_modes"),
     context("1000000"),
   ];
   const ttl = (value: string): Selector => ({
@@ -661,12 +660,7 @@ For qwen4-max, the unit price of cached_token is not 20% of the input_token unit
     }
   };
   const implicit = cacheMode("implicit");
-  const selectors = [
-    condition("region", "China (Beijing)"),
-    condition("operation", "non_thinking_and_thinking_modes"),
-    context("1000000"),
-    implicit,
-  ];
+  const selectors = [condition("region", "China (Beijing)"), context("1000000"), implicit];
   const query = { provider_id: "dashscope", model_id: "qwen4-max", selectors };
   const missing = await collect((bundles) => change(bundles, false));
   const unresolved = lookup(missing)(query);

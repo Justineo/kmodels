@@ -144,6 +144,9 @@ A planned shutdown year cannot supply a missing registration year.
   or unit needs an owned semantic mapping, using the shared primitives and reviewed provider
   vocabulary where appropriate. A rule that the model cannot express exactly remains an explicit
   representation limit with retained source evidence; do not force it into a familiar meter.
+- Apply the [price condition test](pricing.md#choosing-price-conditions) to each extracted
+  dimension. Replay the cases that would collapse if it were omitted. For a dimension judged
+  redundant, cite the full supported scope and verify the lookup with the field omitted.
 - Reconcile every owned tariff cell with its normalized representation, retained mapping gap,
   explicit nonnumeric state or justified exclusion. A known quote kept as raw is evidence
   conservation, not mapping completion. Report an unrepresented owned tariff through

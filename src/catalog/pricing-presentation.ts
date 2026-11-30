@@ -98,13 +98,6 @@ export function rateMeterRank(meter: PriceMeter): number {
   return index === -1 ? requestMeterOrder.length : index;
 }
 
-const wholeNumberDimensions = new Set([
-  "cache_ttl_seconds",
-  "context_tokens",
-  "input_tokens",
-  "output_tokens",
-]);
-
 export function modelPricingView(
   data: PricingCatalog,
   model: PricingModel,
@@ -999,10 +992,6 @@ function dimensionKey(value: PriceDimension): string {
 
 export function isModelDimension(dimension: PriceDimension): boolean {
   return dimension.namespace === "kmodels" && dimension.value === "model";
-}
-
-export function isWholeNumberDimension(dimension: PriceDimension): boolean {
-  return dimension.namespace === "kmodels" && wholeNumberDimensions.has(dimension.value);
 }
 
 function formatProviderValue(kind: string, providerId: string, value: string): string {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { unconditionalApplicability } from "../src/catalog/pricing-canonical.ts";
+import { isWholeNumberDimension } from "../src/catalog/pricing-dimension-kind.ts";
 import {
   pricingBookId,
   pricingOfferId,
@@ -15,7 +16,6 @@ import {
   formatConditionValue,
   formatRateUnit,
   formatUnitExpression,
-  isWholeNumberDimension,
   modelPricingView,
   projectPricingTableCell,
 } from "../src/catalog/pricing-presentation.ts";

@@ -193,6 +193,36 @@ function assemble(value: AtomicProviderPricing) {
 }
 
 describe("canonical pricing canonical assembly", () => {
+  it("publishes one unconditional rate for a complete boolean domain, retaining both observations", () => {
+    const scoped = (value: boolean): PriceApplicability => ({
+      any_of: [
+        {
+          all_of: [
+            {
+              dimension: { namespace: "kmodels", value: "request_audio" },
+              kind: "boolean",
+              value,
+            },
+          ],
+        },
+      ],
+    });
+    const prices = [rate(scoped(true), "audio"), rate(scoped(false), "silent")];
+    const term = assemble(input(prices)).books[0]?.offers[0]?.terms[0];
+    if (term?.kind !== "rate") throw new Error("Missing audio price");
+    expect(term.variants).toHaveLength(1);
+    expect(term.variants[0]?.applicability).toEqual(unconditionalApplicability);
+    expect(term.variants[0]?.observations.map((o) => o.establishes_applicability)).toEqual(
+      expect.arrayContaining([scoped(true), scoped(false)]),
+    );
+    const differing = assemble(
+      input([rate(scoped(true), "audio", "5"), rate(scoped(false), "silent")]),
+    ).books[0]?.offers[0]?.terms[0];
+    if (differing?.kind !== "rate") throw new Error("Missing conditional price");
+    expect(differing.variants.map((v) => v.applicability)).toEqual(
+      expect.arrayContaining([scoped(true), scoped(false)]),
+    );
+  });
   it("compacts equal regional observations without losing evidence", () => {
     const source = input([rate(region("US"), "US"), rate(region("EU"), "EU")]);
     const partition = assemble(source);

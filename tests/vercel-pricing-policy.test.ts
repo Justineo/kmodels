@@ -354,6 +354,28 @@ describe("Vercel price authority", () => {
       expect.objectContaining({ disposition: "unbound", reason_code: "catalog_price_empty" }),
     );
   });
+  it("omits serving route for a corroborated model-wide rate and keeps the unequal sibling conditional", () => {
+    const first = endpoint("alpha", "0.000001");
+    const second = endpoint("beta", "0.000001");
+    second.pricing.completion = "0.000009";
+    const model = parse({ input: "0.000001", output: "0.000006" }, [first, second]).result
+      .models[0];
+    const inputs = model?.price_facts.filter((f) => f.meter === "input_text");
+    expect(inputs?.filter((f) => f.covered_categories === undefined)).toHaveLength(1);
+    expect(inputs?.every((f) => f.conditions.route_provider === undefined)).toBe(true);
+    expect(
+      inputs
+        ?.flatMap((f) => f.covered_categories ?? [])
+        .map((c) => c.value)
+        .sort(),
+    ).toEqual(["alpha", "beta"]);
+    expect(
+      model?.price_facts
+        .filter((f) => f.meter === "output_text")
+        .map((f) => f.conditions.route_provider)
+        .sort(),
+    ).toEqual(["alpha", "beta"]);
+  });
   it("retains an explicitly published numeric zero", () => {
     expect(parse({ input: "0", output: "0" }).result.models[0]).toMatchObject({
       pricing_state: "numeric",

@@ -58,6 +58,34 @@ function astra(result: ReturnType<typeof parse>) {
   return model;
 }
 describe("native Bedrock card tariffs", () => {
+  it.each(["Invoke", "Future API", "unreadable"])(
+    "checks Runtime API coverage before dropping operation (%s)",
+    async (api) => {
+      const original = await readFile(
+        new URL("./fixtures/bedrock/invocation-model-card-moonshot-ai-kimi-k3.md", import.meta.url),
+        "utf8",
+      );
+      const body = original.replace(
+        /icon-yes\.png\) Invoke\s*\|/,
+        api === "unreadable" ? "unknown.png) Invoke |" : `icon-yes.png) ${api} |`,
+      );
+      const bundle = await nativeBundle();
+      bundle.documents = [
+        {
+          url: "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-moonshot-ai-kimi-k3.md",
+          body,
+        },
+      ];
+      const model = parse(bundle).models.find((model) => model.model_id === "moonshotai.kimi-k3");
+      const priority = model?.price_facts.filter(
+        (rate) => rate.conditions.service_tier === "priority",
+      );
+      expect(priority).toHaveLength(api === "Invoke" ? 8 : 32);
+      expect(priority?.every((rate) => rate.conditions.operation === undefined)).toBe(
+        api === "Invoke",
+      );
+    },
+  );
   it("retains the Sol 6.1 scope overview and its independently owned source Regions", async () => {
     const bundle = await nativeBundle();
     bundle.documents.push({

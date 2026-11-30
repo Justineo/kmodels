@@ -739,6 +739,33 @@ require independently identified priced items or rules, not different values of 
 Optional price-basis bindings describe source-defined billing units and categories; missing
 usage counters do not invalidate a known unit price. Kmodels does not evaluate those quantities.
 
+#### Choosing price conditions
+
+For each proposed dimension, hold the subject, offer, billed item and other commercial facts
+fixed. Identify two cases for which omitting the dimension would give an incorrect price lookup.
+A difference in amount, currency, denominator, applicable charge or eligibility qualifies.
+A quote established for only part of the domain also needs its boundary: removing it would
+turn an unknown price outside that scope into a known one.
+
+Use the domain established for that model and offer by first-party evidence. If a tariff covers
+every supported API on the same terms, the API list belongs in model support and source evidence.
+If only some supported APIs qualify for the tier, keep the operation predicate even when all
+eligible APIs share one price. Verify complete coverage before removing a predicate; the values
+present in collected price rows alone cannot establish the domain. An ID that already determines
+a pricing fact supplies it during lookup. A protocol-specific usage field belongs in the quantity
+binding, and the measured quantity belongs in cost calculation.
+
+For a single rate with the same billing and acquisition semantics, complementary booleans
+or gap-free intervals covering the nonnegative decimal domain establish a rate without
+that dimension. All other predicates must agree, including the units of interval bounds.
+Assembly retains each original observation. Lookup applies the same reduction after
+substituting caller inputs, including for previously stored variants. Provider categorical
+dimensions stay open unless the source establishes complete coverage. Missing token counts
+and cache TTLs use their whole-number domain; explicit decimal queries retain their exact
+boundaries.
+The shared source reducer
+preserves each native category as evidence and registers it for explicit queries.
+
 Applicability is bounded disjunctive normal form:
 
 ```text
@@ -781,8 +808,9 @@ still change the result. This is deterministic filtering, not source-uncertainty
 resolution.
 After substituting supplied facts, dependency discovery ignores an unresolved clause when a
 broader remaining clause covers it: `A OR (A AND B)` does not require `B`. Containment compares
-categorical values and exact numeric boundaries, not dimension names alone. This reduction stays
-inside one applicability expression; it never combines separate prices or charge components.
+categorical values and exact numeric boundaries. Complementary scopes can also establish a
+single unit price across active variants of the same charge term. Each charge term keeps
+its own meter, applicability and accounting evidence.
 The shared evaluator applies it to stored snapshots as well as newly collected prices, without
 rewriting their evidence or identifiers. Lookup and UI use the same
 dependencies regardless of input or clause order. Unsupported or genuinely conditional branches

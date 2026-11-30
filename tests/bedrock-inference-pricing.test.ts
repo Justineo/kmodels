@@ -485,11 +485,26 @@ it("resolves India Kimi rates by the literal profile without borrowing other geo
     expect.objectContaining({ label: "Cache write text", amount: "$4.125" }),
   );
   for (const tier of ["priority", "flex"]) {
-    const paid = [select("service_tier", tier), select("operation", "chat_completions")];
+    const paid = [select("service_tier", tier), ...selectors.slice(1)];
     expect(query({ provider_id, model_id, selectors: paid }).reason).toBe("no_applicable_price");
-    expect(
-      query({ provider_id, model_id: "us.moonshotai.kimi-k3", selectors: paid }).candidates,
-    ).not.toHaveLength(0);
+    const us = "us.moonshotai.kimi-k3";
+    const withoutOperation = query({ provider_id, model_id: us, selectors: paid });
+    expect(withoutOperation.status).toBe("matched");
+    const usPrice = rows
+      .get(`${provider_id}/moonshotai.kimi-k3`)
+      ?.find((row) => row.model_id === us);
+    if (!usPrice) throw new Error("Missing Kimi US price");
+    expect(queryWebsiteInferencePrice(usPrice, paid, at).status).toBe("matched");
+    for (const op of ["chat_completions", "responses", "converse", "invoke_model"]) {
+      const explicit = query({
+        provider_id,
+        model_id: us,
+        selectors: [...paid, select("operation", op)],
+      });
+      expect(explicit.candidates.map(({ offer }) => offer)).toEqual(
+        withoutOperation.candidates.map(({ offer }) => offer),
+      );
+    }
   }
 }, 15000);
 

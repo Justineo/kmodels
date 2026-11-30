@@ -65,6 +65,7 @@ import { commercialSelectionPolicies } from "./commercial-selection-policies.ts"
 import { splitBatchModelOffers } from "./batch-model-offers.ts";
 import {
   sourcePriceFactSchema,
+  categoricalPriceDimensions,
   sourcePricingFacts,
   commercialFactSourceRefs,
   type ParsedPricingModel,
@@ -786,6 +787,8 @@ function addRate(
   forcedOffer?: Parameters<typeof addPricing>[4],
 ): void {
   const mode = rateMode(sourceRate);
+  for (const { dimension, value } of sourceRate.covered_categories ?? [])
+    providerCategorical(context, { namespace: "kmodels", value: dimension }, value);
   const offer = forcedOfferBuilder(context, forcedOffer, mode);
   const fact = rawFact(sourceRate);
   const locator = rateLocator(uid, sourceRate);
@@ -1307,26 +1310,7 @@ function rateApplicability(
       values: [providerCategorical(context, dimension, value)],
     });
   }
-  const categorical = [
-    "region",
-    "endpoint",
-    "deployment_scope",
-    "speed",
-    "inference_geo",
-    "route_provider",
-    "context_tier",
-    "modality",
-    "operation",
-    "resolution",
-    "quality",
-    "search_effort",
-    "style",
-    "capacity",
-    "billing_period",
-    "billing_currency",
-    "account_eligibility",
-  ] as const;
-  for (const key of categorical) {
+  for (const key of categoricalPriceDimensions) {
     const value = conditions[key];
     if (value === undefined) continue;
     const dimension: PriceDimension = { namespace: "kmodels", value: key };
@@ -1608,6 +1592,7 @@ function rawFact(rate: SourcePriceFact): RawPriceFact {
     )
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([dimension, value]) => ({ dimension, value: String(value) }));
+  if (rate.covered_categories !== undefined) rawConditions.push(...rate.covered_categories);
   return {
     amount: rate.raw_price ?? rate.price,
     denomination: rate.currency,
@@ -1640,6 +1625,7 @@ function rateLocator(uid: string, rate: SourcePriceFact): PriceSourceLocator {
       rate.raw_price ?? rate.price,
       rate.raw_unit ?? rate.unit,
       rate.raw_validity,
+      ...(rate.covered_categories === undefined ? [] : [rate.covered_categories]),
     ]),
   };
 }

@@ -3,6 +3,7 @@ import { modelIdSchema } from "./identity.ts";
 import type { SourceParseInput as Input, SourceParseResult } from "./source-parse.ts";
 import { baseModel } from "./model.ts";
 import { canonicalJson } from "./canonical-json.ts";
+import { removeInvariantPriceCondition, sameSourceRateTerms } from "./pricing-condition-domain.ts";
 import {
   decimalsEqual,
   multiplyDecimal,
@@ -12,6 +13,7 @@ import {
 } from "./pricing.ts";
 import {
   parsedPriceFact,
+  sourcePriceFactKey,
   type ParsedProviderModel as ProviderModel,
   type SourcePriceFact,
   type SourceRawPricingFact,
@@ -841,12 +843,33 @@ function routeComparableFact(fact: SourcePriceFact): string {
 function mergedRates(
   catalogRates: SourcePriceFact[],
   routeRates: SourcePriceFact[],
+  routeProviders: string[],
 ): SourcePriceFact[] {
+  // A model-wide quote corroborates the scope independently of the endpoint prices.
+  const invariant = removeInvariantPriceCondition(routeRates, "route_provider", routeProviders);
+  const modelQuotes = new Map<string, SourcePriceFact[]>();
+  for (const rate of catalogRates) {
+    const key = sourcePriceFactKey(rate);
+    const group = modelQuotes.get(key);
+    if (group) group.push(rate);
+    else modelQuotes.set(key, [rate]);
+  }
+  const corroborated = new Set<SourcePriceFact>();
+  const resolvedRoutes = invariant.map((rate, index) => {
+    const original = routeRates[index];
+    if (!original || rate === original) return rate;
+    const quotes = modelQuotes.get(sourcePriceFactKey(rate));
+    if (!quotes?.every((quote) => sameSourceRateTerms(quote, rate))) return original;
+    for (const quote of quotes) corroborated.add(quote);
+    return rate;
+  });
   const routedTerms = new Set(routeRates.map(routeComparableFact));
-  return uniqueRates([
-    ...catalogRates.filter((rate) => !routedTerms.has(routeComparableFact(rate))),
-    ...routeRates,
-  ]);
+  return [
+    ...catalogRates.filter(
+      (rate) => corroborated.has(rate) || !routedTerms.has(routeComparableFact(rate)),
+    ),
+    ...resolvedRoutes,
+  ];
 }
 
 function uniqueRates(rates: SourcePriceFact[]): SourcePriceFact[] {
@@ -1509,7 +1532,14 @@ function model(
       reason_code: "model_page_free",
       sample: item.id,
     });
-  const rates = uniqueRates([...mergedRates(catalogRates, routeRates), ...pagePricing.rates]);
+  const rates = uniqueRates([
+    ...mergedRates(
+      catalogRates,
+      routeRates,
+      routeRateGroups.map(({ endpoint }) => endpoint.provider_name),
+    ),
+    ...pagePricing.rates,
+  ]);
   const deprecatedAt = date(item.deprecated_at, true);
   const deprecated = deprecatedAt !== undefined && deprecatedAt <= input.observedAt.slice(0, 10);
   const preview = /(?:^|[\s/_-])preview(?:$|[\s/_-])/i.test(`${item.id} ${item.name}`);

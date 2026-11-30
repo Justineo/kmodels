@@ -38,7 +38,10 @@ import {
   sourcePricingReconciliation,
   type PricingReconciliationItem,
 } from "../src/catalog/pricing-reconciliation.ts";
-import type { ParsedProviderModel as ProviderModel } from "../src/catalog/pricing-source.ts";
+import {
+  sourcePriceFactKey,
+  type ParsedProviderModel as ProviderModel,
+} from "../src/catalog/pricing-source.ts";
 import { validatePricingCatalog } from "../src/catalog/pricing-validation.ts";
 import {
   sourceKindSchema,
@@ -7645,6 +7648,16 @@ describe("xAI adapter", () => {
 });
 
 describe("Vercel adapter", () => {
+  function distinctRates(model: ProviderModel | undefined) {
+    return [
+      ...new Map(
+        model?.price_facts.map(
+          (rate) => [JSON.stringify([sourcePriceFactKey(rate), rate.price]), rate] as const,
+        ),
+      ).values(),
+    ];
+  }
+
   it.each([false, true])(
     "owns the default language-token tier before assembly (%s)",
     async (withPeers) => {
@@ -7822,7 +7835,7 @@ describe("Vercel adapter", () => {
     );
     const video = models.find(({ model_id }) => model_id === "minimax/minimax-h3");
     expect(
-      video?.price_facts
+      distinctRates(video)
         .filter(({ meter }) => meter === "video_generation")
         .map(({ price, conditions }) => [price, conditions.resolution]),
     ).toEqual([
@@ -8592,7 +8605,7 @@ describe("Vercel adapter", () => {
     const priced = models.find(({ model_id }) => model_id === "microsoft/mai-transcribe-2");
     expect(unpriced).toMatchObject({ pricing_state: "unknown", price_facts: [] });
     expect(priced).toMatchObject({ pricing_state: "numeric" });
-    expect(priced?.price_facts).toEqual([
+    expect(distinctRates(priced)).toEqual([
       expect.objectContaining({
         meter: "input_audio",
         price: "0.00002778",
@@ -8615,7 +8628,7 @@ describe("Vercel adapter", () => {
       }),
     ]);
     expect(hourly?.raw_price_facts).toEqual([]);
-    expect(perSecond?.price_facts).toEqual([
+    expect(distinctRates(perSecond)).toEqual([
       expect.objectContaining({
         meter: "input_audio",
         price: "0.00002778",
@@ -8626,9 +8639,9 @@ describe("Vercel adapter", () => {
   it("publishes a per-second generated-audio price on speech models", async () => {
     const models = await vercelCatalog("vercel/speech-output-per-second.json");
     const audio = (modelId: string) =>
-      models
-        .find(({ model_id }) => model_id === modelId)
-        ?.price_facts.filter(({ meter }) => meter === "output_audio");
+      distinctRates(models.find(({ model_id }) => model_id === modelId)).filter(
+        ({ meter }) => meter === "output_audio",
+      );
     expect({
       music: audio("elevenlabs/music-v2"),
       musicV25: audio("elevenlabs/music-v2.5"),
@@ -8645,7 +8658,7 @@ describe("Vercel adapter", () => {
   it("keeps generated-audio pricing disjoint from character and transcription scope", async () => {
     const models = await vercelCatalog("vercel/speech-output-per-second.json");
     const facts = (modelId: string) =>
-      models.find(({ model_id }) => model_id === modelId)?.price_facts;
+      distinctRates(models.find(({ model_id }) => model_id === modelId));
     expect(facts("elevenlabs/eleven-flash-v2")).toEqual([
       expect.objectContaining({ meter: "input_text", price: "0.00002", unit: "character" }),
     ]);
@@ -8681,7 +8694,7 @@ describe("Vercel adapter", () => {
       ]);
       expect(streaming?.price_facts.some(({ meter }) => meter === "input_text")).toBe(false);
       expect(
-        models.find(({ model_id }) => model_id === "microsoft/mai-transcribe-2")?.price_facts,
+        distinctRates(models.find(({ model_id }) => model_id === "microsoft/mai-transcribe-2")),
       ).toEqual([
         expect.objectContaining({ meter: "input_audio", price: "0.00002778", unit: "second" }),
       ]);
@@ -12219,7 +12232,7 @@ describe("DashScope adapters", () => {
     expect(source("dashscope-pricing")).toMatchObject({
       url: "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
       format: "html",
-      extractorVersion: "dashscope-pricing-v35",
+      extractorVersion: "dashscope-pricing-v36",
       linkedDocuments: {
         documents: [
           expect.objectContaining({ id: "beijing-pricing", optional: true, claimLocal: true }),

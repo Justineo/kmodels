@@ -265,7 +265,13 @@ function partitionTerm(
       usage,
       overlappingRateMeters(terms, variant, mechanism),
     );
-    const selector_sources = modelSelectorSources(applicability, mechanism, inputIndex, usage);
+    const selector_sources = modelSelectorSources(
+      applicability,
+      mechanism,
+      inputIndex,
+      usage,
+      observation,
+    );
     return [
       {
         ...variant,
@@ -382,7 +388,7 @@ function modelChargeBinding(
       ? undefined
       : tokenBindingSpec(meter, variant.applicability, mechanism, hasCacheRates, input);
     if (token !== undefined) {
-      const runtime = permitsRuntimeUsage(variant.applicability);
+      const runtime = permitsRuntimeUsage(variant.applicability, observation);
       const facts = partitioned
         ? []
         : tokenInputFacts(
@@ -686,10 +692,11 @@ function modelSelectorSources(
   mechanism: Mechanism,
   inputIndex: PricingInputIndex,
   usage: ModelUsage,
+  observation: NormalizedPriceObservation,
 ): PriceSelectorSource[] {
   const result: PriceSelectorSource[] = [];
   const runtime =
-    permitsRuntimeUsage(applicability) &&
+    permitsRuntimeUsage(applicability, observation) &&
     (usage.bidirectionalModelRefs.length === 0 || usage.supportsConverse);
   for (const dimension of applicabilityDimensions(applicability)) {
     if (dimension.namespace !== "kmodels") continue;
@@ -769,10 +776,14 @@ function categoricalValues(
   return [...values.values()].sort(compareCanonicalValues);
 }
 
-function permitsRuntimeUsage(applicability: PriceApplicability): boolean {
+function permitsRuntimeUsage(
+  applicability: PriceApplicability,
+  observation: NormalizedPriceObservation,
+): boolean {
   // Existing accounting contracts describe Converse/Invoke. API-qualified rates need
   // their own usage and selector contracts, even when they share the Runtime endpoint.
   if (
+    observation.raw.conditions?.some(({ dimension }) => dimension === "operation") ||
     applicabilityDimensions(applicability).some(
       ({ namespace, value }) => namespace === "kmodels" && value === "operation",
     )

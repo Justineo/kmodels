@@ -1,4 +1,5 @@
 import { canonicalJsonHash } from "./canonical-json.ts";
+import { integerLower, integerUpper, isWholeNumberDimension } from "./pricing-dimension-kind.ts";
 import { serviceOfferTitle } from "../pricing/condition-presentation.ts";
 import { storeInferencePrices } from "./website-inference-storage.ts";
 import { canonicalJsonKey, compareUtf8, uniqueCanonicalValues } from "./canonical-value.ts";
@@ -14,7 +15,6 @@ import {
   formatCategoricalValue,
   formatDimension,
   formatUnitExpression,
-  isWholeNumberDimension,
   isModelDimension,
   modelPricingView,
   modelPricingViewFromIndex,
@@ -1503,23 +1503,6 @@ function integerPartition(ranges: WebsiteDecimalRange[]): WebsiteDecimalRange[] 
     });
   }
   return partition;
-}
-
-function integerLower(bound: WebsiteDecimalRange["lower"]): bigint {
-  if (bound === undefined) return 0n;
-  const { integer, fractional } = decimalParts(bound.value);
-  return fractional || !bound.inclusive ? integer + 1n : integer;
-}
-
-function integerUpper(bound: WebsiteDecimalRange["upper"]): bigint | undefined {
-  if (bound === undefined) return undefined;
-  const { integer, fractional } = decimalParts(bound.value);
-  return fractional || bound.inclusive ? integer : integer - 1n;
-}
-
-function decimalParts(value: string): { integer: bigint; fractional: boolean } {
-  const [integer = "0", fraction = ""] = value.split(".");
-  return { integer: BigInt(integer), fractional: fraction !== "" };
 }
 
 function continuousPartition(ranges: WebsiteDecimalRange[]): WebsiteDecimalRange[] | undefined {

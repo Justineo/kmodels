@@ -1,5 +1,10 @@
 import { canonicalJsonKey, compareUtf8 } from "./canonical-value.ts";
-import { clauseContainedIn, predicateContainedIn, predicatesOverlap } from "./pricing-canonical.ts";
+import {
+  clauseContainedIn,
+  predicateContainedIn,
+  predicatesOverlap,
+  reducePriceConditionClauses,
+} from "./pricing-canonical.ts";
 import { assertPricingDecimal } from "./pricing-constants.ts";
 import { compareRationals, rationalFromDecimal } from "./pricing-rational.ts";
 import type {
@@ -63,11 +68,14 @@ export function evaluateApplicability(
     pending.push(missingConditions);
   }
   if (pending.length === 0) return { state: "false", missing_dimensions: [] };
+  const residual = reducePriceConditionClauses(pending, context);
+  if (residual.some((clause) => clause.length === 0))
+    return { state: "true", missing_dimensions: [] };
   const alternatives: PriceCondition[][] = [];
   const missing = new Map<string, PriceDimension>();
   // A OR (A AND B) does not depend on B. Compare predicates, not just dimension names,
   // after supplied facts have removed true conditions and impossible branches.
-  for (const clause of pending.sort((left, right) => left.length - right.length)) {
+  for (const clause of residual.sort((left, right) => left.length - right.length)) {
     if (
       alternatives.some((other) => other.length < clause.length && clauseContainedIn(clause, other))
     )

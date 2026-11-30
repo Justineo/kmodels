@@ -13,6 +13,7 @@ import {
 } from "./commercial-matching.ts";
 import { PricingError } from "./errors.ts";
 import { unconditionalApplicability } from "../catalog/pricing-canonical.ts";
+import { pricingLimits } from "../catalog/pricing-constants.ts";
 import type { InferencePriceReason } from "./inference-schema.ts";
 import type { ExecutionMode } from "./execution-mode.ts";
 import type {
@@ -370,9 +371,11 @@ function selectOfferRows(
       variants.map(({ applicability }) => applicability),
     );
     let outsideValidity = false;
-    let matchedCount = 0;
-    let firstSemantics: number | undefined;
-    let competingSemantics = false;
+    const matched = new Set<number>();
+    const pendingRates = new Map<
+      number,
+      { scopes: PriceApplicability[]; missing: PriceDimension[] }
+    >();
     const indexes: number[] = [];
     for (const [index, variant] of variants.entries()) {
       // Numeric states summarize price coverage. The selected rate variants own their
@@ -394,15 +397,34 @@ function selectOfferRows(
         }
         continue;
       }
-      if (match.state === "true") matchedCount += 1;
-      firstSemantics ??= variant.semantics;
-      competingSemantics ||= variant.semantics !== firstSemantics;
-      if (needsConditions) candidate.missing_conditions.push(...match.missing_dimensions);
+      if (match.state === "true") matched.add(variant.semantics);
+      else if (retainUnresolvedRates && variants.length > 1) {
+        const group = pendingRates.get(variant.semantics) ?? { scopes: [], missing: [] };
+        group.scopes.push(variant.applicability);
+        group.missing.push(...match.missing_dimensions);
+        pendingRates.set(variant.semantics, group);
+      } else if (needsConditions) candidate.missing_conditions.push(...match.missing_dimensions);
       indexes.push(index);
     }
     if (indexes.length === 0 && outsideValidity)
       candidate.gaps.push({ offerRef, ...(termRef ? { termRef } : {}), code: "outside_validity" });
-    if (matchedCount > 1 && competingSemantics)
+    // Bindings and storage shards can split one unit price into several variants.
+    // Only active variants of this exact term and price can jointly establish it.
+    for (const [meaning, group] of pendingRates) {
+      if (matched.has(meaning)) continue;
+      if (
+        group.scopes.length > 1 &&
+        group.scopes.reduce((n, s) => n + s.any_of.length, 0) <= pricingLimits.applicabilityClauses
+      ) {
+        const union = evaluateApplicability(
+          { any_of: group.scopes.flatMap((s) => s.any_of) },
+          selectors,
+        );
+        if (union.state === "true") matched.add(meaning);
+        candidate.missing_conditions.push(...union.missing_dimensions);
+      } else candidate.missing_conditions.push(...group.missing);
+    }
+    if (matched.size > 1)
       candidate.gaps.push({
         offerRef,
         ...(termRef ? { termRef } : {}),

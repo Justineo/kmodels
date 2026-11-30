@@ -12,6 +12,7 @@ import {
   canonicalizeApplicability,
   contributionVariantValue,
   rateVariantIdentity,
+  minimalRateApplicability,
   unionApplicabilities,
 } from "./pricing-canonical.ts";
 import { pricingLimits } from "./pricing-constants.ts";
@@ -525,7 +526,7 @@ function assembleRateVariants(variants: AtomicRateVariant[]): {
     for (const { items, applicability, observations } of chunks)
       result.push({
         price: first.price,
-        applicability,
+        applicability: minimalRateApplicability(applicability, first.selector_sources),
         ...optional("validity", first.validity),
         ...optional("charge_binding", mergedChargeBinding(items)),
         ...optional("selector_sources", mergedSelectorSources(items)),

@@ -132,7 +132,10 @@ association evidence even when conditions exclude every candidate. Region, endpo
 context length, retention policy, quality, speed or service tier belongs in the query only if the provider's
 commercial evidence makes it relevant. Preserve existing validity, conflict and freshness semantics.
 Equal visible amounts alone do not erase different commercial conditions. Optional accounting
-bindings do not make otherwise equivalent unit-price quotes conflict.
+bindings do not make otherwise equivalent unit-price quotes conflict. Within a single
+term, active variants of the same unit price may jointly cover the supported domain.
+Return all matching variants with their own bindings. Ask for a remaining condition when
+it can change the price or leave a gap in that coverage.
 
 Exact cache-write TTL columns qualify variants of the same meter. Selecting geography must retain
 TTL when the surviving cache-write variants require it. Input/output-only lookup must not require

@@ -131,6 +131,26 @@ function stripUndefinedConditions<T extends Record<string, unknown>>(conditions:
 const sourcePriceConditionsSchema =
   sourcePriceConditionsInputSchema.transform(stripUndefinedConditions);
 
+export const categoricalPriceDimensions = [
+  "region",
+  "endpoint",
+  "deployment_scope",
+  "speed",
+  "inference_geo",
+  "route_provider",
+  "context_tier",
+  "modality",
+  "operation",
+  "resolution",
+  "quality",
+  "search_effort",
+  "style",
+  "capacity",
+  "billing_period",
+  "billing_currency",
+  "account_eligibility",
+] as const;
+
 export const sourcePriceFactSchema = z
   .strictObject({
     meter: z.enum(sourcePriceMeters),
@@ -188,6 +208,15 @@ export const sourcePriceFactSchema = z
     derivation: z.string().optional(),
     raw_price: z.string().optional(),
     raw_unit: z.string().optional(),
+    covered_categories: z
+      .array(
+        z.strictObject({
+          dimension: z.enum(categoricalPriceDimensions),
+          value: z.string().min(1),
+        }),
+      )
+      .min(1)
+      .optional(),
     raw_validity: z.string().optional(),
     resolution_policy: resolutionPolicySchema.optional(),
   })

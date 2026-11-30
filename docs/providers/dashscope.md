@@ -79,6 +79,12 @@ discounts and `Currently equivalent to` aliases, remain excluded. Duplicate scop
 unreviewed commercial qualifiers and overlaps with primary prices are excluded at row scope.
 Missing or malformed companion evidence leaves the primary book usable.
 
+A row covering both settings of `enable_thinking` applies without an operation choice.
+Separate rows for the two settings of `enable_thinking` or `prompt_extend` can establish the
+same rate when their meter, currency, unit, amount and remaining commercial terms agree.
+Keep the source mode labels in the observations. A single setting or unequal sibling prices
+retain their operation predicates.
+
 The authenticated deployment inventory supplies deployable base models and available capacity
 plans. The separate [inference inventory](https://help.aliyun.com/en/model-studio/list-models)
 requires an account key and a regional origin; workspace-specific origins are documented for

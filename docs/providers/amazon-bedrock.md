@@ -229,11 +229,15 @@ on the card. Unqualified `Geo CRIS` requires one evidenced alias geography. Unkn
 unbound geographies produce reconciliation findings. The same geography vocabulary applies to
 OpenAI card qualifiers and inference profile declarations.
 Kimi K3's Priority and Flex multiplier clause names Global and US base rates. Derived prices stay
-within those geographies and the API scope stated in Service Tiers. The older Responses/Chat
-Completions restriction and the current declaration supporting those APIs plus Converse/InvokeModel
-produce their respective exact operation selectors. Missing or contradictory declarations retain
-Standard rates and report tier scope drift. An API selector does not authorize borrowing another
-operation's usage counters.
+within those geographies and the API scope stated in Service Tiers. The former two-API
+restriction requires an operation predicate. On Kimi K3 and
+[Kimi K3.1 Pro - Highspeed](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-moonshot-ai-kimi-k3-1-highspeed.html),
+the current declaration covers all four APIs in the independent Runtime support table.
+Emit the tier quote once and retain those operations in its evidence. An incomplete table,
+an unreadable support marker or an additional supported API preserves the priced operation list.
+Missing or contradictory tier declarations retain Standard rates and report tier scope drift.
+Accounting still requires operation-specific evidence.
+
 [Grok 4.6](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-xai-grok-4-6.html)
 states its multipliers as a percentage premium and discount followed by `apply these multipliers to
 the Standard rates shown above`. That wording is the same unrestricted declaration as the

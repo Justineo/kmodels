@@ -764,6 +764,36 @@ it("resolves unit prices and accepts equivalent duplicate rate variants", () => 
     candidates: [],
   });
 });
+it("resolves a unit price split across complementary variants and keeps a missing or unequal sibling conditional", () => {
+  const data = structuredClone(typesafe);
+  const provider = data.providers[0];
+  const rate = provider?.books[0]?.offers[0]?.terms.find((term) => term.kind === "rate");
+  const original = rate?.variants[0];
+  if (!provider || !rate || !original) throw new Error("Missing TypeSafe rate");
+  const query = { provider_id: "typesafe", model_id: "jev-1.13.0", meter: rate.meter };
+  const dim = { namespace: "kmodels" as const, value: "request_audio" as const };
+  const variants = [false, true].map((value) => ({
+    ...original,
+    applicability_id:
+      provider.applicabilities.push({
+        any_of: [{ all_of: [{ dimension: dim, kind: "boolean", value }] }],
+      }) - 1,
+  }));
+  const lookup = () => createInferencePriceLookup(data, mapping(data, [typesafeRule()]))(query);
+  rate.variants = variants.slice(0, 1);
+  expect(lookup().missing_conditions).toEqual([dim]);
+  rate.variants = variants;
+  expect(lookup()).toMatchObject({ status: "matched", missing_conditions: [] });
+  rate.variants = variants.map((variant, i) =>
+    i === 0
+      ? variant
+      : {
+          ...variant,
+          price: { ...variant.price, value: { numerator: "13", denominator: "1" } },
+        },
+  );
+  expect(lookup().missing_conditions).toEqual([dim]);
+});
 it("retains conflicting prices instead of choosing the first rate", () => {
   const data = structuredClone(typesafe);
   const rate = data.providers[0]?.books[0]?.offers[0]?.terms.find((term) => term.kind === "rate");

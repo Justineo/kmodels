@@ -12,6 +12,7 @@ import {
 import {
   applicabilitiesOverlap,
   canonicalizeApplicability,
+  minimalRateApplicability,
   contributionVariantValue,
   normalizeUnitExpression,
   rateVariantIdentity,
@@ -33,6 +34,7 @@ import {
   type PriceCondition,
   type PriceContributionTerm,
   type PriceDimension,
+  type PriceRateVariant,
   type PriceRateTerm,
   type PricingBook,
   type PricingCatalog,
@@ -783,7 +785,11 @@ function validateConflictFallback(
 }
 
 function validateNormalizedVariant(
-  variant: { applicability: PriceApplicability; validity?: PublishedValidity | undefined },
+  variant: {
+    applicability: PriceApplicability;
+    validity?: PublishedValidity | undefined;
+    selector_sources?: PriceRateVariant["selector_sources"];
+  },
   observations: NormalizedPriceObservation[],
   book: PricingBook,
   context: ProviderValidation,
@@ -807,10 +813,17 @@ function validateNormalizedVariant(
       fail(path, "calculation evidence belongs only to a normalized rate");
     validateApplicability(observation.establishes_applicability, book, context, path);
   }
+  const established = unionApplicabilities(
+    observations.map((item) => item.establishes_applicability),
+  );
   if (
-    !canonicalValuesEqual(
-      unionApplicabilities(observations.map((item) => item.establishes_applicability)),
-      variant.applicability,
+    !canonicalValuesEqual(established, variant.applicability) &&
+    !(
+      allowCalculationEvidence &&
+      canonicalValuesEqual(
+        minimalRateApplicability(established, variant.selector_sources),
+        variant.applicability,
+      )
     )
   )
     fail(path, "observations do not exactly establish variant applicability");

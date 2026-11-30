@@ -6,6 +6,7 @@ import {
   withCanonicalKeyCache,
 } from "./canonical-value.ts";
 import { pricingLimits } from "./pricing-constants.ts";
+import { integerLower, integerUpper, isWholeNumberDimension } from "./pricing-dimension-kind.ts";
 import { compareRationals, rationalFromDecimal } from "./pricing-rational.ts";
 import type {
   PriceApplicability,
@@ -113,6 +114,140 @@ export function unionApplicabilities(values: PriceApplicability[]): PriceApplica
   return canonicalizeApplicability({
     any_of: values.flatMap(({ any_of }) => any_of),
   });
+}
+
+// Only complete domains can disappear. Match the remaining predicates exactly so that
+// equal prices across a diagonal of region/tier combinations retain both conditions.
+export function reducePriceConditionClauses(
+  clauses: PriceCondition[][],
+  supplied?: ReadonlyMap<string, unknown>,
+  preserve?: ReadonlySet<string>,
+): PriceCondition[][] {
+  if (clauses.length === 1) {
+    const clause = clauses[0];
+    const full = (condition: PriceCondition) =>
+      isFullRange(condition) && !preserve?.has(canonicalKey(condition.dimension));
+    if (!clause?.some(full)) return clauses;
+    return [clause.filter((condition) => !full(condition))];
+  }
+  const starts = new Set<string>();
+  const ends = new Set<string>();
+  for (const clause of clauses)
+    for (const condition of clause) {
+      if (condition.kind === "categorical") continue;
+      const key = canonicalKey(condition.dimension);
+      if (condition.kind === "boolean") (condition.value ? starts : ends).add(key);
+      else {
+        if (startsAtZero(condition)) starts.add(key);
+        if (condition.upper === undefined) ends.add(key);
+      }
+    }
+  const ordered = [...starts]
+    .filter((key) => ends.has(key) && !preserve?.has(key))
+    .sort(compareUtf8);
+  let reduced: boolean;
+  do {
+    reduced = false;
+    for (const dimension of ordered) {
+      const groups = new Map<
+        string,
+        { rest: PriceCondition[]; values: PriceCondition[]; originals: PriceCondition[][] }
+      >();
+      const next: PriceCondition[][] = [];
+      for (const clause of clauses) {
+        const condition = clause.find(
+          (item) => item.kind !== "categorical" && canonicalKey(item.dimension) === dimension,
+        );
+        if (!condition) {
+          next.push(clause);
+          continue;
+        }
+        const rest = clause.filter((item) => item !== condition);
+        const key = JSON.stringify(rest.map(canonicalKey).sort(compareUtf8));
+        const group = groups.get(key) ?? { rest, values: [], originals: [] };
+        group.values.push(condition);
+        group.originals.push(clause);
+        groups.set(key, group);
+      }
+      let changed = false;
+      for (const group of groups.values()) {
+        if (coversScalarDomain(group.values, supplied !== undefined && !supplied.has(dimension))) {
+          next.push(group.rest);
+          changed = true;
+        } else next.push(...group.originals);
+      }
+      if (changed) {
+        clauses = next;
+        reduced = true;
+      }
+    }
+  } while (reduced);
+  return clauses;
+}
+
+function startsAtZero({ lower }: Extract<PriceCondition, { kind: "decimal_range" }>): boolean {
+  return lower === undefined || (lower.value === "0" && lower.inclusive);
+}
+
+function isFullRange(condition: PriceCondition): boolean {
+  return (
+    condition.kind === "decimal_range" && condition.upper === undefined && startsAtZero(condition)
+  );
+}
+
+function coversScalarDomain(values: PriceCondition[], missingInput: boolean): boolean {
+  const first = values[0];
+  if (first?.kind === "boolean")
+    return (
+      values.every((item) => item.kind === "boolean") &&
+      values.some((item) => item.kind === "boolean" && item.value !== first.value)
+    );
+  if (first?.kind !== "decimal_range") return false;
+  const ranges = values.filter((item) => item.kind === "decimal_range");
+  if (
+    ranges.length !== values.length ||
+    !ranges.some((item) => item.upper === undefined) ||
+    !ranges.some(startsAtZero) ||
+    ranges.some((item) => canonicalKey(item.unit) !== canonicalKey(first.unit))
+  )
+    return false;
+  ranges.sort((a, b) => {
+    if (!a.lower) return b.lower ? -1 : 0;
+    if (!b.lower) return 1;
+    return (
+      compareDecimals(a.lower.value, b.lower.value) ||
+      Number(b.lower.inclusive) - Number(a.lower.inclusive)
+    );
+  });
+  let end = ranges[0]?.upper;
+  const whole = missingInput && isWholeNumberDimension(first.dimension);
+  for (const range of ranges.slice(1)) {
+    if (end === undefined) return true;
+    if (range.lower) {
+      const gap = compareDecimals(range.lower.value, end.value);
+      if (gap > 0 || (gap === 0 && !end.inclusive && !range.lower.inclusive)) {
+        if (!whole) return false;
+        const last = integerUpper(end);
+        if (last === undefined || integerLower(range.lower) > last + 1n) return false;
+      }
+    }
+    if (!upperContains(end, range.upper)) end = range.upper;
+  }
+  return end === undefined;
+}
+
+export function minimalRateApplicability(
+  scope: PriceApplicability,
+  sources?: PriceRateVariant["selector_sources"],
+): PriceApplicability {
+  const clauses = scope.any_of.map(({ all_of }) => all_of);
+  const preserve = sources?.length
+    ? new Set(sources.map(({ dimension }) => canonicalKey(dimension)))
+    : undefined;
+  const reduced = reducePriceConditionClauses(clauses, undefined, preserve);
+  return reduced === clauses
+    ? scope
+    : canonicalizeApplicability({ any_of: reduced.map((all_of) => ({ all_of })) });
 }
 
 export function applicabilitiesOverlap(

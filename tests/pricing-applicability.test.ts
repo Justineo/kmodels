@@ -27,6 +27,54 @@ const contextLimit = (value: string, inclusive: boolean): PriceCondition => ({
 });
 
 describe("pricing applicability", () => {
+  it("eliminates complete numeric coverage while preserving open boundaries and correlations", () => {
+    const unit = {
+      factors: [{ unit: { namespace: "kmodels" as const, value: "token" as const }, power: 1 }],
+    };
+    const low = contextLimit("1000", false);
+    const high = (inclusive: boolean): PriceCondition => ({
+      kind: "decimal_range",
+      dimension: context,
+      unit,
+      lower: { value: "1000", inclusive },
+    });
+    const scope = (inclusive: boolean, region: string) => ({
+      any_of: [
+        { all_of: [geography("us"), low] },
+        { all_of: [high(inclusive), geography(region)] },
+      ],
+    });
+    expect(evaluateApplicability(scope(true, "us"), []).missing_dimensions).toEqual([geo]);
+    expect(evaluateApplicability(scope(false, "us"), []).missing_dimensions).toEqual([
+      context,
+      geo,
+    ]);
+    expect(evaluateApplicability(scope(true, "global"), []).missing_dimensions).toEqual([
+      context,
+      geo,
+    ]);
+    const integerBands = {
+      any_of: [
+        { all_of: [contextLimit("1000", true)] },
+        {
+          all_of: [
+            {
+              kind: "decimal_range" as const,
+              dimension: context,
+              unit,
+              lower: { value: "1001", inclusive: true },
+            },
+          ],
+        },
+      ],
+    };
+    expect(evaluateApplicability(integerBands, []).state).toBe("true");
+    expect(
+      evaluateApplicability(integerBands, [
+        { kind: "decimal", dimension: context, unit, value: "1000.5" },
+      ]).state,
+    ).toBe("false");
+  });
   it("does not request TTL from absorbed alternatives, regardless of clause or input order", () => {
     const global = geography("global");
     const scope: PriceApplicability = {

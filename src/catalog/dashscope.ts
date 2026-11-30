@@ -31,6 +31,7 @@ import type {
   SourceRawPricingFact,
 } from "./pricing-source.ts";
 import { parsedPriceFact, sourcePriceFactKey } from "./pricing-source.ts";
+import { removeInvariantPriceCondition } from "./pricing-condition-domain.ts";
 import {
   assertCoverage,
   assertItemCount,
@@ -3012,6 +3013,34 @@ export function parseDashscopePricing(input: ParseInput): SourceParseResult {
   );
   if (findings.length > 0) input.onContractFinding?.(contractExtensionEvidence(findings));
   const values = bounded(models, 1, extractor.maxModels, "DashScope pricing");
+  for (const model of values) {
+    // These native pairs enumerate both values of enable_thinking or prompt_extend.
+    const operations = new Set(model.price_facts.map(({ conditions }) => conditions.operation));
+    for (const domain of [
+      ["non_thinking_and_thinking_modes"],
+      ["non_thinking_mode", "thinking_mode"],
+      ["non_thinking_mode", "thinking_mode_chain_of_thought_response_"],
+      ["prompt_extend=false", "prompt_extend=true"],
+    ]) {
+      if (domain.every((value) => operations.has(value)))
+        model.price_facts = removeInvariantPriceCondition(model.price_facts, "operation", domain);
+    }
+    model.raw_price_facts = model.raw_price_facts.map((fact) => {
+      const { operation, ...conditions } = fact.conditions;
+      if (operation !== "non_thinking_and_thinking_modes") return fact;
+      return {
+        ...fact,
+        conditions,
+        raw: {
+          ...fact.raw,
+          conditions: [
+            ...(fact.raw.conditions ?? []),
+            { dimension: "operation", value: operation },
+          ],
+        },
+      };
+    });
+  }
   return {
     models: values,
     inference_prices: values.flatMap((model) => {

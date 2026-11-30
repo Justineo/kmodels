@@ -199,6 +199,11 @@ service tier and permits speed, tier, route, and region to coexist on one rate.
 Fast and regional Fast objects retain their published input/output/cache context tiers. Their
 top-level scalar is not a flat rate over longer contexts when explicit tiers are present.
 
+When every listed endpoint agrees on a meter and the independent model-wide quote confirms the
+same price and conditions, lookup can return it without the serving route. Keep route identities
+in the observations and vocabulary. Route-specific prices, incomplete endpoint coverage and
+separately scoped Batch rates retain their route predicates.
+
 The model-list and endpoint default language-token price fields own `service_tier=standard` at
 extraction. Evaluation and extraction rows publish those same default token fields and therefore
 own it too; their catalogs publish no named tier, so every one of their token rates is Standard.
