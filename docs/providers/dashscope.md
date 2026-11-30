@@ -159,9 +159,12 @@ Published tool units map onto the shared unit vocabulary: per-call, per-1K-call,
 per-second and per-page quotes become `request`, `thousand_requests`, `image`, `second` and
 `page`. A `Per page` document-parsing quote is therefore a numeric `tool_call` rate rather than a
 retained raw cell.
-Blank tool units, Batch Chat quantity acquisition, combined text/audio output, ambiguous unified Omni
-meters, voice/world-operation units and the contradictory `video_ratio_540p`/`480P` label retain
-their literal evidence. They remain explicit normalization limits. Limited-time discount factors
+For Qwen-Audio 3.0 and 3.1 Realtime Flash and Plus, the pricing guide confirms that a combined
+text/audio reply bills only audio. The console's `audio_output_token` cell with that explicit
+label and a per-million-token unit is an audio-output rate, separate from text-only output.
+Blank tool units, Batch Chat quantity acquisition, other unresolved combined text/audio output,
+ambiguous unified Omni meters, voice/world-operation units and the contradictory
+`video_ratio_540p`/`480P` label retain their literal evidence. Limited-time discount factors
 remain informational evidence; their eligibility and validity are not guessed from an original
 list price. An inventory row with no quote never establishes a free service.
 
@@ -402,8 +405,10 @@ Published `L<Token≤U` bands use inclusive integer bounds `L + 1` through `U`;
 the strict lower bound must not overlap the preceding tier, including at zero.
 Published Batch rows retain a distinct extraction context so accounting remains exact. The ownership compiler restores their executable distinction as a condition within the relationship offer.
 
-A single explicit `List price` with a reviewed integer percentage reduction establishes
-`promotion=false` for the list quote and `promotion=true` for the reduced quote. Native night and
+A single explicit `List price` with a reviewed integer percentage reduction, or a USD
+`Original$… (N% off for a limited time)` quote, establishes `promotion=false` for the list quote
+and `promotion=true` for the reduced quote. The latter requires caller-supplied promotion
+eligibility; the quote does not establish start or end dates. Native night and
 daytime labels use `billing_period`, never a fabricated service tier. The caller supplies the
 provider's billed period; request creation time is not asserted to be billing time. Unreadable,
 ambiguous or unanchored reductions retain their exact quote, amount, unit and known scope as raw
@@ -478,8 +483,10 @@ not invalidate the price, a different protocol, or another usage field. The curr
 Chat and native Qwen use the official HTML reference when their Markdown endpoints reject access.
 HTML and MDX property trees establish fields only under an owned response `usage` object/map and
 its directly associated Properties containers. Exact parent/leaf types and unique declarations
-matter; nearby words, request trees and sibling examples do not supply a missing path. Chat stream
-fields require the owned boolean `stream_options.include_usage` option. Alternative model-specific
+matter; lowercase optionality labels do not change the declared types. Nearby words, request
+trees and sibling examples do not supply a missing path. Chat stream fields require the owned
+boolean `stream_options.include_usage` option. Native stream fields require the reference's explicit
+statement that streaming and non-streaming responses share a format or usage fields. Alternative model-specific
 wire shapes share a logical input key: retain every evidenced locator, report that input missing
 only when none resolves, and measure completeness against logical inputs rather than aliases.
 
@@ -490,7 +497,9 @@ usage envelope is admitted; Responses billing-detail entries require their
 may be elided because that array is unrelated to accounting. Placeholders inside usage, malformed
 JSON, duplicate properties, nonterminal Responses events and unrelated example objects do not
 establish fields. Optional fine-grained counters have no absent-as-zero default.
-String-valued `usage.size` is a resolution selector, never a numeric counter. Image width/height
+Video responses can establish effective resolution with either numeric `usage.SR` or
+string-valued `usage.size`; both locators are retained when evidenced, and either satisfies
+coverage for that selector. Neither is a billable counter. Image width/height
 remain independent observed dimensions; no response `usage.size` is inferred from a request's
 `parameters.size`. Responses session-cache creation belongs to the discriminated `usage.x_details`
 entry rather than an assumed top-level `usage.prompt_tokens_details` object. The ASR overview links

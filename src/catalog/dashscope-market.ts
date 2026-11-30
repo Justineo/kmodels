@@ -295,8 +295,6 @@ function marketMeters(
       unit: "million_tokens",
       conditions: { modality: type.startsWith("purein") ? "text" : "multimodal" },
     };
-  // Combined text/audio rows need model-specific accounting evidence. Their shared
-  // console label disagrees with the newer model's pricing guide.
   if (type === "content_duration") return { meters: ["input_audio"], unit: "second" };
   if (type === "image_number") return { meters: ["image_generation"], unit: "image" };
   if (type === "image_standard" || type === "image_thinking")
@@ -409,9 +407,16 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
           const type = price.type.replace(/^thinking_/, "").replace(/_batch(?:_chat)?$/, "");
           const speechCharacters =
             type === "cosy_tts_number" && price.priceUnit === "Per 10,000 characters";
+          // The guide bills only audio on these models' combined text/audio responses.
+          const audioOnlyCharge =
+            price.type === "audio_output_token" &&
+            price.priceName === "Output: Text&Audio (Output text is not charged)" &&
+            /^qwen-audio-3\.[01]-realtime-(?:flash|plus)$/.test(row.model);
           const mapping: ReturnType<typeof marketMeters> = speechCharacters
             ? { meters: ["output_audio"], unit: "million_characters" }
-            : marketMeters(type, row.model);
+            : audioOnlyCharge
+              ? { meters: ["output_audio"], unit: "million_tokens", conditions: { audio: true } }
+              : marketMeters(type, row.model);
           const publishedResolution = price.priceName.match(/\b(\d+[pk])\b/i)?.[1]?.toUpperCase();
           const resolutionConflict =
             mapping?.conditions?.resolution !== undefined &&
@@ -477,9 +482,10 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
               impact: "base_price",
               reason:
                 resolutionConflict ||
-                ["omni_audio_output_token", "audio_output_token", "multi_output_token"].includes(
-                  type,
-                )
+                (mapping === undefined &&
+                  ["omni_audio_output_token", "audio_output_token", "multi_output_token"].includes(
+                    type,
+                  ))
                   ? "unknown_applicability"
                   : mapping === undefined
                     ? "unknown_meter"
