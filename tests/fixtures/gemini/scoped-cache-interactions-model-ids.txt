@@ -1,0 +1,18 @@
+> ## AI Agent Context
+> - Full documentation index: https://aistudio.google.com/llms.txt
+
+# Context caching
+
+{% callout type="note" %}
+  The Interactions API and all Gemini 4 models support implicit caching only. To create explicit caches on Gemini 3 or Gemini 2.5 models, use the [GenerateContent API](/docs/caching?generate-content=true#explicit-caching).
+
+{% /callout %}
+
+## Implicit caching  {% id="implicit-caching" %}
+
+Implicit caching is enabled by default on all Gemini 2.5 and newer models. When a request matches a cached prefix above the model's token floor, the API bills those tokens at the cached input rate. You pay no storage fees and no cache-write surcharges.
+
+| Model | Minimum input tokens | Cache discount | Storage fee |
+| :--- | :--- | :--- | :--- |
+| Gemini 4 Carbon (`gemini-4-carbon`) | 4,096 | 95% (all tiers) | None |
+| Gemini 3.8 Flash (`gemini-3.8-flash`) | 4,096 | 90% (all tiers) | None |
