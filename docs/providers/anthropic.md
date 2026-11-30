@@ -381,6 +381,11 @@ unresolved for the downstream calculator rather than being guessed from emitted 
 
 ### Code Execution
 
+The compatibility guide can still list an ID after its official retirement date. Once the
+lifecycle source establishes retirement, the ID stays in the catalog but does not count toward
+current tool compatibility or service scope. An unrecognized ID or a non-retired ID without
+Messages support remains unresolved.
+
 Two service states are sufficient:
 
 - `standalone`: USD 0.05 per container-hour, a five-minute minimum, and 1,550 free

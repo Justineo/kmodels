@@ -796,6 +796,7 @@ function capabilities(
     for (const item of supported) item.capabilities.code_execution = false;
     for (const id of codeIds) {
       const item = commercialModel(models, id);
+      if (item?.status === "retired") continue;
       if (item !== undefined && callable(item)) item.capabilities.code_execution = true;
       else contractFinding(input, "capability_model_unbound", `code execution: ${id}`);
     }
@@ -1776,10 +1777,13 @@ function commercialPricing(
     const rawId = ids(values[0] ?? "")[0];
     if (rawId !== undefined) codeIds.add(rawId);
   }
-  for (const id of codeIds) {
-    const item = commercialModel(models, id);
-    if (item !== undefined && callable(item) && item.status !== "retired") codeRefs.add(item.uid);
+  const codeModels = [...codeIds]
+    .map((id) => commercialModel(models, id))
+    .filter((item) => item?.status !== "retired");
+  for (const item of codeModels) {
+    if (item !== undefined && callable(item)) codeRefs.add(item.uid);
   }
+  const codeScopeBound = codeModels.length > 0 && codeRefs.size === codeModels.length;
   const codeAmount = agreedAmount(
     codeText,
     /\$((?:0|[1-9]\d*)(?:\.\d+)?) USD per hour, per container/g,
@@ -1918,12 +1922,8 @@ function commercialPricing(
         state: "included",
       }),
     );
-  report(
-    codeIds.size > 0 && codeRefs.size === codeIds.size,
-    "code_execution_scope_bound",
-    "Code Execution model scope",
-  );
-  if (bodies.codeExecution.trim() !== "" && (codeIds.size === 0 || codeRefs.size !== codeIds.size))
+  report(codeScopeBound, "code_execution_scope_bound", "Code Execution model scope");
+  if (bodies.codeExecution.trim() !== "" && !codeScopeBound)
     input.onPricingDependencyFailure?.(
       "https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool.md",
     );

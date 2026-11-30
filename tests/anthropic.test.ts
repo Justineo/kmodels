@@ -110,6 +110,7 @@ async function parsed(
 async function anthropicSource(
   options: {
     overview?: string;
+    observedAt?: string;
     overrides?: Readonly<Record<string, string>>;
     omit?: readonly string[];
     extraDocuments?: readonly {
@@ -126,6 +127,7 @@ async function anthropicSource(
   if (source === undefined) throw new Error("Missing Anthropic source");
   const {
     overview,
+    observedAt: at = observedAt,
     overrides = {},
     omit = [],
     extraDocuments = [],
@@ -154,7 +156,7 @@ async function anthropicSource(
     provider: provider(value),
     source,
     body,
-    observedAt,
+    observedAt: at,
     ...(onPricingReconciliation === undefined ? {} : { onPricingReconciliation }),
     ...(onPricingDependencyFailure === undefined ? {} : { onPricingDependencyFailure }),
     ...(onContractFinding === undefined ? {} : { onContractFinding }),
@@ -2381,6 +2383,62 @@ describe("Anthropic adapters", () => {
       ),
     ).toBe(false);
   });
+  it.each([
+    { date: "2026-11-29", status: "deprecated", unbound: false },
+    { date: "2026-11-30", status: "retired", unbound: false },
+    { date: "2026-11-30", status: "retired", unbound: true },
+  ])(
+    "resolves code execution scope for $status models (unbound ID: $unbound)",
+    async ({ date, status, unbound }) => {
+      const id = "claude-sonnet-4-5-20250929";
+      const unknownId = "claude-sonnet-4-5-20250928";
+      const codeUrl = "/docs/en/agents-and-tools/tool-use/code-execution-tool.md";
+      const metadata = await fixture("anthropic/code-execution-retirement-models.md");
+      const code = await fixture("anthropic/code-execution-tool.md");
+      const findings: SourceContractEvidence[] = [];
+      const reconciliation: PricingReconciliationItem[] = [];
+      const dependencyFailures: string[] = [];
+      const parsed = await anthropicSource({
+        observedAt: `${date}T01:03:44.660Z`,
+        overrides: {
+          [codeUrl]:
+            (unbound ? metadata.replace(id, `${id}\n    - ${unknownId}`) : metadata) +
+            code.slice(code.indexOf("For [Claude Mythos Preview]")),
+          "/docs/en/about-claude/model-deprecations.md": `${await fixture("anthropic/lifecycle.md")}\n${await fixture("anthropic/lifecycle-sonnet-4-5.md")}`,
+        },
+        onContractFinding: (finding) => findings.push(finding),
+        onPricingReconciliation: (item) => reconciliation.push(item),
+        onPricingDependencyFailure: (url) => dependencyFailures.push(url),
+      });
+      const sonnet = parsed.models.find(({ model_id }) => model_id === id);
+      const fable = parsed.models.find(({ model_id }) => model_id === "claude-fable-5");
+      expect(sonnet).toMatchObject({
+        status,
+        retired_at: "2026-11-30",
+        capabilities: { code_execution: status === "retired" ? "unknown" : true },
+      });
+      if (status === "retired") expect(sonnet?.api_endpoints).toBeUndefined();
+      expect(fable?.capabilities.code_execution).toBe(true);
+      const service = parsed.commercial_facts?.find(
+        ({ resource_key, offer_key }) =>
+          resource_key === "code-execution" && offer_key === "standalone",
+      );
+      expect(service?.model_refs).toEqual([
+        "anthropic/claude-fable-5",
+        ...(status === "deprecated" ? [`anthropic/${id}`] : []),
+      ]);
+      const path = "/anthropic/capability_model_unbound/code execution: ";
+      expect(contractPaths(findings).filter((value) => value.startsWith(path))).toEqual(
+        unbound ? [`${path}${unknownId}`] : [],
+      );
+      expect(
+        reconciliation.find(({ reason_code }) => reason_code === "code_execution_scope_bound"),
+      ).toMatchObject({ disposition: unbound ? "unresolved" : "normalized" });
+      expect(dependencyFailures.filter((url) => url.endsWith(codeUrl))).toEqual(
+        unbound ? [`https://platform.claude.com${codeUrl}`] : [],
+      );
+    },
+  );
   it("accounts for every reviewed Anthropic pricing row or explicit boundary", async () => {
     const items: PricingReconciliationItem[] = [];
     await anthropicCatalog({ onPricingReconciliation: (item) => items.push(item) });
