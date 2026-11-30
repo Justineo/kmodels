@@ -22,6 +22,8 @@ export const verificationReceiptSchema = z.strictObject({
   replayed_sources: z.array(z.string().min(1)),
   violations: z.array(z.string()),
   verification_blocked: z.literal(true).optional(),
+  validation_feedback: z.string().max(12000).optional(),
+  partial_replay: z.literal(true).optional(),
   verified_at: z.string().min(1),
 });
 
@@ -94,6 +96,8 @@ export async function runVerify(options: {
   let protectedFiles: string[] = [];
   let replayedSources: string[] = [];
   let finalViolations = violations;
+  let validationFeedback: string | undefined;
+  let partialReplay = false;
 
   if (violations.length === 0) {
     runGit(["apply", "--whitespace=nowarn", join(resolvedProposalDir, "candidate.patch")], cwd);
@@ -114,9 +118,12 @@ export async function runVerify(options: {
     });
 
     finalViolations = [...verdict.violations];
+    validationFeedback = verdict.validation_feedback;
+    partialReplay = verdict.partial_replay !== undefined;
     blocked = verdict.replay_unavailable === true || verdict.validation_unavailable === true;
     if (JSON.stringify(verdict.changed_files) !== JSON.stringify(expectedPaths)) {
       blocked = false;
+      partialReplay = false;
       finalViolations.push(
         `Applied working tree files (${verdict.changed_files.join(", ")}) drifted from proposal files (${expectedPaths.join(", ")})`,
       );
@@ -143,6 +150,8 @@ export async function runVerify(options: {
     replayed_sources: replayedSources,
     violations: finalViolations,
     ...(blocked ? { verification_blocked: true } : {}),
+    ...(validationFeedback === undefined ? {} : { validation_feedback: validationFeedback }),
+    ...(partialReplay ? { partial_replay: true } : {}),
     verified_at: new Date().toISOString(),
   });
 

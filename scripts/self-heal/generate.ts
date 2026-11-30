@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { sha256 } from "../../src/catalog/io.ts";
@@ -23,6 +23,7 @@ import {
   roundUsd,
 } from "./budget.ts";
 import { prepareCandidateFormatter } from "./format.ts";
+import { resumeCandidate } from "./continuation.ts";
 import { preflightEvidenceReplay, runSelfHealGate } from "./gate.ts";
 import {
   assertOutsideRepo,
@@ -50,7 +51,14 @@ export const proposalSchema = z.strictObject({
 });
 
 export const usageReportSchema = z.strictObject({
-  status: z.enum(["patch_ready", "no_patch", "generate_failed", "budget_exceeded", "deferred"]),
+  status: z.enum([
+    "patch_ready",
+    "partial_patch",
+    "no_patch",
+    "generate_failed",
+    "budget_exceeded",
+    "deferred",
+  ]),
   generate_run_attempt: z.number().int().positive().optional(),
   usage_known: z.boolean(),
   input_tokens: z.number().int().nonnegative().nullable(),
@@ -64,7 +72,12 @@ export const usageReportSchema = z.strictObject({
 export type SelfHealProposal = z.infer<typeof proposalSchema>;
 export type SelfHealUsageReport = z.infer<typeof usageReportSchema>;
 
-function buildTaskPrompt(target: SelfHealTarget, evidenceRoot: string, feedback?: string): string {
+function buildTaskPrompt(
+  target: SelfHealTarget,
+  evidenceRoot: string,
+  continuation?: string,
+  feedback?: string,
+): string {
   const evidenceLines = target.evidence_files.map(
     ({ source_id, relative_path, sha256: hash, context_relative_path }) => {
       const fullPath = join(evidenceRoot, relative_path);
@@ -95,11 +108,12 @@ function buildTaskPrompt(target: SelfHealTarget, evidenceRoot: string, feedback?
     "Failure candidates:",
     ...candidateLines,
     ...(evidenceLines.length > 0 ? ["", "Bound official evidence:", ...evidenceLines] : []),
+    ...(continuation === undefined ? [] : ["", continuation]),
     ...(feedback === undefined
       ? []
       : [
           "",
-          "The previous attempt's edits are in this checkout. Inspect the diff before repeating any investigation.",
+          "Inspect the saved work and the working diff before repeating any investigation.",
           "Previous local gate feedback (fix all issues):",
           feedback,
         ]),
@@ -344,6 +358,7 @@ export async function runGenerate(options: {
   let finalStatus: SelfHealUsageReport["status"] = "no_patch";
   let finalError: string | undefined;
   let producedProposal: SelfHealProposal | undefined;
+  let retainedReductions: Record<string, number> | undefined;
   let finalUsage!: SelfHealUsageReport;
 
   try {
@@ -377,8 +392,16 @@ export async function runGenerate(options: {
       finalStatus = "deferred";
       finalError = `Pre-call evidence replay failed: ${preflight}`;
     }
-    let feedback: string | undefined;
+    const continuation =
+      typeof preflight === "string"
+        ? undefined
+        : await resumeCandidate(
+            cwd,
+            join(dirname(resolve(options.triageFile)), "continuation"),
+            target,
+          );
     const attemptedFeedback = new Set<string>();
+    let feedback: string | undefined;
     const promptTarget: SelfHealTarget = { ...target, evidence_files: hashMatchedEvidence };
     for (
       let attempt = 1;
@@ -397,7 +420,7 @@ export async function runGenerate(options: {
       const promptPath = join(workDir, `prompt-${attempt}.md`);
       await writeFile(
         promptPath,
-        buildTaskPrompt(promptTarget, resolvedEvidenceRoot, feedback),
+        buildTaskPrompt(promptTarget, resolvedEvidenceRoot, continuation, feedback),
         "utf8",
       );
       await rm(usageFile, { force: true });
@@ -503,8 +526,25 @@ export async function runGenerate(options: {
       // A broken local replay process cannot judge the candidate. Send the statically
       // admissible diff to the independent verifier and avoid a paid retry on transport errors.
       const verificationRequired = verdict.replay_unavailable === true;
+      // A transient replay failure cannot establish that the latest edits improve on the
+      // saved candidate. Send the already captured progress to the independent verifier.
+      if (verificationRequired && retainedReductions !== undefined) {
+        finalStatus = "partial_patch";
+        finalError = verdict.violations.join("\n");
+        break;
+      }
+      const partial = verdict.partial_replay;
+      const keepPartial =
+        partial !== undefined &&
+        (retainedReductions === undefined ||
+          (Object.entries(retainedReductions).every(
+            ([key, delta]) => (partial[key] ?? -1) >= delta,
+          ) &&
+            Object.entries(partial).some(
+              ([key, delta]) => delta > (retainedReductions?.[key] ?? 0),
+            )));
       const patch =
-        verdict.ok || verificationRequired
+        verdict.ok || verificationRequired || keepPartial
           ? captureCandidatePatch(cwd, baseSha, verdict.changed_files)
           : "";
       if (patch.trim().length > 0) {
@@ -528,9 +568,12 @@ export async function runGenerate(options: {
             `${JSON.stringify(producedProposal, null, 2)}\n`,
           ),
         ]);
-        finalStatus = "patch_ready";
-        finalError = verificationRequired ? verdict.violations.join("\n") : undefined;
-        break;
+        if (!keepPartial) {
+          finalStatus = "patch_ready";
+          finalError = verificationRequired ? verdict.violations.join("\n") : undefined;
+          break;
+        }
+        retainedReductions = partial;
       }
 
       finalStatus =
@@ -568,7 +611,10 @@ export async function runGenerate(options: {
         ? roundUsd(totalEstimatedUsd)
         : null;
     finalUsage = usageReportSchema.parse({
-      status: finalStatus,
+      status:
+        producedProposal && retainedReductions && finalStatus === "no_patch"
+          ? "partial_patch"
+          : finalStatus,
       ...(generateRunAttempt === undefined ? {} : { generate_run_attempt: generateRunAttempt }),
       usage_known:
         allUsageKnown &&

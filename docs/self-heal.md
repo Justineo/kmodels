@@ -20,7 +20,7 @@ verification gate**.
    - None of the 22 cloud/provider credentials exist in `.github/workflows/self-heal.yml`.
 3. **4-job privilege separation in `.github/workflows/self-heal.yml`** (all workflow artifacts stay
    in `${{ runner.temp }}/self-heal/`, strictly outside the git checkout):
-   - **`triage`** (`contents: read`, `actions: read`, `pull-requests: read`): Queries all artifact
+   - **`triage`** (`contents: read`, `actions: read`, `checks: read`, `pull-requests: read`): Queries all artifact
      pages via `gh api --paginate --slurp`, searches non-expired `Refresh catalog` report bundles
      in descending attempt order (`catalog.yml` only uploads `catalog-refresh-*` when
      `refresh-report.json` actually exists; transient report or required shard download failures
@@ -55,6 +55,18 @@ verification gate**.
      HTML, replay context and generated data can change independently of that identity. Exact
      evidence and context hashes still bind every replay. A sibling source, changed diagnostic or
      changed collection or replay code can be eligible immediately.
+     When generation is eligible, triage searches the retained rejected runs in the budget
+     ledger, newest first, for the same source and diagnostic obligations. It binds the original
+     triage, proposal and verification artifacts to their attempts, patch digest and paths.
+     A patch that passed source replay and failed only change validation can seed another
+     repair. A partially repaired source is also reusable when independent replay confirms that
+     all targets reproduce, at least one improves, and no target or sibling regresses. Prefer
+     a candidate that already satisfied every replay obligation. All three artifacts share
+     the budget ledger's 14-day history. Verification records a bounded excerpt of failing
+     checks and assertion details.
+     For older receipts triage reads annotations from that verify attempt, falling back to
+     the job log for validators without check annotations. Expired artifacts and unrelated
+     incidents are skipped. A failed artifact read stops before generation can incur a charge.
    - **`generate`** (`contents: read`, `persist-credentials: false`, **no write `GH_TOKEN`**):
      Runs the target provider's existing, owned unit test files on the pinned, unpatched base
      before exposing `SELF_HEAL_API_KEY` to the generator step. An unknown provider or an empty
@@ -72,7 +84,14 @@ verification gate**.
      exercises the same Git revision lookup that scoped tests run at startup. The adapter then
      checks the formatter's output on a small HTML input and replays the bound capture in the
      read-only sandbox to confirm that the pinned parser reproduces the reported failure. It keeps the clean
-     baseline output in parent memory for this generation. Each local attempt rechecks the bound capture
+     baseline output in parent memory for this generation. After this clean preflight, a resumed
+     repair applies the retained source patch to the new checkout. If it needs porting, the agent
+     receives the intact diff and the prior failure details. Budget and cooldown rules apply
+     to the new attempt. The combined diff needs a fresh verification receipt on the current
+     evidence and base before publication. During retries, a partial diff survives a later
+     unsuccessful edit. Another partial diff replaces it only if it preserves all measured
+     improvements and improves another count. Independent verification still rejects an
+     incomplete repair for publication. Each local attempt rechecks the bound capture
      and context hashes and compares a fresh candidate replay to that baseline. Before each local
      audit and replay, a private copy of the formatter used by `vp fmt` reads candidate bytes on
      stdin with the clean baseline's formatting options. The formatter and replay both run with a

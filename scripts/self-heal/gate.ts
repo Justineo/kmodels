@@ -36,6 +36,9 @@ export interface GateVerdict {
   replayed_sources: string[];
   replay_unavailable?: true;
   validation_unavailable?: true;
+  validation_feedback?: string;
+  /** A rejected diff can still be retained for repair when only unchanged targets remain. */
+  partial_replay?: Record<string, number>;
 }
 
 const HARD_FORBIDDEN_PATTERNS: readonly RegExp[] = [
@@ -805,12 +808,14 @@ function checkTargetKeysReduced(
   keys: ReadonlySet<string>,
   getBaselineCount: (key: string) => number,
   getCandidateCount: (key: string) => number,
+  reductions?: Record<string, number>,
 ): string | undefined {
   const unreproduced: string[] = [];
   const unresolved: string[] = [];
   for (const key of [...keys].sort()) {
     const baseCount = getBaselineCount(key);
     const candCount = getCandidateCount(key);
+    if (reductions) reductions[`${label}:${key}`] = baseCount === 0 ? -1 : baseCount - candCount;
     if (baseCount === 0) unreproduced.push(key);
     else if (candCount >= baseCount) unresolved.push(`${key} (${baseCount} -> ${candCount})`);
   }
@@ -915,6 +920,7 @@ export function evaluateBeforeAfterReplay(params: {
   baseline: ReplayOutput;
   candidate: ReplayOutput;
   targetCandidates?: readonly CatalogRepairCandidate[];
+  onTargetReductions?: (reductions: Record<string, number>) => void;
 }): { ok: boolean; reason?: string; replayUnavailable?: true } {
   const { sourceId, baseline, candidate } = params;
   const allTargets = params.targetCandidates ?? [];
@@ -1085,18 +1091,16 @@ export function evaluateBeforeAfterReplay(params: {
   if (regression !== undefined) return { ok: false, reason: regression };
 
   // Evaluate EVERY targeted reconciliation reason and contract diagnostic key individually.
-  if (targetReasons.size > 0) {
+  if (targetReasons.size > 0 || targetContractKeys.size > 0) {
+    const reductions: Record<string, number> = {};
     const reasonError = checkTargetKeysReduced(
       sourceId,
       "target diagnostic(s)",
       targetReasons,
       (key) => baselineReasons.get(key) ?? 0,
       (key) => candidateReasons.get(key) ?? 0,
+      reductions,
     );
-    if (reasonError !== undefined) return { ok: false, reason: reasonError };
-  }
-
-  if (targetContractKeys.size > 0) {
     const contractError = checkTargetKeysReduced(
       sourceId,
       "target contract diagnostic(s)",
@@ -1111,11 +1115,12 @@ export function evaluateBeforeAfterReplay(params: {
         isUnknownFieldKey(key)
           ? (candidateRejectContractCounts.get(key) ?? 0)
           : (candidateContractCounts.get(key) ?? 0),
+      reductions,
     );
-    if (contractError !== undefined) return { ok: false, reason: contractError };
-  }
-
-  if (targetReasons.size > 0 || targetContractKeys.size > 0) {
+    if (Object.values(reductions).every((delta) => delta >= 0))
+      params.onTargetReductions?.(reductions);
+    const remaining = [reasonError, contractError].filter((value) => value !== undefined);
+    if (remaining.length) return { ok: false, reason: remaining.join("\n") };
     return { ok: true };
   }
 
@@ -1384,6 +1389,8 @@ export function runSelfHealGate(options: {
   violations.push(...auditDiffSafety(diff, { untrackedFiles, beforeFiles, afterFiles }));
 
   const replayed_sources: string[] = [];
+  const reductions: Record<string, number> = {};
+  let incompleteReplays = 0;
   let unavailableReplays = 0;
   const evidenceFiles = options.evidenceFiles ?? [];
   const targetCandidates = options.targetCandidates ?? [];
@@ -1462,6 +1469,11 @@ export function runSelfHealGate(options: {
             sourceId: entry.source_id,
             baseline: baselineReplay,
             candidate: candidateReplay,
+            onTargetReductions: (deltas) => {
+              if (Object.values(deltas).includes(0)) incompleteReplays++;
+              for (const [key, delta] of Object.entries(deltas))
+                reductions[`${entry.sha256}:${key}`] = delta;
+            },
             ...(options.targetCandidates === undefined
               ? {}
               : { targetCandidates: options.targetCandidates }),
@@ -1498,6 +1510,7 @@ export function runSelfHealGate(options: {
   }
 
   let validationUnavailable = false;
+  let validationFeedback: string | undefined;
   if (violations.length === 0 && options.skipValidation !== true) {
     const withBrowser = options.installCiPrerequisites ?? process.env.GITHUB_ACTIONS === "true";
     const args = [
@@ -1516,6 +1529,31 @@ export function runSelfHealGate(options: {
     process.stderr.write(validation.stderr ?? "");
     if (validation.status !== 0) {
       validationUnavailable = validation.status === 75 || validationWasInterrupted(validation);
+      if (!validationUnavailable) {
+        const output = stripVTControlCharacters(
+          `${validation.stdout ?? ""}\n${validation.stderr ?? ""}`,
+        );
+        const lines = output.trimEnd().split("\n");
+        const failures = lines.flatMap((line, index) =>
+          /^\s*(?:FAIL\s|AssertionError:|TypeError:|error\b)|\berror TS\d+/i.test(line)
+            ? [index]
+            : [],
+        );
+        validationFeedback =
+          [
+            ...failures.map((index) => lines[index]?.slice(0, 400)),
+            ...failures.slice(0, 8).map((index) =>
+              lines
+                .slice(index, index + 20)
+                .join("\n")
+                .slice(0, 1600),
+            ),
+            ...lines.slice(-16),
+          ]
+            .join("\n")
+            .trim()
+            .slice(0, 12000) || "validate-changes failed";
+      }
       violations.push(
         validationUnavailable
           ? "validate-changes interrupted or prerequisites unavailable"
@@ -1534,7 +1572,13 @@ export function runSelfHealGate(options: {
     forbidden_files: classification.forbidden_files,
     violations,
     replayed_sources,
+    ...(incompleteReplays > 0 &&
+    incompleteReplays === violations.length &&
+    Object.values(reductions).some((delta) => delta > 0)
+      ? { partial_replay: reductions }
+      : {}),
     ...(validationUnavailable ? { validation_unavailable: true } : {}),
+    ...(validationFeedback === undefined ? {} : { validation_feedback: validationFeedback }),
     ...(unavailableReplays > 0 && unavailableReplays === violations.length
       ? { replay_unavailable: true }
       : {}),

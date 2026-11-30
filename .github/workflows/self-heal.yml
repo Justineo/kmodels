@@ -39,6 +39,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      checks: read
       pull-requests: read
     outputs:
       actionable: ${{ steps.check.outputs.actionable }}
@@ -207,6 +208,12 @@ jobs:
             echo "- Repository secret \`SELF_HEAL_API_KEY\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Recover a replay-proven candidate and its failed verification checks
+        if: steps.check.outputs.actionable == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: vp node scripts/self-heal/restore-proposal.ts "$RUNNER_TEMP/self-heal/triage-packet" "$RUNNER_TEMP/self-heal/budget-ledger.json"
+
       - name: Upload triage packet
         id: upload_triage
         if: steps.check.outputs.actionable == 'true'
@@ -214,7 +221,7 @@ jobs:
         with:
           name: self-heal-triage-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/self-heal/triage-packet/
-          retention-days: 7
+          retention-days: 14
 
   # Job 2 (Untrusted generation, ZERO write credentials, ZERO provider secrets):
   # runs the single LLM agent against a read-only checkout; all artifacts live in $RUNNER_TEMP.
@@ -291,7 +298,7 @@ jobs:
           name: self-heal-proposal-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/self-heal/proposal-out/
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 14
 
   # Job 3 (Isolated candidate verification, ZERO write credentials, ZERO LLM secrets):
   # executes untrusted candidate code, before/after replay, and full validate-changes on a clean checkout.
@@ -363,7 +370,7 @@ jobs:
           name: self-heal-verify-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/self-heal/verify-out/
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 14
 
   # Job 4 (Trusted publish & budget settlement, ZERO LLM secrets, NEVER executes candidate code):
   # always settles spend even when generate or verify failed; publishes ONLY exact verified patches.

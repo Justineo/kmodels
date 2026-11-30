@@ -28,6 +28,7 @@ import {
 } from "../scripts/self-heal/budget.ts";
 import {
   discoverEvidenceFiles,
+  readActionableTriage,
   selectSelfHealTarget,
   selectUpstreamRefreshArtifacts,
 } from "../scripts/self-heal/triage.ts";
@@ -44,6 +45,8 @@ import {
 import { baselineUnitTests } from "../scripts/self-heal/baseline.ts";
 import { runGenerate } from "../scripts/self-heal/generate.ts";
 import { runVerify } from "../scripts/self-heal/verify.ts";
+import { continuationIdentity, resumeCandidate } from "../scripts/self-heal/continuation.ts";
+import { restorePriorProposal } from "../scripts/self-heal/restore-proposal.ts";
 import { runPublish } from "../scripts/self-heal/publish.ts";
 
 const tempDirs: string[] = [];
@@ -1603,6 +1606,7 @@ describe("self-heal ownership, reverse-deps, replay semantics & large-diff handl
       },
     });
     const onlyOneFixed = oneReasonOnlyBase;
+    const reductions = vi.fn();
     const bothFixed = JSON.stringify({
       schema_version: 1,
       stage: "parse",
@@ -1617,8 +1621,29 @@ describe("self-heal ownership, reverse-deps, replay semantics & large-diff handl
         baseline: { status: 0, stdout: bothReasonsBase, stderr: "" },
         candidate: { status: 0, stdout: onlyOneFixed, stderr: "" },
         targetCandidates: twoTargets,
+        onTargetReductions: reductions,
       }).ok,
     ).toBe(false);
+    expect(reductions).toHaveBeenCalledWith({
+      "target diagnostic(s):pricing_input_contract_partial": 0,
+      "target diagnostic(s):pricing_input_contract_drift": 1,
+    });
+    reductions.mockClear();
+    evaluateBeforeAfterReplay({
+      sourceId: "dashscope-pricing",
+      baseline: { status: 0, stdout: bothReasonsBase, stderr: "" },
+      candidate: {
+        status: 0,
+        stdout: onlyOneFixed.replace(
+          '"pricing_input_contract_partial":1',
+          '"pricing_input_contract_partial":3',
+        ),
+        stderr: "",
+      },
+      targetCandidates: twoTargets,
+      onTargetReductions: reductions,
+    });
+    expect(reductions).not.toHaveBeenCalled();
     expect(
       evaluateBeforeAfterReplay({
         sourceId: "dashscope-pricing",
@@ -3006,6 +3031,163 @@ describe("self-heal zero-cost end-to-end 4-job pipeline", () => {
 
     return { root, bareRemote, baseSha, artifactsDir, evidenceDir, triagePath, cloneCheckout };
   }
+
+  it("resumes verified bytes on the next base, keeps conflicting edits for porting and rejects misbound bytes", async () => {
+    const { artifactsDir, triagePath, cloneCheckout, evidenceDir } = await createTestFixtureRepos();
+    const old = cloneCheckout("prior");
+    const cwd = cloneCheckout("next");
+    const path = "src/catalog/fireworks.ts";
+    await writeFile(join(old, path), "export const v = 2;\n");
+    const patch = git(["diff", "--binary"], old) + "\n";
+    const target = await readActionableTriage(triagePath);
+    const packet = join(artifactsDir, "triage-packet/continuation");
+    await mkdir(packet);
+    await writeFile(join(packet, "candidate.patch"), patch);
+    await writeFile(
+      join(packet, "continuation.json"),
+      JSON.stringify({
+        incident: continuationIdentity(target),
+        run_id: "120",
+        attempt: 1,
+        patch_sha256: sha256(patch),
+        changed_files: [path],
+        feedback: "Expected 1 <= tokens, received 0.",
+      }),
+    );
+    const generated = await runGenerate({
+      cwd,
+      triageFile: triagePath,
+      evidenceRoot: evidenceDir,
+      outputDir: join(artifactsDir, "proposal"),
+      allowZeroEvidenceForTest: true,
+      agentCommand: `grep -q 'v = 2' src/catalog/fireworks.ts && grep -q 'Expected 1 <= tokens' "$SELF_HEAL_PROMPT_FILE" && echo 'export const minTokens = 1;' >> src/catalog/fireworks.ts && echo '{"input_tokens":0,"output_tokens":0,"estimated_usd":0}' > "$SELF_HEAL_USAGE_FILE"`,
+    });
+    expect(generated.hasPatch).toBe(true);
+    expect(await readFile(join(cwd, path), "utf8")).toContain(
+      "v = 2;\nexport const minTokens = 1;",
+    );
+    const conflict = cloneCheckout("conflict");
+    await writeFile(join(conflict, path), "export const v = 3;\n");
+    git(["commit", "-am", "independent revision"], conflict);
+    expect(await resumeCandidate(conflict, packet, target)).toContain("needs porting");
+    expect(git(["status", "--porcelain"], conflict)).toBe("");
+    await expect(
+      resumeCandidate(conflict, packet, { ...target, source_id: "different-source" }),
+    ).rejects.toThrow("incident");
+    await writeFile(join(packet, "candidate.patch"), patch + "changed");
+    await expect(resumeCandidate(conflict, packet, target)).rejects.toThrow("digest");
+  });
+
+  it("recovers the matching receipt across verify reruns and drops an independently disproven candidate", async () => {
+    const { artifactsDir, baseSha, root, triagePath, cloneCheckout } =
+      await createTestFixtureRepos();
+    const packet = join(artifactsDir, "triage-packet");
+    const target = { ...(await readActionableTriage(triagePath)), source_id: "fireworks-models" };
+    const targetJson = JSON.stringify({ status: "actionable", target });
+    await writeFile(triagePath, targetJson);
+    const fixture = cloneCheckout("archives");
+    const path = "src/catalog/fireworks.ts";
+    await writeFile(join(fixture, path), "export const v = 2;\n");
+    const patch = git(["diff"], fixture) + "\n";
+    const recorded = "2026-11-29T11:00:00Z";
+    const binding = {
+      version: 1,
+      provider_id: "fireworks",
+      base_sha: baseSha,
+      changed_files: [path],
+      patch_sha256: sha256(patch),
+    };
+    const receipt = {
+      ...binding,
+      ok: false,
+      mode: "rejected",
+      protected_files: [],
+      replayed_sources: [target.source_id],
+      violations: ["validate-changes failed"],
+      validation_feedback: "expected 1, received 0",
+      verified_at: recorded,
+    };
+    async function archive(id: number, files: Record<string, string>) {
+      for (const [name, value] of Object.entries(files))
+        await writeFile(join(fixture, name), value);
+      git(["add", "--", ...Object.keys(files)], fixture);
+      git(["commit", "--allow-empty", "-m", "artifact"], fixture);
+      git(
+        ["archive", "--format=zip", "-o", join(root, `${id}.zip`), "HEAD", ...Object.keys(files)],
+        fixture,
+      );
+    }
+    await archive(1, { "target.json": targetJson });
+    await archive(2, {
+      "proposal.json": JSON.stringify({ ...binding, generated_at: recorded }),
+      "candidate.patch": patch,
+    });
+    await archive(3, { "verification-receipt.json": JSON.stringify(receipt) });
+    await archive(4, {
+      "verification-receipt.json": JSON.stringify({ ...receipt, verification_blocked: true }),
+    });
+    const names = ["triage-120-1", "proposal-120-1", "verify-120-1", "verify-120-2"];
+    await writeFile(
+      join(root, "list.json"),
+      JSON.stringify([
+        { artifacts: names.map((n, i) => ({ id: i + 1, name: "self-heal-" + n, expired: false })) },
+      ]),
+    );
+    const ledger = join(root, "ledger.json");
+    await writeFile(
+      ledger,
+      JSON.stringify({
+        version: 1,
+        entries: [
+          {
+            run_id: "120",
+            provider_id: "fireworks",
+            recorded_at: recorded,
+            usage_known: true,
+            input_tokens: 0,
+            output_tokens: 0,
+            estimated_usd: 0,
+            outcome: "rejected",
+          },
+        ],
+      }),
+    );
+    await writeFile(
+      join(root, "gh"),
+      [
+        "#!/bin/sh",
+        "for route do :; done",
+        'case "$route" in',
+        "  */runs/120/artifacts[?]*) name=list.json ;;",
+        "  */artifacts/*/zip) id=${route%/zip}; name=${id##*/}.zip ;;",
+        "  *) exit 2 ;;",
+        "esac",
+        'cat "$(dirname "$0")/$name"',
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+    vi.stubEnv("PATH", root + ":" + process.env.PATH);
+    try {
+      await restorePriorProposal(packet, ledger);
+      expect(await readFile(join(packet, "continuation/candidate.patch"), "utf8")).toBe(patch);
+      expect(await readFile(join(packet, "continuation/continuation.json"), "utf8")).toContain(
+        receipt.validation_feedback,
+      );
+      await archive(4, {
+        "verification-receipt.json": JSON.stringify({
+          ...receipt,
+          replayed_sources: [],
+          violations: ["sibling diagnostic regressed"],
+        }),
+      });
+      await restorePriorProposal(packet, ledger);
+      await expect(readFile(join(packet, "continuation/candidate.patch"))).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 
   it("does not charge blocked preflight or pay again while blocked verification can reuse a proposal", async () => {
     const fingerprint = "c".repeat(64);
