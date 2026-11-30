@@ -98,9 +98,12 @@ Missing, duplicate or malformed companions withhold only their dependent mapping
   latter's already-billed 50-frame minimum. Synchronous and terminal SSE mappings use these counters
   directly; raw video frame count does not substitute for the billed quantity.
 - The Images endpoints return an `ImagesResponse.data` array of generated images. Its length
-  supplies the successful returned-image quantity. Partial image events and token-usage fields do
-  not add image or token charges. Conversational Responses image counting remains caller-owned
-  because its output array mixes item types.
+  supplies the successful returned-image quantity. If neither operation document is fetched, the
+  schema alone cannot map the quantity and the collector reports the missing documents as
+  claim-local acquisition failures. If an operation document is fetched but no response binding
+  can be verified, extraction reports a partial pricing input contract. Partial image events and
+  token-usage fields do not add image or token charges. Conversational Responses image counting
+  remains caller-owned because its output array mixes item types.
 - Voice transcription retains caller-supplied whole audio seconds. The native duration fields
   report milliseconds, including cumulative streaming progress; dividing by 1,000 alone would
   violate the published round-down rule. No such locator is advertised as billable seconds.

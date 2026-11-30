@@ -309,6 +309,51 @@ it("reads SAM billed counters and returned image arrays while leaving floored au
   expect(prices("muse-image-1.0", "output_text")).toEqual([]);
 });
 
+it.each([
+  ["absent", "pricing_input_contract_bound", "16/16 Meta pricing inputs"],
+  ["malformed", "pricing_input_contract_partial", "16/17 Meta pricing inputs"],
+])(
+  "keeps the image rate and withholds its counter when the operation is %s",
+  async (operation, reason_code, sample) => {
+    const bundle = await fixture();
+    const provider = baseline.catalog.providers[0];
+    const schema = bundle.documents.find(({ url }) => url.endsWith("/images/schemas.md"));
+    const generation = bundle.documents.find(({ url }) => url.endsWith("/images/create-image.md"));
+    if (!provider || !schema || !generation) throw new Error("Missing Images fixture");
+    schema.body = await readFile(
+      new URL("./fixtures/meta/images-response-schema.md", import.meta.url),
+      "utf8",
+    );
+    bundle.documents = bundle.documents.filter(
+      ({ url }) => !url.endsWith("/images/edit-image.md") && url !== generation.url,
+    );
+    if (operation === "malformed") {
+      generation.body = generation.body.replace("## POST /images/generations", "## Generate");
+      bundle.documents.push(generation);
+    }
+    const onPricingReconciliation = vi.fn();
+    const result = parseSource({
+      provider,
+      source,
+      body: JSON.stringify(bundle),
+      observedAt: at,
+      onPricingReconciliation,
+    });
+    expect(onPricingReconciliation).toHaveBeenCalledWith(
+      expect.objectContaining({ reason_code, sample }),
+    );
+    expect(result.pricing_inputs).toHaveLength(16);
+    expect(result.pricing_inputs).not.toContainEqual(
+      expect.objectContaining({ key: "images.generated_images" }),
+    );
+    const imageRate = result.models
+      .find(({ model_id }) => model_id === "muse-image-1.0")
+      ?.price_facts.find(({ meter }) => meter === "image_generation");
+    expect(imageRate).toMatchObject({ price: "0.01", unit: "image", currency: "USD" });
+    expect(imageRate?.charge_binding?.quantity_methods).toBeUndefined();
+  },
+);
+
 it("withholds only a malformed native counter and keeps prices and independent protocols", async () => {
   const candidate = await collect((bundle) => {
     const doc = bundle.documents.find(({ url }) => url.endsWith("responses/schemas.md"));
