@@ -1,0 +1,88 @@
+> ## AI Agent Context
+> - Full documentation index: https://aistudio.google.com/llms.txt
+
+# Context caching
+
+AI workflows often send the same system instructions, tool schemas, files, or conversation turns across requests. The Gemini API offers two caching options on `generateContent`:
+
+## Implicit caching  {% id="implicit-caching" %}
+
+Implicit caching is enabled by default on all Gemini 2.5 and newer models. When a request matches a cached prefix above the model's token floor, the API bills those tokens at the cached input rate. You pay no storage fees and no cache-write surcharges.
+
+| Model | Minimum input tokens | Cache discount | Storage fee |
+| :--- | :--- | :--- | :--- |
+| Gemini 4 Carbon (`gemini-4-carbon`) | 4,096 | 95% (all tiers) | None |
+| Gemini 3.8 Flash (`gemini-3.8-flash`) | 4,096 | 90% (all tiers) | None |
+
+## Explicit caching  {% id="explicit-caching" %}
+
+{% callout type="note" %}
+  Explicit context caching is currently in Beta. Endpoints and SDK methods are
+  available under `v1beta`. Explicit caching is not supported for Gemini 4 models; Gemini 4 models use
+  [implicit caching](/docs/caching#implicit-caching) by default.
+
+{% /callout %}
+
+### Generate content using a cache  {% id="generate-content" %}
+
+{% tabs %}
+  {% tab label="REST" %}
+  The following example shows how to create a cache and then use it to
+    generate content.
+
+  {% tabs %}
+  {% tab label="Videos" %}
+  ```shell
+  echo '{
+    "model": "models/gemini-3.8-flash"
+  }' > request.json
+
+  curl -X POST "https://generativelanguage.googleapis.com/v1beta/cachedContents" \
+  -H "x-goog-api-key: $GEMINI_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d @request.json \
+  > cache.json
+
+  CACHE_NAME=$(cat cache.json | grep '"name":' | cut -d '"' -f 4 | head -n 1)
+
+  curl -X POST "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent" \
+  -H "x-goog-api-key: $GEMINI_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+        "cachedContent": "'"$CACHE_NAME"'"
+      }'
+  ```
+
+  {% /tab %}
+
+  {% tab label="PDFs" %}
+  ```shell
+  MODEL="models/gemini-3.8-flash"
+  echo '{
+    "model": "'"$MODEL"'"
+  }' > request.json
+
+  curl -X POST "https://generativelanguage.googleapis.com/v1beta/cachedContents" \
+  -H "x-goog-api-key: $GEMINI_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d @request.json \
+  > cache.json
+
+  CACHE_NAME=$(cat cache.json | grep '"name":' | cut -d '"' -f 4 | head -n 1)
+  echo "CACHE_NAME: ${CACHE_NAME}"
+  # Send the generateContent request using the cached content
+  curl -X POST "https://generativelanguage.googleapis.com/v1beta/${MODEL}:generateContent" \
+  -H "x-goog-api-key: $GEMINI_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+        "cachedContent": "'"$CACHE_NAME"'"
+      }' > response.json
+  ```
+
+  {% /tab %}
+
+  {% /tabs %}
+
+  {% /tab %}
+
+{% /tabs %}

@@ -139,6 +139,66 @@ it("keeps native Gemini cache modes and thinking defaults separate by exact API 
   );
 });
 
+it("binds the revised Gemini cache rows by both name and native ID", async () => {
+  const bundle = await geminiBundle();
+  const interactions = bundle.documents.find(({ url }) => url === studio + "/caching");
+  const generate = bundle.documents.find(({ url }) => url === studio + "/caching" + generateQuery);
+  if (!interactions || !generate) throw new Error("Missing cache guides");
+  interactions.body = await fixture("gemini/scoped-cache-interactions-model-ids.txt");
+  generate.body = await fixture("gemini/scoped-cache-generate-model-ids.txt");
+
+  const parseCache = () => parse("gemini", "gemini-models", bundle);
+  const { models, findings } = parseCache();
+  expect(findings).toEqual([]);
+  const group = (rows: typeof models, id: string, claim: string) =>
+    rows
+      .find(({ model_id }) => model_id === id)
+      ?.capability_details?.find((g) => g.claim === claim);
+  const interactionClaim = "interactions_cache_modes";
+  const generateClaim = "generate_content_cache_modes";
+  expect(group(models, "gemini-4-carbon", interactionClaim)?.statements).toEqual([
+    expect.objectContaining({ mode: "implicit" }),
+  ]);
+  expect(group(models, "gemini-4-carbon", generateClaim)?.statements).toEqual([
+    expect.objectContaining({ mode: "implicit" }),
+  ]);
+  expect(group(models, "gemini-3.8-flash", interactionClaim)?.statements).toEqual([
+    expect.objectContaining({
+      mode: "implicit",
+      applicability: expect.objectContaining({ endpoint: "/v1beta/interactions" }),
+    }),
+  ]);
+  const flash = group(models, "gemini-3.8-flash", generateClaim);
+  expect(flash?.statements).toEqual([
+    expect.objectContaining({ mode: "implicit" }),
+    expect.objectContaining({
+      mode: "explicit",
+      applicability: expect.objectContaining({
+        endpoint: "/v1beta/models/gemini-3.8-flash:generateContent",
+      }),
+    }),
+  ]);
+  expect(flash?.evidence).toContainEqual(
+    expect.objectContaining({
+      document_url: generate.url,
+      excerpt: expect.stringContaining("Gemini 3.8 Flash (`gemini-3.8-flash`)"),
+    }),
+  );
+
+  interactions.body = interactions.body.replace("`gemini-4-carbon`", "`gemini-4-carbon-preview`");
+  const changed = parseCache().models;
+  expect(group(changed, "gemini-4-carbon", interactionClaim)).toBeUndefined();
+  expect(group(changed, "gemini-4-carbon", generateClaim)).toBeDefined();
+  expect(group(changed, "gemini-3.8-flash", interactionClaim)).toBeDefined();
+
+  generate.body = generate.body.replace(/```shell\n[\s\S]*?```/, "");
+  const variableOnly = parseCache();
+  expect(variableOnly.findings).toEqual([]);
+  expect(group(variableOnly.models, "gemini-3.8-flash", generateClaim)?.statements).toEqual([
+    expect.objectContaining({ mode: "implicit" }),
+  ]);
+});
+
 it("withholds a mislabelled Gemini API companion while a fresh sibling remains", async () => {
   const bundle = await geminiBundle();
   const interactions = bundle.documents.find(({ url }) => url === studio + "/thinking");
