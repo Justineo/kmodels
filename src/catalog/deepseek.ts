@@ -611,12 +611,18 @@ function pricingClaim<T>(
   }
 }
 
-function companion(input: Input, bundle: Bundle, pathname: string): string | undefined {
+function companion(
+  input: Input,
+  bundle: Bundle,
+  pathname: string,
+  { allowMissing = false }: { allowMissing?: boolean } = {},
+): string | undefined {
   const normalized = (value: string): string => value.replace(/\/$/, "");
   const matches = bundle.documents.filter(
     ({ url }) => normalized(new URL(url).pathname) === normalized(pathname),
   );
   if (matches.length === 1) return matches[0]?.body;
+  if (matches.length === 0 && allowMissing) return undefined;
   catalogFinding(
     input,
     matches.length === 0 ? "commercial_companion_missing" : "commercial_companion_duplicate",
@@ -1263,7 +1269,7 @@ export function parseDeepseekCatalog(input: Input): SourceParseResult {
     if (!knownIds.has(id)) catalogFinding(input, "chat_model_not_in_catalog", id);
   for (const id of vision.modelIds)
     if (!knownIds.has(id)) catalogFinding(input, "vision_model_not_in_catalog", id);
-  const inventoryBody = companion(input, bundle, "/api/list-models");
+  const inventoryBody = companion(input, bundle, "/api/list-models", { allowMissing: true });
   const inventoryIds =
     inventoryBody === undefined
       ? undefined
