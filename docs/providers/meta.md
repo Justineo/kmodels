@@ -94,6 +94,9 @@ Missing, duplicate or malformed companions withhold only their dependent mapping
   missing locator does not erase the known calculation or surviving locators; the caller supplies
   an unmapped signal. Optional or absent fields do not imply zero. Messages usage is not assigned
   either protocol's partition without its own semantic evidence.
+  A missing operation or schema document is a claim-local acquisition failure, not a partial
+  extraction contract. Reconciliation checks each supplied pair and still reports duplicate or
+  unrecognized contracts.
 - SAM's typed Responses usage owns `images_processed` and `video_frames_processed`, including the
   latter's already-billed 50-frame minimum. Synchronous and terminal SSE mappings use these counters
   directly; raw video frame count does not substitute for the billed quantity.

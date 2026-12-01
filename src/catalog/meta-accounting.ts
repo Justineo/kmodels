@@ -13,13 +13,19 @@ import type { PricingReconciliationItem } from "./pricing-reconciliation.ts";
 import type { ParsedProviderModel, SourcePricingInputFact } from "./pricing-source.ts";
 
 const origin = "https://dev.meta.ai";
+const responsesEndpoint = ["Responses", "responses", "responses/create-response"] as const;
+const chatEndpoint = [
+  "Chat Completions",
+  "chat/completions",
+  "chat-completions/create-chat-completion",
+] as const;
 const imageEndpoints = [
   ["Image generation", "images/generations", "images/create-image"],
   ["Image editing", "images/edits", "images/edit-image"],
 ] as const;
 const endpoints = [
-  ["Responses", "responses", "responses/create-response"],
-  ["Chat Completions", "chat/completions", "chat-completions/create-chat-completion"],
+  responsesEndpoint,
+  chatEndpoint,
   ["Messages", "messages", "messages/create-message"],
   ...imageEndpoints,
 ] as const;
@@ -28,8 +34,12 @@ function documentUrl(path: string): string {
   return `${origin}/docs/${path}.md`;
 }
 
+function documents(bundle: LinkedBundle, path: string) {
+  return bundle.documents.filter(({ url }) => url === documentUrl(path));
+}
+
 function document(bundle: LinkedBundle, path: string): string | undefined {
-  const matches = bundle.documents.filter(({ url }) => url === documentUrl(path));
+  const matches = documents(bundle, path);
   return matches.length === 1 ? matches[0]?.body : undefined;
 }
 
@@ -94,10 +104,19 @@ export function extractMetaPricingInputs(
   const available = metaApiEndpoints(bundle);
   const facts: SourcePricingInputFact[] = [];
   let expected = 0;
-  for (const [protocol, name, path, root, usageType, usageHeading, usageFragment, members] of [
+  for (const [
+    protocol,
+    [name, , operationPath],
+    path,
+    root,
+    usageType,
+    usageHeading,
+    usageFragment,
+    members,
+  ] of [
     [
       "responses",
-      "Responses",
+      responsesEndpoint,
       "responses",
       "Response",
       "ResponseUsage",
@@ -113,7 +132,7 @@ export function extractMetaPricingInputs(
     ],
     [
       "chat",
-      "Chat Completions",
+      chatEndpoint,
       "chat-completions",
       "Create Chat Completion Response",
       "CompletionUsage",
@@ -126,19 +145,21 @@ export function extractMetaPricingInputs(
       ],
     ],
   ] as const) {
-    const body = document(bundle, `api-reference/${path}/schemas`);
-    if (body !== undefined || available.has(name)) expected += members.length * 2;
+    const schemas = documents(bundle, `api-reference/${path}/schemas`);
+    const operations = documents(bundle, `api-reference/${operationPath}`);
+    const body = schemas[0]?.body;
+    const endpoint = operations[0]?.body;
+    // Acquisition reports absent companions; reconciliation checks supplied pairs.
+    if (body === undefined || endpoint === undefined) continue;
+    expected += members.length * 2;
     if (
-      body === undefined ||
+      schemas.length !== 1 ||
+      operations.length !== 1 ||
       !available.has(name) ||
       !reference(body, root, "usage", path, usageType, usageFragment)
     )
       continue;
-    const endpoint = document(
-      bundle,
-      `api-reference/${endpoints.find(([label]) => label === name)?.[2]}`,
-    );
-    const response = endpoint === undefined ? undefined : markdownSection(endpoint, 3, "Response");
+    const response = markdownSection(endpoint, 3, "Response");
     if (response === undefined || !markdownProse(response).includes("`HTTP 200`")) continue;
     const json = markdownProse(
       markdownSection(response, 4, "Content Type: application/json") ?? "",
