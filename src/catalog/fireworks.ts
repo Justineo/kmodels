@@ -10,7 +10,7 @@ import {
 import { nextFlightRecords } from "./next-flight.ts";
 import { hostedInferencePrice, hostedUsageRate, usdAmount } from "./hosted-usage-rate.ts";
 import { modelIdSchema } from "./identity.ts";
-import { markdownSection, markdownTableRows } from "./markdown.ts";
+import { markdownProse, markdownSection, markdownTableRows } from "./markdown.ts";
 import { baseModel } from "./model.ts";
 import {
   decimalsEqual,
@@ -400,9 +400,23 @@ function spotOffers(body: string) {
   if (models === undefined) {
     const prices = markdownTableRows(pricing, ["Model", "Mode", "Input", "Cached input", "Output"]);
     const eligible = prices.filter((row) => row.get("Mode") === "Spot");
-    const tierSection = requiredSection(body, 3, 'Set `service_tier` to `"spot"`');
-    const aliasSection = requiredSection(body, 3, "Use the Spot model ID");
-    const aliases = new Set(aliasSection.match(/accounts\/[a-z0-9._-]+\/models\/[a-z0-9._-]+/gu));
+    const invocation = markdownProse(markdownSection(body, 2, "Use Spot") ?? "");
+    const tierColumn = 'Model ID (with `service_tier: "spot"`)';
+    const spotColumn = "Spot model ID";
+    const identities = /^[ \t]*\|/mu.test(invocation)
+      ? markdownTableRows(invocation, ["Model", tierColumn, spotColumn])
+      : undefined;
+    const examples =
+      identities === undefined
+        ? {
+            tier: requiredSection(body, 3, 'Set `service_tier` to `"spot"`'),
+            aliases: new Set(
+              requiredSection(body, 3, "Use the Spot model ID").match(
+                /accounts\/[a-z0-9._-]+\/models\/[a-z0-9._-]+/gu,
+              ),
+            ),
+          }
+        : undefined;
     assertSourceConstraint(
       "Fireworks Spot guide omitted eligible models",
       eligible.length > 0,
@@ -410,12 +424,31 @@ function spotOffers(body: string) {
     );
     return eligible.map((row) => {
       const { label, id: standardId } = modelLink(row.get("Model"));
-      const id = `${standardId}-spot`;
-      assertSourceConstraint(
-        "Fireworks Spot price lacks both documented invocation forms",
-        aliases.has(id) && tierSection.includes(`\`${standardId}\``),
-        id,
-      );
+      let id: string;
+      if (identities !== undefined) {
+        const matches = identities.filter((identity) => identity.get("Model") === label);
+        const identity = matches[0];
+        assertSourceConstraint(
+          "Fireworks Spot price lacks a unique matching invocation row",
+          matches.length === 1 && identity?.get(tierColumn) === `\`${standardId}\``,
+          standardId,
+        );
+        id = publicId.parse(documentedId(identity?.get(spotColumn)));
+        assertSourceConstraint(
+          "Fireworks Spot ID repeats its base model ID",
+          id !== standardId,
+          id,
+        );
+      } else {
+        id = `${standardId}-spot`;
+        assertSourceConstraint(
+          "Fireworks Spot price lacks both documented invocation forms",
+          examples !== undefined &&
+            examples.aliases.has(id) &&
+            examples.tier.includes(`\`${standardId}\``),
+          id,
+        );
+      }
       return {
         id,
         standardId,
