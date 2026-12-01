@@ -354,6 +354,54 @@ it.each([
   },
 );
 
+it.each([
+  ["absent", "pricing_input_contract_bound", "11/11 Meta pricing inputs"],
+  ["duplicated", "pricing_input_contract_partial", "11/17 Meta pricing inputs"],
+])("keeps Chat usage unknown when its schema is %s", async (state, reason_code, sample) => {
+  const bundle = await fixture();
+  const provider = baseline.catalog.providers[0];
+  const schema = bundle.documents.find(({ url }) => url.endsWith("/chat-completions/schemas.md"));
+  const operation = bundle.documents.find(({ url }) => url.endsWith("/create-chat-completion.md"));
+  if (!provider || !schema || !operation) throw new Error("Missing Chat Completions fixture");
+  operation.body = await readFile(
+    new URL("./fixtures/meta/create-chat-completion-current.md", import.meta.url),
+    "utf8",
+  );
+  if (state === "absent")
+    bundle.documents = bundle.documents.filter(({ url }) => url !== schema.url);
+  else bundle.documents.push({ ...schema });
+
+  const onPricingReconciliation = vi.fn();
+  const result = parseSource({
+    provider,
+    source,
+    body: JSON.stringify(bundle),
+    observedAt: at,
+    onPricingReconciliation,
+  });
+  expect(onPricingReconciliation).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ reason_code, sample }),
+  );
+  expect(result.pricing_inputs?.filter(({ key }) => key.startsWith("chat."))).toEqual([]);
+  const spark = result.models.find(({ model_id }) => model_id === "muse-spark-1.3");
+  expect(spark?.api_endpoints).toContainEqual({
+    name: "Chat Completions",
+    path: "/v1/chat/completions",
+  });
+  const input = spark?.price_facts.find(({ meter }) => meter === "input_text");
+  expect(input).toMatchObject({ price: "1.25", currency: "USD" });
+  expect(
+    input?.charge_binding?.quantity_methods?.flatMap(
+      ({ input_sources }) => input_sources?.map(({ locator }) => locator.value) ?? [],
+    ),
+  ).toEqual([
+    "/usage/input_tokens",
+    "/usage/input_tokens_details/cached_tokens",
+    "/response/usage/input_tokens",
+    "/response/usage/input_tokens_details/cached_tokens",
+  ]);
+});
+
 it("withholds only a malformed native counter and keeps prices and independent protocols", async () => {
   const candidate = await collect((bundle) => {
     const doc = bundle.documents.find(({ url }) => url.endsWith("responses/schemas.md"));
