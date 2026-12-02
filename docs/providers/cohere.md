@@ -106,6 +106,11 @@ card. This label is accepted only on `/docs/parse` with one `parse-v...` value. 
 reviewed Parse API reference establishes `POST /v2/parse`. The current API accepts document images;
 PDF/PPT statements in the broader model overview do not expand this endpoint's supported inputs.
 
+The Embed Jobs and Generate V1 references may link to general model documentation from the request
+body's `model` field instead of listing IDs. These links do not establish model support. Without an
+inline list, Embed Jobs is bound only to model rows that explicitly link to that endpoint, and this
+Generate reference binds no models.
+
 Callable IDs come only from labeled Cohere model fields or the exact documented Command A card
 correction. That correction requires agreement between card title and path, one exact SDK ID in an
 official release note, and a separate path-matching card for the incorrect ID. Price matching uses
