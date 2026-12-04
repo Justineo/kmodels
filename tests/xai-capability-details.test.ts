@@ -29,32 +29,48 @@ async function parseFixture(edit: (excerpt: string) => string = (excerpt) => exc
   };
 }
 
-it("reads the xAI fallback sentence and cache headings without API suffixes", async () => {
-  const { details, capabilityFindings } = await parseFixture();
-  expect(capabilityFindings).toEqual([]);
-  expect(
-    details("grok-4.5")?.find(({ claim }) => claim === "responses_reasoning_effort")?.statements,
-  ).toEqual([
-    expect.objectContaining({
-      kind: "reasoning_effort",
-      supported_values: ["low", "medium", "high"],
-      default_value: "high",
-      scope: expect.stringContaining("xhigh is accepted as high"),
-    }),
-  ]);
-  for (const [claim, api] of [
-    ["chat_cache_modes", "Chat Completions"],
-    ["responses_cache_modes", "Responses"],
-  ]) {
-    expect(details("grok-4.7")?.find((group) => group.claim === claim)?.statements).toEqual([
+it.each(["Grok API", "xAI API"])(
+  "reads the fallback and cache contracts with %s branding",
+  async (apiName) => {
+    const { details, capabilityFindings } = await parseFixture((excerpt) =>
+      excerpt.replace(
+        "The Grok API performs prompt caching",
+        `The ${apiName} performs prompt caching`,
+      ),
+    );
+    expect(capabilityFindings).toEqual([]);
+    expect(
+      details("grok-4.5")?.find(({ claim }) => claim === "responses_reasoning_effort")?.statements,
+    ).toEqual([
       expect.objectContaining({
-        kind: "prompt_cache",
-        mode: "implicit",
-        scope: expect.stringContaining(`xAI ${api} API`),
+        kind: "reasoning_effort",
+        supported_values: ["low", "medium", "high"],
+        default_value: "high",
+        scope: expect.stringContaining("xhigh is accepted as high"),
       }),
     ]);
-    expect(details("grok-4.6")?.some((group) => group.claim === claim)).toBe(false);
-  }
+    for (const [claim, api] of [
+      ["chat_cache_modes", "Chat Completions"],
+      ["responses_cache_modes", "Responses"],
+    ]) {
+      expect(details("grok-4.7")?.find((group) => group.claim === claim)?.statements).toEqual([
+        expect.objectContaining({
+          kind: "prompt_cache",
+          mode: "implicit",
+          scope: expect.stringContaining(`xAI ${api} API`),
+        }),
+      ]);
+      expect(details("grok-4.6")?.some((group) => group.claim === claim)).toBe(false);
+    }
+  },
+);
+
+it("does not infer automatic caching from the routing hints alone", async () => {
+  const { details, capabilityFindings } = await parseFixture((excerpt) =>
+    excerpt.replace("performs prompt caching **automatically**", "can perform prompt caching"),
+  );
+  expect(capabilityFindings).toEqual(["/capability_details/prompt_cache_modes"]);
+  expect(details("grok-4.7")?.map(({ claim }) => claim)).toEqual(["responses_reasoning_effort"]);
 });
 
 it("keeps an unexplained xAI effort mismatch and a cache heading without its exact route unresolved", async () => {

@@ -930,9 +930,10 @@ function applyXaiCacheDetails(
   const prose = markdownProse(document.body);
   if (!prose.includes(`===${base}===`)) return;
   try {
-    const automatic = /^> The xAI API performs prompt caching \*\*automatically\*\*\./m.exec(
-      section(prose, base),
-    )?.[0];
+    const automatic =
+      /^> The (?:xAI|Grok) API performs prompt caching \*\*automatically\*\*\./m.exec(
+        section(prose, base),
+      )?.[0];
     const supported = /^Prompt caching is available on all \x60grok\x60 language models\./m.exec(
       section(prose, base + "/best-practices"),
     )?.[0];

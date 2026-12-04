@@ -147,9 +147,10 @@ the exact model. A documented fallback is shown as a qualification: the guide sa
 different effect and are not part of this claim. The registry alone cannot establish Chat
 Completions effort.
 
-The cache guide's automatic-prefix and language-model support declarations are joined to exact
-Chat Completions or Responses requests in the `x-grok-conv-id` and `prompt_cache_key` sections,
-respectively. The request URL and model, not an API suffix on the heading, establish the binding.
+The cache guide's automatic-prefix declaration names the Grok API (also documented as the xAI
+API). That declaration and language-model support are joined to exact Chat Completions or
+Responses requests in the `x-grok-conv-id` and `prompt_cache_key` sections, respectively. The
+request URL and model, not an API suffix on the heading, establish the binding.
 A routing hint alone does not establish caching, a cache object mode or a hit. These facts use
 the complete source documents' URLs and hashes. Conflicting effort options withhold detail for
 the affected model and leave independent pricing, cache and identity observations available.
@@ -294,8 +295,11 @@ allowances, or commercial-plan topology.
 
 The source maintains 31 reviewed, field-local accounting contracts. REST fields must belong
 to the unique documented operation's Response Body, have the expected numeric/string/array type,
-and retain their exact parent chain. SDK counters require their owned token-usage sections;
-billable tool categories additionally require the successful-call map and category table.
+and retain their exact parent chain. The method and path identify the operation, either in
+the level-two heading or on a standalone inline-code line immediately below a descriptive
+level-two heading. SDK counters require their owned token-usage sections; billable tool
+categories additionally require the successful-call map and category table. Those two SDK
+headings may vary in capitalization; token counter headings and category rows still match exactly.
 Fenced examples, request lookalikes, duplicate owners, and unrelated mentions cannot establish
 these facts. A missing consumed field suppresses only its locator, with a local diagnostic.
 Deliberately unsupported coverage is not a recurring contract failure.
