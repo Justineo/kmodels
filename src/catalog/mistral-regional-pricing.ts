@@ -8,9 +8,82 @@ import type {
   SourceRawPricingFact,
 } from "./pricing-source.ts";
 import type { SourceParseInput } from "./source-parse.ts";
+import type { ProviderModel } from "./schema.ts";
+import { modelIdSchema } from "./identity.ts";
 
 const decimal = z.string().regex(/^(?:0|[1-9]\d*)(?:\.\d+)?$/);
 const regionalUrl = "https://docs.mistral.ai/inference/regional-inference";
+const regionalEndpointSchema = z.enum([
+  "/v1/chat/completions",
+  "/v1/fim/completions",
+  "/v1/audio/transcriptions",
+  "/v1/audio/transcriptions/realtime",
+  "/v1/audio/speech",
+  "/v1/ocr",
+  "/v1/embeddings",
+]);
+const regionalObservationSchema = z.enum(["eu", "us"]);
+export const publicRegionalInventorySchema = z.array(
+  z
+    .strictObject({
+      model_id: modelIdSchema,
+      source_refs: z.array(z.enum(["mistral-api-eu", "mistral-api-us"])).length(1),
+      availability: z
+        .array(
+          z.strictObject({
+            region: regionalObservationSchema,
+            deployment_type: z.literal("managed_api"),
+          }),
+        )
+        .length(1),
+      api_endpoints: z.array(
+        z.strictObject({
+          name: regionalEndpointSchema,
+          path: regionalEndpointSchema,
+        }),
+      ),
+    })
+    .refine(
+      ({ source_refs, availability, api_endpoints }) =>
+        source_refs[0] === `mistral-api-${availability[0]?.region}` &&
+        api_endpoints.every(({ name, path }) => name === path),
+    ),
+);
+
+/** Project only tuples the public pricing adapter can publish for an exact public model. */
+export function publicRegionalInventory(
+  catalog: readonly ProviderModel[],
+  inventory: NonNullable<SourceParseInput["inventoryModels"]>,
+): z.infer<typeof publicRegionalInventorySchema> {
+  const ids = new Set(catalog.map(({ model_id }) => model_id));
+  return publicRegionalInventorySchema.parse(
+    inventory.flatMap(({ model_id, source_refs, availability, api_endpoints }) => {
+      if (!ids.has(model_id)) return [];
+      const paths = [
+        ...new Set(
+          (api_endpoints ?? []).flatMap(({ path }) => {
+            const parsed = regionalEndpointSchema.safeParse(path);
+            return parsed.success ? [parsed.data] : [];
+          }),
+        ),
+      ].sort();
+      return (availability ?? []).flatMap(({ region, deployment_type }) => {
+        const selected = regionalObservationSchema.safeParse(region);
+        const source = `mistral-api-${region}`;
+        return selected.success && deployment_type === "managed_api" && source_refs.includes(source)
+          ? [
+              {
+                model_id,
+                source_refs: [source],
+                availability: [{ region, deployment_type }],
+                api_endpoints: paths.map((path) => ({ name: path, path })),
+              },
+            ]
+          : [];
+      });
+    }),
+  );
+}
 
 export function regionalMistralPrices(
   input: SourceParseInput,

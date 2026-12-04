@@ -3,6 +3,7 @@ import { compareUtf8 } from "./canonical-value.ts";
 import { sha256 } from "./io.ts";
 import {
   contractEvidence,
+  contractExtensionEvidence,
   maxContractFindings,
   sourceContractEvidenceSchema,
   type SourceContractFindings,
@@ -43,6 +44,23 @@ export const dependencyFailureSchema = sourceFailureSchema.extend({
   last_success_at: z.iso.datetime({ offset: true }).optional(),
 });
 export type DependencyFailure = z.infer<typeof dependencyFailureSchema>;
+
+export function hasReplayableDependencyFailures(
+  failures: readonly DependencyFailure[] = [],
+): boolean {
+  return (
+    failures.length > 0 &&
+    failures.length <= maxDependencyFailures &&
+    failures.every(({ outcome }) => outcome === "parse_failed")
+  );
+}
+
+export function acquisitionDependencyFindings(failures: readonly DependencyFailure[]) {
+  const paths = failures
+    .filter(({ outcome }) => outcome === "parse_failed")
+    .map(({ dependency_id }) => `/acquisition_dependencies/${sha256(dependency_id)}`);
+  return paths.length === 0 ? undefined : contractExtensionEvidence(paths);
+}
 
 export function summarizeDependencyFailures(failures: readonly DependencyFailure[]): {
   dependency_failures?: DependencyFailure[];

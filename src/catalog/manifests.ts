@@ -205,6 +205,8 @@ export interface SourceManifest {
     | { scheme: "azure"; envs: [string, string, string] }
     | { scheme: "google-service-account"; env: string };
   headers?: { name: string; value: string }[];
+  /** First-party successor for reviewed, same-path anonymous GET requests. */
+  successor?: { fromHost: string; host: string; pathsAfterGone?: readonly string[] };
   transport?:
     | { kind: "sagemaker-pricing" }
     | { kind: "sagemaker-marketplace-pricing" }
@@ -2039,7 +2041,7 @@ export const manifests = [
         format: "json",
         stability: "documented",
         extractor: { kind: "vercel-catalog", minModels: 250, maxModels: 600 },
-        extractorVersion: "vercel-catalog-v45",
+        extractorVersion: "vercel-catalog-v46",
         pricingEvidence: firstPartyPricing("model_catalog", "exact_id", "current_snapshot"),
         fields: [
           "model_id",
@@ -3663,7 +3665,7 @@ export const manifests = [
         format: "html",
         stability: "semi_structured",
         extractor: { kind: "mistral-pricing", minCards: 13, maxCards: 50 },
-        extractorVersion: "mistral-pricing-v18",
+        extractorVersion: "mistral-pricing-v19",
         pricingEvidence: firstPartyPricing("price_book", "exact_or_documented_alias"),
         fields: ["pricing", "pricing_inputs"],
         allowedHosts: ["mistral.ai", "docs.mistral.ai", "raw.githubusercontent.com"],
@@ -3926,7 +3928,7 @@ export const manifests = [
       name: "xAI",
       kind: "hosted",
       homepage: "https://x.ai/",
-      docs_url: "https://docs.x.ai/developers/models",
+      docs_url: "https://docs.grok.com/developers/models",
       catalog_scope: "global",
     },
     pricingCategoricalLabels: [
@@ -3970,6 +3972,11 @@ export const manifests = [
           "replacement_model_ids",
         ],
         allowedHosts: ["docs.x.ai"],
+        successor: {
+          fromHost: "docs.x.ai",
+          host: "docs.grok.com",
+          pathsAfterGone: ["/developers/models", "/llms-full.txt"],
+        },
         maxResponseBytes: mebibytes(8),
         scope: "global",
         exhaustive: false,
@@ -3987,7 +3994,7 @@ export const manifests = [
             {
               id: "llms",
               url: "https://docs.x.ai/llms-full.txt",
-              maxResponseBytes: mebibytes(3),
+              maxResponseBytes: mebibytes(8),
             },
           ],
         },

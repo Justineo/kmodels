@@ -4,7 +4,11 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { fetchSource, fetchStateSchema } from "../src/catalog/fetch.ts";
 import { sha256 } from "../src/catalog/io.ts";
-import { summarizeDependencyFailures } from "../src/catalog/source-failure.ts";
+import {
+  hasReplayableDependencyFailures,
+  summarizeDependencyFailures,
+} from "../src/catalog/source-failure.ts";
+import { captureAcquisition } from "../src/catalog/transport/repair-replay.ts";
 import {
   linkedPublicSource,
   publicEvidenceBaseline,
@@ -36,8 +40,26 @@ for (const target of targets) {
   source = linkedPublicSource(source, parent.body, target);
 }
 const directory = "/tmp/gh-aw/agent/catalog-evidence";
-const fetched = await fetchSource(source);
-const hash = sha256(fetched.body);
+let acquisitionTrace: string | undefined;
+const fetched = await (
+  process.argv[3] === undefined
+    ? captureAcquisition(
+        source,
+        [],
+        () => fetchSource(source),
+        (trace) => {
+          acquisitionTrace = trace;
+        },
+        ({ dependencyFailures }) => hasReplayableDependencyFailures(dependencyFailures),
+      )
+    : fetchSource(source)
+).catch((error: unknown) => {
+  if (acquisitionTrace === undefined) throw error;
+  return undefined;
+});
+const body = acquisitionTrace ?? fetched?.body;
+if (body === undefined) throw new Error("No public source response was captured");
+const hash = sha256(body);
 const state = fetchStateSchema.parse(
   JSON.parse(await readFile(new URL("../data/fetch-state.json", import.meta.url), "utf8")),
 );
@@ -58,15 +80,18 @@ const report = z
 const companion = reviewedPublicSource(sourceId).linkedDocuments?.documents?.find(
   ({ url }) => url === process.argv[3],
 );
-const scope = research
-  ? "research"
-  : linked
-    ? "linked"
-    : process.argv[3] === "--index"
-      ? "index"
-      : companion === undefined
-        ? "source"
-        : "companion";
+const scope =
+  acquisitionTrace !== undefined
+    ? "acquisition"
+    : research
+      ? "research"
+      : linked
+        ? "linked"
+        : process.argv[3] === "--index"
+          ? "index"
+          : companion === undefined
+            ? "source"
+            : "companion";
 const stateKey = research
   ? `${sourceId}/research/${source.url}`
   : linked
@@ -77,7 +102,7 @@ const stateKey = research
         ? sourceId
         : `${sourceId}/${companion.id}`;
 const attemptOutcome =
-  scope === "source"
+  scope === "source" || scope === "acquisition"
     ? report.providers
         .flatMap(({ attempt }) => attempt?.sources ?? [])
         .find(({ source_id }) => source_id === sourceId)?.outcome
@@ -97,8 +122,8 @@ const receipt = JSON.stringify({
   source_hash: hash,
   ...(linked ? { linked_from: linkedFrom } : {}),
   refresh,
-  ...summarizeDependencyFailures(fetched.dependencyFailures ?? []),
-  body: fetched.body,
+  ...summarizeDependencyFailures(fetched?.dependencyFailures ?? []),
+  body,
 });
 await writeFile(path, receipt, { flag: "wx" });
 console.log(
@@ -118,6 +143,6 @@ console.log(
         }
       : {}),
     refresh,
-    ...summarizeDependencyFailures(fetched.dependencyFailures ?? []),
+    ...summarizeDependencyFailures(fetched?.dependencyFailures ?? []),
   }),
 );

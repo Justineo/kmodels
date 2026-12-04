@@ -7,10 +7,8 @@ import { stripVTControlCharacters } from "node:util";
 import { z } from "zod";
 import { sha256 } from "../../src/catalog/io.ts";
 import { sourceErrorMessage } from "../../src/catalog/source-failure.ts";
-import {
-  repairableReconciliationReasons,
-  type CatalogRepairCandidate,
-} from "../../src/catalog/catalog-repair.ts";
+import { repairEvidenceId, type CatalogRepairCandidate } from "../../src/catalog/catalog-repair.ts";
+import { repairableReconciliationReasons } from "../../src/catalog/pricing-reconciliation.ts";
 import { moduleDependencies } from "../module-dependencies.ts";
 import { runGit, sanitizedUntrustedEnv, SELF_HEAL_MAX_BUFFER } from "./runtime.ts";
 import {
@@ -411,6 +409,18 @@ const replaySummarySchema = z.object({
   source_id: z.string().min(1),
   source_hash: z.string().optional(),
   models: z.array(z.unknown()),
+  assembly: z
+    .object({
+      outcome: z.enum(["accepted", "rejected", "not_configured"]),
+      pricing: z.enum(["accepted", "failed", "not_observed"]),
+      failure: z.string().optional(),
+      failed_sources: z.array(z.string()),
+      issues: z.object({
+        provider_validation: z.string().optional(),
+        pricing_validation: z.string().optional(),
+      }),
+    })
+    .optional(),
   contract_findings: z.array(replayContractFindingSchema).optional(),
   contract_findings_omitted: z.number().int().nonnegative().optional(),
   contract_findings_total: z.number().int().nonnegative().optional(),
@@ -428,6 +438,26 @@ const replaySummarySchema = z.object({
 });
 
 type ReplaySummary = z.infer<typeof replaySummarySchema>;
+
+function assemblyBaselineError(
+  baseline: ReplaySummary,
+  targets: readonly CatalogRepairCandidate[],
+) {
+  const assembly = baseline.assembly;
+  if (assembly === undefined) return "Baseline replay omitted provider assembly verification";
+  for (const target of targets) {
+    const trigger = target.trigger;
+    if (
+      (trigger !== "provider_validation" && trigger !== "pricing_validation") ||
+      baseline.source_hash !== target.source_hash ||
+      target.error_fingerprint === undefined ||
+      assembly.issues[trigger] !== target.error_fingerprint ||
+      (trigger === "provider_validation" && assembly.outcome !== "rejected") ||
+      (trigger === "pricing_validation" && assembly.pricing !== "failed")
+    )
+      return `Baseline assembly did not reproduce ${trigger} for ${baseline.source_id}`;
+  }
+}
 
 function contractDiagnosticKey(diagnostic: { kind: string; path?: string | undefined }): string {
   return `${diagnostic.kind}:${diagnostic.path ?? "/"}`;
@@ -647,6 +677,7 @@ function parseBaselineReplayError(
   sourceMismatch?: string;
   sourceHash?: string;
   errorFingerprint?: string;
+  errorName?: string;
   message?: string;
   keys: Set<string>;
 } {
@@ -656,6 +687,7 @@ function parseBaselineReplayError(
   let sourceMismatch: string | undefined;
   let sourceHash: string | undefined;
   let errorFingerprint: string | undefined;
+  let errorName: string | undefined;
   let message: string | undefined;
   for (const rawLine of output.split("\n")) {
     const line = rawLine.trim();
@@ -670,6 +702,7 @@ function parseBaselineReplayError(
           continue;
         }
         if (parsed.data.source_hash !== undefined) sourceHash = parsed.data.source_hash;
+        if (parsed.data.error_name !== undefined) errorName = parsed.data.error_name;
         if (parsed.data.error_fingerprint !== undefined) {
           errorFingerprint = parsed.data.error_fingerprint;
         }
@@ -708,6 +741,7 @@ function parseBaselineReplayError(
     ...(sourceMismatch === undefined ? {} : { sourceMismatch }),
     ...(sourceHash === undefined ? {} : { sourceHash }),
     ...(errorFingerprint === undefined ? {} : { errorFingerprint }),
+    ...(errorName === undefined ? {} : { errorName }),
     ...(message === undefined ? {} : { message }),
     keys,
   };
@@ -924,7 +958,7 @@ export function evaluateBeforeAfterReplay(params: {
 }): { ok: boolean; reason?: string; replayUnavailable?: true } {
   const { sourceId, baseline, candidate } = params;
   const allTargets = params.targetCandidates ?? [];
-  const matchingCandidates = allTargets.filter((item) => item.source_id === sourceId);
+  const matchingCandidates = allTargets.filter((item) => repairEvidenceId(item) === sourceId);
   if (allTargets.length > 0 && matchingCandidates.length === 0) {
     return {
       ok: false,
@@ -950,14 +984,51 @@ export function evaluateBeforeAfterReplay(params: {
   );
 
   if (candidate.status !== 0) {
+    const error = parseBaselineReplayError(candidate.stderr, sourceId);
+    const unavailable =
+      error.structured &&
+      error.sourceMismatch === undefined &&
+      error.stage === "evidence_error" &&
+      error.errorName === "AcquisitionReplayUnavailable";
     return {
       ok: false,
       reason: `Candidate replay failed for ${sourceId}: ${(candidate.stderr || candidate.stdout).trim().slice(0, 300)}`,
+      ...(unavailable ? { replayUnavailable: true } : {}),
     };
   }
   const parsedCandidate = parseReplaySummary("Candidate", candidate.stdout, sourceId);
   if (!parsedCandidate.ok) return parsedCandidate;
   const candidateSummary = parsedCandidate.summary;
+  if (matchingCandidates.some(({ scope }) => scope === "provider")) {
+    if (baseline.status !== 0)
+      return { ok: false, reason: "Baseline provider assembly replay failed" };
+    const parsedBaseline = parseReplaySummary("Baseline", baseline.stdout, sourceId);
+    if (!parsedBaseline.ok) return parsedBaseline;
+    const baselineSummary = parsedBaseline.summary;
+    const failure = assemblyBaselineError(baselineSummary, matchingCandidates);
+    if (failure !== undefined) return { ok: false, reason: failure };
+    const assembly = candidateSummary.assembly;
+    const needsPricing =
+      baselineSummary.assembly?.pricing === "accepted" ||
+      matchingCandidates.some(({ trigger }) => trigger === "pricing_validation");
+    if (
+      assembly?.outcome !== "accepted" ||
+      assembly.pricing === "failed" ||
+      (needsPricing && assembly.pricing !== "accepted") ||
+      Object.keys(assembly.issues).length !== 0 ||
+      assembly.failed_sources.some(
+        (id) => !baselineSummary.assembly?.failed_sources.includes(id),
+      ) ||
+      candidateSummary.source_hash !== baselineSummary.source_hash ||
+      candidateSummary.models.length === 0
+    )
+      return {
+        ok: false,
+        reason:
+          assembly?.failure ?? "Candidate did not assemble a valid provider from the bound inputs",
+      };
+    return { ok: true };
+  }
 
   const candidateContractCounts = contractDiagnosticCounts(candidateSummary);
   const candidateRejectContractCounts = rejectContractDiagnosticCounts(candidateSummary);
@@ -1265,7 +1336,9 @@ export function preflightEvidenceReplay(
     if (replay.error !== undefined || replay.status === null) {
       return `Replay process failed for ${entry.source_id}: ${replay.error?.message ?? replay.signal}`;
     }
-    const targets = candidates.filter((candidate) => candidate.source_id === entry.source_id);
+    const targets = candidates.filter(
+      (candidate) => repairEvidenceId(candidate) === entry.source_id,
+    );
     const parseFailure = targets.some((candidate) =>
       (candidate.triggers ?? [candidate.trigger]).includes("source_parse_failure"),
     );
@@ -1278,6 +1351,12 @@ export function preflightEvidenceReplay(
       const parsed = parseReplaySummary("Baseline", replay.stdout, entry.source_id);
       if (!parsed.ok) return parsed.reason;
       const baseline = parsed.summary;
+      if (targets.some(({ scope }) => scope === "provider")) {
+        const assemblyError = assemblyBaselineError(baseline, targets);
+        if (assemblyError !== undefined) return assemblyError;
+        replays.set(entry, replay);
+        continue;
+      }
       const contractCounts = contractDiagnosticCounts(baseline);
       const rejectContractCounts = rejectContractDiagnosticCounts(baseline);
       const reconciliation = repairableReasonCounts(baseline);

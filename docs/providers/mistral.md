@@ -222,6 +222,9 @@ tuple. A regional alias alone cannot price its global target: `ministral-8b-late
 can resolve to different dated models in EU and US. A malformed billing identity or one belonging
 to another known public model withholds that row; an opaque internal `billing_model_name` is not
 a new public ID or a contradiction of an exact public primary ID.
+The pricing replay context uses the same exact-ID regional endpoint projection as live pricing.
+It records the qualifying public selection tuples and omits authenticated inventory bodies,
+private IDs and account metadata.
 
 The guide's token rule survives independently of the pricing widget. The adapter also statically
 verifies the widget's Standard table, regional factor, row-cell multiplication and Priority

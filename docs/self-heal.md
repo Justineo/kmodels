@@ -30,14 +30,27 @@ verification gate**.
      allowing legal reuse of earlier successful shards). A catch-up refresh triggered by
      `repository_dispatch` uses a separate concurrency group and skips self-heal triage,
      artifact uploads and paid generation.
-     On `workflow_dispatch`, fetches reviewed
-     public evidence via `scripts/fetch-catalog-evidence.ts` and materializes paired public catalog
-     context from `data/catalog.json` (excluding `azure-retail-prices`) for an independently
-     replayable public source. Ranks incidents by severity and selects one source. It keeps all
-     obligations bound to that source together and reports unbound quarantine or validation
-     findings separately. It refuses transport-layer
-     `dependency_parse_failure` targets (whose failed raw dependency payloads are not preserved in
-     the assembled source bundle), rejects legacy redacted/truncated `source_parse_failure` targets
+     Manual dispatch reuses the latest successful main refresh archive. When the report is
+     unavailable, it can capture one reviewed public source and pair it with published catalog
+     context from `data/catalog.json`. It ranks incidents by severity and selects one verified
+     source or provider input set. All obligations for that input set are checked together.
+     Ordinary evidence replays the assembled source body. Acquisition evidence
+     replays a reviewed anonymous transport against the exact public responses captured during
+     refresh, then runs the normal parser. A bound acquisition failure can reproduce the original
+     source error or a dependency-specific diagnostic even when the assembled body omitted the
+     failed input. Partial or omitted dependency diagnostics require a fresh complete capture.
+     A reviewed equivalent successor can recover an anonymous first-party move during normal
+     collection. A permanent redirect must match the exact successor URL. A 404 or 410 may use
+     the successor only on an explicitly reviewed path. Other location changes remain discovery
+     leads until the replacement's authority is established.
+     Provider validation and pricing assembly can replay a complete provider input set through
+     the normal collector, including its accepted provider-local catalog. Before paid generation,
+     the baseline must reproduce each recorded assembly failure. The candidate must accept
+     the same source set without introducing a catalog or pricing failure. A required private
+     response or missing input leaves assembly unproved.
+     Mistral's pricing context contains only its publishable exact public-model regional
+     endpoint tuples. The same projection feeds live extraction and offline replay.
+     Triage rejects legacy redacted/truncated `source_parse_failure` targets
      lacking `error_fingerprint` or `source_hash` before paid generation (shared with `generate` and
      `verify`), does not trigger `source_contract_change` when producer summaries prove all
      truncated findings are benign `accept_with_signal` `unknown_field` extensions
@@ -46,7 +59,9 @@ verification gate**.
      discovered evidence body via `verifiedCatalogEvidence()` and paired context via
      `parseReplayContext()` (shared with `scripts/replay-catalog-evidence.ts`; `sagemaker-pricing`
      is self-contained and requires no external catalog context) before admitting any target.
-     Uploads only evidence and replay context bound to the selected target. An open repair PR
+     Records each decision and deferral reason in the job summary and preserves the decision even
+     when generation is skipped. Uploads only evidence and replay context bound to the selected
+     target. An open repair PR
      defers its source. Scheduled triage defers an identical incident for the rolling budget
      window after an incomplete attempt with observed spend. If verification was blocked, it
      defers that incident for at least seven days while the existing proposal is retained, even
@@ -230,3 +245,7 @@ skips `generate`, `verify`, and `publish`.
   clean `base_sha` worktree with symlinked `node_modules` vs the candidate checkout, rejects
   environment/dependency errors on baseline, and requires baseline failure reproduction or strict
   reduction of repairable contract/reconciliation diagnostics.
+  An acquisition replay must consume all captured request inputs. A candidate that needs a new
+  response, changes a request boundary, or skips a captured dependency cannot pass on that
+  evidence. The gate reports unavailability and preserves the independent publish requirements.
+  Public source captures continue while repairable pricing diagnostics remain on unchanged bytes.

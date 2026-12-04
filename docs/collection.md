@@ -22,6 +22,21 @@ Status: implemented
   level of nested indexes with its own exact path and count limits; only documents that satisfy the
   original content path may leave those indexes. Fixed companions require reviewed hosts, keys,
   byte limits, and an explicit format when content negotiation differs from the parent source.
+- When public source discovery rejects an index on a deterministic contract check, keep the
+  downloaded bytes in the source proof envelope whenever the same check can run offline. Stop
+  discovered requests at the failed check, reproduce the rejection in the normal parser, and
+  bind the failure report and capture to the same body digest. For optional joins, a short slug
+  may locate a page but cannot establish ownership when multiple exact IDs share it.
+- Reviewed anonymous transports also record the successful inputs to acquisition. A deterministic
+  pre-bundle rejection or dependency parse failure can preserve those inputs as acquisition
+  evidence bound to the refresh attempt. The capture stores response values and request
+  fingerprints, with bounded per-source and per-shard byte budgets. Credentials and request
+  contents are excluded. Replay uses the normal transport and parser with a sealed input set.
+- A first-party source may declare one reviewed equivalent successor host for anonymous GETs.
+  Permanent redirects must preserve the exact path on that host. An independently verified path
+  can use the successor after a 404 or 410. Query strings, credentials and other redirects
+  continue through the ordinary transport boundary. Successor responses pass normal assessment
+  and publication.
 - Prefer documented structured sources. Parse official catalogs only for facts structured sources do not provide.
 - Provider adapters accept IDs only from labeled ID fields or reviewed structured properties and validate a provider-neutral grammar. Do not use product-name prefix lists or generic document extraction.
 - Operator-defined local runtimes are configuration, not public providers.

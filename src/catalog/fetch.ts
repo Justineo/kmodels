@@ -29,6 +29,7 @@ import {
   assertSourceConstraint,
   parseSourceJson,
   recognizeValue,
+  SourceContractError,
 } from "./source-contract.ts";
 import {
   SourceFetchError,
@@ -57,6 +58,8 @@ import {
 import { cohereModelDocumentUrls } from "./cohere-documents.ts";
 import { ollamaPricedModelPageIds, ollamaPricingUrl } from "./ollama-pricing.ts";
 import { vercelPageSearchPrices, vercelPricingContracts } from "./vercel-pricing-contracts.ts";
+import { recognizeVercelDiscovery } from "./vercel-discovery.ts";
+import { withAcquisitionResponse } from "./transport/repair-replay.ts";
 import {
   dashscopeMarketRegions,
   dashscopeMarketRequest,
@@ -136,17 +139,6 @@ const dashscopeDeploymentPageSchema = z.strictObject({
 const huggingFaceModelsPageSchema = z.array(z.unknown());
 
 const ollamaListSchema = z.object({ models: z.array(z.unknown()) }).passthrough();
-const vercelModelsTransportSchema = z.strictObject({
-  object: z.literal("list"),
-  data: z.array(
-    z
-      .object({
-        id: modelIdSchema.refine((value) => value.split("/").length === 2),
-        pricing: z.record(z.string(), z.unknown()),
-      })
-      .passthrough(),
-  ),
-});
 const vercelEndpointTransportSchema = z.strictObject({
   data: z
     .object({
@@ -201,6 +193,28 @@ export interface FetchResult extends FetchPayload {
   dependencies: FetchObservation[];
   dependencyFailures?: DependencyFailure[];
 }
+
+const capturedPayloadFields = z.object({
+  body: z.string(),
+  contentHash: z.string().regex(/^[a-f0-9]{64}$/),
+  etag: z.string().optional(),
+  lastModified: z.string().optional(),
+});
+const capturedPayloadSchema = capturedPayloadFields.transform(
+  ({ body, contentHash, etag, lastModified }) => ({ body, contentHash, etag, lastModified }),
+);
+const capturedGetSchema = z
+  .object({ payload: capturedPayloadSchema, link: z.string().optional() })
+  .transform(({ payload, link }) => ({ payload, link }));
+const capturedPostSchema = capturedPayloadFields
+  .extend({ status: z.union([z.literal(200), z.literal(404), z.literal(410)]) })
+  .transform(({ body, contentHash, etag, lastModified, status }) => ({
+    body,
+    contentHash,
+    etag,
+    lastModified,
+    status,
+  }));
 
 async function curlRequest(url: URL, source: SourceManifest, json?: string): Promise<Response> {
   const headers: string[] = [
@@ -448,6 +462,27 @@ async function fetchAzurePortalModels(
 
 async function request(source: SourceManifest, json?: string, usePool = true): Promise<Response> {
   let url = checkedUrl(source.url, source);
+  const initialUrl = url.href;
+  let successor: URL | undefined;
+  if (
+    source.successor !== undefined &&
+    source.access === "public" &&
+    source.auth === undefined &&
+    (source.headers?.length ?? 0) === 0 &&
+    json === undefined &&
+    url.hostname === source.successor.fromHost &&
+    url.hostname !== source.successor.host &&
+    url.username === "" &&
+    url.password === "" &&
+    url.port === "" &&
+    url.hash === "" &&
+    url.search === ""
+  ) {
+    successor = new URL(url.href);
+    successor.hostname = source.successor.host;
+    if (successor.hostname !== source.successor.host)
+      throw new Error("Invalid reviewed source successor host");
+  }
   for (let redirect = 0; redirect <= 4; redirect += 1) {
     // JumpStart has hundreds of small public specs on one reviewed S3 origin.
     // Native fetch reuses connections instead of starting a curl/TLS connection per spec.
@@ -467,12 +502,27 @@ async function request(source: SourceManifest, json?: string, usePool = true): P
           throw new TransientFetchError("SageMaker public cache request failed");
         })
       : await curlRequest(url, source, json);
+    if (
+      successor !== undefined &&
+      url.href === initialUrl &&
+      source.successor?.pathsAfterGone?.includes(url.pathname) === true &&
+      [404, 410].includes(response.status)
+    ) {
+      url = successor;
+      continue;
+    }
     if (response.status >= 300 && response.status < 400) {
       if (source.extractor.kind === "huggingface-hub")
         throw new Error("Hugging Face Hub redirected the reviewed query");
       const location = response.headers.get("location");
       if (location === null) throw new Error("Redirect response omitted Location");
-      url = checkedUrl(new URL(location, url).href, source);
+      const target = new URL(location, url);
+      url =
+        url.href === initialUrl &&
+        successor?.href === target.href &&
+        [301, 308].includes(response.status)
+          ? successor
+          : checkedUrl(target.href, source);
       continue;
     }
     return response;
@@ -553,13 +603,21 @@ async function fetchPost(
   send?: () => Promise<Response>,
   request?: string,
 ): Promise<StatusPayload> {
-  return retryTransient(() => attemptPost(source, body, send), request);
+  // POST bodies are part of request identity, never part of the captured response.
+  return withAcquisitionResponse(
+    source,
+    { body, signed: send !== undefined },
+    capturedPostSchema,
+    () => retryTransient(() => attemptPost(source, body, send), request),
+  );
 }
 
 async function fetchResponse(
   source: SourceManifest,
 ): Promise<{ payload: FetchPayload; link: string | undefined }> {
-  return retryTransient((attempt) => attemptFetch(source, attempt));
+  return withAcquisitionResponse(source, {}, capturedGetSchema, () =>
+    retryTransient((attempt) => attemptFetch(source, attempt)),
+  );
 }
 
 async function fetchPayload(source: SourceManifest): Promise<FetchPayload> {
@@ -1385,6 +1443,30 @@ function vercelBatchOnlyIds(
   return ids.filter((id) => id.endsWith("-batch"));
 }
 
+function vercelModelsBundle(
+  source: SourceManifest,
+  index: FetchPayload,
+  documents: readonly FetchedDocument[],
+  dependencyFailures: DependencyFailure[],
+): FetchResult {
+  const body = JSON.stringify({
+    index: { url: source.url, body: index.body },
+    documents: documents.map(({ url, payload }) => ({ url, body: payload.body })),
+  });
+  if (Buffer.byteLength(body) > source.maxResponseBytes)
+    throw new Error("Vercel models bundle exceeded byte limit");
+  return {
+    ...index,
+    body,
+    contentHash: sha256(body),
+    dependencies: [
+      observation(`${source.id}/index`, index),
+      ...documents.map(({ key, payload }) => observation(key, payload)),
+    ],
+    ...(dependencyFailures.length === 0 ? {} : { dependencyFailures }),
+  };
+}
+
 async function fetchVercelModels(source: SourceManifest): Promise<FetchResult> {
   const transport = source.transport;
   const extractor = source.extractor;
@@ -1403,28 +1485,21 @@ async function fetchVercelModels(source: SourceManifest): Promise<FetchResult> {
     ),
     fetchConfiguredDocuments(source, "Vercel"),
   ]);
-  const list = recognizeValue("Vercel model index", vercelModelsTransportSchema, json(index.body));
-  assertItemCount(
-    "Vercel models transport",
-    list.data.length,
-    extractor.minModels,
-    extractor.maxModels,
-  );
-  const ids = list.data.map(({ id }) => id);
-  assertSourceConstraint("Vercel model IDs were not unique", new Set(ids).size === ids.length, ids);
-  const slugOwners = new Map<string, string>();
-  for (const id of ids) {
-    const slug = id.split("/")[1];
-    assertSourceConstraint("Vercel model ID omitted its slug", slug !== undefined, id);
-    const owner = slugOwners.get(slug);
-    assertSourceConstraint(
-      `Vercel model page slug ${slug} was ambiguous`,
-      owner === undefined || owner === id,
-      id,
+  let discovery: ReturnType<typeof recognizeVercelDiscovery>;
+  try {
+    discovery = recognizeVercelDiscovery(index.body, extractor);
+  } catch (error) {
+    if (!(error instanceof SourceContractError)) throw error;
+    // Preserve the successful index response for the parser to reject and replay.
+    return vercelModelsBundle(
+      source,
+      index,
+      documentation.documents,
+      documentation.dependencyFailures,
     );
-    slugOwners.set(slug, id);
   }
 
+  const { ids, data } = discovery;
   const batchOnlyIds = new Set(vercelBatchOnlyIds(ids, documentation.documents));
   const endpointDocuments = await mapConcurrent(
     ids.filter((id) => !batchOnlyIds.has(id)),
@@ -1457,7 +1532,7 @@ async function fetchVercelModels(source: SourceManifest): Promise<FetchResult> {
         : [document.searchModelId],
     ),
   );
-  const missing = list.data.filter(
+  const missing = data.filter(
     ({ id, pricing }) =>
       Object.keys(pricing).every((key) => key === "request") || searchModels.has(id),
   );
@@ -1471,11 +1546,9 @@ async function fetchVercelModels(source: SourceManifest): Promise<FetchResult> {
     missing,
     transport.concurrency,
     async ({ id, pricing }) => {
-      const slug = id.split("/")[1];
-      assertSourceConstraint("Vercel model ID omitted its page slug", slug !== undefined, id);
       const key = `${source.id}/model-page/${sha256(id)}`;
-      const url = checkedUrl(new URL(slug, modelPageBase).href, source);
-      if (url.hostname !== "vercel.com" || url.pathname !== `/ai-gateway/models/${slug}`)
+      const url = checkedUrl(`${modelPageBase.href}${id}`, source);
+      if (url.hostname !== "vercel.com" || url.pathname !== `/ai-gateway/models/${id}`)
         throw new Error("Vercel model page left the reviewed path");
       try {
         const raw = await fetchPayload(
@@ -1484,6 +1557,7 @@ async function fetchVercelModels(source: SourceManifest): Promise<FetchResult> {
         const body = normalizeVercelModelPage(
           raw.body,
           Object.keys(pricing).length > 0 && searchModels.has(id),
+          url.href,
         );
         const payload = { ...raw, body, contentHash: sha256(body) };
         return { key, url: url.href, payload, rawBody: raw.body };
@@ -1553,23 +1627,7 @@ async function fetchVercelModels(source: SourceManifest): Promise<FetchResult> {
     ...fetched.flatMap((document) => ("dependency_id" in document ? [] : [document])),
     ...documentation.documents,
   ];
-  const body = JSON.stringify({
-    index: { url: source.url, body: index.body },
-    documents: documents.map(({ url, payload }) => ({ url, body: payload.body })),
-  });
-  if (Buffer.byteLength(body) > source.maxResponseBytes)
-    throw new Error("Vercel models bundle exceeded byte limit");
-  return {
-    body,
-    contentHash: sha256(body),
-    etag: index.etag,
-    lastModified: index.lastModified,
-    dependencies: [
-      observation(indexKey, index),
-      ...documents.map(({ key, payload }) => observation(key, payload)),
-    ],
-    ...(dependencyFailures.length === 0 ? {} : { dependencyFailures }),
-  };
+  return vercelModelsBundle(source, index, documents, dependencyFailures);
 }
 
 function ollamaCloudIds(body: string): string[] {
@@ -1600,8 +1658,20 @@ function normalizedText(value: string): string {
   return value.replace(/\s+/g, " ").trim();
 }
 
-export function normalizeVercelModelPage(body: string, searchOnly = false): string {
+export function normalizeVercelModelPage(
+  body: string,
+  searchOnly = false,
+  expectedCanonical?: string,
+): string {
   const $ = load(body);
+  if (expectedCanonical !== undefined) {
+    const canonical = $('link[rel="canonical"]');
+    assertSourceConstraint(
+      "Vercel model page canonical URL disagreed with the requested model",
+      canonical.length === 1 && canonical.attr("href") === expectedCanonical,
+      canonical.attr("href"),
+    );
+  }
   const title = normalizedText($("h1").first().text());
   const { prices: searchPrices, modelObserved } = vercelPageSearchPrices(body);
   if (searchOnly) {

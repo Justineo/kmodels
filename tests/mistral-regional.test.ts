@@ -4,7 +4,11 @@ import { parseSource } from "../src/catalog/adapters.ts";
 import { manifests } from "../src/catalog/manifests.ts";
 import { baseModel } from "../src/catalog/model.ts";
 import { mistralRegionalPolicy } from "../src/catalog/mistral-regional-policy.ts";
-import { regionalMistralPrices } from "../src/catalog/mistral-regional-pricing.ts";
+import {
+  publicRegionalInventory,
+  regionalMistralPrices,
+} from "../src/catalog/mistral-regional-pricing.ts";
+import { parseReplayContext } from "../scripts/replay-catalog-evidence.ts";
 import { publishedRate } from "../src/catalog/pricing.ts";
 import type { SourceParseInput } from "../src/catalog/source-parse.ts";
 import { mistralInferenceBundles } from "./mistral-inference-fixture.ts";
@@ -166,6 +170,47 @@ it("preserves non-token units and conflicting quotes without extending Priority 
     inputs: [],
     regional: { standard: "1.1", priority: "1.85", allUnits: true },
   });
+  const inventory = input.inventoryModels ?? [];
+  const projection = publicRegionalInventory(
+    [model],
+    [
+      ...inventory,
+      {
+        model_id: "private-model",
+        source_refs: ["mistral-api-eu"],
+        availability: [{ region: "eu", deployment_type: "managed_api" }],
+        api_endpoints: [{ name: "Private display name", path: "/v1/ocr" }],
+      },
+    ],
+  );
+  expect(projection).toEqual([
+    {
+      model_id: model.model_id,
+      source_refs: ["mistral-api-eu"],
+      availability: [{ region: "eu", deployment_type: "managed_api" }],
+      api_endpoints: [{ name: "/v1/ocr", path: "/v1/ocr" }],
+    },
+  ]);
+  const parsed = parseReplayContext(
+    { catalog_models: [model], inventory_models: projection },
+    "mistral",
+  );
+  expect(parsed.kind).toBe("catalog_inventory");
+  expect(
+    regionalMistralPrices({ ...input, inventoryModels: projection }, model, {
+      inputs: [],
+      regional: { standard: "1.1", priority: "1.85", allUnits: true },
+    }),
+  ).toEqual(result);
+  expect(() =>
+    parseReplayContext(
+      {
+        catalog_models: [],
+        inventory_models: projection,
+      },
+      "mistral",
+    ),
+  ).toThrow("exact public Mistral catalog models");
   expect(result.rates.map(({ price, conditions }) => ({ price, conditions }))).toEqual(
     ["4.4", "5.5"].map((price) => ({
       price,

@@ -27,6 +27,10 @@ export const sourceRefreshAttemptSchema = z.object({
     .string()
     .regex(/^[0-9a-f]{64}$/u)
     .optional(),
+  acquisition_evidence_hash: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/u)
+    .optional(),
   extractor_changed: z.boolean().optional(),
   message: z.string().optional(),
   error_fingerprint: z
@@ -53,6 +57,10 @@ export const sourceRefreshAttemptSchema = z.object({
 
 export const providerRefreshAttemptSchema = z.object({
   provider_id: z.string().min(1),
+  assembly_evidence_hash: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/u)
+    .optional(),
   outcome: z.enum(["accepted", "rejected", "not_configured"]),
   sources: z.array(sourceRefreshAttemptSchema),
   candidate_models: z.array(providerModelSchema).optional(),

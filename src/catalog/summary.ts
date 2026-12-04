@@ -107,6 +107,7 @@ interface SourceDiffSummary {
 interface ProviderAttemptSummary {
   outcome: ProviderRefreshAttempt["outcome"];
   sources: SourceRefreshAttempt[];
+  assembly_evidence_hash?: string;
   models?: ModelDiffSummary;
   validation_issue?: ProviderValidationIssue;
   failure?: ProviderRefreshAttempt["failure"];
@@ -550,6 +551,9 @@ export function summarizeRefresh(
             attempt: {
               outcome: attempt.outcome,
               sources: attempt.sources,
+              ...(attempt.assembly_evidence_hash === undefined
+                ? {}
+                : { assembly_evidence_hash: attempt.assembly_evidence_hash }),
               ...(attempt.candidate_models === undefined
                 ? {}
                 : { models: modelDiff(oldModels, attempt.candidate_models) }),

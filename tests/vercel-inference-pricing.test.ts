@@ -150,10 +150,15 @@ it("publishes HeyGen duration boundaries identically to the public lookup and we
       ),
     ),
   );
-  const listSchema = z.object({ object: z.literal("list"), data: z.array(z.unknown()) });
+  const listSchema = z.object({
+    object: z.literal("list"),
+    data: z.array(z.looseObject({ id: z.string() })),
+  });
   const { candidate } = await collect((bundle) => {
     const list = listSchema.parse(JSON.parse(bundle.index.body));
-    list.data.push(...listSchema.parse(JSON.parse(reviewed.index.body)).data);
+    const updated = listSchema.parse(JSON.parse(reviewed.index.body)).data;
+    const ids = new Set(updated.map(({ id }) => id));
+    list.data = [...list.data.filter(({ id }) => !ids.has(id)), ...updated];
     bundle.index.body = JSON.stringify(list);
     for (const doc of reviewed.documents) {
       const existing = bundle.documents.find(({ url }) => url === doc.url);

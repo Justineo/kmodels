@@ -61,6 +61,9 @@ dynamic product documentation as a refresh dependency.
   exceeds the card request budget, skip card discovery for that observation.
   A fresh observation can omit a card-only description when its card is unavailable.
   Historical release dates follow the shared catalog reconciliation rules.
+- The Models and documentation URLs can resolve from the original `docs.x.ai` address to
+  the reviewed same-path successor on `docs.grok.com`. The complete `llms-full.txt` is about
+  6.5 MB and fits within the existing 8 MiB source limit.
 - The fixed `llms-full.txt` companion supplies the dedicated pricing section, release notes,
   lifecycle redirects, Batch and Priority terms, endpoint examples, Voice model IDs,
   and paid-tool semantics. `llms.txt` is only a link index and cannot replace the complete

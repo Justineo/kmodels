@@ -1,7 +1,13 @@
 import { z } from "zod";
 import { manifests, type SourceManifest } from "./manifests.ts";
+import { repairableReconciliationReasons } from "./pricing-reconciliation.ts";
+import { assemblyFingerprint, providerReplayId } from "./transport/provider-replay.ts";
 import { contractFindings, isContractDrift, maxContractFindings } from "./source-contract.ts";
-import { dependencyFailureSchema, maxDependencyFailures } from "./source-failure.ts";
+import {
+  acquisitionDependencyFindings,
+  dependencyFailureSchema,
+  maxDependencyFailures,
+} from "./source-failure.ts";
 
 const diagnosticSchema = z.object({
   kind: z.string(),
@@ -29,6 +35,10 @@ const sourceAttemptSchema = z.object({
   ]),
   content_changed: z.boolean().optional(),
   content_hash: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/u)
+    .optional(),
+  acquisition_evidence_hash: z
     .string()
     .regex(/^[0-9a-f]{64}$/u)
     .optional(),
@@ -62,6 +72,10 @@ const providerSummarySchema = z.object({
   attempt: z
     .object({
       outcome: z.enum(["accepted", "rejected", "not_configured"]),
+      assembly_evidence_hash: z
+        .string()
+        .regex(/^[0-9a-f]{64}$/u)
+        .optional(),
       sources: z.array(sourceAttemptSchema),
       validation_issue: z
         .object({
@@ -87,39 +101,6 @@ const refreshSummarySchema = z.object({
 });
 
 type SourceAttempt = z.infer<typeof sourceAttemptSchema>;
-
-// These report missing contracts owned by an extractor, not ordinary unknown prices.
-export const repairableReconciliationReasons: ReadonlySet<string> = new Set([
-  "unknown_public_pricing_card",
-  "public_price_shape_unsupported",
-  "public_price_label_unsupported",
-  "unsupported_pricing_cell_preserved",
-  "retail_meter_or_unit_unsupported",
-  "optional_catalog_source_drifted",
-  "pricing_input_contract_partial",
-  "pricing_input_contract_drift",
-  "pricing_policy_unavailable",
-  "pricing_context_scope_unresolved",
-  "pricing_location_scope_unresolved",
-  "pricing_model_scope_unresolved",
-  "served_tier_contract_unavailable",
-  "endpoint_reference_drift",
-  "endpoint_model_list_drift",
-  "model_card_identity_drift",
-  "model_card_price_scope_unresolved",
-  "model_card_price_cell_unreadable",
-  "model_card_input_price_drift",
-  "model_card_output_price_drift",
-  "public_price_claim_drift",
-  "cache_pricing_policy_drift",
-  "cache_multiplier_drift",
-  "model_card_service_tier_scope_unresolved",
-  "inference_geo_contract_drift",
-  "inference_geo_multiplier_drift",
-  "inference_geo_eligibility_conflict",
-  "open_model_pricing_rejected",
-  "partner_model_pricing_rejected",
-]);
 
 export interface CatalogRepairCandidate {
   provider_id: string;
@@ -151,6 +132,17 @@ export interface CatalogRepairCandidate {
   reconciliation_reasons?: Record<string, number>;
 }
 
+export function repairEvidenceId(candidate: CatalogRepairCandidate): string | undefined {
+  return (
+    candidate.source_id ??
+    (candidate.scope === "provider" &&
+    candidate.source_hash !== undefined &&
+    candidate.error_fingerprint !== undefined
+      ? providerReplayId(candidate.provider_id)
+      : undefined)
+  );
+}
+
 function sourceIndex(): ReadonlyMap<string, ReadonlyMap<string, SourceManifest>> {
   return new Map(
     manifests.map(({ provider, sources }) => [
@@ -175,6 +167,10 @@ function sourceCandidate(
   trigger: CatalogRepairCandidate["trigger"],
   message: string,
 ): CatalogRepairCandidate {
+  const evidenceHash =
+    trigger === "source_parse_failure"
+      ? (attempt.acquisition_evidence_hash ?? attempt.content_hash)
+      : attempt.content_hash;
   return {
     provider_id: providerId,
     scope: "source",
@@ -187,7 +183,7 @@ function sourceCandidate(
     ...(attempt.error_fingerprint === undefined
       ? {}
       : { error_fingerprint: attempt.error_fingerprint }),
-    ...(attempt.content_hash === undefined ? {} : { source_hash: attempt.content_hash }),
+    ...(evidenceHash === undefined ? {} : { source_hash: evidenceHash }),
     message,
     diagnostics: [
       ...contractFindings(attempt),
@@ -205,6 +201,7 @@ function providerCandidate(
   providerId: string,
   trigger: "provider_validation" | "pricing_validation",
   message: string,
+  proof?: { hash: string; code: string; detail: string },
 ): CatalogRepairCandidate {
   return {
     provider_id: providerId,
@@ -213,6 +210,12 @@ function providerCandidate(
     trigger,
     message,
     diagnostics: [],
+    ...(proof === undefined
+      ? {}
+      : {
+          source_hash: proof.hash,
+          error_fingerprint: assemblyFingerprint(proof.code, proof.detail),
+        }),
   };
 }
 
@@ -305,23 +308,45 @@ export function catalogRepairCandidates(input: unknown): CatalogRepairCandidate[
         ["changed", "unchanged"].includes(sourceAttempt.outcome) &&
         (structural.length > 0 || relocated.length > 0 || omittedDeps > 0)
       ) {
+        const acquisitionHash = sourceAttempt.acquisition_evidence_hash;
+        const findings =
+          acquisitionHash !== undefined && relocated.length === 0 && omittedDeps === 0
+            ? acquisitionDependencyFindings(structural)
+            : undefined;
         const dependencyTriggers: CatalogRepairCandidate["trigger"][] = [
-          ...(structural.length > 0 ? (["source_parse_failure"] as const) : []),
+          ...(structural.length > 0
+            ? ([
+                findings === undefined ? "source_parse_failure" : "source_contract_change",
+              ] as const)
+            : []),
           ...(relocated.length > 0 ? (["source_location_change"] as const) : []),
           ...(omittedDeps > 0 ? (["source_contract_change"] as const) : []),
         ];
+        const base = sourceCandidate(
+          provider.provider_id,
+          source,
+          sourceAttempt,
+          dependencyTriggers[0] ?? "source_contract_change",
+          findings === undefined
+            ? (dependencySuffix ?? "Dependency evidence requires investigation.")
+            : `Captured acquisition diagnostics: ${structural.map(({ dependency_id, message }) => `${dependency_id}: ${message}`).join("; ")}`,
+        );
         const value: CatalogRepairCandidate = {
-          ...sourceCandidate(
-            provider.provider_id,
-            source,
-            sourceAttempt,
-            dependencyTriggers[0] ?? "source_contract_change",
-            dependencySuffix ?? "Dependency evidence requires investigation.",
-          ),
+          ...base,
           ...(dependencyTriggers.length > 1 ? { triggers: dependencyTriggers } : {}),
-          ...(dependencyParseFailures.length > 0
-            ? { dependency_parse_failures: dependencyParseFailures }
-            : {}),
+          ...(acquisitionHash !== undefined && findings !== undefined
+            ? {
+                source_hash: acquisitionHash,
+                diagnostics: [
+                  ...contractFindings(sourceAttempt).flatMap(({ disposition, diagnostics }) =>
+                    diagnostics.map((diagnostic) => ({ ...diagnostic, disposition })),
+                  ),
+                  ...findings.diagnostics,
+                ],
+              }
+            : dependencyParseFailures.length > 0
+              ? { dependency_parse_failures: dependencyParseFailures }
+              : {}),
           ...(omittedDeps > 0 ? { dependency_failures_omitted: omittedDeps } : {}),
         };
         candidates.set(`${value.provider_id}\0${value.subject_id}`, value);
@@ -381,9 +406,12 @@ export function catalogRepairCandidates(input: unknown): CatalogRepairCandidate[
     }
 
     if (attempt.outcome === "rejected" && attempt.validation_issue !== undefined) {
-      const changedSources = attempt.sources.filter(
-        ({ outcome, content_changed }) => outcome === "changed" && content_changed === true,
-      );
+      const changedSources =
+        attempt.assembly_evidence_hash !== undefined
+          ? []
+          : attempt.sources.filter(
+              ({ outcome, content_changed }) => outcome === "changed" && content_changed === true,
+            );
       for (const sourceAttempt of changedSources) {
         const source = reviewedSource(sources, provider.provider_id, sourceAttempt.source_id);
         if (source === undefined) continue;
@@ -408,6 +436,13 @@ export function catalogRepairCandidates(input: unknown): CatalogRepairCandidate[
           provider.provider_id,
           "provider_validation",
           `${attempt.validation_issue.code}: ${attempt.validation_issue.message}`,
+          attempt.assembly_evidence_hash === undefined
+            ? undefined
+            : {
+                hash: attempt.assembly_evidence_hash,
+                code: attempt.validation_issue.code,
+                detail: attempt.validation_issue.message,
+              },
         );
         candidates.set(`${value.provider_id}\0${value.subject_id}`, value);
       }
@@ -422,6 +457,15 @@ export function catalogRepairCandidates(input: unknown): CatalogRepairCandidate[
         "pricing_validation",
         attempt.pricing.message ??
           `${attempt.pricing.failure_code ?? "pricing_failed"}: pricing publication failed`,
+        attempt.assembly_evidence_hash !== undefined &&
+          attempt.pricing.failure_code === "pricing_validation_failed" &&
+          attempt.pricing.message !== undefined
+          ? {
+              hash: attempt.assembly_evidence_hash,
+              code: attempt.pricing.failure_code,
+              detail: attempt.pricing.message,
+            }
+          : undefined,
       );
       candidates.set(`${value.provider_id}\0${value.subject_id}`, value);
     }

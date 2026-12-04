@@ -53,7 +53,7 @@ const diffSchema = z.object({
 });
 
 const attemptSchema = providerRefreshAttemptSchema
-  .pick({ outcome: true, sources: true, pricing: true })
+  .pick({ outcome: true, sources: true, pricing: true, assembly_evidence_hash: true })
   .extend({
     validation_issue: z.object({ code: z.string(), message: z.string().optional() }).optional(),
     failure: z.object({ code: z.string(), message: z.string().optional() }).optional(),

@@ -1042,6 +1042,28 @@ describe("self-heal triage, compressed evidence discovery & anti-starvation", ()
     expect(mistralPricingEv.status).toBe("idle");
     expect(mistralPricingEv.idle_reason).toBe("missing_evidence");
     expect(mistralPricingEv.skipped_providers[0]?.detail).toContain("authenticated inventory");
+    expect(
+      selectSelfHealTarget(
+        makeRefreshReport([
+          { id: "mistral", sourceId: "mistral-pricing", outcome: "parse_failed" },
+        ]),
+        [],
+        {
+          evidenceFiles: [
+            {
+              source_id: "mistral-pricing",
+              relative_path: "mistral-pricing.json.gz",
+              source_hash: "e".repeat(64),
+              sha256: "f".repeat(64),
+              context_kind: "catalog_inventory",
+              context_relative_path: "mistral-pricing.context.json.gz",
+              context_sha256: "b".repeat(64),
+            },
+          ],
+          requireSourceEvidence: true,
+        },
+      ).status,
+    ).toBe("actionable");
 
     // With requireSourceEvidence=true, a source-level failure lacking evidence is skipped instead of entering paid generation.
     const missingEv = selectSelfHealTarget(
