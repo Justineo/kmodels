@@ -370,10 +370,17 @@ export function extractMistralCommercialFacts(
       "Image generation",
       "agents/agent-tools/image_generation",
       "image_generation",
+      "Images",
     ],
-    ["library-retrieval", "Document Library retrieval", "search/libraries", "document_library"],
+    [
+      "library-retrieval",
+      "Document Library retrieval",
+      "search/libraries",
+      "document_library",
+      "Libraries",
+    ],
   ] as const;
-  for (const [key, name, path, marker] of services) {
+  for (const [key, name, path, marker, legacyTitle = name] of services) {
     if (facts.some((fact) => fact.resource_key === key)) continue;
     const guide = `https://docs.mistral.ai/studio/${path}.md`;
     const documents =
@@ -406,11 +413,12 @@ export function extractMistralCommercialFacts(
         ),
       ],
     });
-    input.reconcile?.({
-      disposition: "unbound",
-      reason_code: "pricing_policy_unavailable",
-      sample: `service:${key}`,
-    });
+    const hasReviewedCard = cards.some((card) => card.id === "" && card.title === legacyTitle);
+    unresolved(
+      input,
+      `service:${key}`,
+      hasReviewedCard ? "pricing_policy_unavailable" : "service_tariff_unknown",
+    );
   }
   return facts;
 }

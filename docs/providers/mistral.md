@@ -265,8 +265,11 @@ amount from the same page merely because it was encountered later. Valid sibling
 ## Request services
 
 The partition contains five admitted request-attributable service books established by current
-tool guides and previously reviewed pricing cards. Current missing tariffs are unknown, with
-repairable `pricing_policy_unavailable` evidence; numeric legacy cards remain supported for replay:
+tool guides and previously reviewed pricing cards. If the current price page omits a service
+card, the guide establishes the service but not its tariff. The tariff stays unknown with
+non-repairable `service_tariff_unknown` evidence. A reviewed card that is present but cannot be
+bound still produces repairable `pricing_policy_unavailable` evidence when the guide establishes
+the service. Numeric legacy cards remain supported for replay:
 
 - code execution, per completed `code_interpreter` execution;
 - web search, per completed `web_search` execution;
