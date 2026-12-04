@@ -12095,6 +12095,64 @@ describe("DashScope adapters", () => {
     ).toEqual([]);
   });
 
+  it("reads exact inference retirements from the China lifecycle summary", async () => {
+    const configured = source("dashscope-lifecycle", 5);
+    const article = await fixture("dashscope/lifecycle-china.html");
+    const value = manifest("dashscope");
+    function parseSummary(body: string) {
+      const findings: SourceContractEvidence[] = [];
+      const { models } = parseSource({
+        provider: provider(value),
+        source: configured,
+        body: documentBundle(configured, "<h2>Deprecated models</h2><a>Official notice</a>", [
+          { url: "https://help.aliyun.com/zh/model-studio/model-depreciation", body },
+        ]),
+        observedAt: "2026-12-03T13:04:18.885Z",
+        onContractFinding: (finding) => findings.push(finding),
+      });
+      return { models, findings };
+    }
+
+    const { models, findings } = parseSummary(article);
+    expect(findings).toEqual([]);
+    expect(
+      models.map(({ model_id, status, retired_at }) => [model_id, status, retired_at]),
+    ).toEqual([
+      ["baichuan2-turbo", "deprecated", "2027-03-01"],
+      ["kimi/kimi-k2.5", "retired", "2026-08-31"],
+      ["qwen-72b-chat", "retired", "2025-05-08"],
+      ["qwen-vl-max-2024-02-01", "retired", "2025-05-08"],
+      ["qwen3.5-plus", "deprecated", "2027-01-19"],
+      ["qwen3.5-plus-2026-02-15", "deprecated", "2027-01-19"],
+    ]);
+    for (const model of models) {
+      expect(model).toMatchObject({
+        pricing_state: "unknown",
+        price_facts: [],
+        replacement_model_ids: [],
+        source_refs: ["dashscope-lifecycle"],
+      });
+    }
+
+    const changed = parseSummary(
+      article
+        .replace("2027年3月1日", "2026年12月1日")
+        .replace("baichuan2-turbo、", "unreviewed-model（仅限示例）、baichuan2-turbo、")
+        .replace("2026年8月31日", "2026年8月32日"),
+    );
+    expect(changed.models.map(({ model_id }) => model_id)).toEqual(
+      models.map(({ model_id }) => model_id).filter((id) => id !== "kimi/kimi-k2.5"),
+    );
+    expect(changed.models.find(({ model_id }) => model_id === "baichuan2-turbo")).toMatchObject({
+      status: "deprecated",
+      retired_at: "2026-12-01",
+    });
+    expect(changed.findings.flatMap(({ diagnostics }) => diagnostics)).toMatchObject([
+      { kind: "unknown_value", path: "/documents/1/tables/0/rows/0/model" },
+      { kind: "unknown_value", path: "/documents/1/tables/1/rows/1/retired_at" },
+    ]);
+  });
+
   it("keeps every source that observes the same exact model", async () => {
     const catalogSource = source("dashscope-text");
     const pricingSource = source("dashscope-pricing");
@@ -12267,7 +12325,7 @@ describe("DashScope adapters", () => {
     expect(source("dashscope-lifecycle")).toMatchObject({
       url: "https://www.alibabacloud.com/help/en/model-studio/model-depreciation",
       format: "html",
-      extractorVersion: "dashscope-lifecycle-v3",
+      extractorVersion: "dashscope-lifecycle-v4",
       optional: true,
       retainOmittedFacts: true,
       linkedDocuments: {
