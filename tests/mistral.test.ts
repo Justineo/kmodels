@@ -750,6 +750,88 @@ describe("Mistral adapters", () => {
     expect(changed[0]?.rows[1]).toMatchObject({ priceUsd: "0.4" });
     expect(changed[0]?.rows[1]?.priceEur).toBeUndefined();
   });
+  it("binds the table's cached EUR amount by direction and excludes rows without hosted IDs", async () => {
+    const value = manifest("mistral");
+    const configured = value.sources.find(({ id }) => id === "mistral-pricing");
+    if (configured === undefined) throw new Error("Missing Mistral pricing source");
+    const source: SourceManifest = {
+      ...configured,
+      extractor: { kind: "mistral-pricing", minCards: 2, maxCards: 2 },
+    };
+    const catalogModels = [
+      {
+        ...baseModel({
+          providerId: "mistral",
+          id: "zai-glm-5-4",
+          name: "GLM-5.4",
+          sourceId: "mistral-models",
+          observedAt,
+        }),
+        status: "active" as const,
+      },
+    ];
+    const body = await fixture("mistral/pricing-table-directions.html");
+    const priority = await fixture("mistral/priority-tier.md");
+    const parse = (html: string) => {
+      const items: PricingReconciliationItem[] = [];
+      const result = parseSource({
+        provider: provider(value),
+        source,
+        catalogModels,
+        observedAt,
+        body: JSON.stringify({
+          index: { url: source.url, body: html },
+          documents: [{ url: mistralPriorityUrl, body: priority }],
+        }),
+        onPricingReconciliation: (item) => items.push(item),
+      });
+      return { ...result, items };
+    };
+    const currencyGap = {
+      disposition: "unbound",
+      reason_code: "pricing_policy_unavailable",
+      sample: "currency",
+    };
+    const unboundCard = {
+      disposition: "unbound",
+      reason_code: "unknown_public_pricing_card",
+      sample: "Mistral 7B",
+    };
+    const result = parse(body);
+    expect(result.models.map(({ model_id }) => model_id)).toEqual(["zai-glm-5-4"]);
+    expect(result.models[0]?.price_facts).toContainEqual(
+      expect.objectContaining({
+        meter: "cache_read_text",
+        price: "0.221",
+        currency: "EUR",
+        derived: false,
+      }),
+    );
+    expect(result.models[0]?.raw_price_facts).toEqual([]);
+    expect(result.commercial_facts).toEqual([]);
+    expect(result.items).toContainEqual({
+      disposition: "excluded",
+      reason_code: "price_row_outside_reviewed_catalog",
+      sample: "Mistral 7B",
+    });
+    expect(result.items).not.toContainEqual(unboundCard);
+    expect(result.items).not.toContainEqual(currencyGap);
+
+    const missingIdentity = parse(body.replace('\\"modelIds\\":[]', '\\"modelIds\\":null'));
+    expect(missingIdentity.items).toContainEqual(unboundCard);
+
+    const changed = parse(body.replace("$0.14", "$0.15"));
+    expect(
+      changed.models[0]?.price_facts.filter(({ meter }) => meter === "cache_read_text"),
+    ).toEqual([expect.objectContaining({ price: "0.15", currency: "USD" })]);
+    expect(changed.models[0]?.raw_price_facts).toContainEqual(
+      expect.objectContaining({
+        term_key: "pricing_policy:currency:cache_read_text",
+        conditions: { billing_currency: "EUR", service_tier: "standard" },
+      }),
+    );
+    expect(changed.items).toContainEqual(currencyGap);
+  });
   it("reads current sale amounts and keeps cached OCR cells separate from ordinary pages", async () => {
     const value = manifest("mistral");
     const configured = value.sources.find(({ id }) => id === "mistral-pricing");
