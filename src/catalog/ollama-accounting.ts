@@ -28,8 +28,8 @@ const responsesUrl = `${ollamaUsageSourceBase}/openai/responses.go`;
 const middlewareUrl = `${ollamaUsageSourceBase}/middleware/openai.go`;
 
 const contracts: readonly Contract[] = [
-  ...nativeContracts("generate", "/api/generate", "GenerateResponse"),
-  ...nativeContracts("chat", "/api/chat", "ChatResponse"),
+  ...nativeContracts("generate", "GenerateResponse"),
+  ...nativeContracts("chat", "ChatResponse"),
   ...openAiContracts("chat", "/v1/chat/completions", "ToUsage", /ChatWriter/),
   ...openAiContracts("completions", "/v1/completions", "ToUsageGenerate", /CompleteWriter/),
   ...responsesContracts(),
@@ -109,33 +109,23 @@ function systemOneInput(input: Input): { facts: SourcePricingInputFact[]; expect
 
 function nativeContracts(
   protocol: "chat" | "generate",
-  path: string,
   responseType: "ChatResponse" | "GenerateResponse",
 ): Contract[] {
   return [
+    ...nativeUsage(protocol, responseType, "input_tokens", "prompt_eval_count", "PromptEvalCount"),
     ...nativeUsage(
       protocol,
-      path,
-      responseType,
-      "input_tokens",
-      "prompt_eval_count",
-      "PromptEvalCount",
-    ),
-    ...nativeUsage(
-      protocol,
-      path,
       responseType,
       "cached_input_tokens",
       "prompt_eval_cached_count",
       "PromptEvalCachedCount",
     ),
-    ...nativeUsage(protocol, path, responseType, "output_tokens", "eval_count", "EvalCount"),
+    ...nativeUsage(protocol, responseType, "output_tokens", "eval_count", "EvalCount"),
   ];
 }
 
 function nativeUsage(
   protocol: "chat" | "generate",
-  path: string,
   responseType: "ChatResponse" | "GenerateResponse",
   signal: "cached_input_tokens" | "input_tokens" | "output_tokens",
   field: string,
@@ -143,7 +133,6 @@ function nativeUsage(
 ): Contract[] {
   const requirements = [
     { url: usageUrl, markers: [new RegExp(`\\b${field}\\b`)] },
-    { url: openapiUrl, markers: [new RegExp(`${escapeRegExp(path)}:`)] },
     {
       url: typesUrl,
       markers: [

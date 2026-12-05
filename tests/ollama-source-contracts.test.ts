@@ -4,6 +4,7 @@ import { parseSource } from "../src/catalog/adapters.ts";
 import { normalizeOllamaModelPage } from "../src/catalog/fetch.ts";
 import { manifests } from "../src/catalog/manifests.ts";
 import { assembleParsedProviderPricing } from "../src/catalog/pricing-adapter.ts";
+import { ollamaInferenceFixtures } from "./ollama-inference-fixture.ts";
 
 const manifest = manifests.find(({ provider }) => provider.id === "ollama");
 if (!manifest) throw Error("Missing Ollama");
@@ -65,6 +66,57 @@ it.each(["owned", "foreign", "outside-section"])(
       !retired,
     );
     expect(result.inference_prices?.some(({ model_id }) => model_id === "glm-5.3")).toBe(true);
+  },
+);
+
+it.each([true, false])(
+  "binds native usage without OpenAPI (terminal usage documented: %s)",
+  async (terminal) => {
+    const cloud = manifest?.sources.find(({ id }) => id === "ollama-cloud-models");
+    if (!cloud) throw Error("Missing Ollama Cloud source");
+    const [{ cloud: bundle }, usage, types] = await Promise.all([
+      ollamaInferenceFixtures(),
+      fixture("usage-current.txt"),
+      fixture("api-types.go"),
+    ]);
+    const parsed = parseSource({
+      provider,
+      source: cloud,
+      observedAt,
+      body: JSON.stringify({
+        ...bundle,
+        documents: [
+          ...bundle.documents,
+          {
+            url: "https://docs.ollama.com/api/usage.md",
+            body: terminal ? usage : usage.replace(/^For endpoints that return.*$/m, ""),
+          },
+          {
+            url: "https://raw.githubusercontent.com/ollama/ollama/v0.40.16/api/types.go",
+            body: types,
+          },
+        ],
+      }),
+    });
+    expect(parsed.pricing_inputs).toHaveLength(terminal ? 12 : 6);
+    const partition = assembleParsedProviderPricing(
+      "ollama",
+      observedAt,
+      [{ source: cloud, ...parsed }],
+      parsed.models,
+    );
+    const output = partition?.books
+      .flatMap(({ offers }) => offers.flatMap(({ terms }) => terms))
+      .find((term) => term.kind === "rate" && term.meter.value === "output_text");
+    if (output?.kind !== "rate") throw Error("Missing independent output price");
+    const locators = output.variants.flatMap(({ charge_binding }) =>
+      (charge_binding?.quantity_methods ?? []).flatMap(({ input_sources }) => input_sources ?? []),
+    );
+    expect(new Set(locators.map(({ channel, locator }) => `${channel}:${locator.value}`))).toEqual(
+      new Set(
+        terminal ? ["response:/eval_count", "stream_event:/eval_count"] : ["response:/eval_count"],
+      ),
+    );
   },
 );
 

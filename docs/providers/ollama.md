@@ -53,10 +53,12 @@ still apply. Replaying source facts does not turn a Library identity into a pric
   tables remain readable. Only the owned Upcoming/Past retirement sections establish dates.
   Retirement applies to an exact Cloud route and does not
   retire a still-current Library identity.
-- The fixed [native usage guide](https://docs.ollama.com/api/usage),
-  [OpenAPI document](https://docs.ollama.com/openapi.yaml), and
-  [OpenAI-compatibility guide](https://docs.ollama.com/api/openai-compatibility) establish supported
-  routes and public usage behavior.
+- The fixed [native usage guide](https://docs.ollama.com/api/usage) documents the metrics and
+  terminal chunk behavior. Native Generate and Chat bindings use this guide and the pinned
+  response types, so a missing [OpenAPI document](https://docs.ollama.com/openapi.yaml) does not
+  suppress those bindings. OpenAPI remains the response schema witness for System One. The
+  [OpenAI-compatibility guide](https://docs.ollama.com/api/openai-compatibility) establishes
+  compatible routes and public usage behavior.
 - Exact released source from Ollama `v0.40.16` establishes the wire contract that the prose and
   OpenAPI do not fully describe: native cached-token fields, OpenAI-compatible usage conversion,
   terminal `include_usage` chunks, and Responses usage events. The tag is deliberately pinned so a
