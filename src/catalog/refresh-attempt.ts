@@ -38,6 +38,7 @@ export const sourceRefreshAttemptSchema = z.object({
     .regex(/^[0-9a-f]{16}$/u)
     .optional(),
   http_status: z.number().int().min(100).max(599).optional(),
+  response_byte_limit: z.number().int().positive().optional(),
   retry_failure: sourceRetryFailureSchema.optional(),
   dependency_failures: z.array(dependencyFailureSchema).max(maxDependencyFailures).optional(),
   dependency_failures_omitted: z.number().int().positive().optional(),

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { fetchSource, fetchStateSchema } from "../src/catalog/fetch.ts";
 import { sha256 } from "../src/catalog/io.ts";
+import { receiptBody } from "../src/catalog/repair-receipt.ts";
 import {
   hasReplayableDependencyFailures,
   summarizeDependencyFailures,
@@ -123,7 +124,7 @@ const receipt = JSON.stringify({
   ...(linked ? { linked_from: linkedFrom } : {}),
   refresh,
   ...summarizeDependencyFailures(fetched?.dependencyFailures ?? []),
-  body,
+  ...(scope === "source" || scope === "acquisition" ? receiptBody(body) : { body }),
 });
 await writeFile(path, receipt, { flag: "wx" });
 console.log(

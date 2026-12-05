@@ -1,7 +1,8 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { gunzipSync, gzipSync } from "node:zlib";
+import { gzipSync } from "node:zlib";
+import { readRepairReceipt } from "../../src/catalog/repair-receipt.ts";
 import { z } from "zod";
 import {
   catalogRepairCandidates,
@@ -230,7 +231,9 @@ export function nonReplayVerifiableTriggers(
         repairEvidenceId(candidate) !== undefined &&
         (trigger === "provider_validation" || trigger === "pricing_validation");
       if (!assembly && !REPLAY_VERIFIABLE_TRIGGERS.has(trigger)) {
-        unsupported.push(`${trigger}(${subject})`);
+        unsupported.push(
+          `${trigger}(${trigger === "source_response_limit" ? candidate.message : subject})`,
+        );
       }
     }
     if (hasOmittedDependencyFailure(candidate)) {
@@ -242,7 +245,8 @@ export function nonReplayVerifiableTriggers(
     // replay cannot faithfully reproduce them.
     if (
       depParseCount > 0 ||
-      candidate.message.includes("Dependency evidence requires investigation:")
+      (allTriggers.includes("source_parse_failure") &&
+        candidate.message.includes("Dependency evidence requires investigation:"))
     ) {
       unsupported.push(`dependency_parse_failure(${subject})`);
     }
@@ -414,8 +418,6 @@ export function selectUpstreamRefreshArtifacts(
   };
 }
 
-const maxCaptureBytes = 64 * 1024 * 1024;
-
 const quarantineSchema = z.array(
   z.object({
     provider_id: z.string().min(1),
@@ -455,7 +457,7 @@ export interface SelfHealTarget {
 export interface SkippedProvider {
   provider_id: string;
   source_id?: string;
-  reason: "open_pr" | "recent_incomplete_repair" | "missing_evidence";
+  reason: "open_pr" | "recent_incomplete_repair" | "missing_evidence" | "acquisition_limit";
   detail?: string;
 }
 
@@ -474,6 +476,7 @@ const triggerPriority: Readonly<Record<string, number>> = {
   source_contract_change: 2,
   pricing_validation: 3,
   source_location_change: 4,
+  source_response_limit: 4,
   source_pricing_structure: 5,
 };
 
@@ -604,7 +607,9 @@ export function selectSelfHealTarget(
       if (readiness.hasUnboundProviderCandidate || readiness.unsupportedTriggers.length > 0) {
         skipped.push({
           ...scope,
-          reason: "missing_evidence",
+          reason: targetCandidates.some(({ trigger }) => trigger === "source_response_limit")
+            ? "acquisition_limit"
+            : "missing_evidence",
           detail:
             readiness.unsupportedTriggers.length > 0
               ? `Trigger(s) cannot be verified via single-source offline replay: ${readiness.unsupportedTriggers.join(", ")}`
@@ -700,13 +705,6 @@ export function selectSelfHealTarget(
   };
 }
 
-function decodeCapturedJson(raw: Buffer, isGzip: boolean): unknown {
-  const text = isGzip
-    ? gunzipSync(raw, { maxOutputLength: maxCaptureBytes }).toString("utf8")
-    : raw.toString("utf8");
-  return JSON.parse(text);
-}
-
 async function discoverCompanionContext(
   rootDir: string,
   evidencePath: string,
@@ -723,8 +721,7 @@ async function discoverCompanionContext(
   for (const candidateName of [`${stem}.context.json.gz`, `${stem}.context.json`]) {
     const candidatePath = join(dirname(evidencePath), candidateName);
     try {
-      const contextRaw = await readFile(candidatePath);
-      const parsedCtx = decodeCapturedJson(contextRaw, candidateName.endsWith(".gz"));
+      const { raw: contextRaw, value: parsedCtx } = await readRepairReceipt(candidatePath);
       const validated = parseReplayContext(parsedCtx, expectedProviderId);
       if (validated.catalogModels !== undefined) {
         return {
@@ -779,8 +776,7 @@ export async function discoverEvidenceFiles(
       if (entry.name.endsWith(".context.json.gz") || entry.name.endsWith(".context.json")) continue;
       if (IGNORED_EVIDENCE_FILES.has(entry.name)) continue;
       try {
-        const raw = await readFile(fullPath);
-        const parsed = decodeCapturedJson(raw, isGzip);
+        const { raw, value: parsed } = await readRepairReceipt(fullPath);
         if (
           typeof parsed !== "object" ||
           parsed === null ||

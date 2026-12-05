@@ -23,6 +23,7 @@ export type SourceRetryFailure = z.infer<typeof sourceRetryFailureSchema>;
 const sourceFailureSchema = z.object({
   outcome: z.enum(["fetch_failed", "parse_failed"]),
   message: z.string().max(1024),
+  response_byte_limit: z.number().int().positive().optional(),
   http_status: z.number().int().min(100).max(599).optional(),
   contract_findings: z
     .array(sourceContractEvidenceSchema)
@@ -33,6 +34,7 @@ const sourceFailureSchema = z.object({
 export interface SourceFailure extends SourceContractFindings {
   outcome: z.infer<typeof sourceFailureSchema>["outcome"];
   message: string;
+  response_byte_limit?: number;
   http_status?: number;
   retry_failure?: SourceRetryFailure;
 }
@@ -97,6 +99,16 @@ export class SourceRetryError extends SourceFetchError {
   }
 }
 
+export class ResponseByteLimitError extends SourceFetchError {
+  readonly limit: number;
+  constructor(limit: number, subject = "Response", observedBytes?: number) {
+    super(
+      `${subject} exceeded byte limit (${observedBytes === undefined ? "" : `${observedBytes} > `}${limit} bytes)`,
+    );
+    this.limit = limit;
+  }
+}
+
 /**
  * Privacy-preserving deterministic failure fingerprint computed BEFORE URL/ARN/credential redaction
  * and 1024-char truncation, so two different failing pages with identical redacted messages
@@ -127,8 +139,10 @@ export function sourceFailure(
   const evidence = contractEvidence(error);
   let cause = error;
   let status: number | undefined;
+  let responseByteLimit: number | undefined;
   let retryFailure: SourceRetryFailure | undefined;
   for (let depth = 0; depth < 8 && cause instanceof Error; depth += 1) {
+    if (cause instanceof ResponseByteLimitError) responseByteLimit = cause.limit;
     if (cause instanceof SourceRetryError) retryFailure = cause.retryFailure;
     if (cause instanceof SourceFetchError && cause.status !== undefined) {
       status = cause.status;
@@ -137,8 +151,14 @@ export function sourceFailure(
     cause = cause.cause;
   }
   return {
-    outcome: evidence === undefined ? fallback : "parse_failed",
+    outcome:
+      responseByteLimit !== undefined
+        ? "fetch_failed"
+        : evidence === undefined
+          ? fallback
+          : "parse_failed",
     message: sourceErrorMessage(error),
+    ...(responseByteLimit === undefined ? {} : { response_byte_limit: responseByteLimit }),
     ...(status === undefined ? {} : { http_status: status }),
     ...(retryFailure === undefined ? {} : { retry_failure: retryFailure }),
     ...(evidence === undefined ? {} : { contract_findings: [evidence] }),

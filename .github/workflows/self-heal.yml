@@ -211,6 +211,8 @@ jobs:
               (.skipped_providers[]? | "- " + .provider_id + (if .source_id then "/" + .source_id else "" end) + ": " + .reason + (if .detail then " — " + .detail else "" end))
             ' "$PACKET/target.json"
           } >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.skipped_providers[]? | select(.reason == "acquisition_limit") |
+            "::warning title=Review catalog acquisition byte limit::" + (.detail | gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A"))' "$PACKET/target.json"
           echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
           echo "actionable=$([[ "$status" == "actionable" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "provider=$provider" >> "$GITHUB_OUTPUT"

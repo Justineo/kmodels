@@ -1,4 +1,6 @@
 import { setTimeout as wait } from "node:timers/promises";
+import { fixedDocumentLimits, maxReplayInputBytes } from "./acquisition-budget.ts";
+import type { PublicTransfer } from "./transport/streamed-curl.ts";
 import { load } from "cheerio";
 import { fireworksConsoleTargets, fireworksModelPaths } from "./fireworks.ts";
 import { nvidiaNimCandidateSlugs, nvidiaNimCardUrls } from "./nvidia-nim.ts";
@@ -32,6 +34,7 @@ import {
   SourceContractError,
 } from "./source-contract.ts";
 import {
+  ResponseByteLimitError,
   SourceFetchError,
   sourceFailure,
   sourceErrorMessage,
@@ -216,7 +219,12 @@ const capturedPostSchema = capturedPayloadFields
     status,
   }));
 
-async function curlRequest(url: URL, source: SourceManifest, json?: string): Promise<Response> {
+async function curlRequest(
+  url: URL,
+  source: SourceManifest,
+  json?: string,
+  transfer?: PublicTransfer,
+): Promise<Response> {
   const headers: string[] = [
     source.format === "json"
       ? "Accept: application/json"
@@ -234,13 +242,14 @@ async function curlRequest(url: URL, source: SourceManifest, json?: string): Pro
     connectTimeoutSeconds: 30,
     ...(json === undefined ? {} : { json }),
     retryHttp11: true,
+    ...(transfer === undefined ? {} : { transfer }),
   };
   try {
     return source.auth !== undefined
       ? await runAuthenticatedCurl(url, source.auth, requestOptions)
       : await runCurl(url, requestOptions);
   } catch (error) {
-    throw new TransientFetchError(`Transient ${curlTransportFailure(error)}`);
+    throw curlTransportFailure(error, "Transient", source.maxResponseBytes);
   }
 }
 
@@ -460,7 +469,12 @@ async function fetchAzurePortalModels(
   throw new Error("Azure portal model search exceeded page limit");
 }
 
-async function request(source: SourceManifest, json?: string, usePool = true): Promise<Response> {
+async function request(
+  source: SourceManifest,
+  json?: string,
+  usePool = true,
+  transfer?: PublicTransfer,
+): Promise<Response> {
   let url = checkedUrl(source.url, source);
   const initialUrl = url.href;
   let successor: URL | undefined;
@@ -501,7 +515,7 @@ async function request(source: SourceManifest, json?: string, usePool = true): P
       ? await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(60_000) }).catch(() => {
           throw new TransientFetchError("SageMaker public cache request failed");
         })
-      : await curlRequest(url, source, json);
+      : await curlRequest(url, source, json, transfer);
     if (
       successor !== undefined &&
       url.href === initialUrl &&
@@ -533,8 +547,9 @@ async function request(source: SourceManifest, json?: string, usePool = true): P
 async function attemptFetch(
   source: SourceManifest,
   attempt: number,
+  transfer?: PublicTransfer,
 ): Promise<{ payload: FetchPayload; link: string | undefined }> {
-  const response = await request(source, undefined, attempt < 3);
+  const response = await request(source, undefined, attempt < 3, transfer);
   if (response.status === 429 || response.status >= 500)
     throw new TransientFetchError(
       `Transient HTTP ${response.status}`,
@@ -614,9 +629,12 @@ async function fetchPost(
 
 async function fetchResponse(
   source: SourceManifest,
+  transfer = source.bufferResponseBytes === undefined
+    ? undefined
+    : { bufferBytes: source.bufferResponseBytes },
 ): Promise<{ payload: FetchPayload; link: string | undefined }> {
   return withAcquisitionResponse(source, {}, capturedGetSchema, () =>
-    retryTransient((attempt) => attemptFetch(source, attempt)),
+    retryTransient((attempt) => attemptFetch(source, attempt, transfer)),
   );
 }
 
@@ -1107,11 +1125,63 @@ interface FetchedDocument {
   payload: FetchPayload;
 }
 
+// Keep the existing JSON wire byte-for-byte. Escape large UTF-8 inputs in slices so a
+// control-character-heavy document cannot allocate an oversized string before the check.
+function serializeLinkedBundle(
+  index: { url: string; body: string },
+  documents: readonly FetchedDocument[],
+  fixed: ReadonlySet<string>,
+  discoveryLimit: number,
+  completeLimit: number,
+): string {
+  const parts: string[] = [];
+  let total = 0;
+  let discovery = 0;
+  const append = (part: string, discovered: boolean) => {
+    const bytes = Buffer.byteLength(part);
+    total += bytes;
+    if (total > completeLimit)
+      throw new ResponseByteLimitError(completeLimit, "Linked document bundle", total);
+    if (discovered) discovery += bytes;
+    if (discovery > discoveryLimit)
+      throw new ResponseByteLimitError(discoveryLimit, "Linked document discovery", discovery);
+    parts.push(part);
+  };
+  const document = (url: string, body: string, discovered: boolean) => {
+    append(`{"url":${JSON.stringify(url)},"body":"`, discovered);
+    for (let start = 0; start < body.length;) {
+      let end = Math.min(start + 64 * 1024, body.length);
+      if (
+        end < body.length &&
+        body.charCodeAt(end - 1) >= 0xd800 &&
+        body.charCodeAt(end - 1) <= 0xdbff
+      )
+        end--;
+      append(JSON.stringify(body.slice(start, end)).slice(1, -1), discovered);
+      start = end;
+    }
+    append('"}', discovered);
+  };
+  append('{"index":', true);
+  document(index.url, index.body, true);
+  append(',"documents":[', true);
+  let hasDiscovered = false;
+  for (const [i, entry] of documents.entries()) {
+    const discovered = !fixed.has(entry.key);
+    if (i > 0) append(",", discovered && hasDiscovered);
+    document(entry.url, entry.payload.body, discovered);
+    hasDiscovered ||= discovered;
+  }
+  append("]}", true);
+  return parts.join("");
+}
+
 interface DocumentEntry {
   key: string;
   url: URL;
   format: SourceManifest["format"];
   maxResponseBytes: number;
+  bufferResponseBytes?: number;
   optional?: boolean;
   claimLocal?: boolean;
 }
@@ -1119,11 +1189,19 @@ interface DocumentEntry {
 async function fetchDocumentEntry(
   source: SourceManifest,
   entry: DocumentEntry,
+  transfer?: PublicTransfer,
 ): Promise<FetchedDocument | DependencyFailure> {
   try {
-    const payload = await fetchPayload(
-      linkedSource(source, entry.key, entry.url, entry.maxResponseBytes, entry.format),
+    const document = linkedSource(
+      source,
+      entry.key,
+      entry.url,
+      entry.maxResponseBytes,
+      entry.format,
     );
+    if (entry.bufferResponseBytes !== undefined)
+      document.bufferResponseBytes = entry.bufferResponseBytes;
+    const { payload } = await fetchResponse(document, transfer);
     return { key: entry.key, url: entry.url.href, payload };
   } catch (error) {
     if (entry.optional === true)
@@ -1147,7 +1225,7 @@ function documentEntry(
     key: `${source.id}/${document.id}`,
     url,
     format: document.format ?? source.format,
-    maxResponseBytes: document.maxResponseBytes,
+    ...fixedDocumentLimits(source, document.maxResponseBytes),
     ...(document.optional === undefined ? {} : { optional: document.optional }),
     ...(document.claimLocal === undefined ? {} : { claimLocal: document.claimLocal }),
   };
@@ -2529,10 +2607,34 @@ export async function fetchSource(
     throw new Error("Reviewed companion URL contained unsupported URL components");
   if (new Set(configured.map(({ key }) => key)).size !== configured.length)
     throw new Error("Linked document keys must be unique");
+  let fixedTransferBytes = 0;
+  const consume = (bytes: number) => {
+    fixedTransferBytes += bytes;
+    if (fixedTransferBytes > maxReplayInputBytes)
+      throw new ResponseByteLimitError(
+        maxReplayInputBytes,
+        "Fixed document transfers",
+        fixedTransferBytes,
+      );
+  };
   const [configuredDocuments, index] = await Promise.all([
-    mapConcurrent(configured, crawl.concurrency, (entry) => fetchDocumentEntry(source, entry)),
+    mapConcurrent(configured, crawl.concurrency, (entry) =>
+      fetchDocumentEntry(
+        source,
+        entry,
+        entry.bufferResponseBytes === undefined
+          ? undefined
+          : { bufferBytes: entry.bufferResponseBytes, consume },
+      ),
+    ),
     fetchPayload(indexSource),
   ]);
+  if (fixedTransferBytes > maxReplayInputBytes)
+    throw new ResponseByteLimitError(
+      maxReplayInputBytes,
+      "Fixed document transfers",
+      fixedTransferBytes,
+    );
   if (source.extractor.kind === "bedrock-catalog") {
     const page = configuredDocuments.find(
       (d) => "payload" in d && d.url === "https://aws.amazon.com/bedrock/pricing/",
@@ -2681,22 +2783,30 @@ export async function fetchSource(
   const fetched = (documents: (FetchedDocument | DependencyFailure)[]) =>
     documents.filter((document): document is FetchedDocument => "payload" in document);
   let documents = fetched([...discoveredDocuments, ...configuredDocuments]);
-  const bundleBody = (documents: FetchedDocument[]) =>
-    JSON.stringify({
-      index: { url: source.url, body: index.body },
-      documents: [...nestedIndexes, ...documents].map((document) => ({
-        url: document.url,
-        body: document.payload.body,
-      })),
-    });
-  let body = bundleBody(documents);
-  if (Buffer.byteLength(body) > source.maxResponseBytes && xaiCards) {
+  const streamedKeys = new Set(
+    configured.filter((entry) => entry.bufferResponseBytes !== undefined).map(({ key }) => key),
+  );
+  // Discovery keeps its own bound. Growth of fixed, individually reviewed inputs consumes
+  // the complete-source allowance shared with replay.
+  const bundleLimit = streamedKeys.size ? maxReplayInputBytes : source.maxResponseBytes;
+  const assemble = (limit: number) =>
+    serializeLinkedBundle(
+      { url: source.url, body: index.body },
+      [...nestedIndexes, ...documents],
+      streamedKeys,
+      source.maxResponseBytes,
+      limit,
+    );
+  let body: string;
+  try {
+    // xAI discovery cards have their own existing optional admission boundary.
+    body = assemble(xaiCards ? Math.min(bundleLimit, source.maxResponseBytes) : bundleLimit);
+  } catch (error) {
+    if (!xaiCards || !(error instanceof ResponseByteLimitError)) throw error;
     documents = fetched(configuredDocuments);
-    body = bundleBody(documents);
+    body = assemble(bundleLimit);
     cardFailure ??= "xAI language model cards exceeded aggregate byte limit";
   }
-  if (Buffer.byteLength(body) > source.maxResponseBytes)
-    throw new Error("Linked documents exceeded aggregate byte limit");
   if (cardFailure !== undefined)
     dependencyFailures.push({
       dependency_id: `${source.id}/model-cards`,

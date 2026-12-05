@@ -35,8 +35,20 @@ describe("refresh report", () => {
                     consecutive_failures: 2,
                     last_success_at: "2026-10-18T00:00:00Z",
                   },
+                  {
+                    dependency_id: "test-source/feed",
+                    impact: "claim",
+                    outcome: "fetch_failed",
+                    message: "Response exceeded byte limit",
+                    response_byte_limit: 8192,
+                  },
                 ],
                 dependency_failures_omitted: 2,
+              },
+              {
+                source_id: "test-source/terms",
+                outcome: "fetch_failed",
+                response_byte_limit: 4096,
               },
             ],
           },
@@ -49,6 +61,10 @@ describe("refresh report", () => {
     expect(output.markdown).not.toContain("#### Unaccepted candidates");
     expect(output.warnings).toContain(
       "test/test-source/usage: claim dependency fetch_failed HTTP 404",
+    );
+    expect(output.warnings).toContain("test/test-source/terms: acquisition exceeded 4096 bytes");
+    expect(output.warnings).toContain(
+      "test/test-source/feed: claim dependency fetch_failed exceeded 8192 bytes",
     );
   });
   it("renders distinct overlapping contract cohorts and explicit truncation on unchanged sources", () => {

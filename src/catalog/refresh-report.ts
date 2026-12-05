@@ -938,9 +938,14 @@ export function refreshReport(value: unknown): RefreshReportOutput {
       ...providers.flatMap(
         ({ provider_id, attempt }) =>
           attempt?.sources.flatMap((source) => [
+            ...(source.response_byte_limit === undefined
+              ? []
+              : [
+                  `${provider_id}/${source.source_id}: acquisition exceeded ${source.response_byte_limit} bytes`,
+                ]),
             ...(source.dependency_failures ?? []).map(
               (failure) =>
-                `${provider_id}/${failure.dependency_id}: ${failure.impact} dependency ${failure.outcome}${failure.http_status === undefined ? "" : ` HTTP ${failure.http_status}`}`,
+                `${provider_id}/${failure.dependency_id}: ${failure.impact} dependency ${failure.outcome}${failure.http_status === undefined ? "" : ` HTTP ${failure.http_status}`}${failure.response_byte_limit === undefined ? "" : ` exceeded ${failure.response_byte_limit} bytes`}`,
             ),
             ...((source.dependency_failures_omitted ?? 0) === 0
               ? []

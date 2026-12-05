@@ -22,6 +22,13 @@ Status: implemented
   level of nested indexes with its own exact path and count limits; only documents that satisfy the
   original content path may leave those indexes. Fixed companions require reviewed hosts, keys,
   byte limits, and an explicit format when content negotiation differs from the parent source.
+  For fixed anonymous GETs without custom headers the per-document size selects the buffering
+  strategy. Curl delivers a single transfer. Larger responses spill to a private temporary file
+  and are decoded once complete. Fixed transfers share a 128 MiB allowance per linked source.
+  Discovered URLs keep their document, count and discovery limits. The complete serialized
+  source must also fit the offline parser's 128 MiB decoded-input limit. The collector checks
+  JSON escaping in slices before joining the source. Genuine aggregate exhaustion rejects the
+  incomplete source. Claim-local and pricing omissions keep their declared impact.
 - When public source discovery rejects an index on a deterministic contract check, keep the
   downloaded bytes in the source proof envelope whenever the same check can run offline. Stop
   discovered requests at the failed check, reproduce the rejection in the normal parser, and
@@ -30,7 +37,8 @@ Status: implemented
 - Reviewed anonymous transports also record the successful inputs to acquisition. A deterministic
   pre-bundle rejection or dependency parse failure can preserve those inputs as acquisition
   evidence bound to the refresh attempt. The capture stores response values and request
-  fingerprints, with bounded per-source and per-shard byte budgets. Credentials and request
+  fingerprints. Large individual responses in the acquisition trace are compressed and bounded
+  on expansion. Credentials and request
   contents are excluded. Replay uses the normal transport and parser with a sealed input set.
 - A first-party source may declare one reviewed equivalent successor host for anonymous GETs.
   Permanent redirects must preserve the exact path on that host. An independently verified path
@@ -148,6 +156,7 @@ Status: implemented
   TLS-handshake timeouts, for both ordinary and cloud requests. Never publish the raw command,
   stderr, headers, URLs or credential-bearing error message. Local proxy routing is an operator
   setting, not a provider parser rule; diagnose it separately from an upstream HTTP failure.
+  A response byte-limit failure records the configured ceiling and ends the request immediately.
 - A transport that interprets a catalog response owns that response's JSON, envelope and pagination
   contracts. Invalid successful-response JSON, schema violations and contradictory pagination are
   `parse_failed` findings even when discovered before provider parsing. Authentication-service
@@ -181,7 +190,10 @@ Status: implemented
   inventory acquisition overlap public SDK/pricing work without increasing their host concurrency.
   Shared inputs keep source-specific provenance and byte/host checks; their redirects stay on the
   original host. Public source ordering and all parsing/application ordering remain unchanged.
-- Keep raw bodies in process memory only. Never write them to the repository or local disk.
+- Keep authenticated bodies in memory. A reviewed fixed anonymous transfer may temporarily
+  spill to a private file that the transport removes on success or failure. Only the explicit
+  public repair capture stores complete responses for offline replay. The catalog and its
+  repository snapshot contain parsed facts.
 - Hourly collection can acquire the five reviewed provider groups on separate runners. A common
   plan binds every group to the same code, accepted snapshot pointer and observation time. Shard
   artifacts contain only parsed catalog/pricing/replay facts, bounded diagnostics, operational

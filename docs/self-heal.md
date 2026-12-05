@@ -39,6 +39,15 @@ verification gate**.
      refresh, then runs the normal parser. A bound acquisition failure can reproduce the original
      source error or a dependency-specific diagnostic even when the assembled body omitted the
      failed input. Partial or omitted dependency diagnostics require a fresh complete capture.
+     Collection streams fixed public inputs and spills large responses within the shared
+     decoded-input limit. Capture, triage and replay use the same complete-source envelope.
+     Large receipts store ordered base64 chunks of the original UTF-8 inside gzip. Readers
+     check chunk lengths, encoding, total bytes and the source digest before replay.
+     The shard budget counts compressed artifact bytes. Legacy inline receipts and version-one
+     acquisition traces remain readable. Triage surfaces
+     a hard response limit with its affected source or companion. The refresh itself warns on
+     measured acquisition limits regardless of repair selection or paid budget. An acquisition-limit deferral
+     produces a workflow warning for review when the response could not be captured.
      A reviewed equivalent successor can recover an anonymous first-party move during normal
      collection. A permanent redirect must match the exact successor URL. A 404 or 410 may use
      the successor only on an explicitly reviewed path. Other location changes remain discovery

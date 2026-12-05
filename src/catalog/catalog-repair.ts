@@ -43,6 +43,7 @@ const sourceAttemptSchema = z.object({
     .regex(/^[0-9a-f]{64}$/u)
     .optional(),
   http_status: z.number().int().min(100).max(599).optional(),
+  response_byte_limit: z.number().int().positive().optional(),
   dependency_failures: z.array(dependencyFailureSchema).max(maxDependencyFailures).optional(),
   dependency_failures_omitted: z.number().int().positive().optional(),
   message: z.string().optional(),
@@ -113,6 +114,7 @@ export interface CatalogRepairCandidate {
   trigger:
     | "source_parse_failure"
     | "source_location_change"
+    | "source_response_limit"
     | "source_contract_change"
     | "source_pricing_structure"
     | "provider_validation"
@@ -244,9 +246,31 @@ export function catalogRepairCandidates(input: unknown): CatalogRepairCandidate[
     for (const sourceAttempt of attempt.sources) {
       const source = reviewedSource(sources, provider.provider_id, sourceAttempt.source_id);
       if (source === undefined) continue;
+      const dependencies = sourceAttempt.dependency_failures ?? [];
+      const limited = [
+        { id: source.id, failure: sourceAttempt },
+        ...dependencies.map((failure) => ({ id: failure.dependency_id, failure })),
+      ].filter(({ failure }) => responseLimitFailure(failure));
+      if (source.access === "public" && limited.length > 0) {
+        const value = sourceCandidate(
+          provider.provider_id,
+          source,
+          sourceAttempt,
+          "source_response_limit",
+          limited
+            .map(({ id, failure }) =>
+              failure.response_byte_limit === undefined
+                ? id
+                : `${id} (${failure.message ?? `${failure.response_byte_limit} bytes`})`,
+            )
+            .join(", "),
+        );
+        candidates.set(`${value.provider_id}\0${value.subject_id}\0response_limit`, value);
+      }
       if (
         source.access === "public" &&
         sourceAttempt.outcome === "fetch_failed" &&
+        !responseLimitFailure(sourceAttempt) &&
         (repeatedMissingSource(sourceAttempt) || stalePricingFailure(sourceAttempt))
       ) {
         const value = sourceCandidate(
@@ -260,14 +284,14 @@ export function catalogRepairCandidates(input: unknown): CatalogRepairCandidate[
         candidates.set(`${value.provider_id}\0${value.subject_id}`, value);
         continue;
       }
-      const dependencies = sourceAttempt.dependency_failures ?? [];
       const structural = dependencies.filter(({ outcome }) => outcome === "parse_failed");
       const relocated =
         source.access === "public"
           ? dependencies.filter(
               (failure) =>
-                repeatedMissingSource(failure) ||
-                (failure.impact === "bundle" && stalePricingFailure(failure)),
+                !responseLimitFailure(failure) &&
+                (repeatedMissingSource(failure) ||
+                  (failure.impact === "bundle" && stalePricingFailure(failure))),
             )
           : [];
       const omittedDeps = sourceAttempt.dependency_failures_omitted ?? 0;
@@ -508,4 +532,16 @@ function repeatedMissingSource(
   return attempt.http_status === undefined
     ? /^HTTP (?:404|410)$/.test(attempt.message ?? "")
     : attempt.http_status === 404 || attempt.http_status === 410;
+}
+
+function responseLimitFailure(
+  failure: Pick<SourceAttempt, "outcome" | "response_byte_limit" | "message">,
+): boolean {
+  // Older refresh archives only recorded the collector's fixed curl overflow diagnostic.
+  return (
+    failure.outcome === "fetch_failed" &&
+    (failure.response_byte_limit !== undefined ||
+      failure.message ===
+        "Transient transport failure (curl ERR_CHILD_PROCESS_STDIO_MAXBUFFER: response exceeded byte limit)")
+  );
 }

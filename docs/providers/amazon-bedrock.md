@@ -70,9 +70,9 @@ must not repeatedly tokenize the same labels. The cache ends with the parse. Dis
 reviewed identity, usage, rerank and family matching keep their existing priority and ambiguity
 checks; normalization reuse cannot create a new identity bridge or carry one into another parse.
 
-The Foundation Models feed has its own 16 MiB response ceiling so the growing native inventory
-fits within a bounded acquisition budget. Oversized or malformed feeds still fail as pricing
-dependencies rather than publishing a partial commercial partition.
+The Foundation Models Price List grows with the AWS SKU inventory. Fixed Price List downloads use
+the shared spill and replay limits in [Collection](../collection.md). Their buffering thresholds
+do not determine pricing freshness. An incomplete feed retains the last accepted price snapshot.
 
 The [Bedrock pricing page](https://aws.amazon.com/bedrock/pricing/) is an optional, narrower overlay
 for reviewed OpenAI and Stability tables that can lead the bulk feeds. The exact

@@ -1,8 +1,7 @@
 import { writeFileSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { gunzipSync } from "node:zlib";
+import { readRepairReceipt } from "../src/catalog/repair-receipt.ts";
 import { z } from "zod";
 import { parseSource } from "../src/catalog/adapters.ts";
 import { fetchSource } from "../src/catalog/fetch.ts";
@@ -379,15 +378,8 @@ function replaySummary(sourceId: string, parsed: ReturnType<typeof parseVerified
   };
 }
 
-const maxReplayBytes = 128 * 1024 * 1024;
-
 export async function readBoundedJson(path: string): Promise<unknown> {
-  if ((await stat(path)).size > maxReplayBytes) throw new Error("Replay file exceeds 128 MiB");
-  const raw = await readFile(path);
-  const text = path.endsWith(".gz")
-    ? gunzipSync(raw, { maxOutputLength: maxReplayBytes }).toString("utf8")
-    : raw.toString("utf8");
-  return JSON.parse(text);
+  return (await readRepairReceipt(path)).value;
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -191,6 +191,8 @@ export interface SourceManifest {
   pricingEvidence?: SourcePricingEvidence;
   allowedHosts: string[];
   maxResponseBytes: number;
+  /** Buffering threshold for an individually resolved, reviewed anonymous fixed document. */
+  bufferResponseBytes?: number;
   scope?: "global" | "account" | "region" | "workspace" | "runtime";
   exhaustive?: boolean;
   role?: "catalog" | "supplement" | "overlay" | "inventory";

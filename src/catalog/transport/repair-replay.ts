@@ -1,10 +1,11 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { gzipSync, gunzipSync } from "node:zlib";
+import { evidenceChunkBytes, maxReplayInputBytes } from "../acquisition-budget.ts";
 import { z } from "zod";
 import { sha256 } from "../io.ts";
 import type { SourceManifest } from "../manifests.ts";
 
 const maxInputs = 2_048;
-const maxInputBytes = 24 * 1024 * 1024;
 const replayableTransports = new Set<string>([
   "azure-portal-models",
   "azure-retail-prices",
@@ -24,13 +25,14 @@ const replayableTransports = new Set<string>([
 ]);
 const responsesSchema = z.record(z.string().regex(/^[a-f0-9]{64}$/), z.string());
 const traceSchema = z.strictObject({
-  version: z.literal(1),
+  version: z.union([z.literal(1), z.literal(2)]),
   previous_model_ids: z.array(z.string()).max(maxInputs),
   responses: responsesSchema,
 });
 
 interface TransportContext {
   mode: "record" | "replay";
+  version: 1 | 2;
   responses: Map<string, string>;
   incomplete: boolean;
   bytes: number;
@@ -68,6 +70,7 @@ export async function captureAcquisition<T>(
   if (!canReplay(source)) return run();
   const context: TransportContext = {
     mode: "record",
+    version: 2,
     responses: new Map(),
     incomplete: false,
     bytes: 0,
@@ -75,13 +78,13 @@ export async function captureAcquisition<T>(
   const seal = () => {
     if (!context.incomplete && context.responses.size > 0 && previousModelIds.length <= maxInputs) {
       const trace = JSON.stringify({
-        version: 1,
+        version: 2,
         previous_model_ids: previousModelIds,
         responses: Object.fromEntries(
           [...context.responses].sort(([left], [right]) => left.localeCompare(right)),
         ),
       });
-      if (Buffer.byteLength(trace) <= maxInputBytes) onCapture(trace);
+      if (Buffer.byteLength(trace) <= maxReplayInputBytes) onCapture(trace);
     }
   };
   let result: T;
@@ -104,7 +107,7 @@ export async function replayAcquisition<T>(
     throw new AcquisitionReplayUnavailable(
       "Source transport is outside anonymous acquisition replay",
     );
-  if (Buffer.byteLength(trace) > maxInputBytes)
+  if (Buffer.byteLength(trace) > maxReplayInputBytes)
     throw new AcquisitionReplayUnavailable("Acquisition evidence exceeds its replay envelope");
   const decoded = traceSchema.parse(JSON.parse(trace));
   const responses = new Map(Object.entries(decoded.responses));
@@ -113,6 +116,7 @@ export async function replayAcquisition<T>(
   const consumed = new Set<string>();
   const context: TransportContext = {
     mode: "replay",
+    version: decoded.version,
     responses,
     incomplete: false,
     bytes: 0,
@@ -158,7 +162,9 @@ export async function withAcquisitionResponse<T>(
       source.headers,
       source.allowedHosts,
       source.successor,
-      source.maxResponseBytes,
+      context.version === 1
+        ? (source.bufferResponseBytes ?? source.maxResponseBytes)
+        : source.maxResponseBytes,
       options.body,
     ]),
   );
@@ -168,13 +174,26 @@ export async function withAcquisitionResponse<T>(
       context.incomplete = true;
       throw new AcquisitionReplayUnavailable("Public response is absent from acquisition evidence");
     }
-    const parsed = schema.safeParse(JSON.parse(response));
-    if (!parsed.success) {
+    const seen = context.consumed?.has(key);
+    const remaining = seen ? maxReplayInputBytes : maxReplayInputBytes - context.bytes;
+    const packed = context.version === 2 && response.startsWith("gzip:");
+    try {
+      const value = packed
+        ? gunzipSync(Buffer.from(response.slice(5), "base64"), {
+            maxOutputLength: Math.max(1, remaining),
+          }).toString("utf8")
+        : response;
+      if (!seen) context.bytes += Buffer.byteLength(value);
+      if (context.bytes > maxReplayInputBytes) throw new Error("Decoded acquisition exceeds limit");
+      const parsed = schema.parse(JSON.parse(value));
+      context.consumed?.add(key);
+      return parsed;
+    } catch {
       context.incomplete = true;
-      throw new AcquisitionReplayUnavailable("Captured acquisition response is invalid");
+      throw new AcquisitionReplayUnavailable(
+        "Captured acquisition response exceeds its replay envelope or is invalid",
+      );
     }
-    context.consumed?.add(key);
-    return parsed.data;
   }
   let result: T;
   try {
@@ -184,16 +203,22 @@ export async function withAcquisitionResponse<T>(
     throw error;
   }
   if (context.incomplete) return result;
-  const response = JSON.stringify(result);
+  const value = JSON.stringify(result);
+  const size = Buffer.byteLength(value);
+  if (
+    !context.responses.has(key) &&
+    (context.responses.size >= maxInputs || context.bytes + size > maxReplayInputBytes)
+  ) {
+    context.responses.clear();
+    context.incomplete = true;
+    return result;
+  }
+  const response =
+    size > evidenceChunkBytes ? "gzip:" + gzipSync(value, { level: 1 }).toString("base64") : value;
   const previous = context.responses.get(key);
   if (previous === undefined) {
-    context.bytes += Buffer.byteLength(response) + key.length + 4;
-    if (context.responses.size >= maxInputs || context.bytes > maxInputBytes) {
-      context.responses.clear();
-      context.incomplete = true;
-    } else {
-      context.responses.set(key, response);
-    }
+    context.bytes += size;
+    context.responses.set(key, response);
   } else if (previous !== response) {
     context.responses.clear();
     context.incomplete = true;

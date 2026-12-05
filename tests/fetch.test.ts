@@ -1,4 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { readSpoolingText, type PublicTransfer } from "../src/catalog/transport/streamed-curl.ts";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,7 +31,7 @@ import { replayAcquisition } from "../src/catalog/transport/repair-replay.ts";
 import { xaiInferenceBundle } from "./xai-inference-fixture.ts";
 
 const transport = vi.hoisted(() => {
-  const failures = new Map<string, { code: number | string; stderr: string }>();
+  const failures = new Map<string, { code: number | string; stderr: string; message?: string }>();
   const responses = new Map<string, string[]>();
   const calls: string[] = [];
   return { failures, responses, calls };
@@ -755,6 +758,21 @@ it("strips embedded Google Cloud browser keys before hashing reviewed evidence",
 
 vi.mock("node:timers/promises", () => ({
   setTimeout: (delay: number) => new Promise<void>((resolve) => setTimeout(resolve, delay)),
+}));
+
+vi.mock("../src/catalog/transport/streamed-curl.ts", async (original) => ({
+  ...(await original<typeof import("../src/catalog/transport/streamed-curl.ts")>()),
+  async streamedCurl(args: string[], transfer: PublicTransfer, limit: number) {
+    const { stdout } = await promisify(execFile)("curl", args, { encoding: "utf8" });
+    return readSpoolingText(
+      (async function* () {
+        yield Buffer.from(stdout);
+      })(),
+      transfer.bufferBytes,
+      limit,
+      transfer.consume,
+    );
+  },
 }));
 
 vi.mock("node:child_process", () => ({
@@ -1604,6 +1622,47 @@ describe("linked source fetch", () => {
     expect(transport.calls).toEqual([]);
   });
 
+  it.each([
+    ["bedrock-models", "pricing-foundation-models"],
+    ["databricks-models", "release-feed"],
+  ])("fits the growing %s feed within the complete bundle budget", async (sourceId, feedId) => {
+    const parent = reviewedPublicSource(sourceId);
+    const feed = parent.linkedDocuments?.documents?.find(({ id }) => id === feedId);
+    if (!feed) throw new Error("Missing reviewed feed");
+    expect(reviewedPublicSource(sourceId, feed.url).bufferResponseBytes).toBe(
+      feed.maxResponseBytes,
+    );
+    const source = {
+      ...parent,
+      maxResponseBytes: 1024,
+      linkedDocuments: {
+        path: /^$/,
+        minDocuments: 0,
+        maxDocuments: 0,
+        concurrency: 1,
+        documents: [{ ...feed, maxResponseBytes: 600 }],
+      },
+    };
+    for (const bytes of [500, 1000, 1500]) {
+      transport.responses.set(source.url, ["HTTP/1.1 200 OK\r\n\r\nindex"]);
+      transport.responses.set(feed.url, [`HTTP/1.1 200 OK\r\n\r\n${"x".repeat(bytes)}`]);
+      const result = await fetchSource(source);
+      const bundle = linkedBundleSchema.parse(JSON.parse(result.body));
+      expect(bundle.documents.map(({ body }) => body)).toEqual(["x".repeat(bytes)]);
+      expect(result.dependencyFailures).toBeUndefined();
+    }
+  });
+
+  it("preserves split UTF-8 through spill and rejects an exhausted hard budget", async () => {
+    const raw = Buffer.from("a世b");
+    const stream = async function* () {
+      yield raw.subarray(0, 2);
+      yield raw.subarray(2);
+    };
+    expect(await readSpoolingText(stream(), 1, raw.length)).toBe("a世b");
+    await expect(readSpoolingText(stream(), 1, raw.length - 1)).rejects.toThrow("byte limit");
+  });
+
   it("separates missing discovered documents from missing fixed dependencies", async () => {
     const source: SourceManifest = {
       id: "test",
@@ -1674,6 +1733,24 @@ describe("linked source fetch", () => {
 });
 
 describe("authenticated cloud fetch", () => {
+  it.each(["public", "cloud"])(
+    "reports a %s curl overflow once without retrying",
+    async (route) => {
+      const source =
+        route === "cloud" ? retailSource() : reviewedPublicSource("bedrock-models", "--index");
+      transport.failures.set(new URL(source.url).hostname, {
+        code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER",
+        message: "stdout maxBuffer length exceeded",
+        stderr: "",
+      });
+      const error: unknown = await fetchSource(source).catch((failure: unknown) => failure);
+      expect(sourceFailure(error)).toMatchObject({
+        outcome: "fetch_failed",
+        response_byte_limit: source.maxResponseBytes,
+      });
+      expect(transport.calls).toHaveLength(1);
+    },
+  );
   it.each([
     { code: 28, stderr: "curl: (28) SSL connection timeout", reason: "TLS handshake timed out" },
     { code: 28, stderr: "curl: (28) Operation timed out", reason: "request timed out" },

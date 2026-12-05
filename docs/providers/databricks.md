@@ -73,6 +73,9 @@ companions:
 - the release feed and [Unity Gateway release notes](https://docs.databricks.com/aws/en/release-notes/unity-gateway/); and
 - the owned [function-calling support table](https://docs.databricks.com/aws/en/machine-learning/model-serving/function-calling).
 
+The cumulative release feed uses the shared fixed-document spill policy. Its omission
+affects release evidence and leaves independently observed prices eligible for publication.
+
 Commercial product cards, system billing tables, account list-price tables, and unrelated AI
 product pages are not fetched. They cannot establish an admitted request rate and previously made
 the provider refresh depend on dynamic commercial content outside the product boundary.

@@ -51,6 +51,57 @@ import { runPublish } from "../scripts/self-heal/publish.ts";
 
 const tempDirs: string[] = [];
 
+it.each([
+  { response_byte_limit: 16 * 1024 * 1024, message: "Response exceeded byte limit" },
+  {
+    message:
+      "Transient transport failure (curl ERR_CHILD_PROCESS_STDIO_MAXBUFFER: response exceeded byte limit)",
+  },
+])("identifies a missing oversized input in current and historical refresh reports", (failure) => {
+  const id = "bedrock-models/pricing-foundation-models";
+  const result = selectSelfHealTarget(
+    {
+      schema_version: 2,
+      generated_at: "2026-12-05T13:02:06.320Z",
+      providers: [
+        {
+          provider_id: "amazon-bedrock",
+          signals: [],
+          attempt: {
+            outcome: "accepted",
+            pricing: { outcome: "failed", failure_code: "source_unavailable" },
+            sources: [
+              {
+                source_id: "bedrock-models",
+                outcome: "changed",
+                dependency_failures: [
+                  {
+                    dependency_id: id,
+                    impact: "bundle",
+                    outcome: "fetch_failed",
+                    consecutive_failures: 100,
+                    last_success_at: "2026-12-01T14:03:58.862Z",
+                    ...failure,
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    },
+    [],
+    { requireSourceEvidence: true },
+  );
+  expect(result.skipped_providers).toHaveLength(1);
+  expect(result.skipped_providers[0]?.reason).toBe("acquisition_limit");
+  expect(result.skipped_providers[0]?.detail).toContain(`source_response_limit(${id}`);
+  expect(result.skipped_providers[0]?.detail).not.toMatch(
+    /source_location_change|dependency_parse_failure/,
+  );
+  expect(result.status).toBe("idle");
+});
+
 afterEach(async () => {
   await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });

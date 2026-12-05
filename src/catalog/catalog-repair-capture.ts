@@ -1,6 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
+import { maxReplayInputBytes } from "./acquisition-budget.ts";
+import { receiptBody } from "./repair-receipt.ts";
 import type { SourceManifest } from "./manifests.ts";
 import type { ProviderModel } from "./schema.ts";
 import { sha256 } from "./io.ts";
@@ -15,8 +17,8 @@ export interface ReplayCaptureContext {
 }
 
 let capturedBytes = 0;
-async function writeReceipt(path: string, contents: string) {
-  await writeFile(path, gzipSync(contents), { flag: "wx" }).catch((error: unknown) => {
+async function writeReceipt(path: string, contents: Buffer) {
+  await writeFile(path, contents, { flag: "wx" }).catch((error: unknown) => {
     if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
   });
 }
@@ -33,10 +35,6 @@ async function captureRepairBody(
   if (!/^[a-z0-9-]+$/.test(id)) throw new Error("Invalid evidence source ID");
   const bytes = Buffer.byteLength(body);
   const hash = sha256(body);
-  const encodedBytes = Buffer.byteLength(JSON.stringify(body));
-  const included =
-    encodedBytes <= 32 * 1024 * 1024 && capturedBytes + encodedBytes <= 256 * 1024 * 1024;
-  if (included) capturedBytes += encodedBytes;
   const receipt = {
     source_id: id,
     scope,
@@ -44,12 +42,26 @@ async function captureRepairBody(
     observed_at: observedAt,
     source_hash: hash,
     ...(extractorVersion === undefined ? {} : { extractor_version: extractorVersion }),
-    ...(included
-      ? { body }
-      : { omitted: "Public response exceeds repair capture byte budget", bytes }),
   };
+  const complete =
+    bytes <= maxReplayInputBytes
+      ? gzipSync(JSON.stringify({ ...receipt, ...receiptBody(body) }))
+      : undefined;
+  const included = complete !== undefined && capturedBytes + complete.length <= 256 * 1024 * 1024;
+  const archive = included
+    ? complete
+    : gzipSync(
+        JSON.stringify({
+          ...receipt,
+          bytes,
+          omitted: complete
+            ? "Repair shard archive budget exhausted"
+            : "Public response exceeds replay input limit",
+        }),
+      );
+  if (included) capturedBytes += archive.length;
   await mkdir(directory, { recursive: true });
-  await writeReceipt(join(directory, `${id}-${hash}.json.gz`), JSON.stringify(receipt));
+  await writeReceipt(join(directory, `${id}-${hash}.json.gz`), archive);
   return { directory, hash, included };
 }
 
@@ -96,10 +108,11 @@ export async function captureRepairSource(
   if (hasContext) {
     const contextJson = JSON.stringify(replayContext);
     const contextBytes = Buffer.byteLength(contextJson);
-    if (contextBytes <= 32 * 1024 * 1024 && capturedBytes + contextBytes <= 256 * 1024 * 1024) {
-      capturedBytes += contextBytes;
-      await writeReceipt(join(directory, `${source.id}-${hash}.context.json.gz`), contextJson);
-    }
+    if (contextBytes > maxReplayInputBytes) return;
+    const archived = gzipSync(contextJson);
+    if (capturedBytes + archived.length > 256 * 1024 * 1024) return;
+    capturedBytes += archived.length;
+    await writeReceipt(join(directory, `${source.id}-${hash}.context.json.gz`), archived);
   }
   return hash;
 }
