@@ -407,7 +407,10 @@ remain independent of this relation.
 
 An in-Region base ID requires the row's published in-Region endpoint URL. A base ID printed next
 to an unsupported in-Region endpoint remains a catalog identity, not a direct request association
-for that endpoint. Geo and global profiles retain their complete published IDs. An explicit
+for that endpoint. The URL column may be absent when the Programmatic Access text explicitly
+states that in-Region inference is not supported and the table has both Geo and Global inference
+ID columns, as on the Amazon Ergo-1.0 card. Otherwise the missing column is a contract finding.
+Geo and global profiles retain their complete published IDs. An explicit
 `N/A` base identity uses the existing synthetic catalog key; removing an ID prefix never creates
 a base request ID.
 

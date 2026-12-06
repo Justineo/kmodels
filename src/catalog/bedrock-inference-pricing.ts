@@ -148,9 +148,18 @@ export function bedrockInferencePrices(
       continue;
     }
     try {
-      const table = markdownTable(access, ["Endpoint", "Model ID", "In-Region endpoint URL"]);
+      const table = markdownTable(access, ["Endpoint", "Model ID"]);
       if (table === undefined || new Set(table.header).size !== table.header.length)
         throw new Error("Ambiguous ID table");
+      if (
+        !table.header.includes("In-Region endpoint URL") &&
+        !(
+          access.includes("In-Region inference is not supported.") &&
+          table.header.includes("Geo inference ID") &&
+          table.header.includes("Global inference ID")
+        )
+      )
+        throw new Error("ID table omitted the in-Region endpoint column");
       const seen = new Set<string>();
       const pending: Array<{ model: ParsedProviderModel; id: string; fixed: Fixed }> = [];
       const regional = bedrockRegionalSection(body) ?? "";
