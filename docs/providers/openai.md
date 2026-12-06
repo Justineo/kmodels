@@ -138,8 +138,12 @@ is inferred from an API path, and no snapshot or alias borrows a price by name s
   own current availability evidence. Program eligibility remains separate from lifecycle.
 - A card contributes rich facts only when its URL and single `Model ID` agree. An explicitly
   shut-down entry may have no card (as observed for `o3-mini`). The index still establishes its
-  identity and retirement, but card-only facts remain unknown. Missing cards for active or
-  deprecated entries, and duplicate or malformed cards for any entry, still signal drift.
+  identity and retirement, but card-only facts remain unknown. For an active indexed ID with
+  no card, an unambiguous exact model link in the official
+  [comparison table](https://developers.openai.com/api/docs/models/compare.md) can supply the
+  name, limits and positive endpoint support (as observed for `gpt-6-luna`). It cannot create
+  identities, imply that unlisted endpoints are unsupported, or establish card-only facts or
+  prices. Missing cards without this evidence and duplicate or malformed cards still signal drift.
 - Display name, description, snapshots, routed aliases, modalities, limits, endpoint support,
   capabilities, and tool support are parsed independently where possible.
 - A model card can admit its explicitly declared default snapshot when the exact ID also occurs in

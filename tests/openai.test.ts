@@ -2819,6 +2819,70 @@ describe("OpenAI adapters", () => {
     expect(finding).toMatchObject({ disposition: "accept_with_signal" });
   });
 
+  it("uses an exact comparison row when an active indexed model has no card", async () => {
+    const value = manifest("openai");
+    const source = value.sources.find(({ id }) => id === "openai-models");
+    if (source === undefined) throw new Error("Missing OpenAI catalog source");
+    const bundle = linkedBundle(await fixture("openai/comparison-catalog.json"));
+    const [comparison] = bundle.documents;
+    if (comparison === undefined) throw new Error("Missing comparison fixture");
+    const parse = (documents: typeof bundle.documents, index = bundle.index) => {
+      const paths: string[] = [];
+      const result = parseSource({
+        provider: provider(value),
+        source,
+        body: JSON.stringify({ index, documents }),
+        observedAt,
+        onContractFinding: ({ diagnostics }) => paths.push(...diagnostics.map(({ path }) => path)),
+      });
+      return { ...result, paths };
+    };
+
+    const result = parse(bundle.documents);
+    expect(result.paths).toEqual([]);
+    expect(result.models).toEqual([
+      {
+        ...openAiModel("gpt-6-luna", ["text_generation"], "GPT-6 Luna"),
+        status: "active",
+        limits: { context_tokens: 1_050_000, max_output_tokens: 128_000 },
+        capabilities: { ...openAiModel("gpt-6-luna", []).capabilities, batch: true },
+        api_endpoints: [
+          { name: "Chat Completions", path: "v1/chat/completions" },
+          { name: "Responses", path: "v1/responses" },
+          { name: "Batch", path: "v1/batch" },
+        ],
+      },
+    ]);
+    expect(result.inference_prices).toEqual([]);
+
+    const missing = ["/models/gpt-6-luna/document"];
+    const wrongRow = comparison.body.replaceAll("gpt-6-luna.md", "gpt-6-luna-other.md");
+    const duplicateRow = comparison.body + comparison.body.trimEnd().split("\n").at(-1) + "\n";
+    const invalidLimit = comparison.body.replace(
+      "Cost efficiency | 1,050,000",
+      "Cost efficiency | —",
+    );
+    for (const body of [wrongRow, duplicateRow, invalidLimit]) {
+      const rejected = parse([{ ...comparison, body }]);
+      expect(rejected.paths).toEqual(missing);
+      expect(rejected.models[0]?.limits).toEqual({});
+    }
+    expect(parse([comparison, comparison]).paths).toEqual(missing);
+    expect(
+      parse(bundle.documents, {
+        ...bundle.index,
+        body: bundle.index.body.replace(": Our most", ": Deprecated. Our most"),
+      }).paths,
+    ).toEqual(missing);
+
+    const invalidCard = {
+      url: "https://developers.openai.com/api/docs/models/gpt-6-luna.md",
+      body: "# Wrong card\n\nModel ID: `gpt-6.2-sol`",
+    };
+    expect(parse([comparison, invalidCard]).paths).toEqual(["/models/gpt-6-luna/card"]);
+    expect(parse([comparison, invalidCard, invalidCard]).paths).toEqual(missing);
+  });
+
   it("accepts an indexed shutdown without a card but still signals missing live or invalid cards", async () => {
     const value = manifest("openai");
     const source = value.sources.find(({ id }) => id === "openai-models");

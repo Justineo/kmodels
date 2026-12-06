@@ -1,8 +1,12 @@
 import { load } from "cheerio";
 import { z } from "zod";
-import { linkedBundleSchema } from "./bundle.ts";
+import { linkedBundleSchema, type LinkedBundle } from "./bundle.ts";
 import { modelIdSchema } from "./identity.ts";
-import { markdownProse, markdownSection as ownedMarkdownSection } from "./markdown.ts";
+import {
+  markdownProse,
+  markdownSection as ownedMarkdownSection,
+  markdownTableRows,
+} from "./markdown.ts";
 import { baseModel } from "./model.ts";
 import {
   openAiInferencePrices,
@@ -2042,6 +2046,51 @@ function openAiIndexStatuses(
   return statuses;
 }
 
+function openAiComparedModel(bundle: LinkedBundle, id: string) {
+  const documents = bundle.documents.filter(
+    ({ url }) => url === "https://developers.openai.com/api/docs/models/compare.md",
+  );
+  const [document] = documents;
+  if (documents.length !== 1 || document === undefined) return;
+  const section = ownedMarkdownSection(document.body, 1, "Compare models");
+  if (section === undefined) return;
+
+  let rows: Map<string, string>[];
+  try {
+    rows = markdownTableRows(section, [
+      "Model",
+      "Context window",
+      "Max output",
+      "Supported endpoints",
+    ]);
+  } catch {
+    return;
+  }
+  const matches = rows.flatMap((row) => {
+    const link = row
+      .get("Model")
+      ?.match(/^\[([^\]]+)\]\(\/api\/docs\/models\/([a-z0-9._-]+)\.md\)(?: · .+)?$/);
+    return link?.[1] !== undefined && link[2] === id ? [{ name: link[1], row }] : [];
+  });
+  const [match] = matches;
+  if (matches.length !== 1 || match === undefined) return;
+  const { name, row } = match;
+  const context = limitTokenCount(row.get("Context window") ?? "");
+  const output = limitTokenCount(row.get("Max output") ?? "");
+  const names = (row.get("Supported endpoints") ?? "").split(",").map((name) => name.trim());
+  const definitions = [...openAiEndpointDefinitions].filter(([, { name }]) => names.includes(name));
+  if (context === undefined || output === undefined || definitions.length !== names.length) return;
+  const capabilities = unknownCapabilities();
+  if (names.includes("Batch")) capabilities.batch = true;
+  return {
+    name,
+    limits: { context_tokens: context, max_output_tokens: output },
+    api_endpoints: definitions.map(([path, { name }]) => ({ path, name })),
+    tasks: unique(definitions.flatMap(([, { tasks }]) => tasks)),
+    capabilities,
+  };
+}
+
 function openAiMarkdownModel(
   input: ParseInput,
   body: string,
@@ -2173,6 +2222,10 @@ export function parseOpenAiCatalog(input: ParseInput): SourceParseResult {
     .map(([id, lifecycle]): ProviderModel => {
       const matches = documents.get(id) ?? [];
       const [document] = matches;
+      const comparison =
+        matches.length === 0 && lifecycle.status === "active"
+          ? openAiComparedModel(bundle, id)
+          : undefined;
       if (matches.length === 1 && document !== undefined)
         try {
           const model = openAiMarkdownModel(input, document.body, id, lifecycle);
@@ -2185,7 +2238,7 @@ export function parseOpenAiCatalog(input: ParseInput): SourceParseResult {
         } catch {
           input.onContractFinding?.(contractExtensionEvidence([`/models/${id}/card`]));
         }
-      else if (matches.length > 0 || lifecycle.status !== "retired")
+      else if (comparison === undefined && (matches.length > 0 || lifecycle.status !== "retired"))
         input.onContractFinding?.(contractExtensionEvidence([`/models/${id}/document`]));
       return {
         ...baseModel({
@@ -2195,6 +2248,7 @@ export function parseOpenAiCatalog(input: ParseInput): SourceParseResult {
           sourceId: input.source.id,
           observedAt: input.observedAt,
         }),
+        ...comparison,
         ...lifecycle,
         pricing_state: lifecycle.status === "retired" ? "not_applicable" : "unknown",
       };
