@@ -1,17 +1,24 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { gunzipSync, gzipSync } from "node:zlib";
+import { gzipSync } from "node:zlib";
+import { readRepairReceipt } from "../../src/catalog/repair-receipt.ts";
 import { z } from "zod";
 import {
   catalogRepairCandidates,
+  repairEvidenceId,
   type CatalogRepairCandidate,
 } from "../../src/catalog/catalog-repair.ts";
 import { manifests } from "../../src/catalog/manifests.ts";
 import { sha256, stableCompactJson } from "../../src/catalog/io.ts";
 import { providerModelSchema } from "../../src/catalog/schema.ts";
 import { sourceErrorMessage } from "../../src/catalog/source-failure.ts";
-import { parseReplayContext, verifiedCatalogEvidence } from "../replay-catalog-evidence.ts";
+import {
+  parseReplayContext,
+  verifiedCatalogEvidence,
+  verifiedProviderEvidence,
+} from "../replay-catalog-evidence.ts";
+import { providerReplayId } from "../../src/catalog/transport/provider-replay.ts";
 import {
   defaultBudgetLimits,
   evaluateBudget,
@@ -40,8 +47,6 @@ export const REPLAY_VERIFIABLE_TRIGGERS: ReadonlySet<string> = new Set([
  * enter public repair artifacts). Offline replay without those inputs would diverge from
  * live collection, so self-heal treats them as non-replayable (`missing_evidence`).
  */
-export const AUTH_CONTEXT_REQUIRED_EXTRACTORS: ReadonlySet<string> = new Set(["mistral-pricing"]);
-
 /** Public extractors whose parser requires paired `catalogModels` context for faithful replay. */
 const CATALOG_CONTEXT_REQUIRED_EXTRACTORS: ReadonlySet<string> = new Set([
   "anthropic-model-cards",
@@ -71,7 +76,10 @@ const providerIdBySourceId = new Map(
   ),
 );
 const providerOwnedSources = new Map(
-  manifests.map(({ provider, sources }) => [provider.id, new Set(sources.map((s) => s.id))]),
+  manifests.map(({ provider, sources }) => [
+    provider.id,
+    new Set([...sources.map(({ id }) => id), providerReplayId(provider.id)]),
+  ]),
 );
 
 export function replayContextRequirementError(
@@ -80,8 +88,11 @@ export function replayContextRequirementError(
 ): string | undefined {
   const source = sourceById.get(sourceId);
   if (source === undefined) return undefined;
-  if (AUTH_CONTEXT_REQUIRED_EXTRACTORS.has(source.extractor.kind)) {
-    return `${sourceId} requires authenticated inventory context unavailable in public replay`;
+  if (
+    source.extractor.kind === "mistral-pricing" &&
+    (entry?.context_relative_path === undefined || entry.context_kind !== "catalog_inventory")
+  ) {
+    return `${sourceId} requires the public projection of authenticated inventory context`;
   }
   if (source.extractor.kind === "azure-retail-prices") {
     if (entry?.context_relative_path === undefined || entry.context_kind !== "azure_retail") {
@@ -104,19 +115,18 @@ export function filterEvidenceForTargetCandidates(
   ownedSources?: ReadonlySet<string>,
 ): BoundEvidenceFile[] {
   const candidateSourceIds = new Set(
-    candidates
-      .map((candidate) => candidate.source_id)
-      .filter((id): id is string => id !== undefined),
+    candidates.map(repairEvidenceId).filter((id): id is string => id !== undefined),
   );
   // Provider-level assembly/validation failures (no source_id) must NEVER borrow unrelated
   // same-provider source evidence for source-only replay.
   if (candidateSourceIds.size === 0) return [];
   const expectedHashesBySource = new Map<string, Set<string>>();
   for (const candidate of candidates) {
-    if (candidate.source_id === undefined || candidate.source_hash === undefined) continue;
-    const set = expectedHashesBySource.get(candidate.source_id) ?? new Set<string>();
+    const id = repairEvidenceId(candidate);
+    if (id === undefined || candidate.source_hash === undefined) continue;
+    const set = expectedHashesBySource.get(id) ?? new Set<string>();
     set.add(candidate.source_hash);
-    expectedHashesBySource.set(candidate.source_id, set);
+    expectedHashesBySource.set(id, set);
   }
   return evidenceFiles.filter((entry) => {
     if (ownedSources !== undefined && !ownedSources.has(entry.source_id)) return false;
@@ -186,10 +196,10 @@ export function inspectTargetReplayReadiness(
   evidenceFiles: readonly BoundEvidenceFile[],
 ): TargetReplayReadiness {
   const targetSourceIds = [
-    ...new Set(candidates.map((c) => c.source_id).filter((id): id is string => id !== undefined)),
+    ...new Set(candidates.map(repairEvidenceId).filter((id): id is string => id !== undefined)),
   ];
   const hasUnboundProviderCandidate = candidates.some(
-    (c) => c.scope === "provider" && c.source_id === undefined,
+    (c) => c.scope === "provider" && repairEvidenceId(c) === undefined,
   );
   const unsupportedTriggers = nonReplayVerifiableTriggers(candidates);
   const evidenceBySource = new Map(evidenceFiles.map((e) => [e.source_id, e]));
@@ -216,8 +226,14 @@ export function nonReplayVerifiableTriggers(
     const subject = candidate.source_id ?? candidate.subject_id;
     const allTriggers = candidate.triggers ?? [candidate.trigger];
     for (const trigger of allTriggers) {
-      if (!REPLAY_VERIFIABLE_TRIGGERS.has(trigger)) {
-        unsupported.push(`${trigger}(${subject})`);
+      const assembly =
+        candidate.scope === "provider" &&
+        repairEvidenceId(candidate) !== undefined &&
+        (trigger === "provider_validation" || trigger === "pricing_validation");
+      if (!assembly && !REPLAY_VERIFIABLE_TRIGGERS.has(trigger)) {
+        unsupported.push(
+          `${trigger}(${trigger === "source_response_limit" ? candidate.message : subject})`,
+        );
       }
     }
     if (hasOmittedDependencyFailure(candidate)) {
@@ -229,7 +245,8 @@ export function nonReplayVerifiableTriggers(
     // replay cannot faithfully reproduce them.
     if (
       depParseCount > 0 ||
-      candidate.message.includes("Dependency evidence requires investigation:")
+      (allTriggers.includes("source_parse_failure") &&
+        candidate.message.includes("Dependency evidence requires investigation:"))
     ) {
       unsupported.push(`dependency_parse_failure(${subject})`);
     }
@@ -401,8 +418,6 @@ export function selectUpstreamRefreshArtifacts(
   };
 }
 
-const maxCaptureBytes = 64 * 1024 * 1024;
-
 const quarantineSchema = z.array(
   z.object({
     provider_id: z.string().min(1),
@@ -422,7 +437,7 @@ export const boundEvidenceFileSchema = z.strictObject({
     .string()
     .regex(/^[0-9a-f]{64}$/)
     .optional(),
-  context_kind: z.enum(["catalog_models", "azure_retail"]).optional(),
+  context_kind: z.enum(["catalog_models", "azure_retail", "catalog_inventory"]).optional(),
 });
 
 export type BoundEvidenceFile = z.infer<typeof boundEvidenceFileSchema>;
@@ -442,7 +457,7 @@ export interface SelfHealTarget {
 export interface SkippedProvider {
   provider_id: string;
   source_id?: string;
-  reason: "open_pr" | "recent_incomplete_repair" | "missing_evidence";
+  reason: "open_pr" | "recent_incomplete_repair" | "missing_evidence" | "acquisition_limit";
   detail?: string;
 }
 
@@ -461,6 +476,7 @@ const triggerPriority: Readonly<Record<string, number>> = {
   source_contract_change: 2,
   pricing_validation: 3,
   source_location_change: 4,
+  source_response_limit: 4,
   source_pricing_structure: 5,
 };
 
@@ -522,7 +538,7 @@ export function selectSelfHealTarget(
     if (options.providerFilter !== undefined && candidate.provider_id !== options.providerFilter) {
       return;
     }
-    const key = JSON.stringify([candidate.provider_id, candidate.source_id]);
+    const key = JSON.stringify([candidate.provider_id, repairEvidenceId(candidate)]);
     const group = byTarget.get(key);
     if (group === undefined) byTarget.set(key, [candidate]);
     else group.push(candidate);
@@ -576,7 +592,8 @@ export function selectSelfHealTarget(
       provider_id: providerId,
       ...(sourceId === undefined ? {} : { source_id: sourceId }),
     };
-    if (sourceId !== undefined && options.openPrSources?.has(sourceId)) {
+    const evidenceId = repairEvidenceId(targetCandidates[0]);
+    if (evidenceId !== undefined && options.openPrSources?.has(evidenceId)) {
       skipped.push({ ...scope, reason: "open_pr" });
       continue;
     }
@@ -590,7 +607,9 @@ export function selectSelfHealTarget(
       if (readiness.hasUnboundProviderCandidate || readiness.unsupportedTriggers.length > 0) {
         skipped.push({
           ...scope,
-          reason: "missing_evidence",
+          reason: targetCandidates.some(({ trigger }) => trigger === "source_response_limit")
+            ? "acquisition_limit"
+            : "missing_evidence",
           detail:
             readiness.unsupportedTriggers.length > 0
               ? `Trigger(s) cannot be verified via single-source offline replay: ${readiness.unsupportedTriggers.join(", ")}`
@@ -686,13 +705,6 @@ export function selectSelfHealTarget(
   };
 }
 
-function decodeCapturedJson(raw: Buffer, isGzip: boolean): unknown {
-  const text = isGzip
-    ? gunzipSync(raw, { maxOutputLength: maxCaptureBytes }).toString("utf8")
-    : raw.toString("utf8");
-  return JSON.parse(text);
-}
-
 async function discoverCompanionContext(
   rootDir: string,
   evidencePath: string,
@@ -702,15 +714,14 @@ async function discoverCompanionContext(
   | {
       context_relative_path: string;
       context_sha256: string;
-      context_kind: "catalog_models" | "azure_retail";
+      context_kind: "catalog_models" | "azure_retail" | "catalog_inventory";
     }
   | undefined
 > {
   for (const candidateName of [`${stem}.context.json.gz`, `${stem}.context.json`]) {
     const candidatePath = join(dirname(evidencePath), candidateName);
     try {
-      const contextRaw = await readFile(candidatePath);
-      const parsedCtx = decodeCapturedJson(contextRaw, candidateName.endsWith(".gz"));
+      const { raw: contextRaw, value: parsedCtx } = await readRepairReceipt(candidatePath);
       const validated = parseReplayContext(parsedCtx, expectedProviderId);
       if (validated.catalogModels !== undefined) {
         return {
@@ -765,8 +776,7 @@ export async function discoverEvidenceFiles(
       if (entry.name.endsWith(".context.json.gz") || entry.name.endsWith(".context.json")) continue;
       if (IGNORED_EVIDENCE_FILES.has(entry.name)) continue;
       try {
-        const raw = await readFile(fullPath);
-        const parsed = decodeCapturedJson(raw, isGzip);
+        const { raw, value: parsed } = await readRepairReceipt(fullPath);
         if (
           typeof parsed !== "object" ||
           parsed === null ||
@@ -777,7 +787,10 @@ export async function discoverEvidenceFiles(
           continue;
         }
         // Reuse replay-catalog-evidence's exact body/hash/URL/public-source verification BEFORE paid generation.
-        const { evidence } = verifiedCatalogEvidence(parsed.source_id, parsed);
+        const { evidence } =
+          "scope" in parsed && parsed.scope === "provider"
+            ? verifiedProviderEvidence(parsed.source_id, parsed)
+            : verifiedCatalogEvidence(parsed.source_id, parsed);
         const relPath = relative(rootDir, fullPath).split(sep).join(posix.sep);
         const stem = isGzip
           ? entry.name.slice(0, -".json.gz".length)

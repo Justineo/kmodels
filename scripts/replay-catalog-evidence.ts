@@ -1,20 +1,36 @@
 import { writeFileSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { gunzipSync } from "node:zlib";
+import { readRepairReceipt } from "../src/catalog/repair-receipt.ts";
 import { z } from "zod";
 import { parseSource } from "../src/catalog/adapters.ts";
+import { fetchSource } from "../src/catalog/fetch.ts";
+import { collectProvider } from "../src/catalog/collector.ts";
+import {
+  assemblyFingerprint,
+  providerReplayId,
+  providerReplaySchema,
+  providerReplaySources,
+} from "../src/catalog/transport/provider-replay.ts";
+import {
+  AcquisitionReplayUnavailable,
+  replayAcquisition,
+} from "../src/catalog/transport/repair-replay.ts";
 import { sha256, stableJson } from "../src/catalog/io.ts";
 import { manifests, type SourceManifest } from "../src/catalog/manifests.ts";
 import { sourcePriceFactSchema, parsedPricingStateSchema } from "../src/catalog/pricing-source.ts";
 import { isPricingDependencySource } from "../src/catalog/pricing-adapter.ts";
 import { providerModelSchema } from "../src/catalog/schema.ts";
+import { publicRegionalInventorySchema } from "../src/catalog/mistral-regional-pricing.ts";
 import {
   contractEvidence,
   createContractFindingCollector,
 } from "../src/catalog/source-contract.ts";
-import { sourceErrorFingerprint, sourceErrorMessage } from "../src/catalog/source-failure.ts";
+import {
+  acquisitionDependencyFindings,
+  sourceErrorFingerprint,
+  sourceErrorMessage,
+} from "../src/catalog/source-failure.ts";
 import {
   sourcePricingReconciliation,
   type PricingReconciliationItem,
@@ -22,12 +38,74 @@ import {
 
 const evidenceSchema = z.object({
   source_id: z.string(),
-  scope: z.literal("source"),
+  scope: z.enum(["source", "acquisition"]),
   source_url: z.url(),
   observed_at: z.iso.datetime({ offset: true }),
   source_hash: z.string().regex(/^[a-f0-9]{64}$/),
   body: z.string(),
 });
+const providerEvidenceSchema = evidenceSchema.extend({ scope: z.literal("provider") });
+
+export function verifiedProviderEvidence(id: string, input: unknown) {
+  const evidence = providerEvidenceSchema.parse(input);
+  const manifest = manifests.find(({ provider }) => providerReplayId(provider.id) === id);
+  if (
+    manifest === undefined ||
+    evidence.source_id !== id ||
+    evidence.source_url !== manifest.provider.homepage ||
+    sha256(evidence.body) !== evidence.source_hash
+  )
+    throw new Error("Provider replay identity or body hash does not match its evidence");
+  const replay = providerReplaySchema.parse(JSON.parse(evidence.body));
+  return {
+    evidence,
+    manifest,
+    previous: replay.previous,
+    sources: providerReplaySources(manifest, replay),
+  };
+}
+
+export async function replayProviderAssembly(id: string, input: unknown) {
+  const { evidence, manifest, previous, sources } = verifiedProviderEvidence(id, input);
+  const { attempt, models } = await collectProvider(
+    manifest,
+    previous,
+    { sources: {} },
+    evidence.observed_at,
+    undefined,
+    undefined,
+    sources,
+  );
+  const issue = attempt.validation_issue;
+  const pricing = attempt.pricing;
+  return {
+    schema_version: 1,
+    stage: "parse",
+    source_id: id,
+    source_hash: evidence.source_hash,
+    models: models.map(({ uid }) => ({ uid })),
+    assembly: {
+      outcome: attempt.outcome,
+      pricing: pricing?.outcome ?? "not_observed",
+      failure: attempt.failure?.message ?? pricing?.message,
+      failed_sources: attempt.sources.flatMap(({ source_id, outcome }) =>
+        outcome === "fetch_failed" || outcome === "parse_failed" ? [source_id] : [],
+      ),
+      issues: {
+        ...(issue === undefined
+          ? {}
+          : {
+              provider_validation: assemblyFingerprint(issue.code, issue.message),
+            }),
+        ...(pricing?.failure_code === "pricing_validation_failed" && pricing.message !== undefined
+          ? {
+              pricing_validation: assemblyFingerprint(pricing.failure_code, pricing.message),
+            }
+          : {}),
+      },
+    },
+  };
+}
 export const replayContextModelsSchema = z.array(
   providerModelSchema
     .extend({
@@ -44,6 +122,7 @@ export const replayStructuredContextSchema = z.strictObject({
   catalog_models: replayContextModelsSchema.optional(),
   previous_catalog_models: replayContextModelsSchema.optional(),
   previous_retail_meters: z.array(z.string().min(1)).optional(),
+  inventory_models: publicRegionalInventorySchema.optional(),
 });
 export const replayContextSchema = z.union([
   replayContextModelsSchema,
@@ -51,10 +130,11 @@ export const replayContextSchema = z.union([
 ]);
 
 export interface ParsedReplayContext {
-  kind: "catalog_models" | "azure_retail";
+  kind: "catalog_models" | "azure_retail" | "catalog_inventory";
   catalogModels?: z.infer<typeof replayContextModelsSchema>;
   previousCatalogModels?: z.infer<typeof replayContextModelsSchema>;
   previousRetailMeters?: Set<string>;
+  inventoryModels?: z.infer<typeof publicRegionalInventorySchema>;
 }
 
 /**
@@ -74,6 +154,17 @@ export function parseReplayContext(
     Array.isArray(parsedContext) || parsedContext.previous_retail_meters === undefined
       ? undefined
       : new Set(parsedContext.previous_retail_meters);
+  const inventoryModels = Array.isArray(parsedContext) ? undefined : parsedContext.inventory_models;
+  if (inventoryModels !== undefined) {
+    const publicIds = new Set(catalogModels?.map(({ model_id }) => model_id));
+    if (
+      catalogModels === undefined ||
+      (expectedProviderId !== undefined && expectedProviderId !== "mistral") ||
+      inventoryModels.some(({ model_id }) => !publicIds.has(model_id))
+    ) {
+      throw new Error("Inventory evidence must bind to exact public Mistral catalog models");
+    }
+  }
   if (
     expectedProviderId !== undefined &&
     (catalogModels?.some(({ provider_id }) => provider_id !== expectedProviderId) ||
@@ -87,10 +178,15 @@ export function parseReplayContext(
     parsedContext.previous_catalog_models !== undefined &&
     parsedContext.previous_retail_meters !== undefined;
   return {
-    kind: isAzureRetail ? "azure_retail" : "catalog_models",
+    kind: isAzureRetail
+      ? "azure_retail"
+      : inventoryModels === undefined
+        ? "catalog_models"
+        : "catalog_inventory",
     ...(catalogModels === undefined ? {} : { catalogModels }),
     ...(previousCatalogModels === undefined ? {} : { previousCatalogModels }),
     ...(previousRetailMeters === undefined ? {} : { previousRetailMeters }),
+    ...(inventoryModels === undefined ? {} : { inventoryModels }),
   };
 }
 
@@ -109,6 +205,8 @@ export function verifiedCatalogEvidence(sourceId: string, input: unknown) {
 
 export type ReplayFailureStage = "input_error" | "evidence_error" | "context_error" | "parse_error";
 
+type VerifiedEvidence = ReturnType<typeof verifiedCatalogEvidence>;
+
 export function parseEvidence(
   sourceId: string,
   input: unknown,
@@ -117,23 +215,39 @@ export function parseEvidence(
   findings = createContractFindingCollector(),
 ) {
   onStage?.("evidence_error");
-  const { manifest, source, evidence } = verifiedCatalogEvidence(sourceId, input);
+  const verified = verifiedCatalogEvidence(sourceId, input);
+  if (verified.evidence.scope !== "source")
+    throw new Error("Acquisition evidence must replay source discovery before extraction");
+  return parseVerifiedEvidence(verified, verified.evidence.body, context, onStage, findings);
+}
+
+function parseVerifiedEvidence(
+  { manifest, source, evidence }: VerifiedEvidence,
+  body: string,
+  context: unknown,
+  onStage: ((stage: ReplayFailureStage) => void) | undefined,
+  findings: ReturnType<typeof createContractFindingCollector>,
+) {
   onStage?.("context_error");
   const parsedContext =
     context === undefined ? undefined : parseReplayContext(context, manifest.provider.id);
   const catalogModels = parsedContext?.catalogModels;
   const previousCatalogModels = parsedContext?.previousCatalogModels;
   const previousRetailMeters = parsedContext?.previousRetailMeters;
+  const inventoryModels = parsedContext?.inventoryModels;
+  if (source.extractor.kind === "mistral-pricing" && inventoryModels === undefined)
+    throw new Error("Mistral pricing replay requires its public regional inventory projection");
   onStage?.("parse_error");
   const reconciliation: PricingReconciliationItem[] = [];
   const result = parseSource({
     provider: { ...manifest.provider, source_ids: manifest.sources.map(({ id }) => id) },
     source,
-    body: evidence.body,
+    body,
     observedAt: evidence.observed_at,
     ...(catalogModels === undefined ? {} : { catalogModels }),
     ...(previousCatalogModels === undefined ? {} : { previousCatalogModels }),
     ...(previousRetailMeters === undefined ? {} : { previousRetailMeters }),
+    ...(inventoryModels === undefined ? {} : { inventoryModels }),
     onContractFinding: findings.add,
     onPricingReconciliation: (item) => reconciliation.push(item),
   });
@@ -144,6 +258,7 @@ export function parseEvidence(
     catalogModels,
     previousCatalogModels,
     previousRetailMeters,
+    inventoryModels,
     findings,
     reconciliation,
   };
@@ -156,6 +271,42 @@ export function replayCatalogEvidence(
   onStage?: (stage: ReplayFailureStage) => void,
   findings = createContractFindingCollector(),
 ) {
+  return replaySummary(sourceId, parseEvidence(sourceId, input, context, onStage, findings));
+}
+
+export async function replayRepairEvidence(
+  sourceId: string,
+  input: unknown,
+  context?: unknown,
+  onStage?: (stage: ReplayFailureStage) => void,
+  findings = createContractFindingCollector(),
+) {
+  onStage?.("evidence_error");
+  if (typeof input === "object" && input !== null && "scope" in input && input.scope === "provider")
+    return replayProviderAssembly(sourceId, input);
+  const verified = verifiedCatalogEvidence(sourceId, input);
+  const { source, evidence } = verified;
+  let body = evidence.body;
+  if (evidence.scope === "acquisition") {
+    try {
+      const fetched = await replayAcquisition(source, body, (previousModelIds) => {
+        onStage?.("parse_error");
+        return fetchSource(source, undefined, previousModelIds);
+      });
+      body = fetched.body;
+      if (fetched.dependencyFailures?.some(({ outcome }) => outcome !== "parse_failed"))
+        throw new AcquisitionReplayUnavailable("Replay produced an unavailable dependency");
+      const dependencyFindings = acquisitionDependencyFindings(fetched.dependencyFailures ?? []);
+      if (dependencyFindings !== undefined) findings.add(dependencyFindings);
+    } catch (error) {
+      if (error instanceof AcquisitionReplayUnavailable) onStage?.("evidence_error");
+      throw error;
+    }
+  }
+  return replaySummary(sourceId, parseVerifiedEvidence(verified, body, context, onStage, findings));
+}
+
+function replaySummary(sourceId: string, parsed: ReturnType<typeof parseVerifiedEvidence>) {
   const {
     result,
     evidence,
@@ -163,15 +314,20 @@ export function replayCatalogEvidence(
     catalogModels,
     previousCatalogModels,
     previousRetailMeters,
+    inventoryModels,
+    findings,
     reconciliation,
-  } = parseEvidence(sourceId, input, context, onStage, findings);
+  } = parsed;
   const hasStructuredContext =
-    previousCatalogModels !== undefined || previousRetailMeters !== undefined;
+    previousCatalogModels !== undefined ||
+    previousRetailMeters !== undefined ||
+    inventoryModels !== undefined;
   const contextHashPayload = hasStructuredContext
     ? {
         catalog_models: catalogModels ?? [],
         previous_catalog_models: previousCatalogModels ?? [],
         previous_retail_meters: [...(previousRetailMeters ?? [])].sort(),
+        ...(inventoryModels === undefined ? {} : { inventory_models: inventoryModels }),
       }
     : catalogModels;
   const replayCounts = findings.replayCounts();
@@ -222,15 +378,8 @@ export function replayCatalogEvidence(
   };
 }
 
-const maxReplayBytes = 128 * 1024 * 1024;
-
 export async function readBoundedJson(path: string): Promise<unknown> {
-  if ((await stat(path)).size > maxReplayBytes) throw new Error("Replay file exceeds 128 MiB");
-  const raw = await readFile(path);
-  const text = path.endsWith(".gz")
-    ? gunzipSync(raw, { maxOutputLength: maxReplayBytes }).toString("utf8")
-    : raw.toString("utf8");
-  return JSON.parse(text);
+  return (await readRepairReceipt(path)).value;
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -254,7 +403,7 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(
     ) {
       verifiedSourceHash = rawEvidence.source_hash;
     }
-    const summary = replayCatalogEvidence(
+    const summary = await replayRepairEvidence(
       sourceId,
       rawEvidence,
       rawContext,

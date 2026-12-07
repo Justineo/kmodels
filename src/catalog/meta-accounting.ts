@@ -13,16 +13,23 @@ import type { PricingReconciliationItem } from "./pricing-reconciliation.ts";
 import type { ParsedProviderModel, SourcePricingInputFact } from "./pricing-source.ts";
 
 const origin = "https://dev.meta.ai";
+const imageEndpoints = [
+  ["Image generation", "images/generations", "images/create-image"],
+  ["Image editing", "images/edits", "images/edit-image"],
+] as const;
 const endpoints = [
   ["Responses", "responses", "responses/create-response"],
   ["Chat Completions", "chat/completions", "chat-completions/create-chat-completion"],
   ["Messages", "messages", "messages/create-message"],
-  ["Image generation", "images/generations", "images/create-image"],
-  ["Image editing", "images/edits", "images/edit-image"],
+  ...imageEndpoints,
 ] as const;
 
+function documentUrl(path: string): string {
+  return `${origin}/docs/${path}.md`;
+}
+
 function document(bundle: LinkedBundle, path: string): string | undefined {
-  const matches = bundle.documents.filter(({ url }) => url === `${origin}/docs/${path}.md`);
+  const matches = bundle.documents.filter(({ url }) => url === documentUrl(path));
   return matches.length === 1 ? matches[0]?.body : undefined;
 }
 
@@ -188,10 +195,14 @@ export function extractMetaPricingInputs(
         });
     }
   }
-  const images = document(bundle, "api-reference/images/schemas");
-  if (images !== undefined || available.has("Image generation") || available.has("Image editing")) {
+  // Missing optional operations are reported by acquisition, not by schema reconciliation.
+  const suppliedImageEndpoints = imageEndpoints.filter(([, , path]) =>
+    bundle.documents.some(({ url }) => url === documentUrl(`api-reference/${path}`)),
+  );
+  if (suppliedImageEndpoints.length > 0) {
     expected += 1;
-    const ownsImages = ["images/create-image", "images/edit-image"].some((path) => {
+    const images = document(bundle, "api-reference/images/schemas");
+    const ownsImages = suppliedImageEndpoints.some(([name, , path]) => {
       const endpoint = document(bundle, `api-reference/${path}`);
       const response =
         endpoint === undefined ? undefined : markdownSection(endpoint, 3, "Response");
@@ -201,7 +212,7 @@ export function extractMetaPricingInputs(
         response.includes(
           "[`ImagesResponse`](https://dev.meta.ai/docs/api-reference/images/schemas#images-response)",
         ) &&
-        available.has(path === "images/create-image" ? "Image generation" : "Image editing")
+        available.has(name)
       );
     });
     if (

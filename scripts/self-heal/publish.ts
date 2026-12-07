@@ -3,6 +3,7 @@ import { appendFile, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readJson, sha256 } from "../../src/catalog/io.ts";
+import { providerReplayId } from "../../src/catalog/transport/provider-replay.ts";
 import {
   appendBudgetEntry,
   buildSettledBudgetEntry,
@@ -389,10 +390,8 @@ export async function runPublish(options: {
       });
     }
 
-    const branch =
-      target.source_id === undefined
-        ? `self-heal/${target.provider_id}-${resolvedRunId}`
-        : `self-heal/${target.provider_id}/${target.source_id}/${resolvedRunId}`;
+    const subject = target.source_id ?? providerReplayId(target.provider_id);
+    const branch = `self-heal/${target.provider_id}/${subject}/${resolvedRunId}`;
     if (options.skipRemotePush !== true) {
       runCommand("git", ["push", "origin", `HEAD:refs/heads/${branch}`], cwd);
       runCommand(

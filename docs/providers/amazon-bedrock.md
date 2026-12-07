@@ -70,9 +70,9 @@ must not repeatedly tokenize the same labels. The cache ends with the parse. Dis
 reviewed identity, usage, rerank and family matching keep their existing priority and ambiguity
 checks; normalization reuse cannot create a new identity bridge or carry one into another parse.
 
-The Foundation Models feed has its own 16 MiB response ceiling so the growing native inventory
-fits within a bounded acquisition budget. Oversized or malformed feeds still fail as pricing
-dependencies rather than publishing a partial commercial partition.
+The Foundation Models Price List grows with the AWS SKU inventory. Fixed Price List downloads use
+the shared spill and replay limits in [Collection](../collection.md). Their buffering thresholds
+do not determine pricing freshness. An incomplete feed retains the last accepted price snapshot.
 
 The [Bedrock pricing page](https://aws.amazon.com/bedrock/pricing/) is an optional, narrower overlay
 for reviewed OpenAI and Stability tables that can lead the bulk feeds. The exact
@@ -407,7 +407,10 @@ remain independent of this relation.
 
 An in-Region base ID requires the row's published in-Region endpoint URL. A base ID printed next
 to an unsupported in-Region endpoint remains a catalog identity, not a direct request association
-for that endpoint. Geo and global profiles retain their complete published IDs. An explicit
+for that endpoint. The URL column may be absent when the Programmatic Access text explicitly
+states that in-Region inference is not supported and the table has both Geo and Global inference
+ID columns, as on the Amazon Ergo-1.0 card. Otherwise the missing column is a contract finding.
+Geo and global profiles retain their complete published IDs. An explicit
 `N/A` base identity uses the existing synthetic catalog key; removing an ID prefix never creates
 a base request ID.
 

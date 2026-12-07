@@ -49,9 +49,12 @@ are discarded as out of scope rather than preserved as raw or unknown pricing.
   conflicting model-card amount; the losing observation remains local conflict evidence.
 - The current pricing page renders `Model`/`Input`/`Cached input`/`Output` HTML tables and a
   two-column table with an explicit Free row. Each model binds through the exact linked ID or
-  unique active catalog title. Dollar-prefixed cells establish USD. A EUR amount in the table's
-  serialized props binds through the same path, rate label, unit and USD amount. A dash only
-  indicates the absence of a displayed amount. Explicit page units remain scoped to
+  unique active catalog title. A row whose serialized props explicitly list no API IDs at the
+  exact model path is outside the hosted catalog, not an unrecognized service or a price for an
+  older model version. Dollar-prefixed cells establish USD. A EUR amount in the table's
+  serialized props binds through the same path, column direction, unit and USD amount. The rate
+  label is used only when the props omit direction. A dash indicates only the absence of a
+  displayed amount. Explicit page units remain scoped to
   their row: tokens, OCR pages, audio minutes, or speech characters. A table's `Prices …` section
   heading owns the unit of every cell that omits its own denominator, so a bare OCR amount under
   `Prices /1000 Pages` stays a per-page rate instead of inheriting the token default; a cell
@@ -180,19 +183,20 @@ contract finding nor produces a `repository_price_shape_unsupported` diagnostic.
 their `not_applicable` state, and a present but unparseable `Pricing:` value still signals the card
 path and reports unsupported row shapes.
 
-The current pricing page has Priority, currency and regional controls. Its linked runtime defines
-the EUR factor (`0.85`) and display precision (seven decimal places). The adapter statically
+The pricing page has Priority, currency and regional controls. Previously reviewed runtime bundles
+define an EUR factor (`0.85`) and display precision (seven decimal places). The adapter statically
 verifies each chunk's unique currency formatter's conditional multiplication and lexical precision
 binding, without executing remote code. Repeated copies in distinct chunks are accepted only when
 their complete factor and precision policies agree. Repeated document URLs, multiple formatters
 within one chunk, or conflicting policies remain unresolved. The former repository currency module
 remains supported for replay.
-The adapter derives exact EUR
-rates for the current table, including Batch, and withholds a derived EUR amount that would require
-display rounding. Direct EUR amounts on legacy cards take precedence over conversion for the same
-rate, even when the current currency module is available. An uninterpretable currency contract or
-unsupported display precision preserves affected EUR tariffs as scoped raw observations, including
-conditional Priority scope; independently known USD rates survive.
+When a conversion policy is verified, the adapter derives exact EUR rates, including Batch, and
+withholds a derived EUR amount that would require display rounding. Direct EUR amounts in the
+table props or on legacy cards take precedence over conversion for the same rate. A missing
+conversion policy is a gap only for USD tariffs without a matched EUR amount. An unavailable
+conversion or unsupported
+display precision preserves affected EUR tariffs as scoped raw observations, including conditional
+Priority scope; independently known USD rates survive.
 
 The [Priority guide](https://docs.mistral.ai/inference/priority-tier) supplies a current multiplier
 of `1.75` on standard input, output and cache-read token rates. The adapter applies it after the
@@ -222,6 +226,9 @@ tuple. A regional alias alone cannot price its global target: `ministral-8b-late
 can resolve to different dated models in EU and US. A malformed billing identity or one belonging
 to another known public model withholds that row; an opaque internal `billing_model_name` is not
 a new public ID or a contradiction of an exact public primary ID.
+The pricing replay context uses the same exact-ID regional endpoint projection as live pricing.
+It records the qualifying public selection tuples and omits authenticated inventory bodies,
+private IDs and account metadata.
 
 The guide's token rule survives independently of the pricing widget. The adapter also statically
 verifies the widget's Standard table, regional factor, row-cell multiplication and Priority
@@ -258,8 +265,11 @@ amount from the same page merely because it was encountered later. Valid sibling
 ## Request services
 
 The partition contains five admitted request-attributable service books established by current
-tool guides and previously reviewed pricing cards. Current missing tariffs are unknown, with
-repairable `pricing_policy_unavailable` evidence; numeric legacy cards remain supported for replay:
+tool guides and previously reviewed pricing cards. If the current price page omits a service
+card, the guide establishes the service but not its tariff. The tariff stays unknown with
+non-repairable `service_tariff_unknown` evidence. A reviewed card that is present but cannot be
+bound still produces repairable `pricing_policy_unavailable` evidence when the guide establishes
+the service. Numeric legacy cards remain supported for replay:
 
 - code execution, per completed `code_interpreter` execution;
 - web search, per completed `web_search` execution;

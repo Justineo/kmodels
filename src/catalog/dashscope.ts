@@ -2697,15 +2697,21 @@ export function parseDashscopePricing(input: ParseInput): SourceParseResult {
       const idCell = row[idIndex];
       const previewQualifier = /\s*\((?:Invitational preview|invite-only beta)\)\s*$/i;
       const stripPreview = (value: string) => value.replace(previewQualifier, "");
-      const rowIds = cellIds(
-        idCell === undefined
-          ? undefined
-          : {
-              ...idCell,
-              text: stripPreview(idCell.text),
-              parts: idCell.parts.map(stripPreview),
-            },
-      );
+      // The regional pricing row identifies the model. Lifecycle is collected independently.
+      const retirement = idCell?.text.match(/^(.+?)\s+\(retires on ([A-Za-z]+ \d{1,2}, \d{4})\)$/);
+      const annotatedId = retirement?.[1] === undefined ? undefined : exactId(retirement[1]);
+      const rowIds =
+        annotatedId !== undefined && modelDate(retirement?.[2]) !== undefined
+          ? [annotatedId]
+          : cellIds(
+              idCell === undefined
+                ? undefined
+                : {
+                    ...idCell,
+                    text: stripPreview(idCell.text),
+                    parts: idCell.parts.map(stripPreview),
+                  },
+            );
       if (rowIds.length === 0) {
         input.onPricingReconciliation?.({
           disposition: "unsupported",
@@ -3127,6 +3133,40 @@ function documentBodies(body: string): string[] {
   return [bundle.index.body, ...bundle.documents.map((document) => document.body)];
 }
 
+function chinaLifecycleStage(table: Table): "deprecated" | "retired" | undefined {
+  if (table.headers.join("|") !== "日期|模型 ID|公告") return undefined;
+  if (table.headings.includes("计划下线模型")) return "deprecated";
+  if (table.headings.includes("已下线模型")) return "retired";
+  return undefined;
+}
+
+function chinaLifecycleIds(list: string, onUnknown: () => void): string[] {
+  const ids: string[] = [];
+  let unknown = false;
+  for (const entry of list.split("、")) {
+    const match = entry.trim().match(/^([^（]+)(?:（(.+)）)?$/);
+    const id = exactId(match?.[1] ?? "");
+    const note = match?.[2];
+    if (id === undefined) {
+      unknown = true;
+    } else if (
+      note === undefined ||
+      /^(?:(?:三方直供，)?推理和微调同步下线|微调不受影响)$/.test(note)
+    ) {
+      ids.push(id);
+    } else if (
+      !/^(?:仅美东（弗吉尼亚）的美国部署模式|仅停止新调用，已调用该模型的应用和服务不受影响|(?:Token Plan 中使用)?原模型 ID 的请求自动路由至 [a-z0-9][a-z0-9._:/-]*)$/i.test(
+        note,
+      )
+    ) {
+      // Only the reviewed regional and continued-callability notes are intentional omissions.
+      unknown = true;
+    }
+  }
+  if (unknown) onUnknown();
+  return ids;
+}
+
 export function parseDashscopeLifecycle(input: ParseInput): SourceParseResult {
   const extractor = input.source.extractor;
   if (extractor.kind !== "dashscope-lifecycle")
@@ -3134,10 +3174,11 @@ export function parseDashscopeLifecycle(input: ParseInput): SourceParseResult {
   const models = new Map<string, ProviderModel>();
   const findings: string[] = [];
   for (const [documentIndex, body] of documentBodies(input.body).entries()) {
-    for (const [tableIndex, table] of tables(body).entries()) {
+    for (const [tableIndex, table] of tables(body, { precedingHeadings: true }).entries()) {
       const modelColumn = column(table.headers, /^(?:Model name|模型(?:名称| ?ID))$/i);
       const replacementColumn = column(table.headers, /^(?:Replacement model|替代模型)$/i);
       if (modelColumn === undefined) continue;
+      const summaryStage = chinaLifecycleStage(table);
       for (const [rowIndex, row] of table.rows.entries()) {
         const path = `/documents/${documentIndex}/tables/${tableIndex}/rows/${rowIndex}`;
         if (row.length !== table.headers.length) {
@@ -3146,17 +3187,23 @@ export function parseDashscopeLifecycle(input: ParseInput): SourceParseResult {
         }
         const category = value(table, row, /^(?:Category|类别|模型类型)$/i) ?? "";
         const retiredAt = modelDate(
-          value(table, row, /^(?:Deprecation time|Retirement date|下线(?:时间|日期))$/i),
+          value(
+            table,
+            row,
+            summaryStage === undefined
+              ? /^(?:Deprecation time|Retirement date|下线(?:时间|日期))$/i
+              : /^日期$/,
+          ),
         );
         if (retiredAt === undefined) {
           findings.push(`${path}/retired_at`);
           continue;
         }
-        const ids = cellIds(row[modelColumn]);
-        if (ids.length === 0) {
-          findings.push(`${path}/model`);
-          continue;
-        }
+        const ids =
+          summaryStage === undefined
+            ? cellIds(row[modelColumn])
+            : chinaLifecycleIds(row[modelColumn]?.text ?? "", () => findings.push(`${path}/model`));
+        if (summaryStage === undefined && ids.length === 0) findings.push(`${path}/model`);
         const replacements = replacementColumn === undefined ? [] : cellIds(row[replacementColumn]);
         for (const id of ids) {
           const model = baseModel({
@@ -3169,7 +3216,9 @@ export function parseDashscopeLifecycle(input: ParseInput): SourceParseResult {
           add(models, {
             ...model,
             tasks: lifecycleOperations(category, id),
-            status: retiredAt <= input.observedAt.slice(0, 10) ? "retired" : "deprecated",
+            status:
+              summaryStage ??
+              (retiredAt <= input.observedAt.slice(0, 10) ? "retired" : "deprecated"),
             retired_at: retiredAt,
             replacement_model_ids: replacements,
             pricing_state: "unknown",

@@ -34,6 +34,7 @@ import {
   vercelPageSearchPriceSchema,
   type VercelPricingContracts,
 } from "./vercel-pricing-contracts.ts";
+import { recognizeVercelDiscovery, vercelListSchema } from "./vercel-discovery.ts";
 
 const decimal = z.string().regex(/^(?:0|[1-9]\d*)(?:\.\d+)?$/);
 
@@ -168,13 +169,6 @@ const videoInputPricingSchema = z
 
 const videoCapabilitiesSchema = z
   .object({
-    supported_operations: z.array(z.string().min(1)).min(1),
-    supported_resolutions: z.array(z.string().min(1)).min(1),
-    supported_aspect_ratios: z.array(z.string().min(1)).min(1),
-    supported_durations_seconds: z.array(z.number().positive()).min(1),
-    generate_audio: z.unknown().optional(),
-    supported_fps: z.array(z.number().positive()).min(1),
-    max_sample_count: z.number().int().positive().optional(),
     pricing: videoInputPricingSchema.optional(),
     input_limits: z
       .object({
@@ -182,7 +176,6 @@ const videoCapabilitiesSchema = z
         image: videoInputLimitSchema.optional(),
         video: videoInputLimitSchema.optional(),
         audio: videoInputLimitSchema.optional(),
-        max_total_inputs: z.number().int().positive().optional(),
       })
       .strip(),
   })
@@ -224,7 +217,7 @@ const itemSchema = z.object({
   pricing: pricingSchema,
 });
 
-const listSchema = z.object({ object: z.literal("list"), data: z.array(z.unknown()) }).strict();
+const modelIdentitySchema = z.object({ id: modelIdSchema });
 
 const endpointServicePriceSchema = z
   .object({
@@ -1048,11 +1041,12 @@ function rawPageRate(
   value: string,
   provider: string,
   sourceId: string,
+  reason: SourceRawPricingFact["reason"] = "unknown_applicability",
 ): SourceRawPricingFact {
   return {
     term_key: `model_page_${header.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`,
     impact: "base_price",
-    reason: "unknown_applicability",
+    reason,
     conditions: { route_provider: provider },
     source_ref: sourceId,
     raw: { label: header, denomination: "USD", fragment: value },
@@ -1065,11 +1059,8 @@ function modelPageRates(
   details: ModelPagePricingDetail | undefined,
   sourceId: string,
 ): { rates: SourcePriceFact[]; raw: SourceRawPricingFact[]; free: boolean } {
-  if (page.title !== item.name) throw new Error(`Vercel model page title disagreed for ${item.id}`);
   const cells = new Map(page.headers.map((header, index) => [header, page.values[index] ?? ""]));
   const titles = new Map(page.headers.map((header, index) => [header, page.titles[index] ?? []]));
-  if (cells.get("Provider") === undefined)
-    throw new Error(`Vercel model page omitted the provider column for ${item.id}`);
   const rates: SourcePriceFact[] = [];
   const raw: SourceRawPricingFact[] = [];
   const priceHeaders = ["Input", "Output", "Cache", "Web Search"] as const;
@@ -1077,16 +1068,40 @@ function modelPageRates(
     .map((header) => cells.get(header))
     .filter((value) => value !== undefined && value !== "" && value !== "—");
   const free = prices.length > 0 && prices.every((value) => value === "Free");
-  if (!free && prices.includes("Free"))
-    throw new Error(`Vercel model page free pricing disagreed for ${item.id}`);
   const pricePattern =
     /^\$((?:0|[1-9]\d*)(?:\.\d+)?)\/(M|K|hr|img|MP|sec|video)(\*)?(?:\+(\d+) more)?$/;
   for (const header of priceHeaders) {
     const value = cells.get(header);
-    if (value === undefined || value === "" || value === "—" || value === "Free") continue;
+    if (value === undefined || value === "" || value === "—") continue;
+    if (value === "Free") {
+      if (!free) raw.push(rawPageRate(header, value, page.provider, sourceId));
+      continue;
+    }
+    const conditions = { route_provider: page.provider };
+    const evaluationPrice = value.match(/^\$((?:0|[1-9]\d*)(?:\.\d+)?)\/K requests$/)?.[1];
+    if (
+      item.type === "evaluation" &&
+      header === "Input" &&
+      evaluationPrice !== undefined &&
+      titles.get(header)?.includes("Per 1,000 requests")
+    ) {
+      rates.push(
+        publishedRate(
+          "evaluation",
+          evaluationPrice,
+          "thousand_requests",
+          sourceId,
+          "1,000 requests",
+          conditions,
+        ),
+      );
+      continue;
+    }
     const match = value.match(pricePattern);
-    if (match?.[1] === undefined || match[2] === undefined)
-      throw new Error(`Vercel model page price changed shape for ${item.id}: ${header}`);
+    if (match?.[1] === undefined || match[2] === undefined) {
+      raw.push(rawPageRate(header, value, page.provider, sourceId, "unknown_unit"));
+      continue;
+    }
     const [, amount, unit, star, alternatives] = match;
     if (star !== undefined || alternatives !== undefined) {
       const detailedRates = modelPageDetailedRates(item, header, page.provider, details, sourceId);
@@ -1105,7 +1120,6 @@ function modelPageRates(
       raw.push(rawPageRate(header, value, page.provider, sourceId));
       continue;
     }
-    const conditions = { route_provider: page.provider };
     if (item.type === "transcription" && header === "Input" && (unit === "hr" || unit === "sec")) {
       rates.push(
         publishedRate(
@@ -1120,8 +1134,10 @@ function modelPageRates(
       continue;
     }
     if (item.type === "reranking" && header === "Input" && unit === "K") {
-      if (!titles.get(header)?.includes("Per 1,000 queries"))
-        throw new Error(`Vercel rerank unit lost its query disclosure for ${item.id}`);
+      if (!titles.get(header)?.includes("Per 1,000 queries")) {
+        raw.push(rawPageRate(header, value, page.provider, sourceId, "unknown_unit"));
+        continue;
+      }
       rates.push(
         publishedRate(
           "rerank_request",
@@ -1177,7 +1193,7 @@ function modelPageRates(
       );
       continue;
     }
-    throw new Error(`Vercel model page price could not be normalized for ${item.id}: ${header}`);
+    raw.push(rawPageRate(header, value, page.provider, sourceId, "unknown_unit"));
   }
   return { rates, raw, free };
 }
@@ -1433,6 +1449,16 @@ function model(
   const realtimeTag = tags.find(
     (tag) => tag === "websocket-realtime" || tag === "websocket-transcription",
   );
+  const pagePricing =
+    page === undefined || !("provider" in page)
+      ? { rates: [], raw: [], free: false }
+      : modelPageRates(item, page, pageDetails, input.source.id);
+  const evaluationRate = pagePricing.rates.find(({ meter }) => meter === "evaluation");
+  const pageCoversRequest = (endpoint: Endpoint, amount: string | undefined) =>
+    evaluationRate !== undefined &&
+    endpoint.provider_name === evaluationRate.conditions.route_provider &&
+    amount !== undefined &&
+    decimalsEqual(evaluationRate.price, multiplyDecimal(amount, "1000"));
   const catalogPricing =
     item.pricing.varies_by_provider === true
       ? { rates: [], raw: [] }
@@ -1442,8 +1468,15 @@ function model(
           contracts,
         );
   const catalogRates = [...catalogPricing.rates, ...videoInputRates(videoInputs, input.source.id)];
+  const [soleEndpoint] = endpointValues;
+  const catalogRequestCovered =
+    endpointValues.length === 1 &&
+    soleEndpoint !== undefined &&
+    pageCoversRequest(soleEndpoint, item.pricing.request);
   const catalogRequestRaw =
-    item.pricing.varies_by_provider === true ? [] : catalogRawPrices(item, input.source.id);
+    item.pricing.varies_by_provider === true || catalogRequestCovered
+      ? []
+      : catalogRawPrices(item, input.source.id);
   const catalogRawFacts = [...catalogPricing.raw, ...catalogRequestRaw];
   const routeRateGroups = endpointValues.map((endpoint) => {
     const facts = peakPricingFacts(
@@ -1460,6 +1493,7 @@ function model(
         ...facts.raw,
         ...endpointRawPrices(endpoint, input.source.id).filter(
           (raw) =>
+            !(raw.raw.meter === "request" && pageCoversRequest(endpoint, raw.raw.amount)) &&
             !searchRates.some(
               (rate) =>
                 rate.conditions.operation === raw.raw.meter &&
@@ -1472,10 +1506,6 @@ function model(
     };
   });
   const routeRates = routeRateGroups.flatMap(({ rates: values }) => values);
-  const pagePricing =
-    page === undefined || !("provider" in page)
-      ? { rates: [], raw: [], free: false }
-      : modelPageRates(item, page, pageDetails, input.source.id);
   const catalogFree = tags.includes("free") && item.pricing.varies_by_provider !== true;
   const explicitlyFree = catalogFree || pagePricing.free;
   input.onPricingReconciliation?.(
@@ -1520,12 +1550,21 @@ function model(
       reason_code: "model_page_price",
       sample: item.id,
     });
-  for (const _fact of pagePricing.raw)
+  const unknownPageUnits = [];
+  for (const fact of pagePricing.raw) {
+    if (fact.reason === "unknown_unit")
+      unknownPageUnits.push(`/model_pages/${item.id.replaceAll("/", "~1")}/${fact.term_key}`);
     input.onPricingReconciliation?.({
       disposition: "raw",
-      reason_code: "model_page_ambiguous_variants",
+      reason_code:
+        fact.reason === "unknown_unit"
+          ? "model_page_unknown_unit"
+          : "model_page_ambiguous_variants",
       sample: item.id,
     });
+  }
+  if (unknownPageUnits.length > 0)
+    input.onContractFinding?.(contractExtensionEvidence(unknownPageUnits));
   if (pagePricing.free)
     input.onPricingReconciliation?.({
       disposition: "explicit_non_numeric",
@@ -1690,24 +1729,31 @@ export function parseVercelCatalog(input: Input): SourceParseResult {
   const bundled = bundleSchema.safeParse(value);
   if (input.source.transport?.kind === "vercel-models" && !bundled.success)
     throw new Error("Vercel models transport omitted its source bundle");
-  const list = listSchema.parse(bundled.success ? JSON.parse(bundled.data.index.body) : value);
-  assertItemCount(
-    "Vercel model catalog",
-    list.data.length,
-    input.source.extractor.minModels,
-    input.source.extractor.maxModels,
-    ["data"],
-  );
+  const discovered =
+    bundled.success && input.source.transport?.kind === "vercel-models"
+      ? recognizeVercelDiscovery(bundled.data.index.body, input.source.extractor).data
+      : undefined;
+  const rows =
+    discovered ??
+    vercelListSchema.parse(bundled.success ? JSON.parse(bundled.data.index.body) : value).data;
+  if (discovered === undefined)
+    assertItemCount(
+      "Vercel model catalog",
+      rows.length,
+      input.source.extractor.minModels,
+      input.source.extractor.maxModels,
+      ["data"],
+    );
   const parsed = recognizeItems({
     label: "Vercel model",
-    items: list.data,
+    items: rows,
     schema: itemSchema,
     modelId: "id",
     rootKeys: Object.keys(itemSchema.shape),
     skipInvalidItems: true,
     ...(input.onContractFinding === undefined ? {} : { onFinding: input.onContractFinding }),
   });
-  reportPricingExtensions(list.data, pricingKeys, input);
+  reportPricingExtensions(rows, pricingKeys, input);
   const byId = new Map(parsed.map((item) => [item.id, item]));
   if (!bundled.success) {
     const models = parsed.map((item) =>
@@ -1720,10 +1766,22 @@ export function parseVercelCatalog(input: Input): SourceParseResult {
   }
   if (bundled.data.index.url !== input.source.url)
     throw new Error("Vercel bundle index URL changed");
+  const slugOwners = new Map<string, string | null>();
+  for (const row of rows) {
+    const identity = modelIdentitySchema.safeParse(row);
+    if (!identity.success) continue;
+    const { id } = identity.data;
+    const slug = id.split("/")[1];
+    if (slug !== undefined) {
+      const owner = slugOwners.get(slug);
+      slugOwners.set(slug, owner === undefined || owner === id ? id : null);
+    }
+  }
   const endpoints = new Map<string, Endpoint[]>();
   const videoInputs = new Map<string, z.infer<typeof videoInputPricingSchema>>();
   const pages = new Map<string, ModelPageDocument>();
   const pagePricingDetails = new Map<string, ModelPagePricingDetail>();
+  const conflictingDetails = new Set<string>();
   const documentation = new Map<string, string>();
   const contracts: VercelPricingContracts = {};
   for (const document of bundled.data.documents) {
@@ -1782,11 +1840,24 @@ export function parseVercelCatalog(input: Input): SourceParseResult {
       if (capabilities.success) videoInputs.set(id, capabilities.data.pricing);
       continue;
     }
-    const pageMatch = url.pathname.match(/^\/ai-gateway\/models\/([^/]+)$/);
-    if (url.hostname === "vercel.com" && pageMatch?.[1] !== undefined) {
-      const slug = pageMatch[1];
+    const pageMatch = url.pathname.match(/^\/ai-gateway\/models\/(?:([^/]+)\/)?([^/]+)$/);
+    if (url.hostname === "vercel.com" && pageMatch?.[2] !== undefined) {
+      const [, creator, slug] = pageMatch;
+      const id = creator === undefined ? slugOwners.get(slug) : `${creator}/${slug}`;
+      const item = id == null ? undefined : byId.get(id);
+      if (item === undefined || pages.has(item.id)) continue;
       const page = modelPageDocumentSchema.safeParse(JSON.parse(document.body));
-      if (!pages.has(slug) && page.success) pages.set(slug, page.data);
+      if (
+        page.success &&
+        page.data.title === item.name &&
+        (!("headers" in page.data) || page.data.headers.includes("Provider"))
+      ) {
+        pages.set(item.id, page.data);
+      } else {
+        input.onContractFinding?.(
+          contractExtensionEvidence([`/model_pages/${item.id.replaceAll("/", "~1")}`]),
+        );
+      }
       continue;
     }
     if (
@@ -1799,10 +1870,18 @@ export function parseVercelCatalog(input: Input): SourceParseResult {
       if (!registry.success) continue;
       Object.assign(contracts, registry.data.contracts);
       for (const [slug, details] of Object.entries(registry.data.models)) {
-        const previous = pagePricingDetails.get(slug);
-        if (previous !== undefined && JSON.stringify(previous) !== JSON.stringify(details))
-          throw new Error(`Vercel model-page pricing scripts disagreed for ${slug}`);
-        pagePricingDetails.set(slug, details);
+        const id = slugOwners.get(slug);
+        if (id == null || !byId.has(id) || conflictingDetails.has(id)) continue;
+        const previous = pagePricingDetails.get(id);
+        if (previous !== undefined && canonicalJson(previous) !== canonicalJson(details)) {
+          pagePricingDetails.delete(id);
+          conflictingDetails.add(id);
+          input.onContractFinding?.(
+            contractExtensionEvidence([`/model_page_pricing/${id.replaceAll("/", "~1")}`]),
+          );
+        } else {
+          pagePricingDetails.set(id, details);
+        }
       }
       continue;
     }
@@ -1816,19 +1895,18 @@ export function parseVercelCatalog(input: Input): SourceParseResult {
       continue;
     }
   }
-  const result = parsed.map((item) => {
-    const slug = item.id.split("/")[1];
-    return model(
+  const result = parsed.map((item) =>
+    model(
       item,
       input,
       endpoints.get(item.id) ?? [],
-      slug === undefined ? undefined : pages.get(slug),
-      slug === undefined ? undefined : pagePricingDetails.get(slug),
+      pages.get(item.id),
+      pagePricingDetails.get(item.id),
       isFastSlug(item, byId, endpoints.get(item.id) ?? []),
       videoInputs.get(item.id),
       contracts,
-    );
-  });
+    ),
+  );
   const batchIds = applyBatchPrices(result, byId, documentation, input.source.id);
   const commercialFacts = vercelCommercialFacts({
     documents: documentation,

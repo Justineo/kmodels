@@ -277,9 +277,10 @@ Production collection uses only Alibaba Cloud first-party sources:
 - the maintained
   [international](https://www.alibabacloud.com/help/en/model-studio/model-depreciation) and
   [China](https://help.aliyun.com/zh/model-studio/model-depreciation) lifecycle pages can supply
-  retirement dates and replacements through exact model rows. Their current policy pages list
-  dated announcement links without exact model rows, so this source produces no new lifecycle
-  facts from those links;
+  retirement dates through exact model rows, and replacements through dedicated replacement
+  columns when present. The China summary lists exact IDs in scheduled and completed retirement
+  tables. The international summary lists dated announcements without exact model rows, so those
+  links produce no lifecycle facts;
 - the fixed
   [international](https://www.alibabacloud.com/help/en/model-studio/model-release-notes) and
   [China](https://help.aliyun.com/zh/model-studio/newly-released-models) update pages provide
@@ -353,11 +354,15 @@ slashes within an ID remain intact. Numeric JSX row/column spans use the same ta
 as HTML attributes; full-width divider rows carry no identity. Specification tables and prose outside the reviewed model
 sections cannot create identities.
 
-Lifecycle pages are structured table sources. Malformed dates or rows without an exact model ID are
-skipped at row scope and reported. The lifecycle summaries may temporarily contain only dated
-notice links and no exact model rows; that is a valid empty non-exhaustive observation and retains
-the last accepted lifecycle facts. The collector never guesses IDs from notice titles or depends on
-unstable announcement DOM or OCR.
+Lifecycle pages are structured table sources. The China summary's scheduled and completed
+retirement tables delimit exact IDs with `、`. Their headings determine lifecycle status; a
+scheduled date does not promote an entry to retired. The bound accommodates hundreds of
+historical IDs. Notes about fine-tuning do not override inference retirement. Region-only
+retirements and notes that the original ID redirects or remains callable do not establish a
+model-wide retirement. Malformed dates and unrecognized IDs or qualifiers are reported without
+erasing valid siblings. Notice-only summaries are valid empty non-exhaustive observations and
+retain the last accepted lifecycle facts. The collector never guesses IDs or replacements from
+notice titles or depends on unstable announcement DOM or OCR.
 
 Regional update entries are embedded in the page's `window.__ICE_PAGE_PROPS__` payload at
 `docDetailData.storeData.data.content`. A `div.rkb-update` with a
@@ -404,6 +409,10 @@ band applies to the request. Input, output, cache-read, and cache-write terms re
 Published `L<Token≤U` bands use inclusive integer bounds `L + 1` through `U`;
 the strict lower bound must not overlap the preceding tier, including at zero.
 Published Batch rows retain a distinct extraction context so accounting remains exact. The ownership compiler restores their executable distinction as a condition within the relationship offer.
+
+An exact model ID followed by a regional price table's dated `retires on` annotation
+still identifies that model. These pricing rows establish neither model-wide retirement
+nor an executable zero tariff for the limited-time free label.
 
 A single explicit `List price` with a reviewed integer percentage reduction, or a USD
 `Original$… (N% off for a limited time)` quote, establishes `promotion=false` for the list quote

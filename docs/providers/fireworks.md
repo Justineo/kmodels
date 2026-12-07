@@ -95,10 +95,12 @@ that names the same base card link, so the Flex row binds to its own router ID i
 repeating the base model's standard rate.
 
 The [Spot guide](https://docs.fireworks.ai/guides/spot-serverless) owns Spot invocation and
-rates. Replay supports its legacy identifier table and the current mode table with documented
-request IDs. A dedicated Spot ID has its own rate, and an explicitly documented
-`service_tier: "spot"` also selects that tariff on the base ID. Standard retains its own
-tariff. The adjacent Spot row in the main price book represents that same commercial offer.
+rates. Join each current Spot pricing row to the **Use Spot** table by model label and exact
+base ID. Use the table's literal Spot ID, which can be a router; the GLM 5.3 examples do not
+enumerate other models. Replay also supports the older prose-only examples and legacy identifier
+table. A separate Spot ID has its own rate, and an explicitly documented `service_tier: "spot"`
+also selects that tariff on the base ID. Standard retains its own tariff. The adjacent Spot
+row in the main price book represents that same commercial offer.
 
 The [embedding guide](https://docs.fireworks.ai/guides/querying-embeddings-models) publishes
 callable legacy embeddings absent from the library. Admit the literal request IDs from the

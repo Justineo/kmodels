@@ -2,6 +2,7 @@ import { manifests, type SourceManifest } from "./manifests.ts";
 import type { FetchState } from "./fetch.ts";
 import { load } from "cheerio";
 import { markdownProse } from "./markdown.ts";
+import { fixedDocumentLimits } from "./acquisition-budget.ts";
 
 /** The accepted refresh report and fetch state must describe the same collection attempt. */
 export function publicEvidenceBaseline(
@@ -79,10 +80,7 @@ export function reviewedPublicSource(sourceId: string, documentUrl?: string): So
     ...plain,
     url: document.url,
     format: document.format ?? source.format,
-    maxResponseBytes: Math.min(
-      source.maxResponseBytes,
-      document.maxResponseBytes ?? source.maxResponseBytes,
-    ),
+    ...fixedDocumentLimits(source, document.maxResponseBytes),
   };
 }
 

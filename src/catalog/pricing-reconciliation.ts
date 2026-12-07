@@ -1,6 +1,39 @@
 import { z } from "zod";
 import type { ParsedProviderModel } from "./pricing-source.ts";
 
+// These report missing contracts owned by an extractor, not ordinary unknown prices.
+export const repairableReconciliationReasons: ReadonlySet<string> = new Set([
+  "unknown_public_pricing_card",
+  "public_price_shape_unsupported",
+  "public_price_label_unsupported",
+  "unsupported_pricing_cell_preserved",
+  "retail_meter_or_unit_unsupported",
+  "optional_catalog_source_drifted",
+  "pricing_input_contract_partial",
+  "pricing_input_contract_drift",
+  "pricing_policy_unavailable",
+  "pricing_context_scope_unresolved",
+  "pricing_location_scope_unresolved",
+  "pricing_model_scope_unresolved",
+  "served_tier_contract_unavailable",
+  "endpoint_reference_drift",
+  "endpoint_model_list_drift",
+  "model_card_identity_drift",
+  "model_card_price_scope_unresolved",
+  "model_card_price_cell_unreadable",
+  "model_card_input_price_drift",
+  "model_card_output_price_drift",
+  "public_price_claim_drift",
+  "cache_pricing_policy_drift",
+  "cache_multiplier_drift",
+  "model_card_service_tier_scope_unresolved",
+  "inference_geo_contract_drift",
+  "inference_geo_multiplier_drift",
+  "inference_geo_eligibility_conflict",
+  "open_model_pricing_rejected",
+  "partner_model_pricing_rejected",
+]);
+
 export const pricingReconciliationDispositions = [
   "normalized",
   "raw",

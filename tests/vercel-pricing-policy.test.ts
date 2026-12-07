@@ -107,6 +107,55 @@ function parse(
   return { result, diagnostics };
 }
 describe("Vercel price authority", () => {
+  it.each([true, false])(
+    "uses only a labeled evaluation request denominator and keeps unrelated price cells (disclosed: %s)",
+    (disclosed) => {
+      const route = endpoint("acme");
+      const { result, diagnostics } = parse(
+        { request: "0.001" },
+        [{ ...route, pricing: { ...route.pricing, request: "0.001" } }],
+        model.id,
+        { type: "evaluation" },
+        undefined,
+        {
+          title: model.name,
+          provider: "acme",
+          headers: ["Provider", "Input", "Output", "Cache"],
+          values: ["Acme", "$1/K requests", "$6/M", "$2/unreviewed"],
+          titles: [[], disclosed ? ["Per 1,000 requests"] : [], [], []],
+        },
+      );
+      const observed = result.models[0];
+      expect(observed?.price_facts).toContainEqual(
+        expect.objectContaining({ meter: "output_text", price: "6", unit: "million_tokens" }),
+      );
+      const evaluation = observed?.price_facts.find(({ meter }) => meter === "evaluation");
+      const rawKeys = observed?.raw_price_facts.map(({ term_key }) => term_key);
+      if (disclosed) {
+        expect(evaluation).toMatchObject({
+          price: "1",
+          unit: "thousand_requests",
+          conditions: { route_provider: "acme" },
+        });
+        expect(rawKeys).not.toContain("catalog_request");
+        expect(rawKeys).not.toContain("endpoint_request");
+      } else {
+        expect(evaluation).toBeUndefined();
+        expect(rawKeys).toEqual(expect.arrayContaining(["catalog_request", "endpoint_request"]));
+      }
+      expect(observed?.raw_price_facts).toContainEqual(
+        expect.objectContaining({
+          term_key: "model_page_cache",
+          reason: "unknown_unit",
+          raw: expect.objectContaining({ fragment: "$2/unreviewed" }),
+        }),
+      );
+      expect(diagnostics).toContainEqual(
+        expect.objectContaining({ disposition: "raw", reason_code: "model_page_unknown_unit" }),
+      );
+    },
+  );
+
   it("preserves HeyGen duration tiers and their exact 15-second boundary through assembly", async () => {
     const result = parseSource({
       provider,

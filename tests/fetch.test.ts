@@ -1,5 +1,10 @@
 import { generateKeyPairSync } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { readSpoolingText, type PublicTransfer } from "../src/catalog/transport/streamed-curl.ts";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 import {
@@ -15,10 +20,18 @@ import { fireworksBundle } from "./fireworks-fixture.ts";
 import { nvidiaBuildUrl } from "../src/catalog/nvidia-build.ts";
 import { linkedBundleSchema } from "../src/catalog/bundle.ts";
 import { parseSource } from "../src/catalog/adapters.ts";
+import { collectProvider } from "../src/catalog/collector.ts";
+import {
+  readBoundedJson,
+  replayCatalogEvidence,
+  replayRepairEvidence,
+} from "../scripts/replay-catalog-evidence.ts";
+import { discoverEvidenceFiles, selectSelfHealTarget } from "../scripts/self-heal/triage.ts";
+import { replayAcquisition } from "../src/catalog/transport/repair-replay.ts";
 import { xaiInferenceBundle } from "./xai-inference-fixture.ts";
 
 const transport = vi.hoisted(() => {
-  const failures = new Map<string, { code: number | string; stderr: string }>();
+  const failures = new Map<string, { code: number | string; stderr: string; message?: string }>();
   const responses = new Map<string, string[]>();
   const calls: string[] = [];
   return { failures, responses, calls };
@@ -485,6 +498,122 @@ it("rejects same-host redirects before accepting an exhaustive HF Inference page
   expect(transport.calls).toEqual([source.url]);
 });
 
+it.each([301, 308, 404, 410, 302])(
+  "uses a reviewed equivalent public successor only for permanent redirects or gone responses (%i)",
+  async (status) => {
+    const reviewed = reviewedPublicSource("typesafe-models", "--index");
+    const successorHost = "docs-successor.test";
+    const successor = new URL(reviewed.url);
+    const source = {
+      ...reviewed,
+      successor: {
+        fromHost: new URL(reviewed.url).hostname,
+        host: successorHost,
+        pathsAfterGone: [successor.pathname],
+      },
+    };
+    successor.hostname = successorHost;
+    const location = status < 400 ? `Location: ${successor.href}\r\n` : "";
+    transport.responses.set(source.url, [`HTTP/1.1 ${status} Fixture\r\n${location}\r\n`]);
+    transport.responses.set(successor.href, ["HTTP/1.1 200 OK\r\n\r\nCurrent documentation"]);
+    if (status === 302) {
+      await expect(fetchSource(source)).rejects.toThrow("reviewed host allowlist");
+      expect(transport.calls).toEqual([source.url]);
+      return;
+    }
+    expect((await fetchSource(source)).body).toBe("Current documentation");
+    expect(transport.calls).toEqual([source.url, successor.href]);
+  },
+);
+
+it("rejects a permanent redirect to an unreviewed successor path", async () => {
+  const reviewed = reviewedPublicSource("typesafe-models", "--index");
+  const source = {
+    ...reviewed,
+    successor: { fromHost: new URL(reviewed.url).hostname, host: "docs-successor.test" },
+  };
+  transport.responses.set(source.url, [
+    "HTTP/1.1 301 Moved Permanently\r\nLocation: https://docs-successor.test/other.md\r\n\r\n",
+  ]);
+  await expect(fetchSource(source)).rejects.toThrow("reviewed host allowlist");
+  expect(transport.calls).toEqual([source.url]);
+});
+
+it.each(["malformed page", "repeated cursor"])(
+  "binds a pre-bundle %s to public responses and replays it with network disabled",
+  async (scenario) => {
+    const source = reviewedPublicSource("huggingface-hf-inference");
+    const manifest = manifests.find(({ provider }) => provider.id === "huggingface");
+    if (manifest === undefined) throw new Error("Missing Hugging Face manifest");
+    const captureDir = await mkdtemp(join(tmpdir(), "kmodels-huggingface-acquisition-"));
+    vi.stubEnv("KMODELS_REPAIR_CAPTURE_DIRECTORY", captureDir);
+    const observedAt = "2026-12-04T08:00:00.000Z";
+    const next = new URL(source.url);
+    next.searchParams.set("cursor", "fixture");
+    const link = `Link: <${next.href}>; rel="next"\r\n`;
+    const page = `HTTP/1.1 200 OK\r\n${link}\r\n[{"id":"org/model"}]`;
+    const expectedCalls = [source.url];
+    if (scenario === "repeated cursor") {
+      transport.responses.set(source.url, [page]);
+      transport.responses.set(next.href, [page]);
+      expectedCalls.push(next.href);
+    } else {
+      transport.responses.set(source.url, ['HTTP/1.1 200 OK\r\n\r\n{"unexpected":"models"}']);
+    }
+    try {
+      const { attempt } = await collectProvider(
+        { ...manifest, sources: [source] },
+        undefined,
+        { sources: {} },
+        observedAt,
+      );
+      const failure = attempt.sources[0];
+      const evidenceFiles = await discoverEvidenceFiles(captureDir);
+      const entry = evidenceFiles[0];
+      if (entry === undefined || failure?.message === undefined)
+        throw new Error("Missing bound acquisition failure");
+      expect(failure).toMatchObject({
+        outcome: "parse_failed",
+        acquisition_evidence_hash: entry.source_hash,
+        error_fingerprint: expect.any(String),
+      });
+      const triage = selectSelfHealTarget(
+        {
+          generated_at: observedAt,
+          providers: [{ provider_id: manifest.provider.id, signals: [], attempt }],
+        },
+        [],
+        { evidenceFiles, requireSourceEvidence: true },
+      );
+      expect(triage.target?.evidence_files).toEqual([entry]);
+      const evidence = z
+        .object({ scope: z.literal("acquisition"), body: z.string() })
+        .passthrough()
+        .parse(await readBoundedJson(join(captureDir, entry.relative_path)));
+      const stages: string[] = [];
+      await expect(
+        replayRepairEvidence(source.id, evidence, undefined, (stage) => stages.push(stage)),
+      ).rejects.toThrow(failure.message);
+      expect(stages.at(-1)).toBe("parse_error");
+      await expect(
+        replayAcquisition(source, evidence.body, async () => "bypassed"),
+      ).rejects.toThrow("captured request coverage");
+      await expect(
+        replayAcquisition(source, evidence.body, async () => {
+          try {
+            await fetchSource({ ...source, maxResponseBytes: source.maxResponseBytes + 1 });
+          } catch {
+            return "degraded result";
+          }
+        }),
+      ).rejects.toThrow("captured request coverage");
+      expect(transport.calls).toEqual(expectedCalls);
+    } finally {
+      await rm(captureDir, { recursive: true, force: true });
+    }
+  },
+);
+
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
@@ -631,6 +760,21 @@ vi.mock("node:timers/promises", () => ({
   setTimeout: (delay: number) => new Promise<void>((resolve) => setTimeout(resolve, delay)),
 }));
 
+vi.mock("../src/catalog/transport/streamed-curl.ts", async (original) => ({
+  ...(await original<typeof import("../src/catalog/transport/streamed-curl.ts")>()),
+  async streamedCurl(args: string[], transfer: PublicTransfer, limit: number) {
+    const { stdout } = await promisify(execFile)("curl", args, { encoding: "utf8" });
+    return readSpoolingText(
+      (async function* () {
+        yield Buffer.from(stdout);
+      })(),
+      transfer.bufferBytes,
+      limit,
+      transfer.consume,
+    );
+  },
+}));
+
 vi.mock("node:child_process", () => ({
   execFile: (...arguments_: unknown[]) => {
     const requestArguments = arguments_[1];
@@ -728,6 +872,108 @@ it("keeps endpoint response-contract failures visible beside a usable Vercel mod
   ).toBe(true);
 });
 
+it("uses exact acquisition evidence to admit and reproduce a claim-local dependency failure", async () => {
+  const { source, minModels } = vercelModelsSource();
+  const manifest = manifests.find(({ provider }) => provider.id === "vercel");
+  if (manifest === undefined || source.linkedDocuments === undefined)
+    throw new Error("Missing Vercel manifest");
+  const data = Array.from({ length: minModels }, (_, index) => ({
+    id: `test/model-${index}`,
+    name: `Model ${index}`,
+    owned_by: "test",
+    object: "model",
+    type: "language",
+    created: 1,
+    released: 1,
+    description: "",
+    supported_specifications: ["v3"],
+    modalities: { input: ["text"], output: ["text"] },
+    pricing: { input: "0.000001", output: "0.000002" },
+  }));
+  transport.responses.set(source.url, [
+    `HTTP/1.1 200 OK\r\n\r\n${JSON.stringify({ object: "list", data })}`,
+  ]);
+  for (const document of source.linkedDocuments.documents ?? [])
+    transport.responses.set(document.url, ["HTTP/1.1 200 OK\r\n\r\nFixture documentation"]);
+  for (const [index, { id, name }] of data.entries()) {
+    const endpoint = {
+      name: `test | ${id}`,
+      provider_name: "test",
+      model_name: name,
+      supports_implicit_caching: false,
+      pricing: {
+        prompt: "0.000001",
+        completion: "0.000002",
+        image: "0",
+        image_output: "0",
+        web_search: "0",
+        internal_reasoning: "0",
+        discount: 0,
+      },
+    };
+    const body =
+      index === 0
+        ? '{"unexpected":"endpoint"}'
+        : JSON.stringify({
+            data: {
+              id,
+              name,
+              created: 1,
+              released: 1,
+              description: "",
+              architecture: null,
+              endpoints: [endpoint],
+            },
+          });
+    transport.responses.set(`${source.url}/${id}/endpoints`, [`HTTP/1.1 200 OK\r\n\r\n${body}`]);
+  }
+  const captureDir = await mkdtemp(join(tmpdir(), "kmodels-dependency-acquisition-"));
+  vi.stubEnv("KMODELS_REPAIR_CAPTURE_DIRECTORY", captureDir);
+  const observedAt = "2026-12-04T09:00:00.000Z";
+  try {
+    const { attempt } = await collectProvider(
+      { ...manifest, sources: [source] },
+      undefined,
+      { sources: {} },
+      observedAt,
+    );
+    const failure = attempt.sources[0];
+    expect(failure?.dependency_failures).toHaveLength(1);
+    const evidenceFiles = await discoverEvidenceFiles(captureDir);
+    const entry = evidenceFiles.find(
+      ({ source_hash }) => source_hash === failure?.acquisition_evidence_hash,
+    );
+    if (entry === undefined) throw new Error("Missing dependency acquisition evidence");
+    const result = selectSelfHealTarget(
+      {
+        generated_at: observedAt,
+        providers: [{ provider_id: manifest.provider.id, signals: [], attempt }],
+      },
+      [],
+      { evidenceFiles, requireSourceEvidence: true },
+    );
+    expect(result).toMatchObject({
+      status: "actionable",
+      target: { evidence_files: [entry], candidates: [{ trigger: "source_contract_change" }] },
+    });
+    const calls = transport.calls.length;
+    const evidence = await readBoundedJson(join(captureDir, entry.relative_path));
+    const replay = await replayRepairEvidence(source.id, evidence);
+    expect(replay.models).toHaveLength(minModels);
+    expect("contract_findings" in replay && replay.contract_findings).toContainEqual(
+      expect.objectContaining({
+        disposition: "accept_with_signal",
+        diagnostics: expect.arrayContaining([
+          expect.objectContaining({ path: expect.stringContaining("/acquisition_dependencies/") }),
+        ]),
+      }),
+    );
+    expect(transport.calls).toHaveLength(calls);
+  } finally {
+    await rm(captureDir, { recursive: true, force: true });
+  }
+});
+
 function vercelModelsSource() {
   const source: SourceManifest | undefined = manifests
     .find(({ provider }) => provider.id === "vercel")
@@ -748,20 +994,27 @@ const vercelBatchGuide = [
   "",
 ].join("\n");
 
-it("fetches owned price evidence when only an unqualified per-request field is published", async () => {
+it("binds supplemental Vercel prices to exact model pages when model slugs collide", async () => {
   const { source } = vercelModelsSource();
-  const data: unknown[] = [
-    JSON.parse(
-      await readFile(new URL("./fixtures/vercel/zero-request.json", import.meta.url), "utf8"),
-    ),
-  ];
+  const row = z
+    .looseObject({ id: z.string() })
+    .parse(
+      JSON.parse(
+        await readFile(new URL("./fixtures/vercel/zero-request.json", import.meta.url), "utf8"),
+      ),
+    );
+  const otherId = "other/parallel-decisions-fast";
+  const data = [row, { ...row, id: otherId, owned_by: "other" }];
+  const modelPage = `https://vercel.com/ai-gateway/models/${row.id}`;
+  const otherPage = `https://vercel.com/ai-gateway/models/${otherId}`;
+  const barePage = "https://vercel.com/ai-gateway/models/parallel-decisions-fast";
   transport.responses.set("ai-gateway.vercel.sh", [
     `HTTP/1.1 200 OK\r\n\r\n${JSON.stringify({ object: "list", data })}`,
-    'HTTP/1.1 200 OK\r\n\r\n{"wrong":"endpoint envelope"}',
+    ...data.map(() => 'HTTP/1.1 200 OK\r\n\r\n{"wrong":"endpoint envelope"}'),
   ]);
-  const html =
-    '<h1>Decisions Fast</h1><table><tr><th>Provider</th></tr></table><table><tr><th>Input</th><th>Output</th></tr></table><table><tr><td><a href="/ai-gateway/models/providers/parallel">Parallel AI</a></td><td>Free</td><td>Free</td></tr></table>';
-  transport.responses.set("vercel.com", [`HTTP/1.1 200 OK\r\n\r\n${html}`]);
+  const html = `<link rel="canonical" href="${modelPage}"><h1>Decisions Fast</h1><table><tr><th>Provider</th></tr></table><table><tr><th>Input</th><th>Output</th></tr></table><table><tr><td><a href="/ai-gateway/models/providers/parallel">Parallel AI</a></td><td>Free</td><td>Free</td></tr></table>`;
+  transport.responses.set(modelPage, [`HTTP/1.1 200 OK\r\n\r\n${html}`]);
+  transport.responses.set(otherPage, [`HTTP/1.1 200 OK\r\n\r\n${html}`]);
   const configured = {
     ...source,
     linkedDocuments: {
@@ -771,37 +1024,124 @@ it("fetches owned price evidence when only an unqualified per-request field is p
       concurrency: 1,
       documents: [],
     },
-    extractor: { kind: "vercel-catalog" as const, minModels: 1, maxModels: 1 },
+    extractor: { kind: "vercel-catalog" as const, minModels: 2, maxModels: 2 },
   };
   const result = await fetchSource(configured);
-  expect(transport.calls).toContain("https://vercel.com/ai-gateway/models/parallel-decisions-fast");
+  expect(transport.calls).toEqual(
+    expect.arrayContaining([
+      modelPage,
+      otherPage,
+      ...data.map(({ id }) => `${source.url}/${id}/endpoints`),
+    ]),
+  );
+  expect(transport.calls).not.toContain(barePage);
+  expect(result.dependencyFailures).toContainEqual(
+    expect.objectContaining({
+      dependency_id: `${source.id}/model-page/${sha256(otherId)}`,
+      impact: "claim",
+      outcome: "parse_failed",
+      message: expect.stringContaining("canonical URL disagreed"),
+    }),
+  );
   const bundle = linkedBundleSchema.parse(JSON.parse(result.body));
   expect(bundle.documents).toEqual([
     {
-      url: "https://vercel.com/ai-gateway/models/parallel-decisions-fast",
+      url: modelPage,
       body: expect.stringContaining('"Free"'),
     },
   ]);
-  const parsed = parseSource({
-    provider: {
-      id: "vercel",
-      name: "Vercel AI Gateway",
-      kind: "gateway",
-      homepage: "https://vercel.com/ai-gateway",
-      catalog_scope: "global",
-      source_ids: [source.id],
-    },
-    source: configured,
-    body: result.body,
-    observedAt: "2026-11-15T00:00:00Z",
-  });
-  expect(parsed.models[0]).toMatchObject({
-    model_id: "parallel/parallel-decisions-fast",
-    pricing_state: "free",
-    price_facts: [],
-    raw_price_facts: [],
-  });
+  const provider = manifests.find(({ provider }) => provider.id === "vercel")?.provider;
+  if (provider === undefined) throw new Error("Missing Vercel provider");
+  const parse = (body: string) =>
+    parseSource({
+      provider: { ...provider, source_ids: [source.id] },
+      source: configured,
+      body,
+      observedAt: "2026-11-15T00:00:00Z",
+    }).models.map(({ model_id, pricing_state }) => [model_id, pricing_state]);
+  expect(parse(result.body)).toEqual([
+    [row.id, "free"],
+    [otherId, "unknown"],
+  ]);
+  for (const document of bundle.documents) document.url = barePage;
+  expect(parse(JSON.stringify(bundle))).toEqual([
+    [row.id, "unknown"],
+    [otherId, "unknown"],
+  ]);
 });
+
+it.each([
+  ["malformed", () => "not JSON", "invalid_json"],
+  ["truncated", () => '{"object":"list","data":[]}', "Vercel model index"],
+  [
+    "duplicate full IDs",
+    (count: number) =>
+      JSON.stringify({
+        object: "list",
+        data: Array.from({ length: count }, () => ({ id: "openai/tts-1", pricing: {} })),
+      }),
+    "Vercel model IDs were not unique",
+  ],
+] as const)(
+  "captures a %s Vercel discovery response for exact self-heal replay",
+  async (_name, index, reason) => {
+    const { source, minModels } = vercelModelsSource();
+    const manifest = manifests.find(({ provider }) => provider.id === "vercel");
+    if (manifest === undefined || source.linkedDocuments === undefined)
+      throw new Error("Missing Vercel manifest");
+    const body = index(minModels);
+    const configured = { ...source, linkedDocuments: { ...source.linkedDocuments, documents: [] } };
+    transport.responses.set(source.url, [`HTTP/1.1 200 OK\r\n\r\n${body}`]);
+    const captureDir = await mkdtemp(join(tmpdir(), "kmodels-vercel-discovery-"));
+    vi.stubEnv("KMODELS_REPAIR_CAPTURE_DIRECTORY", captureDir);
+    const at = "2026-12-04T08:00:00.000Z";
+    try {
+      const { attempt } = await collectProvider(
+        { ...manifest, sources: [configured] },
+        undefined,
+        { sources: {} },
+        at,
+      );
+      expect(transport.calls).toEqual([source.url]);
+      expect(attempt.outcome).toBe("rejected");
+      const failure = attempt.sources[0];
+      expect(failure).toMatchObject({
+        outcome: "parse_failed",
+        message: expect.stringContaining(reason),
+        error_fingerprint: expect.any(String),
+      });
+      const evidenceFiles = await discoverEvidenceFiles(captureDir);
+      const evidenceFile = evidenceFiles[0];
+      if (evidenceFile === undefined || failure?.message === undefined)
+        throw new Error("Missing bound Vercel failure");
+      expect(evidenceFile.source_hash).toBe(failure.content_hash);
+      const triage = selectSelfHealTarget(
+        {
+          generated_at: at,
+          catalog_version: "a".repeat(64),
+          providers: [{ provider_id: "vercel", signals: [], attempt }],
+        },
+        [],
+        { evidenceFiles, requireSourceEvidence: true },
+      );
+      expect(triage).toMatchObject({
+        status: "actionable",
+        target: { source_id: source.id, evidence_files: [evidenceFile] },
+      });
+      const evidence = await readBoundedJson(join(captureDir, evidenceFile.relative_path));
+      expect(evidence).toMatchObject({
+        body: JSON.stringify({ index: { url: source.url, body }, documents: [] }),
+      });
+      const stages: string[] = [];
+      expect(() =>
+        replayCatalogEvidence(source.id, evidence, undefined, (stage) => stages.push(stage)),
+      ).toThrow(failure.message);
+      expect(stages.at(-1)).toBe("parse_error");
+    } finally {
+      await rm(captureDir, { recursive: true, force: true });
+    }
+  },
+);
 
 it("skips synchronous endpoint discovery for reviewed batch-only Vercel IDs", async () => {
   const { source, minModels: count } = vercelModelsSource();
@@ -1282,6 +1622,47 @@ describe("linked source fetch", () => {
     expect(transport.calls).toEqual([]);
   });
 
+  it.each([
+    ["bedrock-models", "pricing-foundation-models"],
+    ["databricks-models", "release-feed"],
+  ])("fits the growing %s feed within the complete bundle budget", async (sourceId, feedId) => {
+    const parent = reviewedPublicSource(sourceId);
+    const feed = parent.linkedDocuments?.documents?.find(({ id }) => id === feedId);
+    if (!feed) throw new Error("Missing reviewed feed");
+    expect(reviewedPublicSource(sourceId, feed.url).bufferResponseBytes).toBe(
+      feed.maxResponseBytes,
+    );
+    const source = {
+      ...parent,
+      maxResponseBytes: 1024,
+      linkedDocuments: {
+        path: /^$/,
+        minDocuments: 0,
+        maxDocuments: 0,
+        concurrency: 1,
+        documents: [{ ...feed, maxResponseBytes: 600 }],
+      },
+    };
+    for (const bytes of [500, 1000, 1500]) {
+      transport.responses.set(source.url, ["HTTP/1.1 200 OK\r\n\r\nindex"]);
+      transport.responses.set(feed.url, [`HTTP/1.1 200 OK\r\n\r\n${"x".repeat(bytes)}`]);
+      const result = await fetchSource(source);
+      const bundle = linkedBundleSchema.parse(JSON.parse(result.body));
+      expect(bundle.documents.map(({ body }) => body)).toEqual(["x".repeat(bytes)]);
+      expect(result.dependencyFailures).toBeUndefined();
+    }
+  });
+
+  it("preserves split UTF-8 through spill and rejects an exhausted hard budget", async () => {
+    const raw = Buffer.from("a世b");
+    const stream = async function* () {
+      yield raw.subarray(0, 2);
+      yield raw.subarray(2);
+    };
+    expect(await readSpoolingText(stream(), 1, raw.length)).toBe("a世b");
+    await expect(readSpoolingText(stream(), 1, raw.length - 1)).rejects.toThrow("byte limit");
+  });
+
   it("separates missing discovered documents from missing fixed dependencies", async () => {
     const source: SourceManifest = {
       id: "test",
@@ -1352,6 +1733,24 @@ describe("linked source fetch", () => {
 });
 
 describe("authenticated cloud fetch", () => {
+  it.each(["public", "cloud"])(
+    "reports a %s curl overflow once without retrying",
+    async (route) => {
+      const source =
+        route === "cloud" ? retailSource() : reviewedPublicSource("bedrock-models", "--index");
+      transport.failures.set(new URL(source.url).hostname, {
+        code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER",
+        message: "stdout maxBuffer length exceeded",
+        stderr: "",
+      });
+      const error: unknown = await fetchSource(source).catch((failure: unknown) => failure);
+      expect(sourceFailure(error)).toMatchObject({
+        outcome: "fetch_failed",
+        response_byte_limit: source.maxResponseBytes,
+      });
+      expect(transport.calls).toHaveLength(1);
+    },
+  );
   it.each([
     { code: 28, stderr: "curl: (28) SSL connection timeout", reason: "TLS handshake timed out" },
     { code: 28, stderr: "curl: (28) Operation timed out", reason: "request timed out" },

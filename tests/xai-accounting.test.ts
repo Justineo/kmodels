@@ -1,9 +1,11 @@
 import { readFile } from "node:fs/promises";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { extractXaiPricingInputs } from "../src/catalog/xai-accounting.ts";
 
 const fixture = () =>
   readFile(new URL("./fixtures/xai/accounting-rest.txt", import.meta.url), "utf8");
+const currentFixture = () =>
+  readFile(new URL("./fixtures/xai/accounting-current.txt", import.meta.url), "utf8");
 const keys = (body: string) =>
   extractXaiPricingInputs(body, "xai-models")
     .map(({ key }) => key)
@@ -14,6 +16,71 @@ const tiers = [
 ];
 
 describe("xAI returned accounting fields", () => {
+  it("binds all contracts in the current titled REST and SDK sections", async () => {
+    const findings = vi.fn();
+    const reconciliation = vi.fn();
+    const inputs = extractXaiPricingInputs(
+      await currentFixture(),
+      "xai-models",
+      findings,
+      reconciliation,
+    );
+    expect(findings).not.toHaveBeenCalled();
+    expect(reconciliation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reason_code: "pricing_input_contract_bound",
+        sample: "31/31 xAI pricing inputs",
+      }),
+    );
+    expect(inputs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: "responses.usage.output_tokens",
+          locator: { kind: "json_pointer", value: "/usage/output_tokens" },
+        }),
+        expect.objectContaining({
+          key: "chat.stream.usage.completion_tokens",
+          channel: "stream_event",
+          availability: "terminal_only",
+          locator: { kind: "json_pointer", value: "/usage/completion_tokens" },
+        }),
+        expect.objectContaining({
+          key: "sdk.server_side_tool_usage.collections_search",
+          locator: {
+            kind: "provider_field",
+            value: "ChatResponse.server_side_tool_usage.SERVER_SIDE_TOOL_COLLECTIONS_SEARCH",
+          },
+        }),
+        expect.objectContaining({ key: "chat.served_service_tier.fast_priority_alias" }),
+      ]),
+    );
+  });
+
+  it.each([
+    "`GET /v1/chat/completions`",
+    "The endpoint is `POST /v1/chat/completions`.",
+    "```markdown\n`POST /v1/chat/completions`\n```",
+  ])("does not accept %s as the Chat Completions POST owner", async (replacement) => {
+    const body = await currentFixture();
+    const result = keys(body.replace("`POST /v1/chat/completions`", replacement));
+    expect(result).toEqual(
+      keys(body)
+        .filter((key) => !key.startsWith("chat."))
+        .map((key) => key.replace(".fast_priority_alias", "")),
+    );
+  });
+
+  it("rejects duplicate REST owners across the old and current layouts", async () => {
+    const body = await currentFixture();
+    const result = keys(
+      body.replace(
+        "## Get deferred chat completions\n\n`GET /v1/chat/deferred-completion/{request_id}`",
+        "## POST /v1/chat/completions",
+      ),
+    );
+    expect(result).not.toContain("chat.usage.prompt_tokens");
+  });
+
   it("reads the owned native SDK, image, video, and REST STT contracts", async () => {
     const body = await readFile(
       new URL("./fixtures/xai/accounting-services.txt", import.meta.url),

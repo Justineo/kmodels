@@ -45,15 +45,17 @@ export function parseMistralPricingPolicy(
     "";
   const priority = priorityFactor(body);
   const regional = mistralRegionalPolicy(bundle, priority);
-  for (const [name, known] of [
-    ["currency", euro !== undefined],
-    ["priority", priority !== undefined],
-  ] as const)
+  if (euro !== undefined)
     reconcile?.({
-      disposition: known ? "normalized" : "unbound",
-      reason_code: known ? "pricing_policy_bound" : "pricing_policy_unavailable",
-      sample: name,
+      disposition: "normalized",
+      reason_code: "pricing_policy_bound",
+      sample: "currency",
     });
+  reconcile?.({
+    disposition: priority === undefined ? "unbound" : "normalized",
+    reason_code: priority === undefined ? "pricing_policy_unavailable" : "pricing_policy_bound",
+    sample: "priority",
+  });
 
   const mapped = servedTier(body);
   reconcile?.({
@@ -198,7 +200,8 @@ export function applyMistralPricingPolicy(
   model: ParsedProviderModel,
   policy: MistralPricingPolicy,
   reconcile: Reconcile,
-): void {
+): boolean {
+  let missingEuroPolicy = false;
   const chat = model.api_endpoints?.some(({ path }) => path === "/v1/chat/completions");
   const priorityEligible = (rate: SourcePriceFact): boolean =>
     chat === true &&
@@ -256,6 +259,7 @@ export function applyMistralPricingPolicy(
     };
     if (knownEuros.has(sourcePriceFactKey(converted))) return [];
     if (policy.euro === undefined) {
+      missingEuroPolicy = true;
       unresolved(converted, "currency");
       return [];
     }
@@ -291,6 +295,7 @@ export function applyMistralPricingPolicy(
     return next.currency !== "EUR" || exactEuro(next) ? [next] : [];
   });
   model.price_facts.push(...priority);
+  return missingEuroPolicy;
 }
 
 function currencyPolicy(body: string | undefined): CurrencyPolicy | undefined {

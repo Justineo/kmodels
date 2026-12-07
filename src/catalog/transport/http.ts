@@ -1,8 +1,14 @@
 import { execFile } from "node:child_process";
 import { setTimeout as wait } from "node:timers/promises";
 import { promisify } from "node:util";
+import { streamedCurl, type PublicTransfer } from "./streamed-curl.ts";
 import { invalidJsonContractEvidence, SourceContractError } from "../source-contract.ts";
-import { SourceFetchError, SourceRetryError, type SourceRetryFailure } from "../source-failure.ts";
+import {
+  ResponseByteLimitError,
+  SourceFetchError,
+  SourceRetryError,
+  type SourceRetryFailure,
+} from "../source-failure.ts";
 
 const execute = promisify(execFile);
 export const sourceRetryBudgetMs = 5 * 60_000;
@@ -121,11 +127,22 @@ export function curlResponse(value: string): Response {
   return new Response(status === 204 || status === 304 ? null : body, { status, headers });
 }
 
-export function curlTransportFailure(error: unknown): string {
+export function curlTransportFailure(
+  error: unknown,
+  label: string,
+  maxResponseBytes: number,
+): SourceFetchError {
+  if (error instanceof SourceFetchError) return error;
   const rawCode = error instanceof Error && "code" in error ? String(error.code) : "";
-  const code = /^(?:[1-9]\d{0,2}|ERR_CHILD_PROCESS_STDIO_MAXBUFFER)$/.test(rawCode)
-    ? rawCode
-    : "unknown";
+  if (rawCode === "ENOSPC" || rawCode === "EDQUOT")
+    return new SourceFetchError("Temporary storage exhausted while buffering a public transfer");
+  if (
+    rawCode === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" &&
+    error instanceof Error &&
+    error.message === "stdout maxBuffer length exceeded"
+  )
+    return new ResponseByteLimitError(maxResponseBytes);
+  const code = /^[1-9]\d{0,2}$/.test(rawCode) ? rawCode : "unknown";
   const stderr =
     error instanceof Error && "stderr" in error && typeof error.stderr === "string"
       ? error.stderr
@@ -146,10 +163,11 @@ export function curlTransportFailure(error: unknown): string {
     ["56", "response receive failed"],
     ["60", "TLS certificate validation failed"],
     ["92", "HTTP/2 stream failed"],
-    ["ERR_CHILD_PROCESS_STDIO_MAXBUFFER", "response exceeded byte limit"],
   ]);
   const reason = reasons.get(code);
-  return `transport failure (curl ${code}${reason === undefined ? "" : `: ${reason}`})`;
+  return new TransientFetchError(
+    `${label} transport failure (curl ${code}${reason === undefined ? "" : `: ${reason}`})`,
+  );
 }
 
 export async function runCurl(
@@ -162,6 +180,7 @@ export async function runCurl(
     json?: string;
     form?: readonly { name: string; value: string }[];
     retryHttp11?: boolean;
+    transfer?: PublicTransfer;
   },
 ): Promise<Response> {
   const args = [
@@ -193,11 +212,15 @@ export async function runCurl(
       options.json,
     );
   args.push(url.href);
-  const run = (requestArgs: string[]) =>
-    execute("curl", requestArgs, {
+  const run = async (requestArgs: string[]) => {
+    if (options.transfer)
+      return streamedCurl(requestArgs, options.transfer, options.maxResponseBytes + 64 * 1024);
+    const result = await execute("curl", requestArgs, {
       encoding: "utf8",
       maxBuffer: options.maxResponseBytes + 64 * 1024,
     });
+    return result.stdout;
+  };
   let result;
   try {
     result = await run(args);
@@ -206,7 +229,7 @@ export async function runCurl(
     if (!options.retryHttp11 || !["56", "92"].includes(code)) throw error;
     result = await run([...args.slice(0, -1), "--http1.1", url.href]);
   }
-  return curlResponse(result.stdout);
+  return curlResponse(result);
 }
 
 export async function cloudJson(
@@ -231,11 +254,11 @@ export async function cloudJson(
         ...(options.form === undefined ? {} : { form: options.form }),
       });
     } catch (error) {
-      throw new TransientFetchError(`${label} ${curlTransportFailure(error)}`);
+      throw curlTransportFailure(error, label, maxResponseBytes);
     }
     const body = await response.text();
     if (Buffer.byteLength(body) > maxResponseBytes)
-      throw new Error("Cloud response exceeded byte limit");
+      throw new ResponseByteLimitError(maxResponseBytes);
     if (response.status === 429 || response.status >= 500)
       throw new TransientFetchError(
         `${label} HTTP ${response.status}`,
@@ -277,7 +300,7 @@ export async function readLimited(response: Response, limit: number): Promise<st
   const declared = Number(response.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > limit) {
     await response.body?.cancel();
-    throw new Error("Response exceeded byte limit");
+    throw new ResponseByteLimitError(limit);
   }
   if (response.body === null) return "";
   const reader = response.body.getReader();
@@ -292,7 +315,7 @@ export async function readLimited(response: Response, limit: number): Promise<st
       total += result.value.byteLength;
       if (total > limit) {
         await reader.cancel("Response exceeded byte limit");
-        throw new Error("Response exceeded byte limit");
+        throw new ResponseByteLimitError(limit);
       }
       chunks.push(result.value);
     }

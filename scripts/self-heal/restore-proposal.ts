@@ -1,0 +1,250 @@
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { stripVTControlCharacters } from "node:util";
+import { z } from "zod";
+import { sha256 } from "../../src/catalog/io.ts";
+import { readBudgetLedger } from "./budget.ts";
+import { continuationIdentity, continuationSchema } from "./continuation.ts";
+import { proposalSchema } from "./generate.ts";
+import { auditDiffSafety, classifyChangedPaths } from "./gate.ts";
+import { SELF_HEAL_MAX_BUFFER } from "./runtime.ts";
+import { readActionableTriage } from "./triage.ts";
+import { verificationReceiptSchema } from "./verify.ts";
+
+const artifactSchema = z.object({
+  id: z.number().int().positive(),
+  name: z.string(),
+  expired: z.boolean(),
+});
+function github(args: string[]) {
+  return execFileSync("gh", ["api", ...args], { maxBuffer: SELF_HEAL_MAX_BUFFER });
+}
+
+// Fetch by immutable artifact ID. Extract only named members into caller-chosen paths.
+async function archive(id: number, dir: string) {
+  const path = join(dir, `${id}.zip`);
+  await writeFile(path, github([`repos/{owner}/{repo}/actions/artifacts/${id}/zip`]));
+  const members = execFileSync("unzip", ["-Z1", path], {
+    encoding: "utf8",
+    maxBuffer: SELF_HEAL_MAX_BUFFER,
+  }).split("\n");
+  return {
+    members,
+    read: (member: string) =>
+      execFileSync("unzip", ["-p", path, member], { maxBuffer: SELF_HEAL_MAX_BUFFER }),
+  };
+}
+
+function artifactsFor(artifacts: z.infer<typeof artifactSchema>[], kind: string, run: string) {
+  const pattern = new RegExp(`^self-heal-${kind}-${run}-([1-9][0-9]*)$`);
+  return artifacts
+    .flatMap(({ name, id, expired }) => {
+      const match = pattern.exec(name);
+      return !expired && match ? [{ id, attempt: Number(match[1]) }] : [];
+    })
+    .sort((a, b) => b.attempt - a.attempt);
+}
+
+function verificationFeedback(run: string, attempt: number) {
+  const route = `repos/{owner}/{repo}/actions/runs/${run}/attempts/${attempt}/jobs?per_page=100`;
+  const pages = z
+    .array(
+      z.object({ jobs: z.array(z.object({ id: z.number().int().positive(), name: z.string() })) }),
+    )
+    .parse(JSON.parse(github(["--paginate", "--slurp", route]).toString()));
+  const job = pages.flatMap((p) => p.jobs).find((j) => j.name === "verify");
+  if (!job) throw new Error(`Missing verify job for run ${run} attempt ${attempt}`);
+  const annotations = z
+    .array(
+      z.array(
+        z.object({
+          path: z.string(),
+          start_line: z.number().nullable(),
+          title: z.string().nullable(),
+          message: z.string().nullable(),
+          annotation_level: z.string(),
+        }),
+      ),
+    )
+    .parse(
+      JSON.parse(
+        github([
+          "--paginate",
+          "--slurp",
+          `repos/{owner}/{repo}/check-runs/${job.id}/annotations?per_page=100`,
+        ]).toString(),
+      ),
+    )
+    .flat();
+  const failures = annotations.filter(
+    (a) => a.annotation_level === "failure" && a.path !== ".github",
+  );
+  if (failures.length) {
+    // Show the identity of each failing assertion before any one large expected/received diff.
+    return [
+      ...failures.map((a) => `${a.path}:${a.start_line ?? 1} ${a.title ?? ""}`),
+      ...failures.map((a) => `${a.path}: ${a.message?.slice(0, 2000) ?? ""}`),
+    ]
+      .join("\n")
+      .slice(0, 12000);
+  }
+  // Validators other than Vitest may emit plain output without check annotations.
+  const log = stripVTControlCharacters(
+    github([
+      "--allow-escape-sequences",
+      `repos/{owner}/{repo}/actions/jobs/${job.id}/logs`,
+    ]).toString(),
+  );
+  const end = log.lastIndexOf("validate-changes failed");
+  return (
+    (end < 0 ? log : log.slice(0, end))
+      .split("\n")
+      .filter((line) => /\b(?:error|failed|FAIL|expected)\b/i.test(line))
+      .slice(-32)
+      .join("\n")
+      .slice(-8000) || `validate-changes failed in verify job ${job.id}`
+  );
+}
+
+export async function restorePriorProposal(packet: string, ledgerPath: string): Promise<void> {
+  const target = await readActionableTriage(join(packet, "target.json"));
+  const identity = continuationIdentity(target);
+  const entries = (await readBudgetLedger(ledgerPath)).entries
+    .filter(
+      (entry) =>
+        (entry.outcome === "rejected" || entry.outcome === "budget_rejected") &&
+        entry.provider_id === target.provider_id &&
+        /^\d+$/.test(entry.run_id),
+    )
+    .sort((a, b) => Date.parse(b.recorded_at) - Date.parse(a.recorded_at));
+  const temp = await mkdtemp(join(tmpdir(), "kmodels-prior-proposal-"));
+  const dest = join(packet, "continuation");
+  const excluded = new Set<string>();
+  let retained: { metadata: z.infer<typeof continuationSchema>; bytes: Buffer } | undefined;
+  try {
+    history: for (const entry of entries) {
+      const run = entry.run_id;
+      const generation = entry.run_attempt ?? 1;
+      const pages = z
+        .array(z.object({ artifacts: z.array(artifactSchema) }))
+        .parse(
+          JSON.parse(
+            github([
+              "--paginate",
+              "--slurp",
+              `repos/{owner}/{repo}/actions/runs/${run}/artifacts?per_page=100`,
+            ]).toString(),
+          ),
+        );
+      const artifacts = pages.flatMap((p) => p.artifacts);
+      const proposalArtifact = artifactsFor(artifacts, "proposal", run).find(
+        (a) => a.attempt === generation,
+      );
+      const triage = artifactsFor(artifacts, "triage", run).find((a) => a.attempt <= generation);
+      const verifications = artifactsFor(artifacts, "verify", run).filter(
+        (a) => a.attempt >= generation,
+      );
+      if (!proposalArtifact || !triage || !verifications.length) continue;
+      const targetFile = join(temp, "target.json");
+      await writeFile(targetFile, (await archive(triage.id, temp)).read("target.json"));
+      const prior = await readActionableTriage(targetFile);
+      if (identity !== continuationIdentity(prior)) continue;
+      const member = await archive(proposalArtifact.id, temp);
+      if (!member.members.includes("proposal.json") && !member.members.includes("candidate.patch"))
+        continue;
+      const proposal = proposalSchema.parse(JSON.parse(member.read("proposal.json").toString()));
+      if (excluded.has(proposal.patch_sha256)) continue;
+      if (
+        proposal.provider_id !== prior.provider_id ||
+        proposal.trigger_run_id !== prior.trigger_run_id ||
+        proposal.trigger_run_attempt !== prior.trigger_run_attempt
+      )
+        throw new Error(`Misbound proposal for run ${run}`);
+      for (const verification of verifications) {
+        const receipt = verificationReceiptSchema.parse(
+          JSON.parse(
+            (await archive(verification.id, temp)).read("verification-receipt.json").toString(),
+          ),
+        );
+        if (
+          receipt.patch_sha256 !== proposal.patch_sha256 ||
+          receipt.base_sha !== proposal.base_sha ||
+          receipt.provider_id !== proposal.provider_id ||
+          receipt.trigger_run_id !== proposal.trigger_run_id ||
+          receipt.trigger_run_attempt !== proposal.trigger_run_attempt ||
+          receipt.verification_blocked
+        )
+          continue;
+        // Legacy receipts prove complete replay by recording the source and only a validation
+        // failure. New partial receipts explicitly attest improvement with no sibling regression.
+        if (
+          receipt.ok ||
+          receipt.mode !== "rejected" ||
+          !prior.source_id ||
+          !(
+            receipt.partial_replay === true ||
+            (receipt.violations.length === 1 &&
+              receipt.violations[0] === "validate-changes failed" &&
+              receipt.replayed_sources.includes(prior.source_id))
+          )
+        ) {
+          excluded.add(receipt.patch_sha256);
+          break;
+        }
+        if (receipt.partial_replay && retained) break;
+        const bytes = member.read("candidate.patch");
+        if (
+          sha256(bytes) !== receipt.patch_sha256 ||
+          JSON.stringify([...receipt.changed_files].sort()) !==
+            JSON.stringify([...proposal.changed_files].sort())
+        )
+          throw new Error(
+            `Verification receipt does not bind candidate bytes and files for run ${run}`,
+          );
+        if (
+          classifyChangedPaths(receipt.changed_files, prior.provider_id).mode === "rejected" ||
+          auditDiffSafety(bytes.toString("utf8")).length
+        ) {
+          excluded.add(receipt.patch_sha256);
+          break;
+        }
+        const metadata = continuationSchema.parse({
+          run_id: run,
+          attempt: generation,
+          incident: identity,
+          patch_sha256: receipt.patch_sha256,
+          changed_files: receipt.changed_files,
+          feedback: receipt.partial_replay
+            ? receipt.violations.join("\n")
+            : (receipt.validation_feedback ?? verificationFeedback(run, verification.attempt)),
+        });
+        retained = { metadata, bytes };
+        if (!receipt.partial_replay) break history;
+        break;
+      }
+    }
+    if (retained) {
+      await mkdir(dest, { recursive: true });
+      await writeFile(join(dest, "candidate.patch"), retained.bytes);
+      await writeFile(join(dest, "continuation.json"), JSON.stringify(retained.metadata));
+      console.log(
+        `Retained replay-proven patch from run ${retained.metadata.run_id}, generation ${retained.metadata.attempt}`,
+      );
+    } else {
+      await rm(join(dest, "continuation.json"), { force: true });
+      await rm(join(dest, "candidate.patch"), { force: true });
+    }
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [packet, ledger] = process.argv.slice(2);
+  if (!packet || !ledger)
+    throw new Error("Expected triage packet directory and budget ledger path");
+  await restorePriorProposal(packet, ledger);
+}

@@ -31,6 +31,7 @@ export interface MistralPricingCard {
   text: string;
   rows: MistralPricingRow[];
   free: boolean;
+  nonHosted?: true;
 }
 
 const priceSchema = z.object({
@@ -41,6 +42,8 @@ const priceSchema = z.object({
 });
 const renderedTableModelSchema = z.object({
   href: z.string().regex(/^\/models\/[a-z0-9-]+$/u),
+  slug: z.unknown().optional(),
+  modelIds: z.unknown().optional(),
   pricing: z.array(z.unknown()).nullable(),
 });
 const renderedAmount = z
@@ -49,33 +52,41 @@ const renderedAmount = z
   .transform(String)
   .pipe(z.string().regex(/^(?:0|[1-9]\d*)(?:\.\d+)?$/u));
 const renderedTableRateSchema = z.object({
+  direction: z.string().optional(),
   label: z.string(),
   unit: z.string(),
   priceUsd: renderedAmount,
   priceEur: renderedAmount,
 });
 
-function renderedTableRates(body: string) {
-  const rates = new Map<string, z.infer<typeof renderedTableRateSchema>[]>();
+function renderedTableModels(body: string) {
+  const byHref = new Map<
+    string,
+    { rates: z.infer<typeof renderedTableRateSchema>[]; nonHosted: boolean }
+  >();
   try {
     for (const { models } of mistralModelProps(body)) {
-      for (const entry of models ?? []) {
-        const model = renderedTableModelSchema.safeParse(entry);
+      for (const candidate of models ?? []) {
+        const model = renderedTableModelSchema.safeParse(candidate);
         if (!model.success) continue;
-        const { href, pricing } = model.data;
-        const entries = rates.get(href) ?? [];
+        const { href, slug, modelIds, pricing } = model.data;
+        const entry = byHref.get(href) ?? { rates: [], nonHosted: true };
+        entry.nonHosted &&=
+          slug === href.slice("/models/".length) &&
+          Array.isArray(modelIds) &&
+          modelIds.length === 0;
         for (const price of pricing ?? []) {
           const rate = renderedTableRateSchema.safeParse(price);
-          if (rate.success) entries.push(rate.data);
+          if (rate.success) entry.rates.push(rate.data);
         }
-        rates.set(href, entries);
+        byHref.set(href, entry);
       }
     }
   } catch {
     // The independently visible USD rows remain readable if the client payload changes.
-    rates.clear();
+    byHref.clear();
   }
-  return rates;
+  return byHref;
 }
 
 function priceUnit(value: string): string {
@@ -170,7 +181,7 @@ export function parseMistralPricingCards(
     cards.push(parsed);
   }
   if (cards.length === 0) {
-    const renderedRates = renderedTableRates(body);
+    const renderedModels = renderedTableModels(body);
     for (const table of $("table").toArray()) {
       const headers = $(table)
         .find("tr")
@@ -198,6 +209,7 @@ export function parseMistralPricingCards(
         const href = modelCell.find("a").first().attr("href");
         if (title === "" || href === undefined || !/^\/models\/[a-z0-9-]+\/?$/u.test(href))
           continue;
+        const renderedModel = renderedModels.get(href);
         const free = cells
           .slice(1)
           .every((cell) => compact($(cell).text()).toLowerCase() === "free");
@@ -245,10 +257,12 @@ export function parseMistralPricingCards(
           const column = headers[index + 1];
           if (column === undefined) return [];
           const prices = new Set(
-            (renderedRates.get(href) ?? [])
+            (renderedModel?.rates ?? [])
               .filter(
                 (rate) =>
-                  rate.label === column &&
+                  (rate.direction === undefined
+                    ? rate.label === column
+                    : rate.direction === renderedPriceDirections[index]) &&
                   priceUnit(rate.unit) === priceUnit(suffix ?? "/M Tokens") &&
                   decimalsEqual(rate.priceUsd, priceUsd),
               )
@@ -284,6 +298,7 @@ export function parseMistralPricingCards(
           text: compact($(row).text()),
           rows,
           free,
+          ...(renderedModel?.nonHosted === true ? { nonHosted: true } : {}),
         });
       }
     }
@@ -320,6 +335,8 @@ export function parseMistralPricingCards(
 }
 
 const reviewedPriceHeaders = ["Model", "Input", "Cached input", "Output"] as const;
+// The table's currency toggle selects its columns by direction, not by label.
+const renderedPriceDirections = ["input", "inputCached", "output"] as const;
 
 function reviewedPriceTable(headers: readonly string[]): boolean {
   return (
@@ -353,10 +370,17 @@ export function extractMistralCommercialFacts(
       "Image generation",
       "agents/agent-tools/image_generation",
       "image_generation",
+      "Images",
     ],
-    ["library-retrieval", "Document Library retrieval", "search/libraries", "document_library"],
+    [
+      "library-retrieval",
+      "Document Library retrieval",
+      "search/libraries",
+      "document_library",
+      "Libraries",
+    ],
   ] as const;
-  for (const [key, name, path, marker] of services) {
+  for (const [key, name, path, marker, legacyTitle = name] of services) {
     if (facts.some((fact) => fact.resource_key === key)) continue;
     const guide = `https://docs.mistral.ai/studio/${path}.md`;
     const documents =
@@ -389,11 +413,12 @@ export function extractMistralCommercialFacts(
         ),
       ],
     });
-    input.reconcile?.({
-      disposition: "unbound",
-      reason_code: "pricing_policy_unavailable",
-      sample: `service:${key}`,
-    });
+    const hasReviewedCard = cards.some((card) => card.id === "" && card.title === legacyTitle);
+    unresolved(
+      input,
+      `service:${key}`,
+      hasReviewedCard ? "pricing_policy_unavailable" : "service_tariff_unknown",
+    );
   }
   return facts;
 }

@@ -20,7 +20,7 @@ verification gate**.
    - None of the 22 cloud/provider credentials exist in `.github/workflows/self-heal.yml`.
 3. **4-job privilege separation in `.github/workflows/self-heal.yml`** (all workflow artifacts stay
    in `${{ runner.temp }}/self-heal/`, strictly outside the git checkout):
-   - **`triage`** (`contents: read`, `actions: read`, `pull-requests: read`): Queries all artifact
+   - **`triage`** (`contents: read`, `actions: read`, `checks: read`, `pull-requests: read`): Queries all artifact
      pages via `gh api --paginate --slurp`, searches non-expired `Refresh catalog` report bundles
      in descending attempt order (`catalog.yml` only uploads `catalog-refresh-*` when
      `refresh-report.json` actually exists; transient report or required shard download failures
@@ -30,14 +30,36 @@ verification gate**.
      allowing legal reuse of earlier successful shards). A catch-up refresh triggered by
      `repository_dispatch` uses a separate concurrency group and skips self-heal triage,
      artifact uploads and paid generation.
-     On `workflow_dispatch`, fetches reviewed
-     public evidence via `scripts/fetch-catalog-evidence.ts` and materializes paired public catalog
-     context from `data/catalog.json` (excluding `azure-retail-prices`) for an independently
-     replayable public source. Ranks incidents by severity and selects one source. It keeps all
-     obligations bound to that source together and reports unbound quarantine or validation
-     findings separately. It refuses transport-layer
-     `dependency_parse_failure` targets (whose failed raw dependency payloads are not preserved in
-     the assembled source bundle), rejects legacy redacted/truncated `source_parse_failure` targets
+     Manual dispatch reuses the latest successful main refresh archive. When the report is
+     unavailable, it can capture one reviewed public source and pair it with published catalog
+     context from `data/catalog.json`. It ranks incidents by severity and selects one verified
+     source or provider input set. All obligations for that input set are checked together.
+     Ordinary evidence replays the assembled source body. Acquisition evidence
+     replays a reviewed anonymous transport against the exact public responses captured during
+     refresh, then runs the normal parser. A bound acquisition failure can reproduce the original
+     source error or a dependency-specific diagnostic even when the assembled body omitted the
+     failed input. Partial or omitted dependency diagnostics require a fresh complete capture.
+     Collection streams fixed public inputs and spills large responses within the shared
+     decoded-input limit. Capture, triage and replay use the same complete-source envelope.
+     Large receipts store ordered base64 chunks of the original UTF-8 inside gzip. Readers
+     check chunk lengths, encoding, total bytes and the source digest before replay.
+     The shard budget counts compressed artifact bytes. Legacy inline receipts and version-one
+     acquisition traces remain readable. Triage surfaces
+     a hard response limit with its affected source or companion. The refresh itself warns on
+     measured acquisition limits regardless of repair selection or paid budget. An acquisition-limit deferral
+     produces a workflow warning for review when the response could not be captured.
+     A reviewed equivalent successor can recover an anonymous first-party move during normal
+     collection. A permanent redirect must match the exact successor URL. A 404 or 410 may use
+     the successor only on an explicitly reviewed path. Other location changes remain discovery
+     leads until the replacement's authority is established.
+     Provider validation and pricing assembly can replay a complete provider input set through
+     the normal collector, including its accepted provider-local catalog. Before paid generation,
+     the baseline must reproduce each recorded assembly failure. The candidate must accept
+     the same source set without introducing a catalog or pricing failure. A required private
+     response or missing input leaves assembly unproved.
+     Mistral's pricing context contains only its publishable exact public-model regional
+     endpoint tuples. The same projection feeds live extraction and offline replay.
+     Triage rejects legacy redacted/truncated `source_parse_failure` targets
      lacking `error_fingerprint` or `source_hash` before paid generation (shared with `generate` and
      `verify`), does not trigger `source_contract_change` when producer summaries prove all
      truncated findings are benign `accept_with_signal` `unknown_field` extensions
@@ -46,7 +68,9 @@ verification gate**.
      discovered evidence body via `verifiedCatalogEvidence()` and paired context via
      `parseReplayContext()` (shared with `scripts/replay-catalog-evidence.ts`; `sagemaker-pricing`
      is self-contained and requires no external catalog context) before admitting any target.
-     Uploads only evidence and replay context bound to the selected target. An open repair PR
+     Records each decision and deferral reason in the job summary and preserves the decision even
+     when generation is skipped. Uploads only evidence and replay context bound to the selected
+     target. An open repair PR
      defers its source. Scheduled triage defers an identical incident for the rolling budget
      window after an incomplete attempt with observed spend. If verification was blocked, it
      defers that incident for at least seven days while the existing proposal is retained, even
@@ -55,6 +79,18 @@ verification gate**.
      HTML, replay context and generated data can change independently of that identity. Exact
      evidence and context hashes still bind every replay. A sibling source, changed diagnostic or
      changed collection or replay code can be eligible immediately.
+     When generation is eligible, triage searches the retained rejected runs in the budget
+     ledger, newest first, for the same source and diagnostic obligations. It binds the original
+     triage, proposal and verification artifacts to their attempts, patch digest and paths.
+     A patch that passed source replay and failed only change validation can seed another
+     repair. A partially repaired source is also reusable when independent replay confirms that
+     all targets reproduce, at least one improves, and no target or sibling regresses. Prefer
+     a candidate that already satisfied every replay obligation. All three artifacts share
+     the budget ledger's 14-day history. Verification records a bounded excerpt of failing
+     checks and assertion details.
+     For older receipts triage reads annotations from that verify attempt, falling back to
+     the job log for validators without check annotations. Expired artifacts and unrelated
+     incidents are skipped. A failed artifact read stops before generation can incur a charge.
    - **`generate`** (`contents: read`, `persist-credentials: false`, **no write `GH_TOKEN`**):
      Runs the target provider's existing, owned unit test files on the pinned, unpatched base
      before exposing `SELF_HEAL_API_KEY` to the generator step. An unknown provider or an empty
@@ -72,7 +108,14 @@ verification gate**.
      exercises the same Git revision lookup that scoped tests run at startup. The adapter then
      checks the formatter's output on a small HTML input and replays the bound capture in the
      read-only sandbox to confirm that the pinned parser reproduces the reported failure. It keeps the clean
-     baseline output in parent memory for this generation. Each local attempt rechecks the bound capture
+     baseline output in parent memory for this generation. After this clean preflight, a resumed
+     repair applies the retained source patch to the new checkout. If it needs porting, the agent
+     receives the intact diff and the prior failure details. Budget and cooldown rules apply
+     to the new attempt. The combined diff needs a fresh verification receipt on the current
+     evidence and base before publication. During retries, a partial diff survives a later
+     unsuccessful edit. Another partial diff replaces it only if it preserves all measured
+     improvements and improves another count. Independent verification still rejects an
+     incomplete repair for publication. Each local attempt rechecks the bound capture
      and context hashes and compares a fresh candidate replay to that baseline. Before each local
      audit and replay, a private copy of the formatter used by `vp fmt` reads candidate bytes on
      stdin with the clean baseline's formatting options. The formatter and replay both run with a
@@ -211,3 +254,7 @@ skips `generate`, `verify`, and `publish`.
   clean `base_sha` worktree with symlinked `node_modules` vs the candidate checkout, rejects
   environment/dependency errors on baseline, and requires baseline failure reproduction or strict
   reduction of repairable contract/reconciliation diagnostics.
+  An acquisition replay must consume all captured request inputs. A candidate that needs a new
+  response, changes a request boundary, or skips a captured dependency cannot pass on that
+  evidence. The gate reports unavailability and preserves the independent publish requirements.
+  Public source captures continue while repairable pricing diagnostics remain on unchanged bytes.

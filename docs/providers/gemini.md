@@ -169,13 +169,14 @@ independent claim with the exact returned URL and body hash. Interactions statem
 `/v1beta/interactions` and GenerateContent statements to the model's own
 `/v1beta/models/{model}:generateContent` route; thinking levels also record the native parameter.
 
-For caching, a guide's named row must match a unique owned model name and that model's native
-Model code. The Interactions guide explicitly excludes cache objects, even for models that support
-implicit caching, so Interactions records only the implicit mode. GenerateContent records the
-explicit mode only from its own positive model-specific cache creation and use workflow; an
-independently documented exclusion leaves it absent, and contradicting the workflow withholds the
-claim. A generic model badge, cached token price,
-or another API's support does not establish a cache mode.
+For caching, a guide row must match a unique owned model name. The current `Minimum input tokens`
+table also names a literal model ID, which must match the card's native Model code; legacy
+`Min token limit` rows identify models by name only. Discount and storage cells do not establish
+prices here. The Interactions guide excludes cache objects, so it records only the implicit mode.
+GenerateContent records explicit mode only from its own cache creation and use workflow with
+matching literal model IDs, not shell-variable examples. An independently documented exclusion
+leaves explicit mode absent, and contradicting the workflow withholds the claim. A generic model
+badge, cached token price, or another API's support does not establish a cache mode.
 
 For effort, the Interactions and GenerateContent option tables own their literal model IDs,
 options and named defaults. An On or Off label alone establishes default thinking state but

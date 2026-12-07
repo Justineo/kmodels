@@ -21,9 +21,10 @@
 Watermarking applies to outputs from every text generation API, including the Responses API and the Chat Completions API. It covers the generated text you receive in the response: ordinary text responses, [structured outputs](/developers/model-capabilities/text/structured-outputs), and [tool call](/developers/tools/function-calling) arguments.
 
 ===/developers/advanced-api-usage/prompt-caching===
-# Prompt Caching
+# Prompt caching
 
-> The xAI API performs prompt caching **automatically**. However, we recommend setting `prompt_cache_key` (or the `x-grok-conv-id` HTTP header) to maximize your cache hit rate.
+> [!NOTE]
+> The Grok API performs prompt caching **automatically**. However, we recommend setting `prompt_cache_key` (or the `x-grok-conv-id` HTTP header) to maximize your cache hit rate.
 
 ===/developers/advanced-api-usage/prompt-caching/best-practices===
 ## Supported models

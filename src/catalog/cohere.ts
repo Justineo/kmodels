@@ -4,6 +4,7 @@ import { linkedBundleSchema } from "./bundle.ts";
 import { extractCoherePricingInputs } from "./cohere-accounting.ts";
 import { cohereModelDocumentUrls } from "./cohere-documents.ts";
 import { modelIdSchema } from "./identity.ts";
+import { markdownProse, markdownSection } from "./markdown.ts";
 import { apiEndpointKey, baseModel } from "./model.ts";
 import { publishedRate } from "./pricing.ts";
 import type { PricingReconciliationItem } from "./pricing-reconciliation.ts";
@@ -295,14 +296,29 @@ function operationsFromEndpointLabels(
 function listedModelIds(
   body: string,
   kind: NonNullable<EndpointDefinition["modelList"]>,
-): Set<string> {
+): Set<string> | undefined {
   const section =
     kind === "embed_jobs"
       ? body.match(
           /Available models and corresponding embedding dimensions:\s*((?:-\s+`[^`]+`\s*:\s*\d+\s*)+)/,
         )?.[1]
       : text(body).match(/Currently available models are (.*?)(?: Smaller,|$)/)?.[1];
-  if (section === undefined) throw new Error(`Cohere ${kind} model list drifted`);
+  if (section === undefined) {
+    const request = markdownSection(body, 2, "Request");
+    const fields = markdownSection(request ?? "", 3, "Body (application/json)");
+    const modelFields = [
+      ...markdownProse(fields ?? "").matchAll(
+        /^- `model` \(string, (?:required|optional)\) — .*$/gm,
+      ),
+    ];
+    const link =
+      kind === "embed_jobs"
+        ? "[Embedding models](https://docs.cohere.com/docs/cohere-embed)"
+        : "[Cohere models](https://docs.cohere.com/docs/models)";
+    // The reviewed link establishes the field's format, not a model-to-endpoint mapping.
+    if (modelFields.length === 1 && modelFields[0]?.[0].includes(link)) return undefined;
+    throw new Error(`Cohere ${kind} model list drifted`);
+  }
   const values = [...section.matchAll(/`([^`]+)`/g)].map((match) => modelIdSchema.parse(match[1]));
   const ids = new Set(values);
   if (ids.size === 0 || ids.size !== values.length)

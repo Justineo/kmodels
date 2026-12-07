@@ -4,6 +4,15 @@ import { replayCatalogEvidence } from "../scripts/replay-catalog-evidence.ts";
 import { sha256 } from "../src/catalog/io.ts";
 import { baseModel } from "../src/catalog/model.ts";
 import { providerModelSchema } from "../src/catalog/schema.ts";
+import { receiptBody, unpackReceipt } from "../src/catalog/repair-receipt.ts";
+import { evidenceChunkBytes, maxReplayInputBytes } from "../src/catalog/acquisition-budget.ts";
+import {
+  captureAcquisition,
+  replayAcquisition,
+  withAcquisitionResponse,
+} from "../src/catalog/transport/repair-replay.ts";
+import { reviewedPublicSource } from "../src/catalog/public-evidence.ts";
+import { z } from "zod";
 
 async function evidence() {
   const body = await readFile(
@@ -19,6 +28,70 @@ async function evidence() {
     body,
   };
 }
+
+it("replays a chunked source across a split UTF-8 character and rejects incomplete, mixed and changed receipts", async () => {
+  const source = await evidence();
+  const body = " ".repeat(evidenceChunkBytes - 1) + "世" + source.body;
+  const { body: _body, ...metadata } = source;
+  const encoded = receiptBody(body);
+  if (!encoded.body_chunks) throw new Error("Expected chunked receipt");
+  const receipt = { ...metadata, source_hash: sha256(body), ...encoded };
+  expect(replayCatalogEvidence(source.source_id, unpackReceipt(receipt)).models).toEqual(
+    replayCatalogEvidence(source.source_id, source).models,
+  );
+  expect(() => unpackReceipt({ ...receipt, body_chunks: encoded.body_chunks.slice(1) })).toThrow(
+    "Incomplete",
+  );
+  expect(() => unpackReceipt({ ...receipt, body: "other" })).toThrow("Ambiguous");
+  expect(() => unpackReceipt({ ...receipt, body_bytes: maxReplayInputBytes + 1 })).toThrow();
+  const changed = { ...receipt, ...receiptBody(body.replace("世", "界")) };
+  expect(() => replayCatalogEvidence(source.source_id, unpackReceipt(changed))).toThrow("hash");
+});
+
+it("replays repeated large acquisition responses and still reads the old fixed-document request identity", async () => {
+  const source = reviewedPublicSource(
+    "bedrock-models",
+    "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+  );
+  const body = "x".repeat(evidenceChunkBytes + 1);
+  const get = (load: () => Promise<string>) =>
+    withAcquisitionResponse(source, {}, z.string(), load);
+  const offline = () => {
+    throw new Error("Unexpected network");
+  };
+  let trace = "";
+  await captureAcquisition(
+    source,
+    [],
+    () => get(async () => body),
+    (t) => {
+      trace = t;
+    },
+    () => true,
+  );
+  expect(Buffer.byteLength(trace)).toBeLessThan(body.length);
+  await replayAcquisition(source, trace, async () => {
+    expect(await get(offline)).toBe(body);
+    expect(await get(offline)).toBe(body);
+  });
+  const key = sha256(
+    JSON.stringify([
+      source.url,
+      source.format,
+      source.headers,
+      source.allowedHosts,
+      source.successor,
+      source.bufferResponseBytes,
+      undefined,
+    ]),
+  );
+  const historical = JSON.stringify({
+    version: 1,
+    previous_model_ids: [],
+    responses: { [key]: JSON.stringify(body) },
+  });
+  expect(await replayAcquisition(source, historical, () => get(offline))).toBe(body);
+});
 
 it("replays the complete saved body with its actual observation clock and current extractor", async () => {
   const input = await evidence();

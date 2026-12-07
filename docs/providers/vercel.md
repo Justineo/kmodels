@@ -104,13 +104,20 @@ The parser returns model observations, independent search-service prices and acq
 in one explicit source envelope. Model selection and model-row ordering do not own service or
 accounting storage. Compilation captures those source facts once and can replay service-only
 results without a synthetic catalog model. The exhaustive model-list count guard remains required
-for production collection; model and route joins retain their existing evidence.
+for production collection. The list envelope, exact ID shape and uniqueness, and count are checked
+before issuing discovered requests and again by the same parser during offline replay. When
+discovery rejects a downloaded list, the collector captures the original list in the source bundle
+and rejects the catalog during parsing, so the refresh diagnostic and replay evidence share a digest.
 
 The model list is the exhaustive inventory and primary model-level price source. The documented
 per-model endpoint API enriches exact route identity and route-specific rates. A public model page
 is fetched when the model-list price object is empty, contains only an unqualified per-request
 field, or an endpoint publishes X Search pricing keys
-that require independent page evidence. Endpoint discovery covers only IDs published for
+that require independent page evidence. The page is requested at
+`/ai-gateway/models/<creator>/<model>` and must declare that exact canonical URL. Two creators can
+publish the same short slug. Both retain their exact models and endpoint rates. Legacy captures'
+bare page URLs and slug-keyed client pricing registries can supply model-level claims only when the
+complete model list gives that slug a unique owner. Endpoint discovery covers only IDs published for
 synchronous use: the reviewed Batch guide states that IDs ending in `-batch` are the complete
 batch-capable set and that synchronous requests do not accept them, so their endpoint documents are
 not requested and their amounts come from the model list. Without that reviewed statement the
@@ -134,7 +141,10 @@ The claim-local companions are:
 
 Every companion is optional at refresh time. A missing or changed field withholds only the pricing
 input or commercial claim owned by that field. It does not erase sibling inputs, another search
-service, model-list pricing, or the provider refresh. Malformed model rows are isolated, while an
+service, model-list pricing, or the provider refresh. An unrecognized price cell stays raw and
+reports a localized finding. An incompatible page identity or conflicting slug-keyed variants
+withhold the affected page claims. Unconsumed video capability metadata cannot reject a model row.
+Malformed model rows are isolated, while an
 identity disagreement, duplicate route ownership, truncated exhaustive list, unsafe count change,
 or invalid pricing partition still fails closed.
 
@@ -152,11 +162,11 @@ cannot silently replace the accepted partition with misbound or incomplete route
 Both payloads publish a `pricing.request` amount. The source omits it for almost every endpoint and
 publishes a nonzero amount for one per-request model, so both an absent field and any published
 decimal are accepted; a literal reviewed value would discard the entire endpoint document and with it
-every route, route price, and video-input amount. No first-party page defines what one request unit
-contains, so a nonzero amount becomes an `unknown_unit` raw fact with the `request` meter under the
-`operation=request` scope instead of a denominator invented from token or search meters. The field
-never becomes a `request` rate, and a model that publishes only this amount retains
-`pricing_unit_unsupported` while its routes and any sibling rates stay published. The
+every route, route price, and video-input amount. The Decisions Fast page owns the evaluation
+tariff when its Input cell states USD per 1,000 requests and its tooltip confirms the denominator.
+Exact matching API amounts corroborate the evidenced route and do not add a duplicate charge.
+An API request amount without such a binding stays an `unknown_unit` raw fact under
+`operation=request`, with independently observed routes and sibling rates preserved. The
 `regional-inference` companion now states the unpinned-region default as a missing or `global`-scope
 `inferenceEndpoint` field; the `gateway.served_region` absent marker follows the published
 "don't pin a region … matching the `global` default" sentence instead of demanding one particular

@@ -30,7 +30,8 @@ import { queryWebsiteInferencePrice } from "../src/catalog/inference-price-prese
 import { websiteInferencePrices } from "../src/catalog/website-inference-pricing.ts";
 import type { WebsiteInferencePrice } from "../src/catalog/website-schema.ts";
 import { websitePublication } from "../src/catalog/website-data.ts";
-import type { Catalog } from "../src/catalog/schema.ts";
+import { unknownCapabilities, type Catalog } from "../src/catalog/schema.ts";
+import type { ParsedProviderModel } from "../src/catalog/pricing-source.ts";
 
 vi.mock("../src/catalog/fetch.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/catalog/fetch.ts")>()),
@@ -1189,6 +1190,63 @@ it("does not require separate API syntax or account-profile configuration docume
     );
   expect(ids(candidate)).toEqual(ids(previous));
 }, 20_000);
+
+it("associates Ergo's published cross-Region IDs without an in-Region endpoint column", async () => {
+  const manifest = manifests.find(({ provider }) => provider.id === "amazon-bedrock");
+  const source = manifest?.sources.find(({ id }) => id === "bedrock-models");
+  if (!manifest || !source) throw new Error("Missing Bedrock source");
+  const name = "model-card-amazon-ergo-1-0.md";
+  const url = `${root}userguide/${name}`;
+  const card = await fixture(`bedrock/${name}`);
+  const model: ParsedProviderModel = {
+    provider_id: manifest.provider.id,
+    model_id: "amazon.ergo-1.0",
+    uid: "amazon-bedrock/amazon.ergo-1.0",
+    id_kind: "api_id",
+    name: "Amazon Ergo-1.0",
+    aliases: [],
+    tasks: ["text_generation"],
+    modalities: { input: ["text"], output: ["text"] },
+    capabilities: unknownCapabilities(),
+    limits: {},
+    status: "unknown",
+    release_stage: "unknown",
+    replacement_model_ids: [],
+    scope: "global_catalog",
+    account_availability: "unknown",
+    first_seen_at: at,
+    last_seen_at: at,
+    observed_at: at,
+    source_refs: [source.id],
+    pricing_state: "unknown",
+    price_facts: [],
+    raw_price_facts: [],
+  };
+  const onContractFinding = vi.fn();
+  const parse = (body: string) =>
+    bedrockInferencePrices({ source, onContractFinding }, [model], [{ url, body }]);
+
+  const parsed = parse(card);
+  expect(parsed.inference_prices).toMatchObject(
+    ["global.amazon.ergo-1.0", "us.amazon.ergo-1.0"].map((model_id) => ({
+      model_id,
+      model_ref: model.uid,
+      offer_key: "on-demand",
+      fixed_selectors: [],
+    })),
+  );
+  expect(parsed.vocabulary).toEqual([]);
+  expect(onContractFinding).not.toHaveBeenCalled();
+
+  const unexplainedOmission = parse(card.replace("In-Region inference is not supported. ", ""));
+  expect(unexplainedOmission.inference_prices).toEqual([]);
+  expect(onContractFinding).toHaveBeenCalledOnce();
+  expect(onContractFinding).toHaveBeenCalledWith(
+    expect.objectContaining({
+      diagnostics: [expect.objectContaining({ path: `/inference-pricing/id-table/${url}` })],
+    }),
+  );
+});
 
 it("reads native ID declarations without protocol matrices and never invents a base ID", async () => {
   const manifest = manifests.find(({ provider }) => provider.id === "amazon-bedrock");

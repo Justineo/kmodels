@@ -187,6 +187,11 @@ not establish that the shared model supports future options.
 
 A public source or dependency with two consecutive HTTP 404/410 failures enters relocation review.
 Native status is authoritative; prose matching exists only for older reports without that field.
+An exhausted hard byte limit enters capacity review on its first occurrence, including
+claim-local companions. The triage decision identifies the affected input and its ceiling. A
+discarded body cannot verify a parser repair. An increase beyond the reviewed bundle budget
+requires a new bounded acquisition design or evidence for a revised budget. Crossing a
+fixed public document's memory buffering threshold is handled by collection itself.
 Other public acquisition failures also enter investigation when pricing remains failed, the source
 or commercial bundle dependency has failed at least three consecutive times, and its last successful
 fetch was at least 24 hours ago. Admission establishes a persistent stale-price problem, not a
@@ -216,7 +221,9 @@ evidence limits and deferred items separately from proved conclusions.
 ## Evidence and conclusions
 
 The manifest-backed evidence CLI reports source/dependency hashes, fetch outcomes and attempt
-times. Refresh retains hashes and sanitized diagnostics rather than original response bodies.
+times. Its complete source and acquisition receipts use the same encoding as scheduled repair
+captures and can be opened by the same replay command. The published catalog retains hashes
+and sanitized diagnostics.
 A refetch establishes current state; only a matching hash establishes identical refresh evidence.
 Hash mismatch limits historical attribution, but does not invalidate an independently reproduced
 current defect. Authenticated bodies cannot become public evidence artifacts.

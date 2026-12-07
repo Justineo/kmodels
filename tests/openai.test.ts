@@ -2818,6 +2818,53 @@ describe("OpenAI adapters", () => {
     ]);
     expect(finding).toMatchObject({ disposition: "accept_with_signal" });
   });
+
+  it("accepts an indexed shutdown without a card but still signals missing live or invalid cards", async () => {
+    const value = manifest("openai");
+    const source = value.sources.find(({ id }) => id === "openai-models");
+    if (source === undefined) throw new Error("Missing OpenAI catalog source");
+    const bundle = linkedBundle(await fixture("openai/compact-catalog.json"));
+    const entry = await fixture("openai/shutdown-index.md");
+    const parse = (line: string, cards: typeof bundle.documents = []) => {
+      const findings: SourceContractEvidence[] = [];
+      const { models, inference_prices } = parseSource({
+        provider: provider(value),
+        source,
+        body: JSON.stringify({
+          index: { ...bundle.index, body: `${bundle.index.body}\n${line}` },
+          documents: [...bundle.documents, ...cards],
+        }),
+        observedAt,
+        onContractFinding: (finding) => findings.push(finding),
+      });
+      return {
+        model: models.find(({ model_id }) => model_id === "o3-mini"),
+        inference_prices,
+        paths: findings.flatMap(({ diagnostics }) => diagnostics.map(({ path }) => path)),
+      };
+    };
+
+    const shutdown = parse(entry);
+    expect(shutdown.paths).toEqual([]);
+    expect(shutdown.model).toEqual({
+      ...openAiModel("o3-mini", []),
+      status: "retired",
+      pricing_state: "not_applicable",
+    });
+    expect(shutdown.inference_prices?.filter(({ model_id }) => model_id === "o3-mini")).toEqual([]);
+
+    for (const badge of ["", "Deprecated. "]) {
+      const missing = parse(entry.replace("Shut down. ", badge));
+      expect(missing.paths).toEqual(["/models/o3-mini/document"]);
+      expect(missing.model?.pricing_state).toBe("unknown");
+    }
+    const invalidCard = {
+      url: "https://developers.openai.com/api/docs/models/o3-mini.md",
+      body: "# Wrong card\n\nModel ID: `o3`",
+    };
+    expect(parse(entry, [invalidCard]).paths).toEqual(["/models/o3-mini/card"]);
+    expect(parse(entry, [invalidCard, invalidCard]).paths).toEqual(["/models/o3-mini/document"]);
+  });
 });
 describe("OpenAI fixed search content", () => {
   it("admits a model-bound content rule without a model row in that pricing source", async () => {

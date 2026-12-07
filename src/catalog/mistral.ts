@@ -1741,8 +1741,24 @@ export function parseMistralPricing(input: Input): SourceParseResult {
   const documents = new Map<string, string | null>();
   for (const { url, body } of bundle.documents)
     documents.set(url, documents.has(url) ? null : body);
-  const cards = parseMistralPricingCards(bundle.index.body, input.onPricingReconciliation).map(
-    (card) => {
+  const parsedCards = parseMistralPricingCards(bundle.index.body, input.onPricingReconciliation);
+  assertItemCount(
+    "Mistral pricing cards",
+    parsedCards.length,
+    input.source.extractor.minCards,
+    input.source.extractor.maxCards,
+  );
+  const cards = parsedCards
+    .filter((card) => {
+      if (!card.nonHosted) return true;
+      input.onPricingReconciliation?.({
+        disposition: "excluded",
+        reason_code: "price_row_outside_reviewed_catalog",
+        sample: card.title,
+      });
+      return false;
+    })
+    .map((card) => {
       if (card.id !== "") return card;
       const linkedIds = new Set(
         card.modelUrls.flatMap((url) => {
@@ -1786,14 +1802,7 @@ export function parseMistralPricing(input: Input): SourceParseResult {
       return matches.length === 1 && matches[0] !== undefined
         ? { ...card, id: matches[0].model_id }
         : card;
-    },
-  );
-  assertItemCount(
-    "Mistral pricing cards",
-    cards.length,
-    input.source.extractor.minCards,
-    input.source.extractor.maxCards,
-  );
+    });
   const models = catalogModels.map((target) => {
     if (target.pricing_state === undefined)
       throw new Error("Mistral pricing requires parsed catalog-price context");
@@ -1822,6 +1831,7 @@ export function parseMistralPricing(input: Input): SourceParseResult {
       disposition: "excluded",
       reason_code: "regional_pricing_requires_model_availability",
     });
+  let missingEuroPolicy = false;
   for (const model of models) {
     const regionalContext = {
       ...model,
@@ -1844,12 +1854,21 @@ export function parseMistralPricing(input: Input): SourceParseResult {
       ({ source_ref }) => source_ref === input.source.id,
     );
     if (!observedModels.has(model.uid)) model.pricing_state = "unknown";
-    if (policy !== undefined)
-      applyMistralPricingPolicy(model, policy, input.onPricingReconciliation);
+    if (
+      policy !== undefined &&
+      applyMistralPricingPolicy(model, policy, input.onPricingReconciliation)
+    )
+      missingEuroPolicy = true;
     model.price_facts.push(...regional.rates);
     model.raw_price_facts.push(...regional.raw);
     if (regional.rates.length > 0) model.pricing_state = "numeric";
   }
+  if (missingEuroPolicy)
+    input.onPricingReconciliation?.({
+      disposition: "unbound",
+      reason_code: "pricing_policy_unavailable",
+      sample: "currency",
+    });
   const commercialFacts = extractMistralCommercialFacts(
     {
       models,

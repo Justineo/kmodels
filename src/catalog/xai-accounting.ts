@@ -23,7 +23,7 @@ interface ResponseContract {
 
 interface SectionRequirement {
   path: string;
-  heading?: { level: number; title: string };
+  heading?: { level: number; title: string; ignoreCase?: boolean };
   markers: readonly RegExp[];
 }
 
@@ -37,6 +37,8 @@ const speechToTextPath = "/developers/rest-api-reference/inference/speech-to-tex
 
 const chatOperation = "POST /v1/chat/completions";
 const responsesOperation = "POST /v1/responses";
+const videoOperation = "GET /v1/videos/{request_id}";
+const legacyVideoOperation = "GET /v1/videos/\\{request\\_id}";
 const chatUsage = [
   ["prompt_text_tokens", "prompt_tokens_details.text_tokens"],
   ["cached_prompt_text_tokens", "prompt_tokens_details.cached_tokens"],
@@ -113,12 +115,20 @@ const contracts: readonly Contract[] = [
     sections: [
       {
         path: toolPath,
-        heading: { level: 3, title: "`server_side_tool_usage` - Successful Calls" },
+        heading: {
+          level: 3,
+          title: "`server_side_tool_usage` - Successful Calls",
+          ignoreCase: true,
+        },
         markers: [/invocation counts/i, /determines your billing/i],
       },
       {
         path: toolPath,
-        heading: { level: 2, title: "Tool Call Function Names vs Usage Categories" },
+        heading: {
+          level: 2,
+          title: "Tool Call Function Names vs Usage Categories",
+          ignoreCase: true,
+        },
         markers: [new RegExp("^\\| `" + category + "` \\|", "m")],
       },
     ],
@@ -135,12 +145,7 @@ const contracts: readonly Contract[] = [
     availability: "success_only",
   },
   {
-    ...responseContract(
-      "video.generated_seconds",
-      videoPath,
-      "GET /v1/videos/\\{request\\_id}",
-      "video.duration",
-    ),
+    ...responseContract("video.generated_seconds", videoPath, videoOperation, "video.duration"),
     channel: "result",
     availability: "success_only",
   },
@@ -164,12 +169,7 @@ export function extractXaiPricingInputs(
 ): SourcePricingInputFact[] {
   const sections = splitSections(llms);
   const chat = sections.get(chatPath);
-  const chatOperationBody =
-    chat === undefined ? undefined : markdownSection(chat, 2, chatOperation);
-  const chatResponse =
-    chatOperationBody === undefined
-      ? undefined
-      : markdownSection(chatOperationBody, 3, "Response Body");
+  const chatResponse = chat === undefined ? undefined : restResponseBody(chat, chatOperation);
   const fastIsPriority =
     chatResponse !== undefined &&
     /^\* `service_tier` \([^\n]+\)[^\n]*`Fast` and `Priority` are interchangeable/m.test(
@@ -181,7 +181,7 @@ export function extractXaiPricingInputs(
       const body =
         document === undefined || heading === undefined
           ? document
-          : markdownSection(document, heading.level, heading.title);
+          : markdownSection(document, heading.level, heading.title, heading);
       return (
         body !== undefined &&
         (contract.response?.document !== path || responseField(body, contract.response)) &&
@@ -236,10 +236,29 @@ interface Field {
   children: Field[];
 }
 
+function restResponseBody(body: string, operation: string): string | undefined {
+  let owner: string | undefined;
+  for (const heading of markdownProse(body).matchAll(/^## ([^\r\n]+?)[ \t]*\r?$/gm)) {
+    const title = heading[1];
+    if (title === undefined) continue;
+    let route = title === legacyVideoOperation ? videoOperation : title;
+    if (!/^[A-Z]+ \//u.test(title)) {
+      // The standalone route must be the first nonblank line, not an example later in the section.
+      route =
+        body
+          .slice(heading.index + heading[0].length)
+          .match(/^\n(?:[ \t]*\r?\n)*`([^`\r\n]+)`[ \t]*(?:\r?\n|$)/u)?.[1] ?? "";
+    }
+    if (route !== operation) continue;
+    if (owner !== undefined) return;
+    owner = title;
+  }
+  const section = owner === undefined ? undefined : markdownSection(body, 2, owner);
+  return section === undefined ? undefined : markdownSection(section, 3, "Response Body");
+}
+
 function responseField(body: string, contract: ResponseContract): boolean {
-  const operation = markdownSection(body, 2, contract.operation);
-  const response =
-    operation === undefined ? undefined : markdownSection(operation, 3, "Response Body");
+  const response = restResponseBody(body, contract.operation);
   if (response === undefined) return false;
   let fields = responseFields(response);
   for (const [index, name] of contract.fields.entries()) {

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, it, vi } from "vite-plus/test";
 import { collectProvider } from "../src/catalog/collector.ts";
 import { fetchSource } from "../src/catalog/fetch.ts";
@@ -16,8 +17,10 @@ import { priceDataExport } from "../src/catalog/pricing-lookup-export.ts";
 import { createInferencePriceLookup } from "../src/pricing/inference.ts";
 import type { Catalog } from "../src/catalog/schema.ts";
 import {
+  card,
   embeddingId,
   chatId,
+  chatSlug,
   consoleFlightFrame,
   consoleLoginRecord,
   consoleMode,
@@ -198,6 +201,76 @@ it("binds per-model Ultra-fast preview and both documented Spot invocation forms
     });
   expect(tier("spot").status).toBe("matched");
   expect(tier("standard").status).toBe("matched");
+});
+
+it("joins Spot rates to the guide's exact model and router IDs, not the example IDs", async () => {
+  const body = await readFile(
+    new URL("./fixtures/fireworks/spot-invocation-table.md", import.meta.url),
+    "utf8",
+  );
+  const kimi = "accounts/fireworks/models/kimi-k3";
+  const kimiRouter = "accounts/fireworks/routers/kimi-k3-spot";
+  const kimiCard = card(chatSlug, kimi, "Kimi K3");
+  const documents = fireworksBundle.documents.map((document) => {
+    if (document.url.endsWith("/spot-serverless.md")) return { ...document, body };
+    if (document.url === kimiCard.url) return kimiCard;
+    if (document.url === consoleProfile(chatId).url) return consoleProfile(kimi);
+    if (document.url.endsWith("/serverless/pricing.md"))
+      return {
+        ...document,
+        body: document.body.replace(
+          "## Decision models",
+          "| [Kimi K3](https://app.fireworks.ai/models/fireworks/kimi-k3) | $3 / $0.30 / $15 | — |\n" +
+            "| [Kimi K3 Spot](https://app.fireworks.ai/models/fireworks/kimi-k3) | $1.50 / $0.15 / $7.50 | — |\n" +
+            "## Decision models",
+        ),
+      };
+    return document;
+  });
+  const candidate = await collect(undefined, { ...fireworksBundle, documents });
+  const query = lookup(candidate);
+  expect(inputRate(candidate, `fireworks/${kimiRouter}`)).toEqual([
+    { numerator: "3", denominator: "2000000" },
+  ]);
+  expect(query({ provider_id: "fireworks", model_id: kimiRouter }).status).toBe("matched");
+  expect(query({ provider_id: "fireworks", model_id: `${kimi}-spot` })).toMatchObject({
+    status: "unknown",
+    reason: "unreviewed_id",
+  });
+  for (const [value, denominator] of [
+    ["spot", "2000000"],
+    ["standard", "1000000"],
+  ] as const) {
+    const result = query({
+      provider_id: "fireworks",
+      model_id: kimi,
+      selectors: [
+        {
+          kind: "categorical",
+          dimension: { namespace: "kmodels", value: "service_tier" },
+          value: { namespace: "provider", provider_id: "fireworks", value },
+        },
+      ],
+    });
+    expect(result.status).toBe("matched");
+    expect(
+      result.candidates.flatMap(({ offer }) =>
+        offer.terms.flatMap((term) =>
+          term.kind === "rate" && term.meter.value === "input_text"
+            ? term.variants.map(({ price }) => price.value)
+            : [],
+        ),
+      ),
+    ).toEqual([{ numerator: "3", denominator }]);
+  }
+  const mismatched = documents.map((document) =>
+    document.url.endsWith("/spot-serverless.md")
+      ? { ...document, body: body.replace(`\`${kimi}\``, `\`${chatId}\``) }
+      : document,
+  );
+  await expect(collect(undefined, { ...fireworksBundle, documents: mismatched })).rejects.toThrow(
+    "Fireworks Spot price lacks a unique matching invocation row",
+  );
 });
 
 it("skips length-framed Flight bytes even when they look like another record", () => {

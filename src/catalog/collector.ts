@@ -7,7 +7,14 @@ import {
   azureRetailSourceId,
   validateAzureRetailPublication,
 } from "./azure-retail-publication.ts";
-import { captureRepairSource } from "./catalog-repair-capture.ts";
+import {
+  captureRepairProvider,
+  captureRepairSource,
+  type ReplayCaptureContext,
+} from "./catalog-repair-capture.ts";
+import { captureAcquisition } from "./transport/repair-replay.ts";
+import { publicRegionalInventory } from "./mistral-regional-pricing.ts";
+import { providerReplayId } from "./transport/provider-replay.ts";
 import {
   captureInferencePriceSources,
   type InferencePriceSource,
@@ -65,6 +72,7 @@ import {
   type CatalogPairData,
 } from "./pricing-publication.ts";
 import {
+  repairableReconciliationReasons,
   sourcePricingExtraction,
   sourcePricingReconciliation,
   type PricingReconciliationItem,
@@ -125,6 +133,7 @@ import {
   isContractDrift,
 } from "./source-contract.ts";
 import {
+  hasReplayableDependencyFailures,
   sourceErrorFingerprint,
   sourceErrorMessage as message,
   sourceFailure,
@@ -136,7 +145,10 @@ const availabilityWarning: CatalogWarning = {
   message: "Global catalog presence does not imply availability to a specific account.",
 };
 
-type SourceFetch = { sourceId: string; result: FetchResult } | { sourceId: string; error: unknown };
+type SourceFetch = { sourceId: string; acquisitionTrace?: string } & (
+  | { result: FetchResult }
+  | { error: unknown }
+);
 
 interface CollectionOptions {
   now?: Date;
@@ -835,20 +847,40 @@ async function fetchProviderSources(
         : source.allowedHosts,
     async (source) => {
       const started = performance.now();
+      let acquisitionTrace: string | undefined;
       try {
-        const result =
+        const previousModelIds =
           source.transport?.kind === "nvidia-nim-cards"
-            ? await fetchSource(
-                source,
-                discoveryCache,
-                previousModels
-                  .filter(({ status }) => status === "unknown" || status === "deprecated")
-                  .map(({ model_id }) => model_id),
-              )
-            : await fetchSource(source, discoveryCache);
-        return { sourceId: source.id, result };
+            ? previousModels
+                .filter(({ status }) => status === "unknown" || status === "deprecated")
+                .map(({ model_id }) => model_id)
+            : [];
+        const fetch = () =>
+          source.transport?.kind === "nvidia-nim-cards"
+            ? fetchSource(source, discoveryCache, previousModelIds)
+            : fetchSource(source, discoveryCache);
+        const result = process.env.KMODELS_REPAIR_CAPTURE_DIRECTORY
+          ? await captureAcquisition(
+              source,
+              previousModelIds,
+              fetch,
+              (trace) => {
+                acquisitionTrace = trace;
+              },
+              ({ dependencyFailures }) => hasReplayableDependencyFailures(dependencyFailures),
+            )
+          : await fetch();
+        return {
+          sourceId: source.id,
+          result,
+          ...(acquisitionTrace === undefined ? {} : { acquisitionTrace }),
+        };
       } catch (error) {
-        return { sourceId: source.id, error };
+        return {
+          sourceId: source.id,
+          error,
+          ...(acquisitionTrace === undefined ? {} : { acquisitionTrace }),
+        };
       } finally {
         onSourceFetch?.(source.id, Math.round(performance.now() - started));
       }
@@ -1004,6 +1036,7 @@ export async function collectProvider(
   observedAt: string,
   onSourceFetch?: (sourceId: string, durationMs: number) => void,
   acceptedRetail?: PricingReplaySource,
+  replaySources?: ReadonlyMap<string, FetchResult | null>,
 ): Promise<ProviderResult> {
   if (manifest.notConfiguredReason !== undefined) {
     return {
@@ -1064,6 +1097,88 @@ export async function collectProvider(
   const omittedPricingDependencies = new Set<string>();
   const invalidPricingDependencies = new Set<string>();
   const collectedSources: SourceRecord[] = [];
+  let sourceFetches: ReadonlyMap<string, SourceFetch> | undefined;
+  const skippedSources = new Set<string>();
+  async function captureSourceEvidence(
+    source: SourceManifest,
+    body: string,
+    context: readonly ProviderModel[] | ReplayCaptureContext | undefined,
+    scope: "source" | "acquisition" = "source",
+  ) {
+    try {
+      return await captureRepairSource(source, body, observedAt, context, scope);
+    } catch (error) {
+      warnings.push(
+        sourceWarning(
+          "repair_evidence_unavailable",
+          manifest.provider.id,
+          source.id,
+          message(error),
+        ),
+      );
+      return undefined;
+    }
+  }
+  async function captureAssembly(): Promise<string | undefined> {
+    if (
+      replaySources !== undefined ||
+      acceptedRetail !== undefined ||
+      sourceFetches === undefined ||
+      !process.env.KMODELS_REPAIR_CAPTURE_DIRECTORY
+    )
+      return;
+    const sources = [];
+    for (const source of manifest.sources) {
+      if (skippedSources.has(source.id)) {
+        if (!source.optional) return;
+        sources.push({ id: source.id, url: source.url, result: null });
+        continue;
+      }
+      const fetch = sourceFetches.get(source.id);
+      if (
+        fetch === undefined ||
+        "error" in fetch ||
+        source.access !== "public" ||
+        source.auth !== undefined ||
+        (source.headers?.length ?? 0) > 0
+      )
+        return;
+      sources.push({ id: source.id, url: source.url, result: fetch.result });
+    }
+    const id = manifest.provider.id;
+    try {
+      return await captureRepairProvider(
+        providerReplayId(id),
+        manifest.provider.homepage,
+        JSON.stringify({
+          version: 1,
+          provider_id: id,
+          sources,
+          ...(previous === undefined
+            ? {}
+            : {
+                previous: {
+                  catalog_version: previous.catalog_version,
+                  generated_at: previous.generated_at,
+                  providers: previous.providers.filter((provider) => provider.id === id),
+                  models: oldModels,
+                  sources: oldSources,
+                  coverage: oldCoverage === undefined ? [] : [oldCoverage],
+                  warnings: [],
+                },
+              }),
+        }),
+        observedAt,
+      );
+    } catch (error) {
+      warnings.push({
+        code: "repair_evidence_unavailable",
+        provider_id: id,
+        message: message(error),
+      });
+      return undefined;
+    }
+  }
   function capturePricingInputs(): PricingReplaySource[] | undefined {
     try {
       return capturePricingReplaySources(pricingSources, collectedSources);
@@ -1078,12 +1193,18 @@ export async function collectProvider(
   }
 
   try {
-    const sourceFetches = new Map(
-      (await fetchProviderSources(manifest.sources, oldModels, onSourceFetch)).map((fetch) => [
-        fetch.sourceId,
-        fetch,
-      ]),
-    );
+    sourceFetches =
+      replaySources === undefined
+        ? new Map(
+            (await fetchProviderSources(manifest.sources, oldModels, onSourceFetch)).map(
+              (fetch) => [fetch.sourceId, fetch],
+            ),
+          )
+        : new Map(
+            [...replaySources].flatMap(([sourceId, result]) =>
+              result === null ? [] : [[sourceId, { sourceId, result }] as const],
+            ),
+          );
     const groups: SourceGroup[] = [];
     const supplements: SourceGroup[] = [];
     const overlays: SourceGroup[] = [];
@@ -1099,7 +1220,12 @@ export async function collectProvider(
     }
     for (const source of manifest.sources) {
       const role = source.role ?? "catalog";
-      if (missingCredential(source)) {
+      if (
+        replaySources === undefined
+          ? missingCredential(source)
+          : replaySources.get(source.id) === null
+      ) {
+        skippedSources.add(source.id);
         sourceAttempts.push({
           source_id: source.id,
           outcome: "skipped_not_configured",
@@ -1123,13 +1249,46 @@ export async function collectProvider(
 
       const fetch = sourceFetches.get(source.id);
       if (fetch === undefined) throw new Error(`Source fetch ${source.id} is missing`);
+      const replayCatalogModels =
+        role === "catalog" ? undefined : applyPublicGroups(groups, supplements, overlays);
+      const inventoryModels =
+        source.extractor.kind === "mistral-pricing" && replayCatalogModels !== undefined
+          ? publicRegionalInventory(replayCatalogModels, [
+              ...inventories.flatMap(({ models }) => models),
+              ...unavailableInventories.flatMap((inventory) =>
+                retainSourceFacts(replayCatalogModels, comparableOldModels, inventory)
+                  .models.filter((model) =>
+                    comparableOldModels.some(
+                      (old) => old.uid === model.uid && old.source_refs.includes(inventory.id),
+                    ),
+                  )
+                  .map((model) => ({ ...model, api_endpoints: [] })),
+              ),
+            ])
+          : undefined;
+      const sourceReplayContext =
+        replayCatalogModels !== undefined && inventoryModels !== undefined
+          ? { catalog_models: replayCatalogModels, inventory_models: inventoryModels }
+          : replayCatalogModels;
       if ("error" in fetch) {
-        const { error } = fetch;
+        const { error, acquisitionTrace } = fetch;
         const failureState = recordSourceFailure(state, source.id, observedAt);
-        const evidence = contractEvidence(error);
+        const acquisitionHash =
+          acquisitionTrace === undefined
+            ? undefined
+            : await captureSourceEvidence(
+                source,
+                acquisitionTrace,
+                sourceReplayContext,
+                "acquisition",
+              );
+        const failure = sourceFailure(
+          error,
+          acquisitionHash === undefined ? "fetch_failed" : "parse_failed",
+        );
         warnings.push(
           sourceWarning(
-            evidence === undefined ? "source_fetch_failed" : "source_parse_failed",
+            failure.outcome === "parse_failed" ? "source_parse_failed" : "source_fetch_failed",
             manifest.provider.id,
             source.id,
             message(error),
@@ -1137,19 +1296,22 @@ export async function collectProvider(
         );
         sourceAttempts.push({
           source_id: source.id,
-          ...sourceFailure(error),
+          ...failure,
+          ...(failure.outcome === "parse_failed"
+            ? { error_fingerprint: sourceErrorFingerprint(error) }
+            : {}),
+          ...(acquisitionHash === undefined ? {} : { acquisition_evidence_hash: acquisitionHash }),
           ...failureState,
         });
         if (source.optional) {
           recordOptionalOmission(source, role);
           continue;
         }
-        providerFailure = evidence === undefined ? "source_unavailable" : "source_schema_changed";
+        providerFailure =
+          failure.outcome === "parse_failed" ? "source_schema_changed" : "source_unavailable";
         throw error;
       }
-      const { result } = fetch;
-      const replayCatalogModels =
-        role === "catalog" ? undefined : applyPublicGroups(groups, supplements, overlays);
+      const { result, acquisitionTrace } = fetch;
       const replayPreviousRetailMeters =
         source.extractor.kind === "azure-retail-prices"
           ? acceptedAzureRetailMeters(acceptedRetail, oldSourceById.get(source.id))
@@ -1186,20 +1348,9 @@ export async function collectProvider(
                   ? {}
                   : { previous_retail_meters: [...replayPreviousRetailMeters].sort() }),
               }
-            : replayCatalogModels;
+            : sourceReplayContext;
       const captureEvidence = () =>
-        captureRepairSource(source, result.body, observedAt, replayCaptureContext).catch(
-          (error: unknown) => {
-            warnings.push(
-              sourceWarning(
-                "repair_evidence_unavailable",
-                manifest.provider.id,
-                source.id,
-                error instanceof Error ? error.message : "Repair evidence could not be saved",
-              ),
-            );
-          },
-        );
+        captureSourceEvidence(source, result.body, replayCaptureContext);
 
       const dependencyFailures = (result.dependencyFailures ?? []).map((failure) => ({
         ...failure,
@@ -1230,27 +1381,8 @@ export async function collectProvider(
           source,
           body: result.body,
           observedAt,
-          ...(replayCatalogModels === undefined
-            ? {}
-            : {
-                catalogModels: replayCatalogModels,
-                inventoryModels: [
-                  ...inventories.flatMap(({ models }) => models),
-                  ...unavailableInventories.flatMap((inventory) =>
-                    retainSourceFacts(
-                      applyPublicGroups(groups, supplements, overlays),
-                      comparableOldModels,
-                      inventory,
-                    )
-                      .models.filter((model) =>
-                        comparableOldModels.some(
-                          (old) => old.uid === model.uid && old.source_refs.includes(inventory.id),
-                        ),
-                      )
-                      .map((model) => ({ ...model, api_endpoints: [] })),
-                  ),
-                ],
-              }),
+          ...(replayCatalogModels === undefined ? {} : { catalogModels: replayCatalogModels }),
+          ...(inventoryModels === undefined ? {} : { inventoryModels }),
           onContractFinding: contractFindings.add,
           ...(replayPreviousRetailMeters === undefined
             ? {}
@@ -1307,23 +1439,44 @@ export async function collectProvider(
             : new Set(),
         });
       const contractSummary = contractFindings.summary();
-      if (contentChanged || extractorChanged || contractSummary.contract_findings?.length)
+      const pricingReconciliation = isPricingDependencySource(source)
+        ? sourcePricingReconciliation(
+            parsed,
+            pricingReconciliationItems,
+            source.access === "public" && source.auth === undefined,
+          )
+        : undefined;
+      const repairablePricing = Object.keys(pricingReconciliation?.reason_counts ?? {}).some(
+        (reason) => repairableReconciliationReasons.has(reason),
+      );
+      if (
+        contentChanged ||
+        extractorChanged ||
+        contractSummary.contract_findings?.length ||
+        repairablePricing
+      )
         await captureEvidence();
+      const acquisitionHash =
+        acquisitionTrace === undefined
+          ? undefined
+          : await captureSourceEvidence(
+              source,
+              acquisitionTrace,
+              replayCaptureContext,
+              "acquisition",
+            );
       sourceAttempts.push({
         source_id: source.id,
         outcome: contentChanged || extractorChanged ? "changed" : "unchanged",
         parsed_models: parsed.length,
         content_changed: contentChanged,
         extractor_changed: extractorChanged,
+        ...(acquisitionHash === undefined ? {} : { acquisition_evidence_hash: acquisitionHash }),
         ...dependencySummary,
-        ...(isPricingDependencySource(source)
+        ...(pricingReconciliation !== undefined
           ? {
               pricing_extraction: sourcePricingExtraction(parsed),
-              pricing_reconciliation: sourcePricingReconciliation(
-                parsed,
-                pricingReconciliationItems,
-                source.access === "public" && source.auth === undefined,
-              ),
+              pricing_reconciliation: pricingReconciliation,
             }
           : {}),
         ...contractSummary,
@@ -1582,6 +1735,8 @@ export async function collectProvider(
       retainedPricingDependencySources(manifest, sourceById),
     );
     validateModelDetailSources({ models, sources: retainedSources });
+    const assemblyEvidence =
+      pricingFailure === "pricing_validation_failed" ? await captureAssembly() : undefined;
     return {
       inferencePriceSources,
       provider,
@@ -1605,6 +1760,7 @@ export async function collectProvider(
       attempt: {
         provider_id: manifest.provider.id,
         outcome: "accepted",
+        ...(assemblyEvidence === undefined ? {} : { assembly_evidence_hash: assemblyEvidence }),
         sources: sourceAttempts,
         pricing:
           pricing !== undefined
@@ -1673,6 +1829,7 @@ export async function collectProvider(
       [],
       retainedPricingDependencySources(manifest, sourceById),
     );
+    const assemblyEvidence = validationIssue === undefined ? undefined : await captureAssembly();
     return {
       provider: providerRecord(manifest, oldModels, oldCoverage?.last_successful_sync_at),
       models: oldModels,
@@ -1696,6 +1853,7 @@ export async function collectProvider(
       attempt: {
         provider_id: manifest.provider.id,
         outcome: "rejected",
+        ...(assemblyEvidence === undefined ? {} : { assembly_evidence_hash: assemblyEvidence }),
         sources: sourceAttempts,
         ...(candidateModels === undefined ? {} : { candidate_models: candidateModels }),
         ...(validationIssue === undefined ? {} : { validation_issue: validationIssue }),

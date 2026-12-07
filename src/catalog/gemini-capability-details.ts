@@ -116,24 +116,34 @@ function cacheModes(
   const section = requiredSection(prose, 2, "Implicit caching");
   const enabled = declaration(
     section,
-    /^Implicit caching is enabled by default for all Gemini \d+(?:\.\d+)? and newer models\./gm,
+    /^Implicit caching is enabled by default (?:for|on) all Gemini \d+(?:\.\d+)? and newer models\./gm,
   );
-  const rows = markdownTableRows(section, ["Model", "Min token limit"]);
+  const headers = [
+    ...section.matchAll(/^\|\s*Model\s*\|\s*(Min token limit|Minimum input tokens)\s*\|/gm),
+  ];
+  const minimumColumn = headers[0]?.[1];
+  if (headers.length !== 1 || !minimumColumn)
+    throw new Error("Missing or repeated Gemini cache model table");
+  const hasModelIds = minimumColumn === "Minimum input tokens";
+  const ids = new Set<string>();
   const namedModels = tableMap(
-    rows.map((row) => [row.get("Model") ?? "", row.get("Min token limit") ?? ""]),
+    markdownTableRows(section, ["Model", minimumColumn]).map((row) => {
+      const label = row.get("Model") ?? "";
+      const minimum = row.get(minimumColumn) ?? "";
+      const native = hasModelIds ? /^(.+) \(\x60([a-z0-9][a-z0-9._-]*)\x60\)$/.exec(label) : null;
+      const id = native?.[2];
+      if (!/^[\d,]+$/.test(minimum) || (hasModelIds && (!id || ids.has(id))))
+        throw new Error("Malformed Gemini cache model row");
+      if (id !== undefined) ids.add(id);
+      return [native?.[1] ?? label, { id, excerpt: `| ${label} | ${minimum} |` }];
+    }),
   );
-  // The guide's table identifies the model; the token thresholds are not part of this contract.
-  if (
-    [...namedModels.values()].some((cell) => !/^[\d,]+$/.test(cell)) ||
-    [...section.matchAll(/^\|\s*Model\s*\|\s*Min token limit\s*\|/gm)].length !== 1
-  )
-    throw new Error("Malformed Gemini cache model table");
   const intro = prose.slice(0, prose.indexOf("## Implicit caching"));
   const apiScope =
     api.key === "interactions"
       ? declaration(
           intro,
-          /The \*\*Interactions API\*\* only supports implicit caching\. Explicit caching\s+\(manually creating and managing cache objects\) is not supported in the\s+Interactions API/g,
+          /The (?:\*\*Interactions API\*\* only supports implicit caching\. Explicit caching\s+\(manually creating and managing cache objects\) is not supported in the\s+Interactions API|Interactions API and all Gemini 4 models support implicit caching only\.)/g,
         )
       : declaration(
           requiredSection(prose, 2, "Explicit caching"),
@@ -146,14 +156,26 @@ function cacheModes(
       /^[ \t]*\x60{3}shell\r?\n([\s\S]*?)^[ \t]*\x60{3}[ \t]*$/gm,
     )) {
       const commands = block[1] ?? "";
-      if (!commands.includes("https://generativelanguage.googleapis.com/v1beta/cachedContents?"))
+      if (
+        !/https:\/\/generativelanguage\.googleapis\.com\/v1beta\/cachedContents[?"]/.test(commands)
+      )
         continue;
       const models = [...commands.matchAll(/"model": "models\/([^"]+)"/g)];
       const uses = [
         ...commands.matchAll(
-          /https:\/\/generativelanguage.googleapis.com\/v1beta\/models\/([^:/?]+):generateContent/g,
+          /https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\/([a-z0-9._-]+):generateContent(?=[?"])/g,
         ),
       ];
+      // Shell-variable examples do not establish a literal model binding.
+      if (
+        models.length === 0 &&
+        uses.length === 0 &&
+        commands.includes(`"model": "'"$MODEL"'"`) &&
+        commands.includes(
+          'https://generativelanguage.googleapis.com/v1beta/${MODEL}:generateContent"',
+        )
+      )
+        continue;
       const id = models[0]?.[1];
       if (
         models.length !== 1 ||
@@ -169,8 +191,9 @@ function cacheModes(
       );
     }
   }
-  for (const [page, minimum] of matchingPages(pages, namedModels, (model) => model.name)) {
+  for (const [page, row] of matchingPages(pages, namedModels, (model) => model.name)) {
     const id = page.model.model_id;
+    if (row.id !== undefined && row.id !== id) continue;
     const statements: CapabilityStatement[] = [
       {
         kind: "prompt_cache",
@@ -179,7 +202,7 @@ function cacheModes(
         applicability: applicability(page, api),
       },
     ];
-    const excerpt = [apiScope, enabled, `| ${page.model.name} | ${minimum} |`];
+    const excerpt = [apiScope, enabled, row.excerpt];
     const pageBody = pageProse(page, markdown);
     const titles = [...pageBody.matchAll(/^# ([^\r\n]+)$/gm)];
     if (titles.length !== 1 || titles[0]?.[1] !== page.model.name) continue;

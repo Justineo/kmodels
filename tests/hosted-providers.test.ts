@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { readFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 import { linkedBundleSchema } from "../src/catalog/bundle.ts";
-import { togetherPriceCardTargets } from "../src/catalog/together.ts";
+import { togetherCatalogIds, togetherPriceCardTargets } from "../src/catalog/together.ts";
 import { projectCatalogPair } from "../src/catalog/projections.ts";
 import { compressedAsset } from "../src/catalog/asset-pack.ts";
 import { websiteDetailChunkSchema } from "../src/catalog/website-schema.ts";
@@ -163,6 +163,73 @@ function payload(body: string) {
 }
 
 describe("Together AI Serverless", () => {
+  it("keeps listed models and prices when the catalog omits the three legacy sections", async () => {
+    const body = await readFile(
+      new URL("./fixtures/together/serverless-models-excerpt.txt", import.meta.url),
+      "utf8",
+    );
+    const { models } = parse("together", togetherBundle(body));
+    const ids = new Set([
+      "deepseek-ai/DeepSeek-V4.1-Flash",
+      "black-forest-labs/FLUX.1-kontext-max",
+      "moonshotai/Kimi-K3",
+      "alibaba/happyhorse-1.0-i2v",
+      "canopylabs/orpheus-3b-0.1-ft",
+    ]);
+    expect(togetherCatalogIds(body)).toEqual(ids);
+    expect(new Set(models.map(({ model_id }) => model_id))).toEqual(ids);
+    const kimi = models.find(({ model_id }) => model_id === "moonshotai/Kimi-K3");
+    expect(kimi?.price_facts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          meter: "input_text",
+          price: "3.00",
+          conditions: { endpoint: "api.together.ai" },
+        }),
+        expect.objectContaining({
+          meter: "input_text",
+          price: "3.75",
+          conditions: { endpoint: "us-api.together.ai" },
+        }),
+      ]),
+    );
+  });
+
+  it("still admits a listed embedding model without inventing its prices", () => {
+    const body = togetherCatalog.replace(
+      "There are currently no embedding models offered via serverless.",
+      "| Model name | API model string |\n| - | - |\n| Example Embedding | Example/Embedding |",
+    );
+    expect(parse("together", togetherBundle(body)).models).toContainEqual(
+      expect.objectContaining({
+        model_id: "Example/Embedding",
+        tasks: ["embeddings"],
+        api_endpoints: [{ name: "Embeddings", path: "/v1/embeddings" }],
+        price_facts: [],
+      }),
+    );
+  });
+
+  it("rejects malformed or ambiguous optional tables and missing required tables", () => {
+    for (const [from, to, error] of [
+      ["## Image models", "## Images", /omitted Image models/],
+      [
+        "## Embedding models",
+        "## Embedding models\n## Embedding models",
+        /omitted Embedding models/,
+      ],
+      [
+        "There are currently no embedding models offered via serverless.",
+        "Unrecognized",
+        /Expected a Markdown table/,
+      ],
+    ] as const) {
+      expect(() => parse("together", togetherBundle(togetherCatalog.replace(from, to)))).toThrow(
+        error,
+      );
+    }
+  });
+
   it("keeps the Batch default-rate rule independent of discounts, model access and media estimates", () => {
     const current = parse("together", togetherBundle(togetherCatalog, true));
     const chat = current.models.find(({ model_id }) => model_id === "Example/Vision-Chat");

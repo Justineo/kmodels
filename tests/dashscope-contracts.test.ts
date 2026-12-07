@@ -46,8 +46,33 @@ function parse(index: string, documents: Readonly<Record<string, string>>) {
   });
   return { result, diagnostics };
 }
-describe("DashScope Original price annotations", () => {
+describe("DashScope price annotations", () => {
   const fixture = new URL("./fixtures/dashscope/pricing-original-discount.html", import.meta.url);
+
+  it("binds the exact ID of a regional price row with a dated retirement note", () => {
+    const label =
+      'decision-model-preview (<a href="/help/en/model-studio/product-announcements">retires on December 14, 2026</a>)';
+    const index = `<h2>Decision models</h2><h3>Singapore</h3><table>
+      <tr><th>Model ID</th><th>Input unit price (per million tokens)</th><th>Free quota</th></tr>
+      <tr><td><p>${label}</p></td><td>Limited Time Free</td><td>—</td></tr>
+    </table>`;
+    const { result } = parse(index, {});
+    expect(result.models).toContainEqual(
+      expect.objectContaining({
+        model_id: "decision-model-preview",
+        status: "active",
+        release_stage: "preview",
+        price_facts: [],
+      }),
+    );
+    expect(result.models[0]?.retired_at).toBeUndefined();
+    for (const invalid of [
+      index.replace("December 14", "December 32"),
+      index.replace("retires on", "available until"),
+    ]) {
+      expect(() => parse(invalid, {})).toThrow(/DashScope pricing model rows/);
+    }
+  });
 
   it("keeps original and limited-time prices separate in each context tier", async () => {
     const { result, diagnostics } = parse(await readFile(fixture, "utf8"), {});
@@ -652,7 +677,7 @@ The value is fixed to response_api.
       [
         {
           url: origin + "text-to-video-api-reference.md",
-          body: "\`\`\`json\n" + sample + "\n\`\`\`",
+          body: "```json\n" + sample + "\n```",
         },
       ],
       source.id,

@@ -91,21 +91,16 @@ describe("Mistral pricing policy boundaries", () => {
         `${body}\nexport function convertUsdPrice(priceUsd: number) { return priceUsd; }`,
     ],
   ])("isolates %s without losing Priority or USD rates", async (_label, change) => {
-    const { result, items } = await policy({
+    const { result } = await policy({
       currency: change(await fixture("pricing-currency.ts")),
     });
     expect(result.euro).toBeUndefined();
     const value = model();
-    applyMistralPricingPolicy(value, result, undefined);
+    expect(applyMistralPricingPolicy(value, result, undefined)).toBe(true);
     expect(value.price_facts.map(({ price, currency }) => ({ price, currency }))).toEqual([
       { price: "1.5", currency: "USD" },
       { price: "2.625", currency: "USD" },
     ]);
-    expect(items).toContainEqual({
-      disposition: "unbound",
-      reason_code: "pricing_policy_unavailable",
-      sample: "currency",
-    });
   });
 
   it("isolates absent or duplicate companions at their owned policy", async () => {
