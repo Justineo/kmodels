@@ -1,0 +1,44 @@
+{
+  "market": [
+    {
+      "region": "ap-southeast-1",
+      "scope": "international",
+      "models": [
+        {
+          "model": "qwen-audio-3.0-realtime-flash",
+          "scope": "PUBLIC",
+          "serviceSites": ["international"],
+          "supports": { "inference": true },
+          "prices": [
+            {
+              "type": "audio_text_output_token",
+              "priceName": "Output: Text",
+              "price": "0.7",
+              "priceUnit": "Per 1M tokens"
+            },
+            {
+              "type": "audio_output_token",
+              "priceName": "Output: Text&Audio (Output text is not charged)",
+              "price": "1.87",
+              "priceUnit": "Per 1M tokens"
+            }
+          ]
+        },
+        {
+          "model": "qwen3.8-omni-flash-realtime",
+          "scope": "PUBLIC",
+          "serviceSites": ["international"],
+          "supports": { "inference": true },
+          "prices": [
+            {
+              "type": "omni_audio_output_token",
+              "priceName": "Output: Text&Audio (Output text is not charged)",
+              "price": "1.87",
+              "priceUnit": "Per 1M tokens"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

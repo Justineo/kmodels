@@ -1601,8 +1601,10 @@ function rowPrices(
     const baseConditions = priceConditions(table, row, effectiveHeader);
     const discounts = [...raw.matchAll(/(?<![\w.,+-])(?:(night|daytime)\s+)?(\d+)% off\b/gi)];
     const discountClaim = /%\s*off\b/i.test(raw);
+    const originalQuote =
+      currency === "USD" && /^Original\s*\$[\d,.]+\s*\(\d+% off for a limited time\)$/i.test(raw);
     const discountKnown =
-      /^List price\s/i.test(raw) &&
+      (/^List price\s/i.test(raw) || originalQuote) &&
       segments.length === 1 &&
       discounts.length > 0 &&
       discounts.length === [...raw.matchAll(/%\s*off\b/gi)].length &&
@@ -2695,15 +2697,21 @@ export function parseDashscopePricing(input: ParseInput): SourceParseResult {
       const idCell = row[idIndex];
       const previewQualifier = /\s*\((?:Invitational preview|invite-only beta)\)\s*$/i;
       const stripPreview = (value: string) => value.replace(previewQualifier, "");
-      const rowIds = cellIds(
-        idCell === undefined
-          ? undefined
-          : {
-              ...idCell,
-              text: stripPreview(idCell.text),
-              parts: idCell.parts.map(stripPreview),
-            },
-      );
+      // The regional pricing row identifies the model. Lifecycle is collected independently.
+      const retirement = idCell?.text.match(/^(.+?)\s+\(retires on ([A-Za-z]+ \d{1,2}, \d{4})\)$/);
+      const annotatedId = retirement?.[1] === undefined ? undefined : exactId(retirement[1]);
+      const rowIds =
+        annotatedId !== undefined && modelDate(retirement?.[2]) !== undefined
+          ? [annotatedId]
+          : cellIds(
+              idCell === undefined
+                ? undefined
+                : {
+                    ...idCell,
+                    text: stripPreview(idCell.text),
+                    parts: idCell.parts.map(stripPreview),
+                  },
+            );
       if (rowIds.length === 0) {
         input.onPricingReconciliation?.({
           disposition: "unsupported",

@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vite-plus/test";
 import { parseSource } from "../src/catalog/adapters.ts";
 import { extractDashscopePricingInputs } from "../src/catalog/dashscope-accounting.ts";
+import { parseDashscopeMarket } from "../src/catalog/dashscope-market.ts";
 import { manifests } from "../src/catalog/manifests.ts";
 import { baseModel } from "../src/catalog/model.ts";
 import { assembleParsedProviderPricing } from "../src/catalog/pricing-adapter.ts";
@@ -45,6 +46,109 @@ function parse(index: string, documents: Readonly<Record<string, string>>) {
   });
   return { result, diagnostics };
 }
+describe("DashScope price annotations", () => {
+  const fixture = new URL("./fixtures/dashscope/pricing-original-discount.html", import.meta.url);
+
+  it("binds the exact ID of a regional price row with a dated retirement note", () => {
+    const label =
+      'decision-model-preview (<a href="/help/en/model-studio/product-announcements">retires on December 14, 2026</a>)';
+    const index = `<h2>Decision models</h2><h3>Singapore</h3><table>
+      <tr><th>Model ID</th><th>Input unit price (per million tokens)</th><th>Free quota</th></tr>
+      <tr><td><p>${label}</p></td><td>Limited Time Free</td><td>—</td></tr>
+    </table>`;
+    const { result } = parse(index, {});
+    expect(result.models).toContainEqual(
+      expect.objectContaining({
+        model_id: "decision-model-preview",
+        status: "active",
+        release_stage: "preview",
+        price_facts: [],
+      }),
+    );
+    expect(result.models[0]?.retired_at).toBeUndefined();
+    for (const invalid of [
+      index.replace("December 14", "December 32"),
+      index.replace("retires on", "available until"),
+    ]) {
+      expect(() => parse(invalid, {})).toThrow(/DashScope pricing model rows/);
+    }
+  });
+
+  it("keeps original and limited-time prices separate in each context tier", async () => {
+    const { result, diagnostics } = parse(await readFile(fixture, "utf8"), {});
+    const model = result.models.find(({ model_id }) => model_id === "qwen3.7-plus");
+    const rates = model?.price_facts ?? [];
+    expect(rates).toHaveLength(12);
+    expect(
+      rates
+        .filter(({ meter }) => meter === "input_text")
+        .map(({ price, conditions }) => [
+          conditions.context_min_tokens,
+          conditions.context_max_tokens,
+          conditions.promotion,
+          price,
+        ]),
+    ).toEqual(
+      expect.arrayContaining([
+        [1, 256000, false, "0.4"],
+        [1, 256000, true, "0.32"],
+        [256001, 1000000, false, "1.2"],
+        [256001, 1000000, true, "0.96"],
+      ]),
+    );
+    expect(
+      rates
+        .filter(({ meter }) => meter === "output_text")
+        .map(({ price, conditions }) => [
+          conditions.context_min_tokens,
+          conditions.context_max_tokens,
+          conditions.promotion,
+          price,
+        ]),
+    ).toEqual(
+      expect.arrayContaining([
+        [1, 256000, false, "1.6"],
+        [1, 256000, true, "1.28"],
+        [256001, 1000000, false, "4.8"],
+        [256001, 1000000, true, "3.84"],
+      ]),
+    );
+    for (const { currency, unit, conditions } of rates) {
+      expect([currency, unit, conditions.region, conditions.deployment_scope]).toEqual([
+        "USD",
+        "million_tokens",
+        "Singapore",
+        "International",
+      ]);
+      expect(conditions.effective_from).toBeUndefined();
+      expect(conditions.effective_until).toBeUndefined();
+    }
+    expect(model?.raw_price_facts).toEqual([]);
+    expect(
+      diagnostics.some(({ reason_code }) => reason_code === "pricing_policy_unavailable"),
+    ).toBe(false);
+  });
+
+  it("leaves an unreviewed qualifier raw and a missing quote unknown", async () => {
+    const quote = "Original$0.4 (20% off for a limited time, new accounts only)";
+    const index = (await readFile(fixture, "utf8"))
+      .replace("Original$0.4<strong> (20% off for a limited time)</strong>", quote)
+      .replace("Original$1.2<strong> (20% off for a limited time)</strong>", "--");
+    const { result, diagnostics } = parse(index, {});
+    const model = result.models.find(({ model_id }) => model_id === "qwen3.7-plus");
+    expect(model?.price_facts.some(({ meter }) => meter === "input_text")).toBe(false);
+    expect(model?.price_facts.filter(({ meter }) => meter === "output_text")).toHaveLength(8);
+    expect(model?.raw_price_facts).toEqual([
+      expect.objectContaining({
+        reason: "unknown_applicability",
+        raw: expect.objectContaining({ fragment: quote, amount: "0.4" }),
+      }),
+    ]);
+    expect(diagnostics).toContainEqual(
+      expect.objectContaining({ reason_code: "pricing_policy_unavailable" }),
+    );
+  });
+});
 describe("DashScope cache scope", () => {
   it("reads HTML returned from the Markdown URL and respects cache deployment scope", () => {
     const { result } = parse(prices(), {
@@ -335,6 +439,45 @@ function target(realtime = false, dual = false): ParsedProviderModel {
     ],
   };
 }
+describe("DashScope Realtime audio pricing", () => {
+  it("keeps Qwen-Audio text-only and audio-output charges separate without generalizing to Omni", async () => {
+    const body = await readFile(
+      new URL("./fixtures/dashscope/market-realtime-audio.json", import.meta.url),
+      "utf8",
+    );
+    const bundle: unknown = JSON.parse(body);
+    const { models } = parseDashscopeMarket({ provider, source, observedAt, body }, bundle);
+    const audio = models.find(({ model_id }) => model_id === "qwen-audio-3.0-realtime-flash");
+    const scope = { region: "Singapore", deployment_scope: "International" };
+    expect(audio?.price_facts).toEqual([
+      expect.objectContaining({
+        meter: "output_text",
+        price: "0.7",
+        currency: "USD",
+        unit: "million_tokens",
+        conditions: { ...scope, audio: false },
+      }),
+      expect.objectContaining({
+        meter: "output_audio",
+        price: "1.87",
+        currency: "USD",
+        unit: "million_tokens",
+        conditions: { ...scope, audio: true },
+      }),
+    ]);
+    expect(audio?.raw_price_facts).toEqual([]);
+    const omni = models.find(({ model_id }) => model_id === "qwen3.8-omni-flash-realtime");
+    expect(omni?.price_facts).toEqual([]);
+    expect(omni?.raw_price_facts).toEqual([
+      expect.objectContaining({
+        reason: "unknown_applicability",
+        conditions: scope,
+        raw: expect.objectContaining({ meter: "omni_audio_output_token", amount: "1.87" }),
+      }),
+    ]);
+  });
+});
+
 describe("DashScope usage contracts", () => {
   it("reads owned HTML properties, terminal stream options and alternative cache locators", async () => {
     const documents = await Promise.all(
@@ -372,6 +515,43 @@ describe("DashScope usage contracts", () => {
       }),
     );
     expect(inputs.some(({ locator }) => locator.value === "/usage/image_tokens")).toBe(false);
+    for (const key of ["chat.output_audio_tokens", "chat.stream.output_audio_tokens"]) {
+      expect(inputs).toContainEqual(
+        expect.objectContaining({
+          key,
+          locator: { kind: "json_pointer", value: "/usage/completion_tokens_details/audio_tokens" },
+        }),
+      );
+    }
+  });
+  it("binds native optional usage details to both formats only with the shared response contract", async () => {
+    const body = await readFile(
+      new URL("./fixtures/dashscope/native-optional-usage.html", import.meta.url),
+      "utf8",
+    );
+    const readAudio = (markup: string) =>
+      extractDashscopePricingInputs(
+        [{ url: origin + "qwen-api-via-dashscope", body: markup }],
+        source.id,
+      ).filter(({ key }) => key.endsWith(".output_audio_tokens"));
+    const locator = { kind: "json_pointer", value: "/usage/output_tokens_details/audio_tokens" };
+    const response = expect.objectContaining({ key: "native.output_audio_tokens", locator });
+    expect(readAudio(body)).toEqual([
+      response,
+      expect.objectContaining({
+        key: "native.stream.output_audio_tokens",
+        channel: "stream_event",
+        locator,
+      }),
+    ]);
+    expect(
+      readAudio(body.replace(" (streaming and non-streaming output formats are the same)", "")),
+    ).toEqual([response]);
+    expect(
+      readAudio(
+        body.replace("audio_tokens</strong> <code>integer", "audio_tokens</strong> <code>string"),
+      ),
+    ).toEqual([]);
   });
   it.each([
     ["request tree", (body: string) => body.replace("Chat response object", "Request body")],
@@ -416,7 +596,7 @@ describe("DashScope usage contracts", () => {
 <Accordion title="Properties">
 <strong>x_billing_type</strong> \`string\`
 The value is fixed to response_api.
-<strong>input_tokens_details</strong> \`object\`
+<strong>input_tokens_details</strong> \`object\` (optional)
 <Accordion title="Properties">
 <strong>image_tokens</strong> \`integer\`
 </Accordion>
@@ -482,6 +662,40 @@ The value is fixed to response_api.
     );
     expect(inputs.some(({ key }) => key === "image.effective_size")).toBe(false);
     expect(inputs).toContainEqual(expect.objectContaining({ key: "image.width" }));
+  });
+  it.each([
+    [
+      '{"usage":{"duration":10,"input_video_duration":0,"output_video_duration":10,"video_count":1,"ratio":"16:9","SR":720}}',
+      "effective_resolution",
+      "/usage/SR",
+    ],
+    ['{"usage":{"size":"1280*720","duration":0.5}}', "effective_size", "/usage/size"],
+    ['{"parameters":{"size":"1280*720"},"usage":{"duration":0.5}}', undefined, undefined],
+  ])("checks effective video resolution coverage for %s", (sample, key, value) => {
+    const missing: string[] = [];
+    const inputs = extractDashscopePricingInputs(
+      [
+        {
+          url: origin + "text-to-video-api-reference.md",
+          body: "```json\n" + sample + "\n```",
+        },
+      ],
+      source.id,
+      (finding) => missing.push(...finding.diagnostics.map(({ path }) => path)),
+    );
+    expect(inputs.filter(({ key }) => key.startsWith("video.effective_"))).toEqual(
+      key === undefined
+        ? []
+        : [
+            expect.objectContaining({
+              key: `video.${key}`,
+              locator: { kind: "json_pointer", value },
+            }),
+          ],
+    );
+    expect(missing.filter((path) => path.includes("/video.effective_"))).toHaveLength(
+      key === undefined ? 2 : 0,
+    );
   });
   it.each([
     [
