@@ -4283,8 +4283,8 @@ export const manifests = [
         access: "public",
         format: "html",
         stability: "documented",
-        extractor: { kind: "dashscope-lifecycle", minModels: 0, maxModels: 300 },
-        extractorVersion: "dashscope-lifecycle-v3",
+        extractor: { kind: "dashscope-lifecycle", minModels: 0, maxModels: 750 },
+        extractorVersion: "dashscope-lifecycle-v4",
         fields: [
           "model_id",
           "tasks",
