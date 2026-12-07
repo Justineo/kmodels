@@ -221,12 +221,21 @@ function bindBatchPricing(models: Map<string, ParsedProviderModel>, body: string
   }
 }
 
+const optionalCatalogSections = ["Embedding models", "Rerank models", "Moderation models"];
+
 function catalogRows(
   body: string,
   heading: string,
   idColumn: string,
   columns: string[] = [],
 ): Row[] {
+  if (
+    optionalCatalogSections.includes(heading) &&
+    !markdownProse(body)
+      .split("\n")
+      .some((line) => line.trimEnd() === `## ${heading}`)
+  )
+    return [];
   const text = section(body, heading);
   if (
     /^\s*There are currently no (?:embedding|rerank|moderation) models offered via serverless\./u.test(
