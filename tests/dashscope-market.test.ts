@@ -619,6 +619,139 @@ it("keeps Batch File, thinking, time bands and contradictory media labels separa
   });
 });
 
+it("reconciles HappyOyster world experience by region and resolution", async () => {
+  const bundle = (await dashscopeInferenceFixture()).get("dashscope-pricing");
+  if (!bundle) throw new Error("Missing pricing fixture");
+  bundle.index.body = (
+    await readFile(
+      new URL("./fixtures/dashscope/happyoyster-pricing.html", import.meta.url),
+      "utf8",
+    )
+  ).replace("$0.0858/second", "$0.0858/ s");
+  const prices = [
+    {
+      type: "HO_directing_480P",
+      priceName: "World Experience (480P)",
+      price: "0.0539",
+      priceUnit: "Per second",
+    },
+    {
+      type: "HO_directing_720P",
+      priceName: "World Experience (720P)",
+      price: "0.0858",
+      priceUnit: "Per second",
+    },
+  ];
+  const items: PricingReconciliationItem[] = [];
+  const parsed = parseSource({
+    ...input,
+    onPricingReconciliation: (item) => items.push(item),
+    body: JSON.stringify({
+      ...bundle,
+      market: [
+        {
+          region: "ap-southeast-1",
+          scope: "international",
+          models: [
+            {
+              model: "happyoyster-1.0-directing",
+              scope: "PUBLIC",
+              serviceSites: ["international"],
+              supports: { inference: true },
+              prices: [
+                ...prices,
+                { ...prices[0], priceName: "World Experience (720P)", price: "0.10" },
+                { ...prices[1], priceUnit: "Per call", price: "0.20" },
+                {
+                  type: "dir_travel_pe",
+                  priceName: "Prompt Injection",
+                  price: "0.0154",
+                  priceUnit: "Per voice",
+                },
+              ],
+            },
+            {
+              model: "happyoyster-1.0-adventure",
+              scope: "PUBLIC",
+              serviceSites: ["international"],
+              supports: { inference: true },
+              prices: [{ ...prices[1], type: "HO_adventure_720P" }],
+            },
+          ],
+        },
+        {
+          region: "us-east-1",
+          scope: "global",
+          models: [
+            {
+              model: "happyoyster-1.0-directing",
+              scope: "PUBLIC",
+              serviceSites: ["global"],
+              supports: { inference: true },
+              prices: [{ ...prices[0], price: "0.049466" }],
+            },
+          ],
+        },
+      ],
+    }),
+  });
+  const model = parsed.models.find(({ model_id }) => model_id === "happyoyster-1.0-directing");
+  expect(
+    model?.price_facts
+      .filter(({ meter }) => meter === "session_runtime")
+      .map(({ price, unit, conditions }) => [price, unit, conditions]),
+  ).toEqual(
+    expect.arrayContaining([
+      [
+        "0.0539",
+        "second",
+        {
+          region: "Singapore",
+          deployment_scope: "International",
+          operation: "world_experience",
+          resolution: "480P",
+        },
+      ],
+      [
+        "0.0858",
+        "second",
+        {
+          region: "Singapore",
+          deployment_scope: "International",
+          operation: "world_experience",
+          resolution: "720P",
+        },
+      ],
+      [
+        "0.049466",
+        "second",
+        {
+          region: "US (Virginia)",
+          deployment_scope: "Global",
+          operation: "world_experience",
+          resolution: "480P",
+        },
+      ],
+    ]),
+  );
+  expect(model?.price_facts.filter(({ meter }) => meter === "session_runtime")).toHaveLength(3);
+  expect(model?.raw_price_facts.map(({ raw }) => [raw.amount, raw.unit]).sort()).toEqual([
+    ["0.0154", "Per voice"],
+    ["0.10", "Per second"],
+    ["0.20", "Per call"],
+  ]);
+  expect(
+    items.filter(({ reason_code }) => reason_code === "market_meter_owned_by_pricing_guide"),
+  ).toMatchObject([
+    { disposition: "excluded", sample: "happyoyster-1.0-directing:session_runtime:Singapore" },
+  ]);
+  const adventure = parsed.models.find(({ model_id }) => model_id === "happyoyster-1.0-adventure");
+  expect(adventure?.price_facts.filter(({ meter }) => meter === "session_runtime")).toHaveLength(1);
+  expect(adventure?.raw_price_facts).toMatchObject([
+    { raw: { meter: "HO_adventure_720P", amount: "0.0858", unit: "Per second" } },
+  ]);
+});
+
 it("keeps the exact model ID and preview status for invite-only price rows", async () => {
   const bundle = (await dashscopeInferenceFixture()).get("dashscope-pricing");
   if (!bundle) throw new Error("Missing pricing fixture");

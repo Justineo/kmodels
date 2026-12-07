@@ -308,7 +308,11 @@ HappyOyster 1.0's exact Adventure, Directing and Acting price rows distinguish w
 instruction injection and world experience. The [overview](https://www.alibabacloud.com/help/en/model-studio/happyoyster-overview)
 defines reusable Worlds and real-time Travel sessions. Creation and injection use the published
 per-call denominator; Directing creation with and without a reference image are distinct operations.
-World experience is a `session_runtime` rate per second with its published 480P/720P condition.
+World experience is a `session_runtime` rate per second (including the guide's `/ s` quotes)
+with its published 480P/720P condition.
+The console's exact Adventure (480P) and Directing (480P/720P) World Experience rows use the
+same meter when the native key, label, and `Per second` unit agree. The guide owns matching
+regional and resolution scopes; console `Per voice` quotes do not establish a per-call tariff.
 Unknown operations or incompatible denominators remain raw. These quantities are caller-owned:
 the reviewed public contract does not establish an exact request/result billing-duration counter
 or a pause/rewind accounting rule. The calculator retains the known price and quantity unit without
@@ -416,16 +420,22 @@ nor an executable zero tariff for the limited-time free label.
 
 A single explicit `List price` with a reviewed integer percentage reduction, or a USD
 `Original$… (N% off for a limited time)` quote, establishes `promotion=false` for the list quote
-and `promotion=true` for the reduced quote. The latter requires caller-supplied promotion
-eligibility; the quote does not establish start or end dates. Native night and
-daytime labels use `billing_period`, never a fabricated service tier. The caller supplies the
-provider's billed period; request creation time is not asserted to be billing time. Unreadable,
-ambiguous or unanchored reductions retain their exact quote, amount, unit and known scope as raw
-applicability evidence, with a policy diagnostic. Readable sibling cells remain numeric.
+and `promotion=true` for the reduced quote. A USD
+`Original$… (limited-time N% off for off-peak usage) M% off during peak hours` quote applies
+each reduction independently to the original price, scoped to `billing_period=off_peak` or
+`billing_period=peak`. Reduced quotes require caller-supplied promotion eligibility; no start
+or end date is published by these quotes. For the two-period quote, the guide defines off-peak
+as 22:00 to 08:00 (UTC+8) based on billing time. Native night and daytime labels also use
+`billing_period`, never a fabricated service tier. The caller supplies the provider's billed
+period; request creation time is not asserted to be billing time. Unreadable, ambiguous or
+unanchored reductions retain their exact quote, amount, unit and known scope as raw applicability
+evidence, with a policy diagnostic. Readable sibling cells remain numeric.
 
 Contradictory quotes with the same applicability survive source merging. Canonical conflict
 resolution withholds the disputed numeric variant and retains both observations; source order
 does not choose a winning amount. Unrelated scopes remain usable.
+The USD guide's `United States (Virginia)` tab uses the same region as `US (Virginia)`.
+Keep that region even for Global rows so their prices do not overlap other regional tabs.
 Explicit per-image input and output headers select distinct meters even under a family heading
 that does not identify an image-generation task. Input images never bind to generated-image
 counts; absent a reviewed input-image counter, that input charge remains caller-owned.

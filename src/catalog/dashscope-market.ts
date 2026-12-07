@@ -329,6 +329,26 @@ function marketMeters(
   return undefined;
 }
 
+function marketWorldExperience(
+  id: string,
+  price: z.infer<typeof marketPriceSchema>,
+): ReturnType<typeof marketMeters> {
+  const mode = id.match(/^happyoyster-1\.0-(adventure|directing)$/)?.[1];
+  const resolution = price.priceName.match(/^World Experience \((480P|720P)\)$/)?.[1];
+  if (
+    mode === undefined ||
+    resolution === undefined ||
+    (mode === "adventure" && resolution !== "480P") ||
+    price.type !== `HO_${mode}_${resolution}`
+  )
+    return undefined;
+  return {
+    meters: ["session_runtime"],
+    unit: "second",
+    conditions: { operation: "world_experience", resolution },
+  };
+}
+
 function nativeUnit(unit: string): SourcePriceFact["unit"] | undefined {
   switch (unit) {
     case "Per 1M tokens":
@@ -416,7 +436,7 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
             ? { meters: ["output_audio"], unit: "million_characters" }
             : audioOnlyCharge
               ? { meters: ["output_audio"], unit: "million_tokens", conditions: { audio: true } }
-              : marketMeters(type, row.model);
+              : (marketWorldExperience(row.model, price) ?? marketMeters(type, row.model));
           const publishedResolution = price.priceName.match(/\b(\d+[pk])\b/i)?.[1]?.toUpperCase();
           const resolutionConflict =
             mapping?.conditions?.resolution !== undefined &&

@@ -1372,6 +1372,7 @@ function meter(
 }
 
 function dashscopeRegion(raw: string): string | undefined {
+  if (raw === "United States (Virginia)") return "US (Virginia)";
   if (
     !/^(?:Singapore|China \(Beijing\)|Hong Kong \(China\)|China \(Hong Kong\)|Germany \(Frankfurt\)|Japan \(Tokyo\)|US \(Virginia\))$/.test(
       raw,
@@ -1599,16 +1600,32 @@ function rowPrices(
       continue;
     }
     const baseConditions = priceConditions(table, row, effectiveHeader);
-    const discounts = [...raw.matchAll(/(?<![\w.,+-])(?:(night|daytime)\s+)?(\d+)% off\b/gi)];
-    const discountClaim = /%\s*off\b/i.test(raw);
+    const periodQuote =
+      currency === "USD"
+        ? raw.match(
+            /^Original\s*\$[\d,.]+\s*\(limited-time (\d+)% off for off-peak usage\) (\d+)% off during peak hours$/i,
+          )
+        : null;
+    const discounts =
+      periodQuote === null
+        ? [...raw.matchAll(/(?<![\w.,+-])(?:(night|daytime)\s+)?(\d+)% off\b/gi)].map((match) => ({
+            period: match[1]?.toLowerCase(),
+            percent: Number(match[2]),
+          }))
+        : [
+            { period: "off_peak", percent: Number(periodQuote[1]) },
+            { period: "peak", percent: Number(periodQuote[2]) },
+          ];
+    const discountClaims = [...raw.matchAll(/%\s*off\b/gi)].length;
+    const discountClaim = discountClaims > 0;
     const originalQuote =
       currency === "USD" && /^Original\s*\$[\d,.]+\s*\(\d+% off for a limited time\)$/i.test(raw);
     const discountKnown =
-      (/^List price\s/i.test(raw) || originalQuote) &&
+      (/^List price\s/i.test(raw) || originalQuote || periodQuote !== null) &&
       segments.length === 1 &&
       discounts.length > 0 &&
-      discounts.length === [...raw.matchAll(/%\s*off\b/gi)].length &&
-      discounts.every((match) => Number(match[2]) <= 100);
+      discounts.length === discountClaims &&
+      discounts.every(({ percent }) => percent <= 100);
     if (discountClaim && !discountKnown)
       input.onPricingReconciliation?.({
         disposition: "unresolved",
@@ -1665,8 +1682,7 @@ function rowPrices(
           raw_unit: header,
         };
         result.push(base);
-        for (const match of discounts) {
-          const percent = Number(match[2]);
+        for (const { percent, period } of discounts) {
           const remainder = 100 - percent;
           const factor =
             remainder === 100
@@ -1679,7 +1695,7 @@ function rowPrices(
             price: multiplyDecimal(base.price, factor),
             conditions: {
               ...base.conditions,
-              ...(match[1] === undefined ? {} : { billing_period: match[1].toLowerCase() }),
+              ...(period === undefined ? {} : { billing_period: period }),
               promotion: true,
             },
             derived: true,
@@ -2558,12 +2574,15 @@ function billingItemPrices(
     const cell = row[index];
     if (!/price/i.test(header) || cell === undefined) continue;
     const evidence = `${header}; ${cell.text}`;
+    const publishedUnit = unit(header, cell.text);
     const rateUnit =
       resolution === undefined
-        ? /per call|\/call\b/i.test(evidence) && unit(header, cell.text) === undefined
+        ? /per call|\/call\b/i.test(evidence) && publishedUnit === undefined
           ? "request"
           : undefined
-        : unit(header, cell.text) === "second" && !/per call|\/call\b/i.test(evidence)
+        : (publishedUnit === "second" ||
+              (publishedUnit === undefined && /^\$[\d,.]+\s*\/\s*s$/i.test(cell.text))) &&
+            !/per call|\/call\b/i.test(evidence)
           ? "second"
           : undefined;
     if (rateUnit === undefined) continue;
@@ -2849,6 +2868,8 @@ export function parseDashscopePricing(input: ParseInput): SourceParseResult {
             existing.conditions.service_tier === rate.conditions.service_tier &&
             (rate.conditions.operation === undefined ||
               existing.conditions.operation === rate.conditions.operation) &&
+            (rate.meter !== "session_runtime" ||
+              existing.conditions.resolution === rate.conditions.resolution) &&
             (existing.conditions.context_max_tokens ?? Infinity) >
               (rate.conditions.context_min_tokens ?? -1) &&
             (rate.conditions.context_max_tokens ?? Infinity) >

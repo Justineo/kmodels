@@ -129,8 +129,120 @@ describe("DashScope price annotations", () => {
     ).toBe(false);
   });
 
-  it("leaves an unreviewed qualifier raw and a missing quote unknown", async () => {
-    const quote = "Original$0.4 (20% off for a limited time, new accounts only)";
+  it("retains separate peak and off-peak reductions from the original price", async () => {
+    const amounts = [
+      ["0.4", "0.276", "0.1104", "0.2208", 1, 256000, "input_text"],
+      ["1.6", "1.101", "0.4404", "0.8808", 1, 256000, "output_text"],
+      ["1.2", "0.826", "0.3304", "0.6608", 256001, 1000000, "input_text"],
+      ["4.8", "3.301", "1.3204", "2.6408", 256001, 1000000, "output_text"],
+    ] as const;
+    const section = (await readFile(fixture, "utf8")).trim().replace(/^<main>|<\/main>$/g, "");
+    let virginia = section
+      .replace("Singapore", "United States (Virginia)")
+      .replace("International", "Global");
+    let beijing = section
+      .replace("Singapore", "China (Beijing)")
+      .replace('<th rowspan="2">Service Deployment Scope</th>', "")
+      .replace('<td rowspan="2">International</td>', "");
+    for (const [previous, original] of amounts) {
+      virginia = virginia.replaceAll(
+        `Original$${previous}<strong> (20% off for a limited time)</strong>`,
+        `Original$${original}<strong> (limited-time 60% off for off-peak usage) 20% off during peak hours</strong>`,
+      );
+      beijing = beijing.replaceAll(`Original$${previous}<`, `Original$${original}<`);
+    }
+    const { result, diagnostics } = parse(`<main>${virginia}${beijing}</main>`, {});
+    const model = result.models.find(({ model_id }) => model_id === "qwen3.7-plus");
+    const rates = model?.price_facts.filter(
+      (rate) => rate.conditions.deployment_scope === "Global",
+    );
+    if (rates === undefined) throw new Error("Missing Qwen Plus rates");
+    expect(rates).toHaveLength(18);
+    for (const [, original, offPeak, peak, min, max, meter] of amounts) {
+      const operations =
+        meter === "input_text"
+          ? [undefined]
+          : ["non_thinking_mode", "thinking_mode_chain_of_thought_response_"];
+      for (const operation of operations) {
+        const scoped = rates.filter(
+          (rate) =>
+            rate.meter === meter &&
+            rate.conditions.context_min_tokens === min &&
+            rate.conditions.context_max_tokens === max &&
+            (operation === undefined ||
+              rate.covered_categories?.some(
+                ({ dimension, value }) => dimension === "operation" && value === operation,
+              )),
+        );
+        expect(scoped, `${meter}/${operation}/${min}-${max}`).toHaveLength(3);
+        expect(
+          scoped.map(({ price, conditions }) => [
+            conditions.promotion,
+            conditions.billing_period,
+            price,
+          ]),
+        ).toEqual(
+          expect.arrayContaining([
+            [false, undefined, original],
+            [true, "off_peak", offPeak],
+            [true, "peak", peak],
+          ]),
+        );
+      }
+    }
+    for (const { currency, unit, conditions } of rates) {
+      expect([currency, unit, conditions.region, conditions.deployment_scope]).toEqual([
+        "USD",
+        "million_tokens",
+        "US (Virginia)",
+        "Global",
+      ]);
+      expect(conditions.effective_from).toBeUndefined();
+      expect(conditions.effective_until).toBeUndefined();
+    }
+    expect(model?.raw_price_facts).toEqual([]);
+    expect(
+      diagnostics.some(({ reason_code }) => reason_code === "pricing_policy_unavailable"),
+    ).toBe(false);
+
+    const partition = assembleParsedProviderPricing(
+      "dashscope",
+      observedAt,
+      [{ source, ...result }],
+      result.models,
+    );
+    const terms = (partition?.books ?? [])
+      .flatMap((book) => book.offers.flatMap((offer) => offer.terms))
+      .filter((term) => term.kind === "rate")
+      .filter((term) => term.meter.value === "input_text");
+    expect(terms.flatMap((term) => term.raw_variants.map(({ reason }) => reason))).not.toContain(
+      "conflicting_values",
+    );
+    const clauses = terms
+      .flatMap((term) => term.variants.flatMap(({ applicability }) => applicability.any_of))
+      .map(({ all_of }) =>
+        all_of.flatMap((condition) =>
+          condition.kind === "categorical"
+            ? condition.values.map(({ value }) => [condition.dimension.value, value])
+            : [],
+        ),
+      );
+    for (const period of ["off_peak", "peak"]) {
+      expect(clauses).toContainEqual(
+        expect.arrayContaining([
+          ["region", "US (Virginia)"],
+          ["deployment_scope", "Global"],
+          ["billing_period", period],
+        ]),
+      );
+    }
+  });
+
+  it.each([
+    "Original$0.4 (20% off for a limited time, new accounts only)",
+    "Original$0.4 (limited-time 60% off for off-peak usage) 20% off during peak hours for new accounts",
+    "Original$0.4 (limited-time 101% off for off-peak usage) 20% off during peak hours",
+  ])("preserves %s as raw and keeps a missing quote unknown", async (quote) => {
     const index = (await readFile(fixture, "utf8"))
       .replace("Original$0.4<strong> (20% off for a limited time)</strong>", quote)
       .replace("Original$1.2<strong> (20% off for a limited time)</strong>", "--");
