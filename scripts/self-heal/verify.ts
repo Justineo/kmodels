@@ -11,6 +11,7 @@ import { readActionableTriage } from "./triage.ts";
 export const verificationReceiptSchema = z.strictObject({
   version: z.literal(1),
   ok: z.boolean(),
+  // Older receipts can still be read from the artifact history.
   mode: z.enum(["auto_push", "draft_pr", "rejected"]),
   base_sha: z.string().regex(/^[0-9a-f]{40}$/),
   provider_id: z.string().min(1),

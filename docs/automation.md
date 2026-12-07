@@ -61,7 +61,8 @@ Status: implemented
 - Uses a 4-job privilege-separated pipeline (`triage` → `generate` → `verify` → `publish`) with
   zero access to the 22 cloud/provider API credentials, reverse-dependency provider ownership
   enforcement, trusted budget reservation and failure settlement, anti-starvation scheduling, and
-  before-vs-after `.json.gz` evidence replay proof.
+  before-vs-after `.json.gz` evidence replay proof. The trusted job pushes eligible verified repairs
+  directly to `main`.
 - See [Autonomous self-healing contract](self-heal.md) for the exact security, budget, evidence,
   and delivery boundaries.
 - The former `gh-aw` / AWF dual-engine harness, Jev manual semantic-audit experiment, and daily

@@ -99,7 +99,7 @@ function buildTaskPrompt(
     "Rules:",
     `1. Read the relevant sections of docs/self-heal.md and docs/providers/${target.provider_id}.md. Use targeted excerpts to keep model context small.`,
     "2. Inspect the bound official public evidence for the listed sources. Extract the relevant sections or fields before printing them.",
-    "3. Fix only the demonstrated root cause in this provider's parser/manifest and add a focused regression fixture & test.",
+    "3. Fix the demonstrated root cause in provider-owned files. Put regressions in provider-owned tests. In manifests.ts, only update existing extractorVersion strings for this provider.",
     "4. Never weaken or remove minModels/minDocuments thresholds, skip tests, use `any`, or touch `src/catalog/transport/`, `.github/`, `scripts/self-heal/`, `packages/`, or `data/`.",
     "5. Missing source facts must stay unknown (never zero/free).",
     "6. Prioritize a small working patch and its focused regression. The workflow independently replays the evidence and runs full validation.",

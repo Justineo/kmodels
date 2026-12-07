@@ -20,7 +20,7 @@ verification gate**.
    - None of the 22 cloud/provider credentials exist in `.github/workflows/self-heal.yml`.
 3. **4-job privilege separation in `.github/workflows/self-heal.yml`** (all workflow artifacts stay
    in `${{ runner.temp }}/self-heal/`, strictly outside the git checkout):
-   - **`triage`** (`contents: read`, `actions: read`, `checks: read`, `pull-requests: read`): Queries all artifact
+   - **`triage`** (`contents: read`, `actions: read`, `checks: read`): Queries all artifact
      pages via `gh api --paginate --slurp`, searches non-expired `Refresh catalog` report bundles
      in descending attempt order (`catalog.yml` only uploads `catalog-refresh-*` when
      `refresh-report.json` actually exists; transient report or required shard download failures
@@ -34,6 +34,7 @@ verification gate**.
      unavailable, it can capture one reviewed public source and pair it with published catalog
      context from `data/catalog.json`. It ranks incidents by severity and selects one verified
      source or provider input set. All obligations for that input set are checked together.
+     Triage uses incident evidence and budget history independently of GitHub PR state.
      Ordinary evidence replays the assembled source body. Acquisition evidence
      replays a reviewed anonymous transport against the exact public responses captured during
      refresh, then runs the normal parser. A bound acquisition failure can reproduce the original
@@ -170,7 +171,7 @@ verification gate**.
      Re-running verification uses the original proposal, base SHA and triage artifact. Equal
      provider response bodies can have different capture times that affect parsing. The complete
      capture and paired context digests bind that evidence.
-   - **`publish`** (`if: always()`, `contents: write`, `pull-requests: write`, `actions: write`,
+   - **`publish`** (`if: always()`, `contents: write`, `actions: write`,
      **no `SELF_HEAL_API_KEY`**, **never executes candidate code**): Downloads upstream artifacts by
      immutable `artifact-id`. Checks out only the pinned commit so settlement can proceed without
      a repository history fetch. Leaves the budget ledger untouched on verified zero-call pre-flight
@@ -182,10 +183,10 @@ verification gate**.
      the current rolling window while still enforcing merged per-run observed spend and keeping
      `observed_usd` separate from conservative per-attempt reserves. Persists the incident
      fingerprint from trusted triage for subsequent scheduled runs. Requires both
-     `needs.verify.result == 'success'` (`VERIFY_JOB_RESULT`) and `receipt.ok == true`, verifies
-     `verification-receipt.json` + exact patch SHA-256 + reverse-dependency ownership, applies
+     `needs.verify.result == 'success'` (`VERIFY_JOB_RESULT`) and a successful direct-publication
+     receipt, checks the exact patch SHA-256 and reverse-dependency ownership, applies
      `candidate.patch` via `git apply`, stages only `receipt.changed_files`, pushes `HEAD:main`
-     (confirming remote `main` adopted the commit SHA) or opens a Draft PR, and triggers
+     (confirming remote `main` adopted the commit SHA), and triggers
      `catalog.yml` only on verified `auto_push`.
 
 ## Production cutover prerequisites
@@ -239,11 +240,11 @@ skips `generate`, `verify`, and `publish`.
 - **Hard-forbidden paths (`rejected`)**: `.github/**`, `scripts/self-heal/**`, `scripts/replay-catalog-evidence.ts`,
   `scripts/validate-changes.ts`, `scripts/deployment-receipt.ts`, `src/catalog/transport/**`,
   `data/**`, `packages/**`, `package.json`, `pnpm-lock.yaml`, `vite.config.ts`, `tsconfig*.json`.
-- **Provider-scoped + reverse-dependency auto-push allowlist (`auto_push`)**: Only files strictly
-  owned by the target `provider_id` that have **zero cross-provider importers** in `src/catalog/`
-  (computed via `moduleDependencies()`). Shared provider files (such as `gemini.ts` imported by
-  `databricks.ts`, or `anthropic-price-row.ts` imported by `azure.ts`) automatically route to
-  `draft_pr`.
+- **Direct publication (`auto_push`)**: Provider-owned code, tests, fixtures and documentation
+  qualify when the code has zero cross-provider importers. The verifier and trusted publisher
+  also accept edits to existing literal `extractorVersion` values in the target provider's
+  manifest. All other manifest bytes must match the verified base. Shared behavior and
+  cross-provider changes require maintainer review outside the automated run.
 - **Full-tree anti-weakening audit**: Handles >1 MiB fixtures (`128 MiB` buffer), audits tracked
   diffs and newly created untracked files, rejects lowered or deleted per-source
   `minModels`/`minDocuments`/`minProducts`/`minCards`/`minModelDocuments` thresholds,

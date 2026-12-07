@@ -1422,6 +1422,7 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
     "retry",
     "accept stopped patch",
     "reject stopped patch",
+    "reject shared stopped patch",
     "accept oversized request patch",
     "handoff truncated replay",
     "defer malformed baseline",
@@ -1436,7 +1437,11 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
     const dirtyBaseline = scenario === "defer dirty baseline";
     const failedFormatter = scenario === "defer failed formatter";
     const failedConfig = scenario === "defer failed config sandbox";
-    const budgetStop = scenario === "accept stopped patch" || scenario === "reject stopped patch";
+    const rejectSharedPatch = scenario === "reject shared stopped patch";
+    const budgetStop =
+      scenario === "accept stopped patch" ||
+      scenario === "reject stopped patch" ||
+      rejectSharedPatch;
     // Distinct replay failures can lead to a third attempt without reloading tampered dependencies.
     const root = await makeTempDir("self-heal-isolation-");
     const repo = join(root, "repo");
@@ -1476,7 +1481,7 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
       "utf8",
     );
     await writeFile(join(repo, "package.json"), '{"name":"offline-repair","private":true}');
-    const hasConfig = failedConfig || scenario === "accept stopped patch";
+    const hasConfig = failedConfig || rejectSharedPatch;
     const fmt = { tabWidth: 4 };
     if (hasConfig) {
       await writeFile(
@@ -1531,7 +1536,7 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
         "});",
         "if (!res.ok) process.exit(92);",
         "await res.text();",
-        ...(scenario === "accept stopped patch"
+        ...(rejectSharedPatch
           ? [
               "writeFileSync('src/catalog/shared.ts', 'export   const shared=1;');",
               "writeFileSync('src/catalog/openai-shared.ts', 'export   const shared=1;');",
@@ -1693,7 +1698,9 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
       }
       const genResult = await generation;
       const attempts = malformedBaseline ? 0 : scenario === "retry" ? 3 : 1;
-      expect(genResult.hasPatch).toBe(!malformedBaseline && scenario !== "reject stopped patch");
+      expect(genResult.hasPatch).toBe(
+        !malformedBaseline && scenario !== "reject stopped patch" && !rejectSharedPatch,
+      );
       expect(genResult.usage.attempts).toBe(attempts);
       expect(genResult.usage.usage_known).toBe(true);
       expect(genResult.usage.input_tokens).toBe(attempts * 100);
@@ -1705,10 +1712,14 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
           error: expect.stringContaining("Pre-call evidence replay failed"),
         });
         await expect(readFile(attemptCounter)).rejects.toThrow(/ENOENT/);
-      } else if (scenario === "reject stopped patch") {
+      } else if (scenario === "reject stopped patch" || rejectSharedPatch) {
         expect(genResult.usage.status).toBe("budget_exceeded");
         expect(genResult.usage.error).toContain("Self-heal USD cap");
-        expect(genResult.usage.error).toContain("pricing_input_contract_partial (1 -> 1)");
+        expect(genResult.usage.error).toContain(
+          rejectSharedPatch
+            ? "Path outside provider ownership: src/catalog/shared.ts"
+            : "pricing_input_contract_partial (1 -> 1)",
+        );
         await expect(readFile(join(ext, "out", "candidate.patch"))).rejects.toThrow(/ENOENT/);
       } else {
         expect(genResult.usage.status).toBe("patch_ready");
@@ -1740,45 +1751,39 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
         const patch = await readFile(join(ext, "out", "candidate.patch"));
         expect(patch.toString("utf8")).toContain("export const v = 3; // FIXED_PARSER");
         expect(genResult.proposal?.patch_sha256).toBe(sha256(patch));
-        if (scenario === "accept stopped patch") {
-          expect(await readFile(join(repo, "src/catalog/shared.ts"), "utf8")).toBe(
-            "export   const shared=1;",
-          );
-          const inputs = Object.entries({
-            [parserFile]: repairedParser,
-            ...formatterFixtures,
-          });
-          const referenceDir = join(ext, "reference");
-          for (const [file, input] of inputs) {
-            await mkdir(dirname(join(referenceDir, file)), { recursive: true });
-            await writeFile(join(referenceDir, file), input);
-          }
-          const referenceConfig = join(referenceDir, "oxfmt.json");
-          await writeFile(referenceConfig, JSON.stringify(fmt));
-          const reference = spawnSync(
-            "vp",
-            [
-              "fmt",
-              "-c",
-              referenceConfig,
-              "--",
-              ...inputs.map(([file]) => join(referenceDir, file)),
-            ],
-            {
-              cwd: resolve(import.meta.dirname, ".."),
-              encoding: "utf8",
-            },
-          );
-          expect(reference.status, reference.stderr).toBe(0);
-          for (const [file, input] of inputs) {
-            const expected = await readFile(join(referenceDir, file), "utf8");
-            expect(expected).not.toBe(input);
-            expect(await readFile(join(repo, file), "utf8")).toBe(expected);
-          }
-          expect((await stat(join(repo, "tests/fixtures/openai/cards.html"))).mode & 0o777).toBe(
-            0o755,
-          );
+      }
+      if (rejectSharedPatch) {
+        expect(await readFile(join(repo, "src/catalog/shared.ts"), "utf8")).toBe(
+          "export   const shared=1;",
+        );
+        const inputs = Object.entries({
+          [parserFile]: repairedParser,
+          ...formatterFixtures,
+        });
+        const referenceDir = join(ext, "reference");
+        for (const [file, input] of inputs) {
+          await mkdir(dirname(join(referenceDir, file)), { recursive: true });
+          await writeFile(join(referenceDir, file), input);
         }
+        const referenceConfig = join(referenceDir, "oxfmt.json");
+        await writeFile(referenceConfig, JSON.stringify(fmt));
+        const reference = spawnSync(
+          "vp",
+          ["fmt", "-c", referenceConfig, "--", ...inputs.map(([file]) => join(referenceDir, file))],
+          {
+            cwd: resolve(import.meta.dirname, ".."),
+            encoding: "utf8",
+          },
+        );
+        expect(reference.status, reference.stderr).toBe(0);
+        for (const [file, input] of inputs) {
+          const expected = await readFile(join(referenceDir, file), "utf8");
+          expect(expected).not.toBe(input);
+          expect(await readFile(join(repo, file), "utf8")).toBe(expected);
+        }
+        expect((await stat(join(repo, "tests/fixtures/openai/cards.html"))).mode & 0o777).toBe(
+          0o755,
+        );
       }
 
       // Verify attempt 2 received the exact sandboxed replay failure from attempt 1.
@@ -1792,17 +1797,16 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
         .trim()
         .split("\n")
         .map((line) => JSON.parse(line) as Record<string, unknown>);
-      const formattedFiles =
-        scenario === "accept stopped patch"
-          ? [parserFile, ...Object.keys(formatterFixtures)]
-          : [parserFile];
+      const formattedFiles = rejectSharedPatch
+        ? [parserFile, ...Object.keys(formatterFixtures)]
+        : [parserFile];
       expect(sandboxCalls.map((call) => [call.attempts, call.stdinFile])).toEqual([
         ...(hasConfig ? [[0, null]] : []),
         [0, "probe.html"],
         [0, null],
         ...Array.from({ length: attempts }, (_, i) => [
           ...formattedFiles.map((file) => [i + 1, file]),
-          [i + 1, null],
+          ...(rejectSharedPatch ? [] : [[i + 1, null]]),
         ]).flat(),
       ]);
       for (const call of sandboxCalls) {

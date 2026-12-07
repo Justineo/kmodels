@@ -1,9 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { appendFile, readFile } from "node:fs/promises";
+import { appendFile, lstat, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readJson, sha256 } from "../../src/catalog/io.ts";
-import { providerReplayId } from "../../src/catalog/transport/provider-replay.ts";
 import {
   appendBudgetEntry,
   buildSettledBudgetEntry,
@@ -14,7 +13,13 @@ import {
   type BudgetOutcome,
   type RunUsageInput,
 } from "./budget.ts";
-import { classifyChangedPaths, parsePatchPaths, type DeliveryMode } from "./gate.ts";
+import {
+  classifyChangedPaths,
+  isProviderManifestVersionChange,
+  MANIFEST_PATH,
+  parsePatchPaths,
+  type DeliveryMode,
+} from "./gate.ts";
 import { proposalSchema, usageReportSchema, type SelfHealUsageReport } from "./generate.ts";
 import {
   assertOutsideRepo,
@@ -278,7 +283,7 @@ export async function runPublish(options: {
   const classification = classifyChangedPaths(expectedFiles, target.provider_id, { repoRoot: cwd });
   if (classification.mode === "rejected") {
     violations.push(
-      `Trusted path classification rejected files: ${classification.forbidden_files.join(", ")}`,
+      `Trusted path classification rejected files: ${[...classification.forbidden_files, ...classification.protected_files].join(", ")}`,
     );
   }
 
@@ -295,6 +300,8 @@ export async function runPublish(options: {
       violations.push("Verification blocked; reuse the existing proposal without regeneration");
     } else if (!receipt.ok) {
       violations.push("Isolated verification job rejected the candidate patch");
+    } else if (receipt.mode !== "auto_push") {
+      violations.push("Verification receipt did not authorize direct publication");
     }
   }
   if (options.verifyJobResult !== undefined && options.verifyJobResult !== "success") {
@@ -337,9 +344,31 @@ export async function runPublish(options: {
   }
 
   // Apply ONLY the verified exact patch and stage ONLY the verified file set (zero candidate execution).
-  // Settle usage even when push or PR creation fails.
+  // Settle usage even when the push fails.
   try {
+    const manifestPath = join(cwd, MANIFEST_PATH);
+    const manifestBefore = expectedFiles.includes(MANIFEST_PATH)
+      ? await readFile(manifestPath, "utf8")
+      : undefined;
     runCommand("git", ["apply", "--whitespace=nowarn", patchPath], cwd);
+    if (
+      manifestBefore !== undefined &&
+      (!(await lstat(manifestPath)).isFile() ||
+        !isProviderManifestVersionChange(
+          manifestBefore,
+          await readFile(manifestPath, "utf8"),
+          target.provider_id,
+        ))
+    ) {
+      runCommand("git", ["apply", "--reverse", "--whitespace=nowarn", patchPath], cwd);
+      return finish("rejected", {
+        patch_sha256: proposal.patch_sha256,
+        mode: "rejected",
+        violations: [
+          "Trusted publisher rejected changes outside the target provider's extractor versions",
+        ],
+      });
+    }
     runCommand("git", ["add", "--", ...expectedFiles], cwd);
 
     // Confirm staged files equal receipt.changed_files 1-to-1.
@@ -370,54 +399,21 @@ export async function runPublish(options: {
     runCommand("git", ["commit", "-m", commitMessage], cwd);
     const commitSha = runCommand("git", ["rev-parse", "HEAD"], cwd);
 
-    if (classification.mode === "auto_push") {
-      if (options.skipRemotePush !== true) {
-        runCommand("git", ["push", "origin", "HEAD:main"], cwd);
-        const remoteMain = runCommand("git", ["ls-remote", "origin", "refs/heads/main"], cwd).split(
-          /\s+/,
-        )[0];
-        if (remoteMain !== commitSha) {
-          throw new Error(
-            `Remote main (${remoteMain ?? "unknown"}) did not adopt pushed commit (${commitSha})`,
-          );
-        }
-      }
-      return finish("auto_push", {
-        patch_sha256: proposal.patch_sha256,
-        published_sha: commitSha,
-        mode: "auto_push",
-        violations: [],
-      });
-    }
-
-    const subject = target.source_id ?? providerReplayId(target.provider_id);
-    const branch = `self-heal/${target.provider_id}/${subject}/${resolvedRunId}`;
     if (options.skipRemotePush !== true) {
-      runCommand("git", ["push", "origin", `HEAD:refs/heads/${branch}`], cwd);
-      runCommand(
-        "gh",
-        [
-          "pr",
-          "create",
-          "--draft",
-          "--head",
-          branch,
-          "--title",
-          `fix(${target.provider_id}): repair catalog drift (protected or shared files)`,
-          "--body",
-          [
-            `Protected or shared files touched: ${classification.protected_files.join(", ")}.`,
-            `Patch SHA-256: \`${proposal.patch_sha256}\``,
-            `Verified by the isolated self-heal verification job.`,
-          ].join("\n\n"),
-        ],
-        cwd,
-      );
+      runCommand("git", ["push", "origin", "HEAD:main"], cwd);
+      const remoteMain = runCommand("git", ["ls-remote", "origin", "refs/heads/main"], cwd).split(
+        /\s+/,
+      )[0];
+      if (remoteMain !== commitSha) {
+        throw new Error(
+          `Remote main (${remoteMain ?? "unknown"}) did not adopt pushed commit (${commitSha})`,
+        );
+      }
     }
-    return finish("draft_pr", {
+    return finish("auto_push", {
       patch_sha256: proposal.patch_sha256,
       published_sha: commitSha,
-      mode: "draft_pr",
+      mode: "auto_push",
       violations: [],
     });
   } catch (error) {

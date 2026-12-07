@@ -457,7 +457,7 @@ export interface SelfHealTarget {
 export interface SkippedProvider {
   provider_id: string;
   source_id?: string;
-  reason: "open_pr" | "recent_incomplete_repair" | "missing_evidence" | "acquisition_limit";
+  reason: "recent_incomplete_repair" | "missing_evidence" | "acquisition_limit";
   detail?: string;
 }
 
@@ -502,7 +502,6 @@ export function selectSelfHealTarget(
     evidenceFiles?: readonly BoundEvidenceFile[];
     requireSourceEvidence?: boolean;
     probePublicEvidence?: boolean;
-    openPrSources?: ReadonlySet<string>;
     nowMs?: number;
     budgetLedger?: BudgetLedger;
     budgetLimits?: BudgetLimits;
@@ -592,11 +591,6 @@ export function selectSelfHealTarget(
       provider_id: providerId,
       ...(sourceId === undefined ? {} : { source_id: sourceId }),
     };
-    const evidenceId = repairEvidenceId(targetCandidates[0]);
-    if (evidenceId !== undefined && options.openPrSources?.has(evidenceId)) {
-      skipped.push({ ...scope, reason: "open_pr" });
-      continue;
-    }
     const evidenceFiles = filterEvidenceForTargetCandidates(
       targetCandidates,
       options.evidenceFiles ?? [],
@@ -928,7 +922,6 @@ async function main(): Promise<void> {
   const evidenceDir = flag("--evidence-dir");
   const providerFilter = flag("--provider");
   const budgetLedgerPath = flag("--budget-ledger");
-  const openPrsRaw = flag("--open-pr-sources");
   const triggerRunId = flag("--trigger-run-id");
   const triggerRunAttemptRaw = flag("--trigger-run-attempt");
   const requireRefreshReport = args.includes("--require-refresh-report");
@@ -941,12 +934,6 @@ async function main(): Promise<void> {
     budgetLedgerPath === undefined ? undefined : readBudgetLedger(resolve(budgetLedgerPath)),
   ]);
 
-  const openPrSources = new Set(
-    (openPrsRaw ?? "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean),
-  );
   const triggerRunAttempt =
     triggerRunAttemptRaw !== undefined && Number.isInteger(Number(triggerRunAttemptRaw))
       ? Number(triggerRunAttemptRaw)
@@ -977,7 +964,6 @@ async function main(): Promise<void> {
     evidenceFiles,
     ...(requireSourceEvidence ? { requireSourceEvidence: true } : {}),
     probePublicEvidence: args.includes("--probe-public-evidence"),
-    openPrSources,
     ...(budgetLedger === undefined
       ? {}
       : { budgetLedger, budgetLimits: parseBudgetLimitsFromEnv() }),

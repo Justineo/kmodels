@@ -13,7 +13,7 @@ on:
         required: false
         type: string
       dry_run:
-        description: Verify patch without pushing or creating a PR
+        description: Verify patch without pushing to main
         required: false
         default: false
         type: boolean
@@ -27,7 +27,7 @@ env:
 
 jobs:
   # Job 1 (Read-only): download exact-attempt refresh-report.json & .json.gz public evidence
-  # into $RUNNER_TEMP (outside checkout), check spend and open source repairs, and emit target.json.
+  # into $RUNNER_TEMP (outside checkout), check spend, and emit target.json.
   triage:
     if: >-
       github.repository == 'Justineo/kmodels' &&
@@ -40,7 +40,6 @@ jobs:
       contents: read
       actions: read
       checks: read
-      pull-requests: read
     outputs:
       actionable: ${{ steps.check.outputs.actionable }}
       provider: ${{ steps.check.outputs.provider }}
@@ -156,7 +155,6 @@ jobs:
           PACKET="$RUNNER_TEMP/self-heal/triage-packet"
           mkdir -p "$PACKET/evidence"
           base_sha="$(git rev-parse HEAD)"
-          open_prs="$(gh pr list --state open --limit 1000 --json headRefName --jq '[.[] | .headRefName | capture("^self-heal/[a-z0-9-]+/(?<s>[a-z0-9-]+)/[0-9]+$").s] | unique | join(",")' || true)"
           args=(--data-dir "$WORK" --evidence-dir "$WORK/evidence" --budget-ledger "$RUNNER_TEMP/self-heal/budget-ledger.json")
           if [[ "$EVENT_NAME" == "workflow_run" || -f "$WORK/refresh-report.json" ]]; then
             args+=(--require-refresh-report --require-source-evidence)
@@ -164,7 +162,6 @@ jobs:
             args+=(--probe-public-evidence)
           fi
           if [[ -n "$PROVIDER_FILTER" ]]; then args+=(--provider "$PROVIDER_FILTER"); fi
-          if [[ -n "$open_prs" ]]; then args+=(--open-pr-sources "$open_prs"); fi
           if [[ -n "$TRIGGER_RUN_ID" ]]; then args+=(--trigger-run-id "$TRIGGER_RUN_ID"); fi
           if [[ -n "$TRIGGER_RUN_ATTEMPT" ]]; then args+=(--trigger-run-attempt "$TRIGGER_RUN_ATTEMPT"); fi
           vp node scripts/self-heal/triage.ts "${args[@]}" | tee "$PACKET/target.json"
@@ -404,7 +401,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
-      pull-requests: write
       actions: write
     steps:
       - name: Checkout pinned base SHA
@@ -457,7 +453,6 @@ jobs:
       - name: Settle budget ledger and publish verified patch (no candidate execution)
         id: publish
         env:
-          GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry_run }}
           VERIFY_JOB_RESULT: ${{ needs.verify.result }}
           GENERATE_RUN_ATTEMPT: ${{ needs.generate.outputs.generate_attempt }}

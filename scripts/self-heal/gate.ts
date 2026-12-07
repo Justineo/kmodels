@@ -1,9 +1,18 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stripVTControlCharacters } from "node:util";
+import ts from "typescript";
 import { z } from "zod";
 import { sha256 } from "../../src/catalog/io.ts";
 import { sourceErrorMessage } from "../../src/catalog/source-failure.ts";
@@ -21,7 +30,7 @@ import {
   type BoundEvidenceFile,
 } from "./triage.ts";
 
-export type DeliveryMode = "auto_push" | "draft_pr" | "rejected";
+export type DeliveryMode = "auto_push" | "rejected";
 
 export interface GateVerdict {
   ok: boolean;
@@ -73,6 +82,8 @@ const PROTECTED_CORE_CATALOG_FILES = new Set([
   "src/catalog/schema.ts",
   "src/catalog/source-contract.ts",
 ]);
+
+export const MANIFEST_PATH = "src/catalog/manifests.ts";
 
 /** Central registries that naturally import every provider module; excluded from cross-provider sharing checks. */
 const CENTRAL_PROVIDER_REGISTRIES = new Set([
@@ -209,18 +220,75 @@ export function classifyChangedPaths(
   for (const path of paths) {
     if (HARD_FORBIDDEN_PATTERNS.some((pattern) => pattern.test(path))) {
       forbidden_files.push(path);
+    } else if (
+      path === MANIFEST_PATH &&
+      targetProviderId !== undefined &&
+      Object.hasOwn(PROVIDER_OWNED_STEMS, targetProviderId)
+    ) {
+      // The gate and trusted publisher both check the manifest contents.
+      continue;
     } else if (!isAutoPushAllowedPath(path, targetProviderId, options)) {
       protected_files.push(path);
     }
   }
-  if (forbidden_files.length > 0) {
-    return { mode: "rejected", forbidden_files, protected_files };
-  }
   return {
-    mode: protected_files.length > 0 ? "draft_pr" : "auto_push",
+    mode: forbidden_files.length > 0 || protected_files.length > 0 ? "rejected" : "auto_push",
     forbidden_files,
     protected_files,
   };
+}
+
+function manifestProperty(node: ts.Node, name: string): ts.Expression | undefined {
+  if (!ts.isObjectLiteralExpression(node)) return undefined;
+  const properties = node.properties.filter(
+    (property) =>
+      ts.isPropertyAssignment(property) &&
+      ts.isIdentifier(property.name) &&
+      property.name.text === name,
+  );
+  const [property] = properties;
+  return properties.length === 1 && property !== undefined && ts.isPropertyAssignment(property)
+    ? property.initializer
+    : undefined;
+}
+
+function maskManifestVersions(text: string, providerId: string): string | undefined {
+  const tree = ts.createSourceFile(MANIFEST_PATH, text, ts.ScriptTarget.ESNext, true);
+  const declarations = tree.statements
+    .filter(ts.isVariableStatement)
+    .flatMap(({ declarationList }) => [...declarationList.declarations]);
+  const registry = declarations.find(
+    ({ name }) => ts.isIdentifier(name) && name.text === "manifests",
+  )?.initializer;
+  if (registry === undefined || !ts.isSatisfiesExpression(registry)) return undefined;
+  const array = registry.expression;
+  if (!ts.isArrayLiteralExpression(array)) return undefined;
+  const owners = array.elements.filter((entry) => {
+    const provider = manifestProperty(entry, "provider");
+    const id = provider === undefined ? undefined : manifestProperty(provider, "id");
+    return id !== undefined && ts.isStringLiteral(id) && id.text === providerId;
+  });
+  const [owner] = owners;
+  if (owners.length !== 1 || owner === undefined) return undefined;
+  const sources = manifestProperty(owner, "sources");
+  if (sources === undefined || !ts.isArrayLiteralExpression(sources)) return undefined;
+  for (const source of [...sources.elements].reverse()) {
+    const version = manifestProperty(source, "extractorVersion");
+    if (version !== undefined && ts.isStringLiteral(version) && version.text.trim() !== "")
+      text = text.slice(0, version.getStart(tree)) + '""' + text.slice(version.end);
+  }
+  return text;
+}
+
+export function isProviderManifestVersionChange(
+  before: string | undefined,
+  after: string | undefined,
+  providerId: string | undefined,
+): boolean {
+  if (before === undefined || after === undefined || providerId === undefined || before === after)
+    return false;
+  const original = maskManifestVersions(before, providerId);
+  return original !== undefined && original === maskManifestVersions(after, providerId);
 }
 
 /** Extract exact repo-relative file paths touched by a unified git patch. */
@@ -1441,6 +1509,9 @@ export function runSelfHealGate(options: {
   for (const file of classification.forbidden_files) {
     violations.push(`Forbidden path modified: ${file}`);
   }
+  for (const file of classification.protected_files) {
+    violations.push(`Path outside provider ownership: ${file}`);
+  }
 
   const diff = trackedChanged.length === 0 ? "" : git(["diff", "--unified=0", base, "--"], cwd);
   const untrackedFiles: Record<string, string> = {};
@@ -1459,12 +1530,26 @@ export function runSelfHealGate(options: {
     const before = gitOptionalShow(base, filePath, cwd);
     if (before !== undefined) beforeFiles[filePath] = before;
     try {
-      afterFiles[filePath] = readFileSync(join(cwd, filePath), "utf8");
+      const path = join(cwd, filePath);
+      if (filePath === MANIFEST_PATH && !lstatSync(path).isFile()) continue;
+      afterFiles[filePath] = readFileSync(path, "utf8");
     } catch {
       afterFiles[filePath] = "";
     }
   }
 
+  if (
+    changed_files.includes(MANIFEST_PATH) &&
+    !isProviderManifestVersionChange(
+      beforeFiles[MANIFEST_PATH],
+      afterFiles[MANIFEST_PATH],
+      options.targetProvider,
+    )
+  ) {
+    violations.push(
+      "Manifest changes may only update existing extractor versions owned by the target provider",
+    );
+  }
   violations.push(...auditDiffSafety(diff, { untrackedFiles, beforeFiles, afterFiles }));
 
   const replayed_sources: string[] = [];

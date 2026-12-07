@@ -4,8 +4,8 @@ Status: current
 
 The [autonomous self-healing loop](self-heal.md) triages actionable refresh drift, runs a
 single-model repair attempt against saved official public evidence, and enforces a hard
-deterministic verification gate before auto-pushing to `main` (or opening a Draft PR for
-protected core files). Its automated checks do not replace the evidence boundaries below or
+deterministic verification gate before auto-pushing to `main`. Its automated checks
+do not replace the evidence boundaries below or
 establish semantic completeness.
 
 ## Decision
@@ -25,8 +25,8 @@ own exact identities, pricing policies, known source limits and reviewed fixture
 
 For a targeted repair, use the admitted candidates, publication boundary and investigation deadline.
 Triage (`scripts/self-heal/triage.ts`) selects one source incident from the triggering refresh report
-and quarantine state using severity, source-specific open-PR deferral, and replay evidence
-availability. It keeps all findings bound to that source together alongside the verified public
+and quarantine state using severity, incident history, and replay evidence availability.
+It keeps all findings bound to that source together alongside the verified public
 evidence. The refresh report retains sibling incidents and unbound provider findings. The skipped
 list explains why triage passed over higher-ranked candidates. Reruns use the latest exact-run
 evidence, and source acquisition follows the admitted source.

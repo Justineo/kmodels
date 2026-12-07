@@ -38,6 +38,8 @@ import {
   evaluateBeforeAfterReplay,
   extractSourceThresholds,
   findCrossProviderImporters,
+  isProviderManifestVersionChange,
+  MANIFEST_PATH,
   preflightEvidenceReplay,
   runSelfHealGate,
   validationWasInterrupted,
@@ -275,7 +277,7 @@ describe("self-heal triage, compressed evidence discovery & anti-starvation", ()
     ).not.toBe("anthropic");
   });
 
-  it("defers only the source with an open PR even after another paid attempt for its provider", () => {
+  it("admits current source drift after a different paid attempt for its provider", () => {
     const nowMs = Date.parse("2026-11-23T12:00:00.000Z");
     const report = {
       ...makeRefreshReport([]),
@@ -309,7 +311,6 @@ describe("self-heal triage, compressed evidence discovery & anti-starvation", ()
 
     const result = selectSelfHealTarget(report, [], {
       nowMs,
-      openPrSources: new Set(["openai-models"]),
       budgetLedger: ledger,
       budgetLimits: strictLimits,
       triggerRunId: "999",
@@ -318,12 +319,10 @@ describe("self-heal triage, compressed evidence discovery & anti-starvation", ()
 
     expect(result.status).toBe("actionable");
     expect(result.target?.provider_id).toBe("openai");
-    expect(result.target?.source_id).toBe("openai-pricing");
+    expect(result.target?.source_id).toBe("openai-models");
     expect(result.target?.trigger_run_id).toBe("999");
     expect(result.target?.trigger_run_attempt).toBe(2);
-    expect(result.skipped_providers).toEqual([
-      { provider_id: "openai", source_id: "openai-models", reason: "open_pr" },
-    ]);
+    expect(result.skipped_providers).toEqual([]);
   });
 
   it("admits another repair whenever the rolling balance covers a full run", () => {
@@ -1384,10 +1383,10 @@ describe("self-heal ownership, reverse-deps, replay semantics & large-diff handl
   it.each([
     ["gemini", "src/catalog/gemini.ts", "src/catalog/databricks.ts"],
     ["anthropic", "src/catalog/anthropic-price-row.ts", "src/catalog/azure.ts"],
-  ])("routes cross-provider %s files to draft_pr", (provider, path, importer) => {
+  ])("rejects cross-provider %s files", (provider, path, importer) => {
     expect(findCrossProviderImporters(path, provider)).toContain(importer);
     expect(classifyChangedPaths([path], provider)).toEqual({
-      mode: "draft_pr",
+      mode: "rejected",
       forbidden_files: [],
       protected_files: [path],
     });
@@ -1410,6 +1409,46 @@ describe("self-heal ownership, reverse-deps, replay semantics & large-diff handl
       protected_files: [],
     });
   }, 15_000);
+
+  it("admits target-owned extractor version changes without admitting shared configuration edits", async () => {
+    const manifest = await readFile(
+      new URL("../src/catalog/manifests.ts", import.meta.url),
+      "utf8",
+    );
+    const replaceVersion = (text: string, source: string) =>
+      text.replace(
+        new RegExp(`extractorVersion: "${source}-v[0-9]+"`),
+        `extractorVersion: "${source}-pending"`,
+      );
+    const repaired = replaceVersion(manifest, "dashscope-pricing");
+    expect(classifyChangedPaths([MANIFEST_PATH], "dashscope").mode).toBe("auto_push");
+    expect(isProviderManifestVersionChange(manifest, repaired, "dashscope")).toBe(true);
+    expect(isProviderManifestVersionChange(manifest, repaired, "gemini")).toBe(false);
+    expect(
+      isProviderManifestVersionChange(
+        manifest,
+        replaceVersion(repaired, "gemini-catalog"),
+        "dashscope",
+      ),
+    ).toBe(false);
+    expect(
+      isProviderManifestVersionChange(
+        manifest,
+        repaired.replace('"dashscope-pricing-pending"', 'String("dashscope-pricing-pending")'),
+        "dashscope",
+      ),
+    ).toBe(false);
+    expect(
+      isProviderManifestVersionChange(
+        manifest,
+        repaired.replace(
+          'kind: "dashscope-pricing", maxModels: 500',
+          'kind: "dashscope-pricing", maxModels: 1',
+        ),
+        "dashscope",
+      ),
+    ).toBe(false);
+  });
 
   it("hard-rejects sealed transport, CI workflows, self-heal scripts, packages, and lockfiles", () => {
     for (const forbidden of [
@@ -4190,6 +4229,7 @@ describe("self-heal 4-job workflow security boundary", () => {
     const generateBlock = workflow.slice(generateStart, verifyStart);
     const verifyBlock = workflow.slice(verifyStart, publishStart);
     const publishBlock = workflow.slice(publishStart);
+    expect(workflow).not.toMatch(/pull-requests:|gh pr\b|--open-pr-sources/);
 
     expect(triageBlock.split("    steps:")[0]?.replace(/\s+/g, " ")).toContain(
       "(github.event_name == 'workflow_dispatch' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event != 'repository_dispatch'))",
