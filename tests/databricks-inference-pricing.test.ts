@@ -186,6 +186,40 @@ it("publishes API and public-guide capabilities with owned launch dates and unch
     vi.unstubAllEnvs();
   }
 }, 15_000);
+it("publishes endpoint IDs and prices from the grouped model details", async () => {
+  const candidate = await collect(({ index }) => {
+    const $ = load(index.body);
+    const headings = $("main h2").not("#additional-resources");
+    headings.first().before(`
+      <h2 id="foundation-model-apis-model-details">Foundation Model APIs model details</h2>
+      <h3 id="amazon-ergo-10">Amazon Ergo 1.0</h3>
+      <ul><li>Model service name: <code>system.ai.amazon-ergo-1-0</code></li></ul>
+    `);
+    headings.each((_, element) => {
+      const heading = $(element);
+      heading.replaceWith(
+        $("<h3>")
+          .attr(heading.attr() ?? {})
+          .append(heading.contents()),
+      );
+    });
+    $("main h2#additional-resources").after(`
+      <h3>Example request</h3>
+      <p>Endpoint name: <code>databricks-example</code></p>
+    `);
+    index.body = $.html();
+  });
+  expect(candidate.catalog.models).toEqual(baseline.catalog.models);
+  const result = lookup(candidate)({
+    provider_id: "databricks",
+    model_id: "databricks-gpt-oss-20b",
+    selectors: [standard],
+  });
+  expect(result.status).toBe("matched");
+  expect(prices(result, "input_text")).toEqual([
+    expect.objectContaining({ value: { numerator: "1", denominator: "1000000" } }),
+  ]);
+});
 it("publishes exact endpoint IDs and preserves DBU prices, including the input-only partner table", () => {
   expect(baseline.inference?.mapping.rules).toHaveLength(69);
   for (const [model_id, numerator, denominator] of [

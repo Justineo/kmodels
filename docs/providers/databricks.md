@@ -113,9 +113,10 @@ pricing joins remain required.
 ## Identity and model facts
 
 - Callable identity comes only from a labeled `Endpoint name:` in the official supported-model
-  page. The label may be a paragraph or a list item in a model section; pricing cannot create
-  model rows. This preserves newly published model sections when Databricks changes the HTML
-  presentation of their labeled fields.
+  page. The current page groups level-three model headings under the level-two
+  **Foundation Model APIs model details** heading; historical captures use flat level-two
+  model headings. Each model uses only the labels in its own section, in paragraphs or list
+  items. A model service name alone, an out-of-group example, or pricing cannot create a row.
 - An omitted `Supported inputs:` field leaves input modalities unknown without discarding the
   endpoint or independent description and price evidence. An unrecognized published modality
   label still fails the catalog contract.

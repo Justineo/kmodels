@@ -158,9 +158,11 @@ function parseModels(input: Input) {
     throw new Error("Databricks partner-model limit boundary changed");
   const models: ProviderModel[] = [];
   const anchors = new Map<string, string>();
-  $("main h2").each((_index, element) => {
+  const details = $("main h2#foundation-model-apis-model-details");
+  const headings = details.length > 0 ? details.nextUntil("h2").filter("h3") : $("main h2");
+  headings.each((_index, element) => {
     const heading = $(element);
-    const section = heading.nextUntil("h2");
+    const section = heading.nextUntil(heading.is("h3") ? "h2, h3" : "h2");
     const content = text(section.text());
     const paragraphs = section
       .filter("p, li")
