@@ -619,6 +619,128 @@ it("keeps Batch File, thinking, time bands and contradictory media labels separa
   });
 });
 
+const combinedAudioLabel = "Output: Text&Audio (Output text is not charged)";
+
+it("keeps Qwen3 Omni audio output shared across thinking modes and Qwen3.5 text output separate", () => {
+  const textPrice = {
+    type: "purein_text_output_token",
+    priceName: "Output: Text (When input contains only text) ",
+    price: "1.66",
+    priceUnit: "Per 1M tokens",
+  };
+  const { models } = parseDashscopeMarket(input, {
+    market: [
+      {
+        region: "ap-southeast-1",
+        scope: "international",
+        models: [
+          {
+            model: "qwen3-omni-flash",
+            scope: "PUBLIC",
+            serviceSites: ["international"],
+            supports: { inference: true },
+            prices: [
+              textPrice,
+              {
+                ...textPrice,
+                type: "thinking_purein_text_output_token",
+                priceName: "Output: Text (in thinking mode, when input contains only text)",
+              },
+              {
+                type: "multi_output_token",
+                priceName: combinedAudioLabel,
+                price: "15.11",
+                priceUnit: "Per 1M tokens",
+              },
+            ],
+          },
+          {
+            model: "qwen3.5-omni-flash",
+            scope: "PUBLIC",
+            serviceSites: ["international"],
+            supports: { inference: true },
+            prices: [
+              {
+                type: "omni_no_audio_output_token",
+                priceName: "Output: Text",
+                price: "2.2",
+                priceUnit: "Per 1M tokens",
+              },
+              {
+                type: "omni_audio_output_token",
+                priceName: combinedAudioLabel,
+                price: "11.9",
+                priceUnit: "Per 1M tokens",
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  const [omni3, omni35] = models;
+  const scope = { region: "Singapore", deployment_scope: "International" };
+  expect(omni3?.price_facts).toMatchObject([
+    {
+      meter: "output_text",
+      conditions: { ...scope, audio: false, modality: "text", operation: "non_thinking_mode" },
+    },
+    {
+      meter: "output_text",
+      conditions: { ...scope, audio: false, modality: "text", operation: "thinking_mode" },
+    },
+    {
+      meter: "output_audio",
+      price: "15.11",
+      currency: "USD",
+      unit: "million_tokens",
+      conditions: { ...scope, audio: true },
+    },
+  ]);
+  expect(omni3?.price_facts[2]?.conditions).toEqual({ ...scope, audio: true });
+  expect(omni3?.raw_price_facts).toEqual([]);
+  expect(omni35?.price_facts).toMatchObject([
+    { meter: "output_text", price: "2.2", conditions: { ...scope, audio: false } },
+    {
+      meter: "output_audio",
+      price: "11.9",
+      currency: "USD",
+      unit: "million_tokens",
+      conditions: { ...scope, audio: true },
+    },
+  ]);
+  expect(omni35?.raw_price_facts).toEqual([]);
+});
+
+it.each([
+  ["qwen3.5-omni-flash", "omni_audio_output_token", "Output: Text&Audio", "Per 1M tokens"],
+  ["qwen3.5-omni-flash", "omni_audio_output_token", combinedAudioLabel, "Per second"],
+  ["qwen3.5-omni-flash", "multi_output_token", combinedAudioLabel, "Per 1M tokens"],
+  ["qwen3.8-omni-flash", "omni_audio_output_token", combinedAudioLabel, "Per 1M tokens"],
+])("preserves unreviewed output cells: %s, %s, %s, %s", (model, type, priceName, priceUnit) => {
+  const { models } = parseDashscopeMarket(input, {
+    market: [
+      {
+        region: "ap-southeast-1",
+        scope: "international",
+        models: [
+          {
+            model,
+            scope: "PUBLIC",
+            serviceSites: ["international"],
+            supports: { inference: true },
+            prices: [{ type, priceName, priceUnit, price: "11.9" }],
+          },
+        ],
+      },
+    ],
+  });
+  expect(models[0]?.price_facts).toEqual([]);
+  expect(models[0]?.raw_price_facts).toMatchObject([
+    { raw: { meter: type, label: priceName, amount: "11.9", unit: priceUnit } },
+  ]);
+});
+
 const happyWanMarketPrices = [
   {
     type: "480P_input",

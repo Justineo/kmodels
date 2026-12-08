@@ -159,9 +159,13 @@ Published tool units map onto the shared unit vocabulary: per-call, per-1K-call,
 per-second and per-page quotes become `request`, `thousand_requests`, `image`, `second` and
 `page`. A `Per page` document-parsing quote is therefore a numeric `tool_call` rate rather than a
 retained raw cell.
-For Qwen-Audio 3.0 and 3.1 Realtime Flash and Plus, the pricing guide confirms that a combined
-text/audio reply bills only audio. The console's `audio_output_token` cell with that explicit
-label and a per-million-token unit is an audio-output rate, separate from text-only output.
+For the reviewed Qwen-Audio 3.0/3.1 Realtime, Qwen3 Omni, Qwen3.5 Omni and Qwen3.8 Omni
+Realtime rows, the console explicitly labels combined text/audio output as charging only for
+audio. The exact model and native meter pair (`audio_output_token`, `multi_output_token` or
+`omni_audio_output_token`) requires that label and a per-million-token unit. The audio rate is
+separate from text-only output. Qwen3 Omni's guide covers both thinking modes with one audio
+quote, so a thinking-specific text sibling does not restrict the audio rate. Existing guide
+rates still take precedence where the guide owns the same regional meter.
 Blank tool units, Batch Chat quantity acquisition, other unresolved combined text/audio output,
 ambiguous unified Omni meters, voice/world-operation units and the contradictory
 `video_ratio_540p`/`480P` label retain their literal evidence. Limited-time discount factors

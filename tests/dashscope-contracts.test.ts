@@ -552,41 +552,34 @@ function target(realtime = false, dual = false): ParsedProviderModel {
   };
 }
 describe("DashScope Realtime audio pricing", () => {
-  it("keeps Qwen-Audio text-only and audio-output charges separate without generalizing to Omni", async () => {
+  it("keeps Qwen-Audio and Qwen3.8 Omni Realtime text-only and audio-output charges separate", async () => {
     const body = await readFile(
       new URL("./fixtures/dashscope/market-realtime-audio.json", import.meta.url),
       "utf8",
     );
     const bundle: unknown = JSON.parse(body);
     const { models } = parseDashscopeMarket({ provider, source, observedAt, body }, bundle);
-    const audio = models.find(({ model_id }) => model_id === "qwen-audio-3.0-realtime-flash");
     const scope = { region: "Singapore", deployment_scope: "International" };
-    expect(audio?.price_facts).toEqual([
-      expect.objectContaining({
-        meter: "output_text",
-        price: "0.7",
-        currency: "USD",
-        unit: "million_tokens",
-        conditions: { ...scope, audio: false },
-      }),
-      expect.objectContaining({
-        meter: "output_audio",
-        price: "1.87",
-        currency: "USD",
-        unit: "million_tokens",
-        conditions: { ...scope, audio: true },
-      }),
-    ]);
-    expect(audio?.raw_price_facts).toEqual([]);
-    const omni = models.find(({ model_id }) => model_id === "qwen3.8-omni-flash-realtime");
-    expect(omni?.price_facts).toEqual([]);
-    expect(omni?.raw_price_facts).toEqual([
-      expect.objectContaining({
-        reason: "unknown_applicability",
-        conditions: scope,
-        raw: expect.objectContaining({ meter: "omni_audio_output_token", amount: "1.87" }),
-      }),
-    ]);
+    for (const id of ["qwen-audio-3.0-realtime-flash", "qwen3.8-omni-flash-realtime"]) {
+      const model = models.find(({ model_id }) => model_id === id);
+      expect(model?.price_facts).toMatchObject([
+        {
+          meter: "output_text",
+          price: "0.7",
+          currency: "USD",
+          unit: "million_tokens",
+          conditions: { ...scope, audio: false },
+        },
+        {
+          meter: "output_audio",
+          price: "1.87",
+          currency: "USD",
+          unit: "million_tokens",
+          conditions: { ...scope, audio: true },
+        },
+      ]);
+      expect(model?.raw_price_facts).toEqual([]);
+    }
   });
 });
 

@@ -333,6 +333,23 @@ export function isDashscopeHappyWan(id: string): boolean {
   return id === "happywan" || id === "happywan-prime";
 }
 
+function isMarketAudioOnlyCharge(id: string, price: z.infer<typeof marketPriceSchema>): boolean {
+  if (price.priceName !== "Output: Text&Audio (Output text is not charged)") return false;
+  switch (price.type) {
+    case "audio_output_token":
+      return /^qwen-audio-3\.[01]-realtime-(?:flash|plus)$/.test(id);
+    case "omni_audio_output_token":
+      return (
+        /^qwen3\.5-omni-(?:flash|plus)(?:-realtime)?(?:-2026-03-15)?$/.test(id) ||
+        id === "qwen3.8-omni-flash-realtime"
+      );
+    case "multi_output_token":
+      return id === "qwen3-omni-flash" || id === "qwen3-omni-flash-realtime-2025-09-15";
+    default:
+      return false;
+  }
+}
+
 function marketHappyWan(
   id: string,
   price: z.infer<typeof marketPriceSchema>,
@@ -445,15 +462,17 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
         const audioOutput = prices.some(({ type }) =>
           /^(?:omni_audio|audio|multi)_output_token$/.test(type),
         );
+        const combinedOmniOutput = prices.some(
+          (price) =>
+            price.type === "omni_audio_output_token" &&
+            nativeUnit(price.priceUnit) === "million_tokens" &&
+            isMarketAudioOnlyCharge(row.model, price),
+        );
         for (const price of prices) {
           const type = price.type.replace(/^thinking_/, "").replace(/_batch(?:_chat)?$/, "");
           const speechCharacters =
             type === "cosy_tts_number" && price.priceUnit === "Per 10,000 characters";
-          // The guide bills only audio on these models' combined text/audio responses.
-          const audioOnlyCharge =
-            price.type === "audio_output_token" &&
-            price.priceName === "Output: Text&Audio (Output text is not charged)" &&
-            /^qwen-audio-3\.[01]-realtime-(?:flash|plus)$/.test(row.model);
+          const audioOnlyCharge = isMarketAudioOnlyCharge(row.model, price);
           const mapping: ReturnType<typeof marketMeters> = speechCharacters
             ? { meters: ["output_audio"], unit: "million_characters" }
             : audioOnlyCharge
@@ -473,7 +492,8 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
             ...(resolutionConflict ? {} : mapping?.conditions),
             ...(audioOutput &&
             mapping?.meters.includes("output_text") &&
-            type !== "omni_text_output_token"
+            (type !== "omni_text_output_token" ||
+              (combinedOmniOutput && price.priceName === "Output: Text"))
               ? { audio: false }
               : {}),
             ...(type === "embedding_token" &&
@@ -481,7 +501,10 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
               ? { modality: "text" }
               : {}),
             ...(batch ? { service_tier: "batch" } : {}),
-            ...(thinking && mapping !== undefined
+            // Qwen3 Omni's combined response has one audio quote for both thinking modes.
+            ...(thinking &&
+            mapping !== undefined &&
+            !(audioOnlyCharge && type === "multi_output_token")
               ? {
                   operation: price.type.startsWith("thinking_")
                     ? "thinking_mode"
