@@ -2,7 +2,7 @@ import { load } from "cheerio";
 import { z } from "zod";
 import { linkedBundleSchema, type LinkedBundle } from "./bundle.ts";
 import { extractDashscopePricingInputs } from "./dashscope-accounting.ts";
-import { parseDashscopeMarket } from "./dashscope-market.ts";
+import { isDashscopeHappyWan, parseDashscopeMarket } from "./dashscope-market.ts";
 import {
   extractDashscopeImageSearchFacts,
   extractDashscopeTextToImageSearchFacts,
@@ -1558,6 +1558,8 @@ function rowPrices(
   const priceIndexes = table.headers.flatMap((header, index) =>
     /price/i.test(header) ? [index] : [],
   );
+  const happyWan = isDashscopeHappyWan(sample);
+  const happyWanResolution = happyWan ? value(table, row, /^Output video resolution$/) : undefined;
   const sharedRateUnits = [
     ...new Set(
       priceIndexes.flatMap((index) => {
@@ -1577,8 +1579,20 @@ function rowPrices(
     const cell = row[index];
     if (cell === undefined) continue;
     const raw = cell.text;
-    const rateUnit =
-      unit(effectiveHeader, raw) ?? (sharedRateUnits.length === 1 ? sharedRateUnits[0] : undefined);
+    const happyWanMeter = !happyWan
+      ? undefined
+      : header === "Input unit price"
+        ? "input_video"
+        : header === "Output unit price"
+          ? "video_generation"
+          : undefined;
+    // Each HappyWan column states its own unit; do not borrow one from a sibling column.
+    const rateUnit = happyWan
+      ? /^\$[\d,.]+\s*\/\s*(?:s|second)$/.test(raw)
+        ? "second"
+        : undefined
+      : (unit(effectiveHeader, raw) ??
+        (sharedRateUnits.length === 1 ? sharedRateUnits[0] : undefined));
     const segments = priceSegments(cell, effectiveHeader, currency);
     if (segments.length === 0) {
       if (raw === "" || /^(?:--|-)$/.test(raw) || /\bDiscontinued\b/i.test(raw)) continue;
@@ -1591,15 +1605,20 @@ function rowPrices(
       });
       continue;
     }
-    if (rateUnit === undefined) {
+    const unknownHappyWanScope =
+      happyWan &&
+      (happyWanMeter === undefined || !/^(?:480P|720P|1080P)$/.test(happyWanResolution ?? ""));
+    if (rateUnit === undefined || unknownHappyWanScope) {
       input.onPricingReconciliation?.({
         disposition: "unsupported",
-        reason_code: "pricing_unit_unsupported",
+        reason_code:
+          rateUnit === undefined ? "pricing_unit_unsupported" : "pricing_cell_unsupported",
         sample: `${sample}:${effectiveHeader}:${raw}`.slice(0, 256),
       });
       continue;
     }
     const baseConditions = priceConditions(table, row, effectiveHeader);
+    if (happyWanResolution !== undefined) baseConditions.resolution = happyWanResolution;
     const periodQuote =
       currency === "USD"
         ? raw.match(
@@ -1648,7 +1667,9 @@ function rowPrices(
           : [conditions.modality];
       for (const modality of modalities) {
         const scopedConditions = modality === undefined ? conditions : { ...conditions, modality };
-        const meterName = meter(effectiveHeader, table.headings, tasks, rateUnit, scopedConditions);
+        const meterName =
+          happyWanMeter ??
+          meter(effectiveHeader, table.headings, tasks, rateUnit, scopedConditions);
         if (discountClaim && !discountKnown) {
           unresolved.push({
             term_key: `unparsed:${meterName}:discount`,
@@ -2854,6 +2875,7 @@ export function parseDashscopePricing(input: ParseInput): SourceParseResult {
   const market = parseDashscopeMarket(input, sourceValue);
   for (const model of market.models) {
     const current = models.get(model.model_id);
+    const happyWan = isDashscopeHappyWan(model.model_id);
     // The guide owns its detailed modality/operation rules. The market fills uncovered
     // regional meters and publishes exact cache tariffs before generic cache derivation.
     model.price_facts = model.price_facts.filter((rate) => {
@@ -2868,7 +2890,7 @@ export function parseDashscopePricing(input: ParseInput): SourceParseResult {
             existing.conditions.service_tier === rate.conditions.service_tier &&
             (rate.conditions.operation === undefined ||
               existing.conditions.operation === rate.conditions.operation) &&
-            (rate.meter !== "session_runtime" ||
+            ((rate.meter !== "session_runtime" && !happyWan) ||
               existing.conditions.resolution === rate.conditions.resolution) &&
             (existing.conditions.context_max_tokens ?? Infinity) >
               (rate.conditions.context_min_tokens ?? -1) &&

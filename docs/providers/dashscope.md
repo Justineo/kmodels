@@ -442,6 +442,15 @@ counts; absent a reviewed input-image counter, that input charge remains caller-
 Labeled output-video columns establish video pricing under family headings. Audio/silent variants
 retain their explicit boolean condition, and output-video modes remain separate operations;
 per-second video rates never become text-token meters.
+For the exact `happywan` and `happywan-prime` IDs, both video durations are billed separately:
+`input_video` counts actual input seconds and `video_generation` counts successfully generated
+output seconds. Both rates use **output** resolution (480P, 720P or 1080P), not the input video's
+resolution. The HappyWan guide states each column's per-second unit explicitly (`/ s`); the
+console's resolution/direction key must agree with its label and use `Per second`. Guide and
+console rates reconcile at the same meter, output resolution, region and deployment scope.
+An absent quote does not create a rate. The collected video API reference does not cover these
+models, so generic video usage and resolution locators do not bind to HappyWan. Callers supply
+the two durations and output resolution until model-owned accounting evidence is available.
 
 The cache guide contributes exact model, region and deployment-scope eligibility and its multipliers:
 explicit writes are 125% of ordinary input, explicit reads 10%, and implicit reads 20%. A cache

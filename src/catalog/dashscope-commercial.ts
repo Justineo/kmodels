@@ -1,5 +1,6 @@
 import { canonicalJson } from "./canonical-json.ts";
 import { uniqueCanonicalValues as uniqueCanonical } from "./canonical-value.ts";
+import { isDashscopeHappyWan } from "./dashscope-market.ts";
 import type {
   AtomicPricingBook,
   AtomicPricingOffer,
@@ -46,7 +47,13 @@ import type { ParsedProviderModel, SourcePricingInputFact } from "./pricing-sour
 type Mechanism = "sync" | "batch";
 type PublishedModel = Pick<
   ParsedProviderModel,
-  "uid" | "tasks" | "api_endpoints" | "delivery_modes" | "delivery_mode_evidence" | "capabilities"
+  | "uid"
+  | "model_id"
+  | "tasks"
+  | "api_endpoints"
+  | "delivery_modes"
+  | "delivery_mode_evidence"
+  | "capabilities"
 >;
 type TokenPart =
   | "input_text"
@@ -146,16 +153,16 @@ function modelInputs(
   model: PublishedModel | undefined,
   inputIndex: PricingInputIndex,
 ): PricingInputIndex {
-  const scoped = [...inputIndex.values()].flat();
-  if (scoped.some(({ model_refs }) => model_refs !== undefined))
+  const facts = [...inputIndex.values()].flat();
+  const happyWan = model !== undefined && isDashscopeHappyWan(model.model_id);
+  if (happyWan || facts.some(({ model_refs }) => model_refs !== undefined))
     inputIndex = indexPricingInputs(
-      scoped.flatMap((fact) => {
+      facts.flatMap((fact) => {
         const { model_refs, ...input } = fact;
-        return model_refs === undefined
-          ? [fact]
-          : model !== undefined && model_refs.includes(model.uid)
-            ? [input]
-            : [];
+        // The collected video API reference does not document HappyWan usage or resolution.
+        if (model_refs === undefined)
+          return happyWan && fact.key.startsWith("video.") ? [] : [fact];
+        return model !== undefined && model_refs.includes(model.uid) ? [input] : [];
       }),
     );
   const paths = model?.api_endpoints?.map((e) => e.path) ?? [];

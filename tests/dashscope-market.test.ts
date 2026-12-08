@@ -619,6 +619,228 @@ it("keeps Batch File, thinking, time bands and contradictory media labels separa
   });
 });
 
+const happyWanMarketPrices = [
+  {
+    type: "480P_input",
+    priceName: "Video input（480P output）",
+    price: "0.0408",
+    priceUnit: "Per second",
+  },
+  {
+    type: "480P_output",
+    priceName: "Video generation（480P output）",
+    price: "0.068",
+    priceUnit: "Per second",
+  },
+];
+const happyWanMarketModel = {
+  model: "happywan-prime",
+  scope: "PUBLIC",
+  serviceSites: ["international"],
+  supports: { inference: true },
+};
+const happyWanMarketContext = { region: "ap-southeast-1", scope: "international" };
+
+it("normalizes only reviewed HappyWan video duration cells", () => {
+  const items: PricingReconciliationItem[] = [];
+  const result = parseDashscopeMarket(
+    { ...input, onPricingReconciliation: (item) => items.push(item) },
+    {
+      market: [
+        {
+          ...happyWanMarketContext,
+          models: [
+            {
+              ...happyWanMarketModel,
+              prices: [
+                ...happyWanMarketPrices,
+                {
+                  type: "720P_input",
+                  priceName: "Video input（1080P output）",
+                  price: "0.084",
+                  priceUnit: "Per second",
+                },
+                {
+                  type: "720P_output",
+                  priceName: "Video generation（720P output）",
+                  price: "0.14",
+                  priceUnit: "Per call",
+                },
+              ],
+            },
+            {
+              ...happyWanMarketModel,
+              model: "happywan-preview",
+              prices: happyWanMarketPrices,
+            },
+          ],
+        },
+      ],
+    },
+  );
+  const model = result.models.find(({ model_id }) => model_id === "happywan-prime");
+  const conditions = { region: "Singapore", deployment_scope: "International", resolution: "480P" };
+  expect(model?.price_facts).toEqual([
+    expect.objectContaining({ meter: "input_video", price: "0.0408", unit: "second", conditions }),
+    expect.objectContaining({
+      meter: "video_generation",
+      price: "0.068",
+      unit: "second",
+      conditions,
+    }),
+  ]);
+  expect(model?.raw_price_facts).toMatchObject([
+    { raw: { meter: "720P_input", label: "Video input（1080P output）", amount: "0.084" } },
+    { raw: { meter: "720P_output", unit: "Per call", amount: "0.14" } },
+  ]);
+  expect(
+    result.models.find(({ model_id }) => model_id === "happywan-preview")?.price_facts,
+  ).toEqual([]);
+  expect(
+    items.filter(({ reason_code }) => reason_code === "unsupported_pricing_cell_preserved"),
+  ).toHaveLength(4);
+});
+
+it("keeps HappyWan quantities and output resolution caller-supplied", () => {
+  const { models } = parseDashscopeMarket(input, {
+    market: [
+      {
+        ...happyWanMarketContext,
+        models: [
+          { ...happyWanMarketModel, prices: happyWanMarketPrices },
+          {
+            ...happyWanMarketModel,
+            model: "wan2.7-t2v",
+            prices: [
+              {
+                type: "video_ratio_720p",
+                priceName: "Video Generation(720P)",
+                price: "0.1",
+                priceUnit: "Per second",
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  const pricing_inputs = extractDashscopePricingInputs(
+    [
+      {
+        url: "https://www.alibabacloud.com/help/en/model-studio/text-to-video-api-reference.md",
+        body: '```json\n{"model":"wan2.7-t2v","usage":{"duration":10,"input_video_duration":0,"output_video_duration":10,"video_count":1,"ratio":"16:9","SR":720}}\n```',
+      },
+    ],
+    source.id,
+  );
+  const partition = assembleParsedProviderPricing(
+    "dashscope",
+    input.observedAt,
+    [{ source, models, pricing_inputs }],
+    models,
+  );
+  const rates = (id: string) =>
+    partition?.books
+      .filter(
+        ({ scope }) => scope.kind === "models" && scope.model_refs.includes(`dashscope/${id}`),
+      )
+      .flatMap(({ offers }) => offers.flatMap(({ terms }) => terms))
+      .filter((term) => term.kind === "rate") ?? [];
+
+  const happyWan = rates("happywan-prime");
+  expect(happyWan.map(({ meter }) => meter.value).sort()).toEqual([
+    "input_video",
+    "video_generation",
+  ]);
+  for (const { variants } of happyWan) {
+    expect(variants).toHaveLength(1);
+    expect(variants[0]?.charge_binding).toMatchObject({ aggregation: "job" });
+    expect(variants[0]?.charge_binding).not.toHaveProperty("quantity_methods");
+    expect(variants[0]?.selector_sources).toBeUndefined();
+  }
+  const wan = rates("wan2.7-t2v")[0]?.variants[0];
+  expect(wan?.charge_binding?.quantity_methods?.length).toBeGreaterThan(0);
+  expect(wan?.selector_sources).toContainEqual(
+    expect.objectContaining({ locator: { kind: "json_pointer", value: "/usage/SR" } }),
+  );
+});
+
+it("reconciles HappyWan guide and console prices only at the same output resolution", async () => {
+  const bundle = (await dashscopeInferenceFixture()).get("dashscope-pricing");
+  if (!bundle) throw new Error("Missing pricing fixture");
+  bundle.index.body = `
+    <section><h2>Video Generation</h2><h3>HappyWan-Video Generation</h3>
+    <section><h4>Singapore</h4>
+    <table>
+      <tr><th>Model ID</th><th>Service Deployment Scope</th><th>Output video resolution</th>
+        <th>Input unit price</th><th>Output unit price</th></tr>
+      <tr><td rowspan="3">happywan-prime</td><td rowspan="3">International</td><td>480P</td>
+        <td>$0.0408/ s</td><td>$0.068/ s</td></tr>
+      <tr><td>720P</td><td>$0.084/ call</td><td>$0.14/ s</td></tr>
+      <tr><td>--</td><td>--</td><td>$0.21/ s</td></tr>
+    </table></section></section>`;
+  const items: PricingReconciliationItem[] = [];
+  const result = parseSource({
+    ...input,
+    onPricingReconciliation: (item) => items.push(item),
+    body: JSON.stringify({
+      ...bundle,
+      market: [
+        {
+          ...happyWanMarketContext,
+          models: [
+            {
+              ...happyWanMarketModel,
+              prices: [
+                ...happyWanMarketPrices,
+                {
+                  type: "1080P_input",
+                  priceName: "Video input（1080P output）",
+                  price: "0.168",
+                  priceUnit: "Per second",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    }),
+  });
+  const model = result.models.find(({ model_id }) => model_id === "happywan-prime");
+  expect(model?.price_facts).toHaveLength(4);
+  expect(
+    model?.price_facts.map(({ meter, price, unit, conditions }) => [
+      meter,
+      price,
+      unit,
+      conditions.region,
+      conditions.deployment_scope,
+      conditions.resolution,
+    ]),
+  ).toEqual(
+    expect.arrayContaining([
+      ["input_video", "0.0408", "second", "Singapore", "International", "480P"],
+      ["video_generation", "0.068", "second", "Singapore", "International", "480P"],
+      ["video_generation", "0.14", "second", "Singapore", "International", "720P"],
+      ["input_video", "0.168", "second", "Singapore", "International", "1080P"],
+    ]),
+  );
+  expect(model?.raw_price_facts).toEqual([]);
+  expect(
+    items.filter(({ reason_code }) => reason_code === "market_meter_owned_by_pricing_guide"),
+  ).toMatchObject([{ disposition: "excluded" }, { disposition: "excluded" }]);
+  expect(items).toContainEqual({
+    disposition: "unsupported",
+    reason_code: "pricing_unit_unsupported",
+    sample: "happywan-prime:Input unit price:$0.084/ call",
+  });
+  expect(items).toContainEqual({
+    disposition: "unsupported",
+    reason_code: "pricing_cell_unsupported",
+    sample: "happywan-prime:Output unit price:$0.21/ s",
+  });
+});
+
 it("reconciles HappyOyster world experience by region and resolution", async () => {
   const bundle = (await dashscopeInferenceFixture()).get("dashscope-pricing");
   if (!bundle) throw new Error("Missing pricing fixture");

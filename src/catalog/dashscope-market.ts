@@ -329,6 +329,28 @@ function marketMeters(
   return undefined;
 }
 
+export function isDashscopeHappyWan(id: string): boolean {
+  return id === "happywan" || id === "happywan-prime";
+}
+
+function marketHappyWan(
+  id: string,
+  price: z.infer<typeof marketPriceSchema>,
+): ReturnType<typeof marketMeters> {
+  if (!isDashscopeHappyWan(id)) return undefined;
+  const match = price.type.match(/^(480P|720P|1080P)_(input|output)$/);
+  const resolution = match?.[1];
+  const direction = match?.[2];
+  if (resolution === undefined || direction === undefined) return undefined;
+  const label = direction === "input" ? "Video input" : "Video generation";
+  if (price.priceName !== `${label}（${resolution} output）`) return undefined;
+  return {
+    meters: [direction === "input" ? "input_video" : "video_generation"],
+    unit: "second",
+    conditions: { resolution },
+  };
+}
+
 function marketWorldExperience(
   id: string,
   price: z.infer<typeof marketPriceSchema>,
@@ -436,7 +458,9 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
             ? { meters: ["output_audio"], unit: "million_characters" }
             : audioOnlyCharge
               ? { meters: ["output_audio"], unit: "million_tokens", conditions: { audio: true } }
-              : (marketWorldExperience(row.model, price) ?? marketMeters(type, row.model));
+              : (marketHappyWan(row.model, price) ??
+                marketWorldExperience(row.model, price) ??
+                marketMeters(type, row.model));
           const publishedResolution = price.priceName.match(/\b(\d+[pk])\b/i)?.[1]?.toUpperCase();
           const resolutionConflict =
             mapping?.conditions?.resolution !== undefined &&
