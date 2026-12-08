@@ -84,8 +84,8 @@ function table($: CheerioAPI, headers: string[]): string[][] {
 function priceTable(
   $: CheerioAPI,
   headers: readonly string[],
+  tables = $("table"),
 ): { label: string; price: (header: string) => string }[] {
-  const tables = $("table");
   const rows = tables
     .find("tr")
     .toArray()
@@ -265,23 +265,88 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
   const ember = section(catalog, "muse-ember");
   requireText(ember, "On Model API, Muse Ember runs in Standard mode only");
   const emberIdentities = table(ember, ["Model ID", "Input", "Output"]);
-  const emberId = emberIdentities[0]?.[0];
-  if (emberIdentities.length !== 1 || emberId === undefined)
+  const emberIds = emberIdentities[0]?.[0]?.split(/,\s*/) ?? [];
+  const ember10 = "muse-ember-1.0";
+  const ember11 = "muse-ember-1.1";
+  if (
+    emberIdentities.length !== 1 ||
+    !emberIds.includes(ember10) ||
+    new Set(emberIds).size !== emberIds.length ||
+    emberIds.some((id) => id !== ember10 && id !== ember11)
+  )
     throw new Error("Meta Muse Ember identity changed");
+  const versionedEmber = emberIds.includes(ember11);
   const emberPricing = section(pricing, "muse-ember-pricing");
-  requireText(emberPricing, `Model: ${emberId}, in Standard mode only`);
-  requireText(
-    emberPricing,
-    "Muse Ember has two price tiers, and the input tokens in your API request set the tier, cached tokens included",
-  );
-  requireText(
-    emberPricing,
-    "A request with up to 200K input tokens is billed at the rates in the first column",
-  );
-  requireText(
-    emberPricing,
-    "A request with more is billed at the long-context rates in full, not only for the tokens past 200K",
-  );
+  const emberParts = emberPricing("body").children();
+  const declaration = emberParts.eq(0).filter("p");
+  const declaredIds = declaration
+    .find("code")
+    .map((_, node) => emberPricing(node).text())
+    .get();
+  const declarationText = versionedEmber
+    ? `Models: ${declaredIds.join(" and ")}, in Standard mode only.`
+    : `Model: ${ember10}, in Standard mode only.`;
+  if (
+    declaredIds.length !== emberIds.length ||
+    !emberIds.every((id) => declaredIds.includes(id)) ||
+    declaration.text() !== declarationText
+  )
+    throw new Error("Meta Muse Ember Standard-mode declaration changed");
+
+  function emberModel(id: string, name: string): ParsedProviderModel {
+    const item = model(id, name);
+    availabilityLocators.set(id, `${modelsUrl}#muse-ember`);
+    item.description =
+      "Efficient execution model for high-volume, repeated work. Standard mode only.";
+    return item;
+  }
+
+  function emberRates(
+    tableIndex: number,
+    columns: readonly { header: string; conditions: SourcePriceFact["conditions"] }[],
+  ): SourcePriceFact[] {
+    const tablePart = emberParts.eq(tableIndex);
+    const tariffs = priceTable(
+      emberPricing,
+      columns.map(({ header }) => header),
+      tablePart.filter("table").add(tablePart.find("table")),
+    );
+    if (tariffs.length !== 3 || new Set(tariffs.map(({ label }) => label)).size !== 3)
+      throw new Error("Meta Muse Ember token meters changed");
+    return tariffs.flatMap(({ label, price: cell }) => {
+      const meter = tokenMeters.get(label);
+      if (meter === undefined) throw new Error("Unreviewed Meta Muse Ember token meter");
+      return columns.map(({ header, conditions }) =>
+        rate(
+          meter.meter,
+          usd(cell(header)),
+          "million_tokens",
+          "muse-ember-pricing",
+          { namespace: "kmodels", value: meter.signal },
+          `${label} tokens; ${header}`,
+          conditions,
+        ),
+      );
+    });
+  }
+
+  const tierIndex = versionedEmber ? 5 : 1;
+  const tierRules = emberParts.eq(tierIndex).filter("p").text();
+  const tierOwner = versionedEmber ? `Muse Ember 1.0 (${ember10})` : "Muse Ember";
+  const shortColumn = versionedEmber ? 'the "Up to 200K input tokens" column' : "the first column";
+  if (
+    emberParts.length !== tierIndex + 2 ||
+    !tierRules.startsWith(
+      `${tierOwner} has two price tiers, and the input tokens in your API request set the tier, cached tokens included.`,
+    ) ||
+    !tierRules.includes(
+      `A request with up to 200K input tokens is billed at the rates in ${shortColumn}.`,
+    ) ||
+    !tierRules.includes(
+      "A request with more is billed at the long-context rates in full, not only for the tokens past 200K.",
+    )
+  )
+    throw new Error("Meta Muse Ember long-context pricing rule changed");
   const emberTiers = [
     {
       header: "Up to 200K input tokens (per 1M tokens)",
@@ -291,34 +356,60 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
       header: "Over 200K input tokens (per 1M tokens)",
       conditions: { context_min_tokens: 200_001 },
     },
-  ] as const;
-  const emberTariffs = priceTable(
-    emberPricing,
-    emberTiers.map(({ header }) => header),
+  ];
+  emberModel(ember10, versionedEmber ? "Muse Ember 1.0" : "Muse Ember").price_facts = emberRates(
+    tierIndex + 1,
+    emberTiers,
   );
-  if (emberTariffs.length !== 3 || new Set(emberTariffs.map(({ label }) => label)).size !== 3)
-    throw new Error("Meta Muse Ember token meters changed");
-  const emberModel = model(emberId, "Muse Ember");
-  availabilityLocators.set(emberId, `${modelsUrl}#muse-ember`);
-  emberModel.description =
-    "Efficient execution model for high-volume, repeated work. Standard mode only.";
-  emberModel.price_facts = emberTariffs.flatMap(({ label, price: cell }) =>
-    emberTiers.map(({ header, conditions }) => {
-      const price = usd(cell(header));
-      const rawUnit = `${label} tokens; ${header}`;
-      const meter = tokenMeters.get(label);
-      if (meter === undefined) throw new Error("Unreviewed Meta Muse Ember token meter");
-      return rate(
-        meter.meter,
-        price,
-        "million_tokens",
-        "muse-ember-pricing",
-        { namespace: "kmodels", value: meter.signal },
-        rawUnit,
-        conditions,
+
+  if (versionedEmber) {
+    if (
+      emberPricing("table").length !== 2 ||
+      !emberParts
+        .eq(2)
+        .filter("p")
+        .text()
+        .endsWith(
+          "Muse Ember 1.1 has no long-context rates: it charges the same rate at any context length.",
+        ) ||
+      emberParts.eq(3).filter("p").text() !== `Muse Ember 1.1 (${ember11}) rates:`
+    )
+      throw new Error("Meta Muse Ember 1.1 flat-rate rule changed");
+    const callout = emberParts.eq(1).filter("div").find("p");
+    const launchNotice = callout
+      .text()
+      .replace(
+        / While it's free, muse-ember-1\.1 is rate limited to [\d,]+ RPM and [\d,]+ TPM\.$/,
+        "",
       );
-    }),
-  );
+    if (
+      callout.length !== 1 ||
+      launchNotice !==
+        `Muse Ember 1.1 (${ember11}) is free on Model API from December 8 until 11:59pm Pacific Time on December 15, 2026. After that, the rates below apply.`
+    )
+      throw new Error("Meta Muse Ember 1.1 launch pricing changed");
+
+    // The notice gives a date for the start, but a Pacific Time instant for the change to list rates.
+    const cutoff = "2026-12-15T23:59:00-08:00";
+    emberModel(ember11, "Muse Ember 1.1").price_facts = emberRates(4, [
+      { header: "Standard mode (per 1M tokens)", conditions: { effective_from: cutoff } },
+    ]).flatMap((paid) => [
+      {
+        ...paid,
+        price: "0",
+        raw_price: "free",
+        raw_validity: launchNotice,
+        conditions: {
+          effective_from: "2026-12-08",
+          effective_until: cutoff,
+          effective_until_exclusive: true,
+        },
+      },
+      { ...paid, raw_validity: launchNotice },
+    ]);
+  } else if (emberPricing("table").length !== 1) {
+    throw new Error("Meta Muse Ember pricing table changed");
+  }
 
   const image = section(pricing, "image-generation");
   requireText(image, "only for images the model successfully generates and returns");

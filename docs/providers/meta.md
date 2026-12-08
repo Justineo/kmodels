@@ -23,7 +23,8 @@ belong to the providers that operate them.
 
 ## Hosted pricing
 
-The public [Models](https://dev.meta.ai/docs/models) overview establishes hosted media IDs.
+The public [Models](https://dev.meta.ai/docs/models) overview establishes hosted media and Muse
+Ember IDs.
 The [Muse Wonder](https://dev.meta.ai/docs/muse-wonder#availability) and
 [Muse Spark](https://dev.meta.ai/docs/muse-spark#availability) model pages own the exact hosted
 reasoning IDs and modes. The [Pricing and rate limits](https://dev.meta.ai/docs/pricing-rate-limits)
@@ -39,12 +40,15 @@ duplicated landmark rejects the source for review.
   This distinction is described on the model, rather than exposed as a redundant price selector.
   The pricing tables may order the two mode columns either way; each rate is read from the column
   header that names its mode, never from a fixed position.
-- Muse Ember publishes Standard-mode cached input, uncached input and output token prices in two
-  input-token tiers. A request with up to 200,000 input tokens pays the first column; a request
-  above that pays the long-context column in full. The tiers become `context_max_tokens` and
-  `context_min_tokens` conditions rather than separate model rows, so the caller's context-token
-  selector chooses the rate. The Models overview table and the pricing declaration must agree on
-  the exact ID and its Standard-only scope.
+- The Models overview and pricing declaration must agree on the exact Muse Ember version IDs and
+  their Standard-only scope. Each version owns its own cached input, uncached input and output
+  token rates. Ember 1.0 applies the long-context column in full above 200,000 input tokens; the
+  caller's context-token selector chooses between the `context_max_tokens` and
+  `context_min_tokens` conditions. Ember 1.1 charges the same rate at every context length.
+  Its reviewed launch notice supplies free token rates starting December 8, 2026 (date precision)
+  until 11:59 p.m. Pacific Time on December 15, 2026 (exclusive). The listed rates start at that
+  boundary. Both sets of rates preserve the notice as published validity evidence; an unrecognized
+  notice cannot establish either a zero rate or the paid start time.
 - Muse Image is priced per successfully generated and returned image. Failed or safety-filtered
   images do not count. Built-in search is included; response token counts do not add token charges.
 - Muse Voice Transcribe is priced per hour of processed audio, rounded down to whole seconds.
@@ -55,8 +59,9 @@ duplicated landmark rejects the source for review.
 - Text-model web search is an independent service rate per 1,000 queries. It is not attached to
   an arbitrary model row and is not part of Muse Image's separately included search.
 
-The parser emits exact-ID associations to the existing canonical model usage offers. All numbers
-come from the current tables; no rate is inferred from a related family, partner, prefix or amount.
+The parser emits exact-ID associations to the existing canonical model usage offers. Rates come
+from the current tables or an explicit free-pricing notice; no rate is inferred from a related
+family, partner, prefix or amount.
 The website and portable lookup share these associations. An absent price declaration withdraws
 that ID's association while preserving the independent catalog identity. An unknown pricing mode,
 unit, duplicate media meter, new unreviewed hosted line or changed accounting rule rejects the
@@ -77,9 +82,10 @@ Model metadata is read from the overview's exact-ID tables and the owned Wonder,
 `At a glance` sections. It includes tasks, modalities, context and output limits, declared endpoints
 and positive use-case capabilities. Optional Ember acquisition and malformed individual fields do
 not reject unrelated identity or tariffs. Version-qualified effort ranges stay with the named ID;
-the Spark 1.3 range does not establish effort support for older or Contributor IDs. Spark's own
-versions section warns of degraded audio understanding on 1.3; listing an accepted audio input
-does not claim equal quality across versions. Unstated capabilities and release dates stay unknown.
+the Spark 1.3 range does not establish effort support for older or Contributor IDs. Ember's
+explicit range for every version applies to both IDs in its specs table. Spark's own versions
+section warns of degraded audio understanding on 1.3; listing an accepted audio input does not
+claim equal quality across versions. Unstated capabilities and release dates stay unknown.
 
 ## Usage contracts
 
@@ -110,7 +116,7 @@ Missing, duplicate or malformed companions withhold only their dependent mapping
 - Text web search remains per billed query. A tool invocation or the number of search results
   cannot substitute for a complete billable-query count.
 
-Ember's 200K condition remains caller-owned. Responses `input_tokens` can exclude reconstructed
+Ember 1.0's 200K condition remains caller-owned. Responses `input_tokens` can exclude reconstructed
 stored history or accumulate adjusted usage over hosted-tool iterations, so it cannot establish
 the model context used for the pricing tier. The preflight token-count API measures rendered
 context, not billed usage; no unused endpoint dependency is added. Country access restrictions

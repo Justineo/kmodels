@@ -136,7 +136,11 @@ export function applyMetaModelMetadata(bundle: LinkedBundle, models: ParsedProvi
         model.api_endpoints = knownEndpoints.map(([name, path]) => ({ name, path }));
       const effort = text(values.get("Reasoning effort")?.text() ?? "");
       const scopedEffort = effort.match(/^"minimal" to "max" on ([a-z][a-z0-9.-]+);/);
-      if (effort.startsWith('"minimal" to "max";') || scopedEffort?.[1] === id) {
+      if (
+        effort.startsWith('"minimal" to "max";') ||
+        scopedEffort?.[1] === id ||
+        (path === "/docs/muse-ember" && effort.startsWith('"minimal" to "max" on every version;'))
+      ) {
         model.capabilities.reasoning = true;
         model.capabilities.effort_control = true;
       }

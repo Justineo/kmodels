@@ -115,9 +115,38 @@ async function fixture(): Promise<LinkedBundle> {
   }
   return bundle;
 }
-async function collect(change?: (bundle: LinkedBundle) => void, previous?: CatalogPairCandidate) {
+async function versionedEmber(bundle: LinkedBundle, changePricing = (html: string) => html) {
+  const ember = emberSections
+    .extend({ specs: z.string() })
+    .parse(
+      JSON.parse(
+        await readFile(
+          new URL("./fixtures/meta/muse-ember-versions.json", import.meta.url),
+          "utf8",
+        ),
+      ),
+    );
+  const pricing = bundle.documents.find(({ url }) => url.endsWith("/pricing-rate-limits"));
+  const specs = bundle.documents.find(({ url }) => url.endsWith("/muse-ember"));
+  if (!pricing || !specs) throw new Error("Missing Meta Ember companion fixture");
+  for (const [page, heading, html] of [
+    [bundle.index, "muse-ember", ember.models],
+    [pricing, "muse-ember-pricing", changePricing(ember.pricing)],
+    [specs, "at-a-glance", ember.specs],
+  ] as const) {
+    const $ = load(page.body);
+    const section = $(`#${heading}`);
+    section.nextUntil("h2,h3").remove();
+    section.replaceWith(html);
+    page.body = $.html();
+  }
+}
+async function collect(
+  change?: (bundle: LinkedBundle) => void | Promise<void>,
+  previous?: CatalogPairCandidate,
+) {
   const bundle = await fixture();
-  change?.(bundle);
+  await change?.(bundle);
   const body = JSON.stringify(bundle);
   vi.mocked(fetchSource).mockResolvedValue({
     body,
@@ -505,6 +534,85 @@ it("prices Muse Ember by the documented 200K input-token tiers in Standard mode 
     { numerator: "1", denominator: "10000000" },
     { numerator: "3", denominator: "10000000" },
   ]);
+});
+
+it("keeps both Muse Ember versions and applies 1.1's free and paid token rates at the published times", async () => {
+  const candidate = await collect(versionedEmber);
+  expect(
+    candidate.catalog.models
+      .filter(({ model_id }) => model_id.startsWith("muse-ember"))
+      .map(({ model_id }) => model_id)
+      .sort(),
+  ).toEqual(["muse-ember-1.0", "muse-ember-1.1"]);
+  for (const id of ["muse-ember-1.0", "muse-ember-1.1"]) {
+    expect(candidate.catalog.models.find(({ model_id }) => model_id === id)).toMatchObject({
+      limits: { context_tokens: 1048576, max_output_tokens: 524288 },
+      capabilities: { reasoning: true, effort_control: true },
+    });
+  }
+
+  const query = lookup(candidate);
+  for (const [meter, paid] of [
+    ["input_text", { numerator: "7", denominator: "100000000" }],
+    ["cache_read_text", { numerator: "1", denominator: "500000000" }],
+    ["output_text", { numerator: "7", denominator: "20000000" }],
+  ] as const) {
+    expect(prices("muse-ember-1.0", meter, candidate)).toEqual(prices("muse-ember-1.0", meter));
+    const atTime = (evaluated_at: string) =>
+      query({
+        provider_id: "meta",
+        model_id: "muse-ember-1.1",
+        meter: { namespace: "kmodels", value: meter },
+        evaluated_at,
+      });
+    expect(atTime("2026-12-06T00:00:00Z").candidates.flatMap(({ offer }) => offer.terms)).toEqual(
+      [],
+    );
+    const launchDay = atTime("2026-12-08T00:00:00Z");
+    expect(launchDay.status).toBe("candidates");
+    expect(launchDay.candidates.flatMap(({ gaps }) => gaps)).toContainEqual(
+      expect.objectContaining({ code: "unresolved_validity" }),
+    );
+    for (const [instant, price] of [
+      ["2026-12-16T07:58:59Z", { numerator: "0", denominator: "1" }],
+      ["2026-12-16T07:59:00Z", paid],
+      ["2026-12-17T00:00:00Z", paid],
+    ] as const) {
+      const result = atTime(instant);
+      expect(result.status).toBe("matched");
+      expect(result.missing_conditions).toEqual([]);
+      expect(result.candidates.flatMap(({ offer }) => offer.terms)).toMatchObject([
+        { kind: "rate", variants: [{ price: { value: price } }] },
+      ]);
+    }
+  }
+});
+
+it.each([
+  [
+    "and <code>muse-ember-1.0</code>,",
+    "and <code>muse-ember-1.2</code>,",
+    /Standard-mode declaration changed/,
+  ],
+  ["in Standard mode only.", "in Contributor mode only.", /Standard-mode declaration changed/],
+  [
+    "Muse Ember 1.1 (<code>muse-ember-1.1</code>) rates:",
+    "Muse Ember 1.0 rates:",
+    /flat-rate rule changed/,
+  ],
+  ["11:59pm Pacific Time", "sometime in the evening", /launch pricing changed/],
+  ["$0.07", "—", /USD price changed/],
+])("rejects unreviewed Ember pricing changes to %s", async (from, to, error) => {
+  const bundle = await fixture();
+  const provider = baseline.catalog.providers[0];
+  if (!provider || !source) throw new Error("Missing provider");
+  await versionedEmber(bundle, (html) => {
+    expect(html).toContain(from);
+    return html.replace(from, to);
+  });
+  expect(() =>
+    parseSource({ provider, source, body: JSON.stringify(bundle), observedAt: at }),
+  ).toThrow(error);
 });
 
 it("accepts the current main landmark and Contributor-first pricing columns", async () => {
