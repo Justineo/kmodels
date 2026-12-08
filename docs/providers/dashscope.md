@@ -149,16 +149,20 @@ token-rate variants, preserving context and thinking predicates independently of
 The `cosy_tts_number` cell is normalized only with its explicit `Per 10,000 characters`
 denominator, scaled exactly to a million-character audio-output rate. A `Per voice` cell with
 the same native meter remains raw; neither the type name nor TTS capability establishes its unit.
-Unmapped owned price cells also emit `unsupported_pricing_cell_preserved`, independently of
-whether the reason is a new meter, unit or unresolved applicability. Shared reconciliation keeps
-these gaps diagnostic and eligible for repair during accepted or unchanged refreshes. Retaining
-the raw quote does not complete that mapping, and numeric sibling prices remain usable.
+Unmapped owned price cells emit `unsupported_pricing_cell_preserved` and remain eligible for
+repair during accepted or unchanged refreshes. Reviewed source limitations have separate raw
+dispositions: the quote is retained but the source does not support an executable mapping.
+Those dispositions require the reviewed native key, label, unit and scope where applicable;
+unreviewed variants still signal drift. Numeric sibling prices remain usable.
 Tool prices have independent service subjects with exact model, region, deployment and API
 compatibility; a known per-call quote does not require an invented runtime counter binding.
 Published tool units map onto the shared unit vocabulary: per-call, per-1K-call, per-image,
 per-second and per-page quotes become `request`, `thousand_requests`, `image`, `second` and
 `page`. A `Per page` document-parsing quote is therefore a numeric `tool_call` rate rather than a
 retained raw cell.
+The exact single USD `0` entry with a blank unit for `code_interpreter` and `web_extractor`
+on Responses API, or `web_fetch` on Anthropic API, establishes tool availability, not a tariff.
+The service keeps the model and API scope and the original fragment but has no known amount.
 For the reviewed Qwen-Audio 3.0/3.1 Realtime, Qwen3 Omni, Qwen3.5 Omni and Qwen3.8 Omni
 Realtime rows, the console explicitly labels combined text/audio output as charging only for
 audio. The exact model and native meter pair (`audio_output_token`, `multi_output_token` or
@@ -166,11 +170,17 @@ audio. The exact model and native meter pair (`audio_output_token`, `multi_outpu
 separate from text-only output. Qwen3 Omni's guide covers both thinking modes with one audio
 quote, so a thinking-specific text sibling does not restrict the audio rate. Existing guide
 rates still take precedence where the guide owns the same regional meter.
-Blank tool units, Batch Chat quantity acquisition, other unresolved combined text/audio output,
-ambiguous unified Omni meters, voice/world-operation units and the contradictory
-`video_ratio_540p`/`480P` label retain their literal evidence. Limited-time discount factors
-remain informational evidence; their eligibility and validity are not guessed from an original
-list price. An inventory row with no quote never establishes a free service.
+The standard `qwen3.8-omni-flash` input, implicit-cache and output console quotes are unified
+per-million-token prices, not separate modality rates. The console's `Per voice` quotes for
+`voice-enrollment` and `qwen-voice-enrollment` do not establish request or character rates,
+and the two IDs are not interchangeable. HappyOyster world creation and prompt injection also
+retain the console's `Per voice` observation without converting it to the guide's per-call rate.
+The reviewed Singapore Vidu Q3 Mix reference-to-video and PixVerse V6 cells labeled
+`Video Generation(480P)` under `video_ratio_540p` retain both labels without selecting a
+resolution; the guide owns its separately labeled quotes. Limited-time discount factors remain
+informational evidence; their eligibility and validity are not guessed from an original list
+price. Batch Chat quantity acquisition and other unresolved combined text/audio output still
+retain their literal evidence. An inventory row with no quote never establishes a free service.
 
 The mapping fixes no region or deployment scope from an ID's spelling. The same ID can have multiple
 published regional prices; region, deployment scope, input-token bands and other commercial
@@ -440,6 +450,11 @@ resolution withholds the disputed numeric variant and retains both observations;
 does not choose a winning amount. Unrelated scopes remain usable.
 The USD guide's `United States (Virginia)` tab uses the same region as `US (Virginia)`.
 Keep that region even for Global rows so their prices do not overlap other regional tabs.
+For `qwen-audio-3.1-understanding`, the guide's `Input (USD/Per million tokens)` and
+`Output (USD/Per million tokens)` columns label bare USD amounts in both Singapore and
+Beijing. The console's `asr_input_token` and `asr_output_token` entries corroborate the
+`input_audio` and `output_text` meters and the Singapore International scope. Beijing's
+quote remains region-only. Neither the free quota nor missing amounts establish a tariff.
 Explicit per-image input and output headers select distinct meters even under a family heading
 that does not identify an image-generation task. Input images never bind to generated-image
 counts; absent a reviewed input-image counter, that input charge remains caller-owned.

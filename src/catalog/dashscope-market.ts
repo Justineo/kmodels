@@ -407,6 +407,78 @@ function nativeUnit(unit: string): SourcePriceFact["unit"] | undefined {
   }
 }
 
+// These console labels are understood, but they do not identify executable rates.
+function reviewedMarketLimitation(
+  id: string,
+  price: z.infer<typeof marketPriceSchema>,
+  scopeKey: string,
+): { reason: SourceRawPricingFact["reason"]; code: string } | undefined {
+  const { type, priceName, priceUnit, timeBand, discount } = price;
+  if (discount !== undefined) return undefined;
+  if (
+    id === "qwen3.8-omni-flash" &&
+    timeBand === "standard" &&
+    priceUnit === "Per 1M tokens" &&
+    ((type === "omni_input_token" && priceName === "Input") ||
+      (type === "omni_output_token" && priceName === "Output") ||
+      (type === "omni_input_token_cache" && priceName === "Input(Implicit Cache)"))
+  )
+    return { reason: "unknown_applicability", code: "market_unified_omni_meter" };
+
+  if (priceUnit === "Per voice") {
+    if (
+      timeBand === "standard" &&
+      ((id === "happyoyster-1.0-adventure" &&
+        type === "ct_wld_adven_user_frame" &&
+        priceName === "World Creation ") ||
+        (id === "happyoyster-1.0-directing" &&
+          ((type === "ct_wld_dir_no_ref" && priceName === "World Creation (No Reference Image)") ||
+            (type === "ct_wld_dir_with_ref" &&
+              priceName === "World Creation (With Reference Image)") ||
+            (type === "dir_travel_pe" && priceName === "Prompt Injection"))))
+    )
+      return { reason: "unknown_unit", code: "market_world_operation_unit_mismatch" };
+    if (
+      (id === "qwen-voice-enrollment" &&
+        type === "cosy_tts_number" &&
+        priceName === "TTS" &&
+        timeBand === "standard") ||
+      (id === "voice-enrollment" &&
+        type === "tts_vc_model" &&
+        priceName === "Voice Enrollment And Design" &&
+        timeBand === undefined)
+    )
+      return { reason: "unknown_unit", code: "market_per_voice_denominator" };
+  }
+
+  if (
+    scopeKey === "ap-southeast-1:international" &&
+    type === "video_ratio_540p" &&
+    priceName === "Video Generation(480P)" &&
+    priceUnit === "Per second" &&
+    ((id === "vidu/viduq3-mix_reference2video" && timeBand === undefined) ||
+      (/^pixverse\/pixverse-v6-(?:t2v|r2v|kf2v|it2v)$/.test(id) && timeBand === "standard"))
+  )
+    return { reason: "unknown_applicability", code: "market_video_resolution_conflict" };
+  return undefined;
+}
+
+function isToolAvailabilityOnly(
+  tool: NonNullable<z.infer<typeof marketModelSchema>["builtInToolMultiPrices"]>[number],
+): boolean {
+  const price = tool.prices[0];
+  return (
+    tool.type === tool.name &&
+    ((tool.supportedApi === "Responses API" &&
+      (tool.type === "code_interpreter" || tool.type === "web_extractor")) ||
+      (tool.supportedApi === "Anthropic API" && tool.type === "web_fetch")) &&
+    tool.prices.length === 1 &&
+    price?.price === "0" &&
+    price.priceUnit === "" &&
+    price.currency === "USD"
+  );
+}
+
 /** Retain every public price cell; normalize only reviewed meter and applicability contracts. */
 export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
   const { market = [] } = dashscopeMarketBundleSchema.parse(value);
@@ -454,7 +526,7 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
           conditions: tierConditions(tier.rangeName),
         })),
       ];
-      for (const group of groups) {
+      for (const [groupIndex, group] of groups.entries()) {
         const prices = group.prices.map((price) =>
           recognizeValue("DashScope market price cell", marketPriceSchema, price),
         );
@@ -544,11 +616,14 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
               sample: `${scopeKey}:${row.model}:${price.type}`,
             });
           } else {
+            const limitation =
+              groupIndex === 0 ? reviewedMarketLimitation(row.model, price, scopeKey) : undefined;
             raw.push({
               term_key: `market:${price.type}`,
               impact: "base_price",
               reason:
-                resolutionConflict ||
+                limitation?.reason ??
+                (resolutionConflict ||
                 (mapping === undefined &&
                   ["omni_audio_output_token", "audio_output_token", "multi_output_token"].includes(
                     type,
@@ -556,7 +631,7 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
                   ? "unknown_applicability"
                   : mapping === undefined
                     ? "unknown_meter"
-                    : "unknown_unit",
+                    : "unknown_unit"),
               conditions: applicable,
               source_ref: input.source.id,
               raw: {
@@ -570,7 +645,7 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
             });
             input.onPricingReconciliation?.({
               disposition: "raw",
-              reason_code: "unsupported_pricing_cell_preserved",
+              reason_code: limitation?.code ?? "unsupported_pricing_cell_preserved",
               sample:
                 `${scopeKey}:${row.model}:${price.type}:${price.price} ${price.priceUnit}`.slice(
                   0,
@@ -605,6 +680,7 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
         model.capabilities.prompt_cache = true;
       models.push(model);
       for (const tool of row.builtInToolMultiPrices ?? []) {
+        const availabilityOnly = isToolAvailabilityOnly(tool);
         const normalized = tool.prices.flatMap((price): SourcePriceFact[] => {
           const unit = nativeUnit(price.priceUnit);
           if (unit === undefined || !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(price.price)) return [];
@@ -639,13 +715,13 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
             .map((price) => ({
               term_key: tool.type,
               impact: "base_price",
-              reason: "unknown_unit",
+              reason: availabilityOnly ? "unknown_amount" : "unknown_unit",
               conditions: { ...conditions, operation: tool.supportedApi },
               source_ref: input.source.id,
               raw: {
                 label: tool.name,
                 meter: tool.type,
-                amount: price.price,
+                ...(availabilityOnly ? {} : { amount: price.price }),
                 denomination: price.currency,
                 ...(price.priceUnit === "" ? {} : { unit: price.priceUnit }),
                 fragment: JSON.stringify(tool),
@@ -654,8 +730,9 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
         });
         input.onPricingReconciliation?.({
           disposition: normalized.length === tool.prices.length ? "normalized" : "raw",
-          reason_code:
-            normalized.length === tool.prices.length
+          reason_code: availabilityOnly
+            ? "market_tool_availability_only"
+            : normalized.length === tool.prices.length
               ? "market_tool_price"
               : "unsupported_pricing_cell_preserved",
           sample: `${scopeKey}:${row.model}:${tool.type}`.slice(0, 256),

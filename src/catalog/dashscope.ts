@@ -1449,6 +1449,12 @@ function cnyPrice(value: string): string | undefined {
   return decimal(value.match(/^CNY ([\d,.]+)$/)?.[1] ?? "");
 }
 
+const usdTokenDirectionHeader = /^(?:Input|Output) \(USD\/Per million tokens\)$/i;
+
+function isPriceHeader(header: string): boolean {
+  return /price/i.test(header) || usdTokenDirectionHeader.test(header);
+}
+
 function priceSegments(
   cell: Cell,
   header: string,
@@ -1470,7 +1476,10 @@ function priceSegments(
   }
   const parts = (cell.parts.length === 0 ? [cell.text] : cell.parts).map((part) => {
     const trimmed = part.trim();
-    if (/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(trimmed) && /USD\s*\/\s*million tokens/i.test(header))
+    if (
+      /^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(trimmed) &&
+      (/USD\s*\/\s*million tokens/i.test(header) || usdTokenDirectionHeader.test(header))
+    )
       return `$${trimmed}`;
     return part.replace(
       /((?:0|[1-9]\d*)(?:\.\d+)?)\s+USD\s*\/\s*million tokens\b/gi,
@@ -1556,7 +1565,7 @@ function rowPrices(
   const idIndex = column(table.headers, /^(?:Model ID|Model name|Model)$/i);
   const idCell = idIndex === undefined ? undefined : row[idIndex];
   const priceIndexes = table.headers.flatMap((header, index) =>
-    /price/i.test(header) ? [index] : [],
+    isPriceHeader(header) ? [index] : [],
   );
   const happyWan = isDashscopeHappyWan(sample);
   const happyWanResolution = happyWan ? value(table, row, /^Output video resolution$/) : undefined;
@@ -1571,7 +1580,7 @@ function rowPrices(
     ),
   ];
   for (const [index, header] of table.headers.entries()) {
-    if (!/price/i.test(header)) continue;
+    if (!isPriceHeader(header)) continue;
     const effectiveHeader =
       /Qwen-TTS-Realtime/i.test(table.headings.join(" ")) && index === priceIndexes[1]
         ? header.replace(/^Input/i, "Output")
@@ -1618,6 +1627,16 @@ function rowPrices(
       continue;
     }
     const baseConditions = priceConditions(table, row, effectiveHeader);
+    // The console corroborates both directional meters and the Singapore deployment scope.
+    const audioUnderstanding =
+      sample === "qwen-audio-3.1-understanding" && usdTokenDirectionHeader.test(header);
+    const audioUnderstandingMeter = audioUnderstanding
+      ? /^Input/i.test(header)
+        ? "input_audio"
+        : "output_text"
+      : undefined;
+    if (audioUnderstanding && baseConditions.region === "Singapore")
+      baseConditions.deployment_scope ??= "International";
     if (happyWanResolution !== undefined) baseConditions.resolution = happyWanResolution;
     if (
       sample === "happywan-prime-us" &&
@@ -1675,6 +1694,7 @@ function rowPrices(
         const scopedConditions = modality === undefined ? conditions : { ...conditions, modality };
         const meterName =
           happyWanMeter ??
+          audioUnderstandingMeter ??
           meter(effectiveHeader, table.headings, tasks, rateUnit, scopedConditions);
         if (discountClaim && !discountKnown) {
           unresolved.push({
@@ -2729,12 +2749,13 @@ export function parseDashscopePricing(input: ParseInput): SourceParseResult {
     ...regionalTables.map((table) => ({ table, regional: true })),
   ]) {
     const idIndex = column(table.headers, /^(?:Model ID|Model name|Model)$/i);
-    if (table.headers.some((header) => /price/i.test(header)))
+    if (table.headers.some(isPriceHeader))
       assertItemCount("DashScope pricing model column", idIndex === undefined ? 0 : 1, 1, 1);
     if (idIndex === undefined) continue;
     assertItemCount(
       "DashScope pricing price columns",
-      table.headers.filter((header) => /price|^(?:Input|Output):/i.test(header)).length,
+      table.headers.filter((header) => isPriceHeader(header) || /^(?:Input|Output):/i.test(header))
+        .length,
       1,
     );
     for (const row of table.rows) {

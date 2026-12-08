@@ -479,52 +479,225 @@ it("keeps regional cache tariffs, scope-specific prices and decimal billing tier
   ).toBe(true);
 });
 
-it("preserves unknown meters and empty tool denominators without guessing a price contract", () => {
-  const result = parseDashscopeMarket(input, {
-    market: [
-      {
-        region: "eu-central-1",
-        scope: "global",
-        models: [
-          {
-            model: "future-model",
-            scope: "PUBLIC",
-            serviceSites: ["global"],
-            supports: { inference: true },
-            prices: [
-              {
-                type: "future_meter",
-                priceName: "Future charge",
-                price: "3",
-                priceUnit: "Per new unit",
-              },
-            ],
-            builtInToolMultiPrices: [
-              {
-                type: "code_interpreter",
-                name: "code_interpreter",
-                supportedApi: "Responses API",
-                prices: [{ price: "0", priceUnit: "", currency: "USD" }],
-              },
-            ],
-          },
-        ],
-      },
-    ],
-  });
+it.each([
+  ["code_interpreter", "Responses API"],
+  ["web_extractor", "Responses API"],
+  ["web_fetch", "Anthropic API"],
+])("treats the exact %s console placeholder as tool availability, not a tariff", (type, api) => {
+  const items: PricingReconciliationItem[] = [];
+  const placeholder = { price: "0", priceUnit: "", currency: "USD" };
+  const result = parseDashscopeMarket(
+    { ...input, onPricingReconciliation: (item) => items.push(item) },
+    {
+      market: [
+        {
+          region: "eu-central-1",
+          scope: "global",
+          models: [
+            {
+              model: "future-model",
+              scope: "PUBLIC",
+              serviceSites: ["global"],
+              supports: { inference: true },
+              prices: [
+                {
+                  type: "future_meter",
+                  priceName: "Future charge",
+                  price: "3",
+                  priceUnit: "Per new unit",
+                },
+              ],
+              builtInToolMultiPrices: [
+                {
+                  type,
+                  name: type,
+                  supportedApi: api,
+                  prices: [placeholder],
+                },
+                {
+                  type,
+                  name: type,
+                  supportedApi: "Completions API",
+                  prices: [placeholder],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  );
   expect(result.models[0]?.raw_price_facts[0]).toMatchObject({
     reason: "unknown_meter",
     conditions: { region: "Germany (Frankfurt)", deployment_scope: "Global" },
     raw: { amount: "3", unit: "Per new unit", denomination: "USD" },
   });
-  const tool = result.commercial[0];
+  const [tool, unreviewed] = result.commercial;
   expect(result.inferenceUrls.get("future-model")).toBe(
     "https://modelstudio.console.alibabacloud.com/eu-central-1/model/market/detail/future-model",
   );
-  expect(tool?.raw_price_facts[0]).toMatchObject({ reason: "unknown_unit", raw: { amount: "0" } });
-  expect(tool?.price_facts).toEqual([]);
+  expect(tool).toMatchObject({
+    pricing_state: "unknown",
+    model_refs: ["dashscope/future-model"],
+    price_facts: [],
+    raw_price_facts: [
+      {
+        reason: "unknown_amount",
+        conditions: { region: "Germany (Frankfurt)", deployment_scope: "Global", operation: api },
+        raw: { label: type, fragment: expect.stringContaining(JSON.stringify(placeholder)) },
+      },
+    ],
+  });
+  expect(tool?.raw_price_facts[0]?.raw).not.toHaveProperty("amount");
   tool?.raw_price_facts.forEach((price) => sourceRawPricingFactSchema.parse(price));
+  expect(unreviewed?.raw_price_facts[0]?.reason).toBe("unknown_unit");
+  expect(items.slice(1).map(({ reason_code }) => reason_code)).toEqual([
+    "market_tool_availability_only",
+    "unsupported_pricing_cell_preserved",
+  ]);
 });
+
+it.each([
+  [
+    "qwen3.8-omni-flash",
+    "omni_input_token",
+    "Input",
+    "Per 1M tokens",
+    "standard",
+    "0.15",
+    "market_unified_omni_meter",
+    "unknown_applicability",
+  ],
+  [
+    "qwen3.8-omni-flash",
+    "omni_output_token",
+    "Output",
+    "Per 1M tokens",
+    "standard",
+    "0.47",
+    "market_unified_omni_meter",
+    "unknown_applicability",
+  ],
+  [
+    "qwen3.8-omni-flash",
+    "omni_input_token_cache",
+    "Input(Implicit Cache)",
+    "Per 1M tokens",
+    "standard",
+    "0.016",
+    "market_unified_omni_meter",
+    "unknown_applicability",
+  ],
+  [
+    "happyoyster-1.0-adventure",
+    "ct_wld_adven_user_frame",
+    "World Creation ",
+    "Per voice",
+    "standard",
+    "0.0077",
+    "market_world_operation_unit_mismatch",
+    "unknown_unit",
+  ],
+  [
+    "voice-enrollment",
+    "tts_vc_model",
+    "Voice Enrollment And Design",
+    "Per voice",
+    undefined,
+    "0",
+    "market_per_voice_denominator",
+    "unknown_unit",
+  ],
+  [
+    "qwen-voice-enrollment",
+    "cosy_tts_number",
+    "TTS",
+    "Per voice",
+    "standard",
+    "0.01",
+    "market_per_voice_denominator",
+    "unknown_unit",
+  ],
+  [
+    "pixverse/pixverse-v6-t2v",
+    "video_ratio_540p",
+    "Video Generation(480P)",
+    "Per second",
+    "standard",
+    "0.04",
+    "market_video_resolution_conflict",
+    "unknown_applicability",
+  ],
+  [
+    "vidu/viduq3-mix_reference2video",
+    "video_ratio_540p",
+    "Video Generation(480P)",
+    "Per second",
+    undefined,
+    "0.08",
+    "market_video_resolution_conflict",
+    "unknown_applicability",
+  ],
+])(
+  "preserves the reviewed %s / %s limitation and still signals a changed label",
+  (model, type, priceName, priceUnit, timeBand, price, code, reason) => {
+    const items: PricingReconciliationItem[] = [];
+    const cell = {
+      type,
+      priceName,
+      priceUnit,
+      price,
+      ...(timeBand === undefined ? {} : { timeBand }),
+    };
+    const result = parseDashscopeMarket(
+      { ...input, onPricingReconciliation: (item) => items.push(item) },
+      {
+        market: [
+          {
+            region: "ap-southeast-1",
+            scope: "international",
+            models: [
+              {
+                model,
+                scope: "PUBLIC",
+                serviceSites: ["international"],
+                supports: { inference: true },
+                prices: [
+                  cell,
+                  { ...cell, priceName: `${priceName} (new label)` },
+                  {
+                    type: "input_token",
+                    priceName: "Input",
+                    price: "1",
+                    priceUnit: "Per 1M tokens",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    );
+    expect(result.models[0]?.price_facts).toMatchObject([{ meter: "input_text", price: "1" }]);
+    const raw = result.models[0]?.raw_price_facts;
+    expect(raw?.[0]).toMatchObject({
+      reason,
+      raw: {
+        meter: type,
+        label: priceName,
+        unit: priceUnit,
+        amount: price,
+      },
+    });
+    expect(JSON.parse(raw?.[0]?.raw.fragment ?? "null")).toEqual(cell);
+    expect(raw?.[0]?.conditions).not.toHaveProperty("resolution");
+    const reconciliation = sourcePricingReconciliation(result.models, items, true);
+    expect(reconciliation.reason_counts?.[code]).toBe(1);
+    expect(reconciliation.diagnostics).toEqual([
+      expect.objectContaining({ reason_code: "unsupported_pricing_cell_preserved" }),
+    ]);
+  },
+);
 
 it.each(["foreign scope", "private model", "duplicate", "unknown region"])(
   "rejects %s market claims",
@@ -1081,6 +1254,7 @@ it("reconciles HappyOyster world experience by region and resolution", async () 
                   priceName: "Prompt Injection",
                   price: "0.0154",
                   priceUnit: "Per voice",
+                  timeBand: "standard",
                 },
               ],
             },
@@ -1154,6 +1328,11 @@ it("reconciles HappyOyster world experience by region and resolution", async () 
     ["0.10", "Per second"],
     ["0.20", "Per call"],
   ]);
+  expect(items).toContainEqual({
+    disposition: "raw",
+    reason_code: "market_world_operation_unit_mismatch",
+    sample: "ap-southeast-1:international:happyoyster-1.0-directing:dir_travel_pe:0.0154 Per voice",
+  });
   expect(
     items.filter(({ reason_code }) => reason_code === "market_meter_owned_by_pricing_guide"),
   ).toMatchObject([

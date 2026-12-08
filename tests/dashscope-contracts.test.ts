@@ -46,6 +46,70 @@ function parse(index: string, documents: Readonly<Record<string, string>>) {
   });
   return { result, diagnostics };
 }
+
+describe("DashScope audio understanding prices", () => {
+  const id = "qwen-audio-3.1-understanding";
+  const inputHeader = "Input (USD/Per million tokens)";
+  const outputHeader = "Output (USD/Per million tokens)";
+  function regionTable(region: string, input: string, output: string) {
+    const singapore = region === "Singapore";
+    return `<section><h4>${region}</h4><table>
+      <tr><th>Model ID</th><th>${inputHeader}</th><th>${outputHeader}</th>${singapore ? "<th>Free quota</th>" : ""}</tr>
+      <tr><td><p>${id}</p></td><td><p>${input}</p></td><td><p>${output}</p></td>${singapore ? "<td>1 million tokens</td>" : ""}</tr>
+    </table></section>`;
+  }
+
+  it("publishes the guide's USD audio input and text output tariffs in both regions", () => {
+    const { result } = parse(
+      `<main><h2>Audio Understanding</h2><h3>Qwen-Audio-Understanding</h3>
+      <p>Input and output tokens are billed separately.</p>
+      ${regionTable("Singapore", "0.9", "0.41")}
+      ${regionTable("China (Beijing)", "0.848", "0.382")}</main>`,
+      {},
+    );
+    const facts = result.models.find(({ model_id }) => model_id === id)?.price_facts;
+    expect(facts).toHaveLength(4);
+    const singapore = { region: "Singapore", deployment_scope: "International" };
+    const beijing = { region: "China (Beijing)" };
+    expect(facts).toEqual(
+      expect.arrayContaining(
+        [
+          { meter: "input_audio", price: "0.9", raw_unit: inputHeader, conditions: singapore },
+          { meter: "output_text", price: "0.41", raw_unit: outputHeader, conditions: singapore },
+          { meter: "input_audio", price: "0.848", raw_unit: inputHeader, conditions: beijing },
+          { meter: "output_text", price: "0.382", raw_unit: outputHeader, conditions: beijing },
+        ].map((fact) =>
+          expect.objectContaining({ ...fact, currency: "USD", unit: "million_tokens" }),
+        ),
+      ),
+    );
+    const partition = assembleParsedProviderPricing(
+      provider.id,
+      observedAt,
+      [{ source, ...result }],
+      result.models,
+    );
+    const rates = partition?.books.flatMap((book) =>
+      book.offers.flatMap((offer) =>
+        offer.terms.flatMap((term) => (term.kind === "rate" ? term.variants : [])),
+      ),
+    );
+    expect(rates).toHaveLength(4);
+  });
+
+  it("does not turn missing amounts or the free quota into tariffs", () => {
+    const { result } = parse(regionTable("Singapore", "", "-"), {});
+    expect(result.models[0]?.price_facts).toEqual([]);
+  });
+
+  it("still rejects model tables with no recognized price columns", () => {
+    const index = regionTable("Singapore", "", "-")
+      .replace(inputHeader, "Input")
+      .replace(outputHeader, "Output");
+    expect(() => parse(index, {})).toThrow(/DashScope pricing price columns/);
+  });
+});
+
 describe("DashScope price annotations", () => {
   const fixture = new URL("./fixtures/dashscope/pricing-original-discount.html", import.meta.url);
 
