@@ -762,6 +762,18 @@ const happyWanMarketModel = {
   supports: { inference: true },
 };
 const happyWanMarketContext = { region: "ap-southeast-1", scope: "international" };
+const happyWanUsMarket = {
+  region: "us-east-1",
+  scope: "united-states",
+  models: [
+    {
+      ...happyWanMarketModel,
+      model: "happywan-prime-us",
+      serviceSites: ["united-states"],
+      prices: happyWanMarketPrices,
+    },
+  ],
+};
 
 it("normalizes only reviewed HappyWan video duration cells", () => {
   const items: PricingReconciliationItem[] = [];
@@ -826,6 +838,7 @@ it("normalizes only reviewed HappyWan video duration cells", () => {
 it("keeps HappyWan quantities and output resolution caller-supplied", () => {
   const { models } = parseDashscopeMarket(input, {
     market: [
+      happyWanUsMarket,
       {
         ...happyWanMarketContext,
         models: [
@@ -869,16 +882,18 @@ it("keeps HappyWan quantities and output resolution caller-supplied", () => {
       .flatMap(({ offers }) => offers.flatMap(({ terms }) => terms))
       .filter((term) => term.kind === "rate") ?? [];
 
-  const happyWan = rates("happywan-prime");
-  expect(happyWan.map(({ meter }) => meter.value).sort()).toEqual([
-    "input_video",
-    "video_generation",
-  ]);
-  for (const { variants } of happyWan) {
-    expect(variants).toHaveLength(1);
-    expect(variants[0]?.charge_binding).toMatchObject({ aggregation: "job" });
-    expect(variants[0]?.charge_binding).not.toHaveProperty("quantity_methods");
-    expect(variants[0]?.selector_sources).toBeUndefined();
+  for (const id of ["happywan-prime", "happywan-prime-us"]) {
+    const happyWan = rates(id);
+    expect(happyWan.map(({ meter }) => meter.value).sort()).toEqual([
+      "input_video",
+      "video_generation",
+    ]);
+    for (const { variants } of happyWan) {
+      expect(variants).toHaveLength(1);
+      expect(variants[0]?.charge_binding).toMatchObject({ aggregation: "job" });
+      expect(variants[0]?.charge_binding).not.toHaveProperty("quantity_methods");
+      expect(variants[0]?.selector_sources).toBeUndefined();
+    }
   }
   const wan = rates("wan2.7-t2v")[0]?.variants[0];
   expect(wan?.charge_binding?.quantity_methods?.length).toBeGreaterThan(0);
@@ -961,6 +976,61 @@ it("reconciles HappyWan guide and console prices only at the same output resolut
     reason_code: "pricing_cell_unsupported",
     sample: "happywan-prime:Output unit price:$0.21/ s",
   });
+});
+
+it("reconciles HappyWan Prime US guide and console duration tariffs in the US scope", async () => {
+  const bundle = (await dashscopeInferenceFixture()).get("dashscope-pricing");
+  if (!bundle) throw new Error("Missing pricing fixture");
+  bundle.index.body = `
+    <section><h2>Video Generation</h2><h3>HappyWan-Video Generation</h3>
+    <section><h4>United States (Virginia)</h4>
+    <table>
+      <tr><th>Model ID</th><th>Service Deployment Scope</th><th>Output video resolution</th>
+        <th>Input unit price</th><th>Output unit price</th></tr>
+      <tr><td rowspan="3">happywan-prime-us</td><td rowspan="3">United States</td><td>480P</td>
+        <td>$0.0408/ s</td><td>$0.068/ s</td></tr>
+      <tr><td>720P</td><td>$0.084/ s</td><td>$0.14/ s</td></tr>
+      <tr><td>1080P</td><td>$0.168/ s</td><td>$0.28/ s</td></tr>
+    </table></section></section>`;
+  const items: PricingReconciliationItem[] = [];
+  const { models } = parseSource({
+    ...input,
+    onPricingReconciliation: (item) => items.push(item),
+    body: JSON.stringify({ ...bundle, market: [happyWanUsMarket] }),
+  });
+  const model = models.find(({ model_id }) => model_id === "happywan-prime-us");
+  expect(model?.price_facts).toHaveLength(6);
+  expect(model?.price_facts).toEqual(
+    expect.arrayContaining(
+      [
+        ["480P", "0.0408", "0.068"],
+        ["720P", "0.084", "0.14"],
+        ["1080P", "0.168", "0.28"],
+      ].flatMap(([resolution, inputPrice, outputPrice]) => {
+        const conditions = { region: "US (Virginia)", deployment_scope: "US", resolution };
+        return [
+          expect.objectContaining({
+            meter: "input_video",
+            price: inputPrice,
+            currency: "USD",
+            unit: "second",
+            conditions,
+          }),
+          expect.objectContaining({
+            meter: "video_generation",
+            price: outputPrice,
+            currency: "USD",
+            unit: "second",
+            conditions,
+          }),
+        ];
+      }),
+    ),
+  );
+  expect(model?.raw_price_facts).toEqual([]);
+  expect(
+    items.filter(({ reason_code }) => reason_code === "market_meter_owned_by_pricing_guide"),
+  ).toHaveLength(2);
 });
 
 it("reconciles HappyOyster world experience by region and resolution", async () => {

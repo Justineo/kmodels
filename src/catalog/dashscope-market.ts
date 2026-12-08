@@ -330,7 +330,7 @@ function marketMeters(
 }
 
 export function isDashscopeHappyWan(id: string): boolean {
-  return id === "happywan" || id === "happywan-prime";
+  return id === "happywan" || id === "happywan-prime" || id === "happywan-prime-us";
 }
 
 function isMarketAudioOnlyCharge(id: string, price: z.infer<typeof marketPriceSchema>): boolean {

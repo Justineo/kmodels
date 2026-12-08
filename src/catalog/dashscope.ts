@@ -1619,6 +1619,12 @@ function rowPrices(
     }
     const baseConditions = priceConditions(table, row, effectiveHeader);
     if (happyWanResolution !== undefined) baseConditions.resolution = happyWanResolution;
+    if (
+      sample === "happywan-prime-us" &&
+      baseConditions.region === "US (Virginia)" &&
+      baseConditions.deployment_scope === "United States"
+    )
+      baseConditions.deployment_scope = "US";
     const periodQuote =
       currency === "USD"
         ? raw.match(
