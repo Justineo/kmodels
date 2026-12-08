@@ -2,7 +2,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readSpoolingText, type PublicTransfer } from "../src/catalog/transport/streamed-curl.ts";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -27,7 +27,11 @@ import {
   replayRepairEvidence,
 } from "../scripts/replay-catalog-evidence.ts";
 import { discoverEvidenceFiles, selectSelfHealTarget } from "../scripts/self-heal/triage.ts";
-import { replayAcquisition } from "../src/catalog/transport/repair-replay.ts";
+import {
+  captureAcquisition,
+  completeAcquisition,
+  replayAcquisition,
+} from "../src/catalog/transport/repair-replay.ts";
 import { xaiInferenceBundle } from "./xai-inference-fixture.ts";
 
 const transport = vi.hoisted(() => {
@@ -1227,6 +1231,128 @@ it("keeps a malformed Ollama list visible when the independent HTML inventory su
       ({ outcome, http_status }) => outcome === "fetch_failed" && http_status === 404,
     ),
   ).toBe(true);
+});
+
+it("completes relocated Vertex cards from the original index without relaxing strict replay", async () => {
+  const source = reviewedPublicSource("vertex-google-models");
+  const manifest = manifests.find(({ provider }) => provider.id === "vertex");
+  const crawl = source.linkedDocuments;
+  if (manifest === undefined || crawl === undefined) throw new Error("Missing Vertex catalog");
+  const baseline: SourceManifest = {
+    ...source,
+    linkedDocuments: {
+      ...crawl,
+      path: /^\/gemini-enterprise-agent-platform\/models\/(?:gemini\/(?!gemini-robotics-er$)|veo\/|lyria\/)[a-z0-9-]+$/,
+    },
+  };
+  const oldPrefix = "/gemini-enterprise-agent-platform/models/";
+  const newPrefix = "/gemini/platform/models/";
+  const paths = [
+    ...Array.from({ length: 30 }, (_, i) => "gemini/migration-" + (i + 1)),
+    "veo/3-1-generate",
+    "lyria/lyria-002",
+    "lyria/lyria-3",
+  ];
+  const ids = paths.map((path) => path.replace("/", "-"));
+  const hrefs = [
+    ...paths.slice(30).map((path) => oldPrefix + path),
+    ...paths.map((path) => newPrefix + path),
+    newPrefix + "gemini/gemini-robotics-er",
+    newPrefix + "gemini/gemini-robotics-er/spatial",
+    newPrefix + "gemini/query?scope=other",
+    "https://unreviewed.test" + newPrefix + "gemini/unreviewed",
+  ];
+  const index = hrefs.map((href) => '<a href="' + href + '">Model</a>').join("");
+  const response = (body: string) => "HTTP/1.1 200 OK\r\n\r\n" + body;
+  transport.responses.set(source.url, [response(index)]);
+  for (const document of crawl.documents ?? [])
+    transport.responses.set(document.url, [response("<main>Companion</main>")]);
+  let trace = "";
+  await expect(
+    captureAcquisition(
+      baseline,
+      [],
+      () => fetchSource(baseline),
+      (value) => {
+        trace = value;
+      },
+    ),
+  ).rejects.toThrow("count_outside_bounds");
+  const initialCalls = [...transport.calls];
+  expect(initialCalls).toHaveLength(1 + (crawl.documents?.length ?? 0));
+  await expect(replayAcquisition(baseline, trace, () => fetchSource(baseline))).rejects.toThrow(
+    "count_outside_bounds",
+  );
+  await expect(replayAcquisition(source, trace, () => fetchSource(source))).rejects.toThrow(
+    "outside its evidence",
+  );
+  expect(transport.calls).toEqual(initialCalls);
+  expect(linkedDocumentUrls(index, source)).toHaveLength(33);
+  expect(crawl.minDocuments).toBe(20);
+  expect(crawl.maxDocuments).toBe(40);
+  for (const path of paths) {
+    const id = path.replace("/", "-");
+    transport.responses.set(new URL(newPrefix + path, source.url).href, [
+      response(
+        '<main><div class="devsite-article-body"><h1>' +
+          id +
+          '</h1><table><tr><th>Model ID</th><td><code>' +
+          id +
+          '</code></td></tr><tr><th>Modalities</th><td>Inputs: Text Outputs: Text</td></tr></table></div></main>',
+      ),
+    ]);
+  }
+  const completed = await completeAcquisition(source, trace, (previous) =>
+    fetchSource(source, undefined, previous),
+  );
+  const newCalls = transport.calls.slice(initialCalls.length);
+  expect([...newCalls].sort()).toEqual(
+    paths.map((path) => new URL(newPrefix + path, source.url).href).sort(),
+  );
+  const replayed = await replayAcquisition(source, completed.trace, (previous) =>
+    fetchSource(source, undefined, previous),
+  );
+  expect(replayed).toEqual(completed.result);
+  expect(transport.calls).toEqual([...initialCalls, ...newCalls]);
+  const models = parseSource({
+    provider: manifest.provider,
+    source,
+    observedAt: "2026-12-08T08:00:00Z",
+    body: replayed.body,
+  }).models;
+  expect(models.map(({ model_id }) => model_id).sort()).toEqual([...ids].sort());
+  // A completed receipt is for maintainer review, not replacement of the failed refresh capture.
+  const directory = await mkdtemp(join(tmpdir(), "kmodels-completed-evidence-"));
+  try {
+    const receipt = {
+      source_id: source.id,
+      source_url: source.url,
+      scope: "acquisition",
+      observed_at: "2026-12-08T08:00:00Z",
+      source_hash: sha256(trace),
+      body: trace,
+    };
+    const original = JSON.stringify(receipt);
+    await writeFile(join(directory, "original.json"), original);
+    await writeFile(
+      join(directory, "completed.json"),
+      JSON.stringify({
+        ...receipt,
+        source_hash: sha256(completed.trace),
+        body: completed.trace,
+        completed_from: {
+          evidence_sha256: sha256(original),
+          source_hash: receipt.source_hash,
+          completed_at: "2026-12-08T09:00:00Z",
+        },
+      }),
+    );
+    expect(
+      (await discoverEvidenceFiles(directory)).map(({ relative_path }) => relative_path),
+    ).toEqual(["original.json"]);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 it("retrieves a rejected discovery index for repair while collection still rejects it", async () => {

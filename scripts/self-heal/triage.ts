@@ -776,7 +776,8 @@ export async function discoverEvidenceFiles(
           parsed === null ||
           !("source_id" in parsed) ||
           typeof parsed.source_id !== "string" ||
-          "omitted" in parsed
+          "omitted" in parsed ||
+          "completed_from" in parsed
         ) {
           continue;
         }

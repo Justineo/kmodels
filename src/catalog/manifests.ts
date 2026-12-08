@@ -2832,7 +2832,7 @@ export const manifests = [
           minModelDocuments: 20,
           maxModelDocuments: 40,
         },
-        extractorVersion: "vertex-catalog-v13",
+        extractorVersion: "vertex-catalog-v14",
         fields: [
           "model_id",
           "name",
@@ -2858,7 +2858,7 @@ export const manifests = [
         role: "catalog",
         linkedDocuments: {
           indexFormat: "html",
-          path: /^\/gemini-enterprise-agent-platform\/models\/(?:gemini\/(?!gemini-robotics-er$)|veo\/|lyria\/)[a-z0-9-]+$/,
+          path: /^\/gemini\/platform\/models\/(?:gemini\/(?!gemini-robotics-er$)|veo\/|lyria\/)[a-z0-9-]+$/,
           minDocuments: 20,
           maxDocuments: 40,
           concurrency: 8,

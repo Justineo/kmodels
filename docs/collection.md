@@ -40,6 +40,11 @@ Status: implemented
   fingerprints. Large individual responses in the acquisition trace are compressed and bounded
   on expansion. Credentials and request
   contents are excluded. Replay uses the normal transport and parser with a sealed input set.
+  A reviewed linked-document migration may complete an immutable v2 capture in a separate
+  maintainer-only acquisition step. It must reuse every original input and keep all existing
+  request, count and byte limits; the completed trace has its own digest and is replayed
+  offline. See [maintainer-reviewed acquisition changes](self-heal.md#maintainer-reviewed-acquisition-changes).
+  It cannot replace the original refresh evidence or authorize publication.
 - A first-party source may declare one reviewed equivalent successor host for anonymous GETs.
   Permanent redirects must preserve the exact path on that host. An independently verified path
   can use the successor after a 404 or 410. Query strings, credentials and other redirects

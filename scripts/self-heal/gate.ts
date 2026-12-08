@@ -1339,7 +1339,7 @@ type ReplayCommandWrapper = (
   replayCwd: string,
 ) => { command: string; args: string[]; env?: NodeJS.ProcessEnv };
 
-function boundReplayArgs(entry: BoundEvidenceFile, root: string) {
+export function boundReplayArgs(entry: BoundEvidenceFile, root: string) {
   const evidence = verifyBoundFile(
     root,
     entry.relative_path,
@@ -1370,7 +1370,7 @@ function boundReplayArgs(entry: BoundEvidenceFile, root: string) {
   };
 }
 
-function runReplay(args: readonly string[], cwd: string, wrapper?: ReplayCommandWrapper) {
+export function runReplay(args: readonly string[], cwd: string, wrapper?: ReplayCommandWrapper) {
   const wrapped = wrapper?.(args, cwd);
   return spawnSync(wrapped?.command ?? process.execPath, wrapped?.args ?? args, {
     cwd,

@@ -259,3 +259,33 @@ skips `generate`, `verify`, and `publish`.
   response, changes a request boundary, or skips a captured dependency cannot pass on that
   evidence. The gate reports unavailability and preserves the independent publish requirements.
   Public source captures continue while repairable pricing diagnostics remain on unchanged bytes.
+
+### Maintainer-reviewed acquisition changes
+
+A discovery-path migration changes acquisition rather than only extraction. Never give the
+candidate or the offline verifier network access to resolve a missing response. For a reviewed
+anonymous linked-document source (no custom transport), a maintainer can instead complete the
+original v2 capture from a checkout whose new path policy has been reviewed:
+
+```sh
+vp node scripts/self-heal/complete-evidence.ts complete SOURCE_ID PACKET_DIR /tmp/completed.json
+# Run the following with networking disabled, using the SHA-256 printed by complete:
+vp node scripts/self-heal/complete-evidence.ts verify SOURCE_ID PACKET_DIR /tmp/completed.json COMPLETED_SHA256 BASELINE_WORKTREE ORIGINAL_RUN_SHA
+```
+
+Use the original triage packet and a clean baseline worktree at the exact failed run commit.
+Completion reuses every captured input byte and the previous model IDs, fetching only newly
+required public GETs through the reviewed manifest. A missing response, a skipped old input,
+an authenticated request, an exceeded limit, or a non-reproducible acquisition aborts completion.
+The resulting immutable receipt binds the original capture and has its own SHA-256. Verification
+checks the additive trace relation and runs the ordinary before/after replay comparison using
+the original context on both sides. The original failure must still reproduce exactly and
+the completed candidate must parse without unresolved or new diagnostics.
+
+This is a maintainer review path, not a publication receipt or an automated retry. Triage
+excludes completed receipts, manifest path edits remain forbidden to automated repairs, and
+the normal diff review, change validation and provider refresh are still required before
+publication. Keep the original observation clock for comparison and record the separate
+completion time; do not treat a mixed-time capture as a new catalog refresh. Non-additive
+request changes, unknown source boundaries and unsupported transports require new reviewed
+evidence rather than dropping any old dependency.

@@ -7,7 +7,9 @@ import { providerModelSchema } from "../src/catalog/schema.ts";
 import { receiptBody, unpackReceipt } from "../src/catalog/repair-receipt.ts";
 import { evidenceChunkBytes, maxReplayInputBytes } from "../src/catalog/acquisition-budget.ts";
 import {
+  assertAcquisitionExtension,
   captureAcquisition,
+  completeAcquisition,
   replayAcquisition,
   withAcquisitionResponse,
 } from "../src/catalog/transport/repair-replay.ts";
@@ -91,6 +93,81 @@ it("replays repeated large acquisition responses and still reads the old fixed-d
     responses: { [key]: JSON.stringify(body) },
   });
   expect(await replayAcquisition(source, historical, () => get(offline))).toBe(body);
+});
+
+it("rejects skipped, replaced, authenticated and failed inputs in acquisition completion", async () => {
+  const source = reviewedPublicSource("vertex-google-models");
+  const detail = { ...source, url: source.url + "/detail" };
+  const get = (request: typeof source, load: () => Promise<string>) =>
+    withAcquisitionResponse(request, {}, z.string(), load);
+  const offline = async () => {
+    throw new Error("Unexpected network");
+  };
+  let trace = "";
+  await captureAcquisition(
+    source,
+    ["previous"],
+    () => get(source, async () => "index"),
+    (value) => {
+      trace = value;
+    },
+    () => true,
+  );
+  await expect(
+    completeAcquisition(source, trace, () => get(detail, async () => "card")),
+  ).rejects.toThrow("coverage");
+  await expect(
+    completeAcquisition(source, trace, async () => {
+      await get(source, offline);
+      try {
+        await get(detail, offline);
+      } catch {
+        // A swallowed network failure must not seal partial evidence.
+      }
+    }),
+  ).rejects.toThrow("coverage");
+  await expect(
+    completeAcquisition(source, trace, async () => {
+      await get(source, offline);
+      await get({ ...detail, auth: { scheme: "bearer", env: "SECRET" } }, offline);
+    }),
+  ).rejects.toThrow("authenticated response");
+  await expect(
+    completeAcquisition(source, trace, async () => {
+      await get(source, offline);
+      await withAcquisitionResponse(detail, { body: "{}" }, z.string(), offline);
+    }),
+  ).rejects.toThrow("unsupported POST");
+  await expect(
+    completeAcquisition(source, trace, () => get(source, offline)),
+  ).rejects.toThrow("preserve every original");
+  await expect(
+    completeAcquisition(source, trace, () =>
+      get({ ...source, maxResponseBytes: source.maxResponseBytes + 1 }, async () => "changed"),
+    ),
+  ).rejects.toThrow("coverage");
+  await expect(
+    replayAcquisition(source, trace, () => completeAcquisition(source, trace, offline)),
+  ).rejects.toThrow("outside replay");
+  const completed = await completeAcquisition(source, trace, async (previous) => {
+    expect(previous).toEqual(["previous"]);
+    expect(await get(source, offline)).toBe("index");
+    return get(detail, async () => "card");
+  });
+  expect(completed.result).toBe("card");
+  expect(() => assertAcquisitionExtension(trace, completed.trace)).not.toThrow();
+  expect(() =>
+    assertAcquisitionExtension(trace, completed.trace.replace("index", "changed")),
+  ).toThrow("preserve every original");
+  await expect(
+    replayAcquisition(source, completed.trace, async () => get(source, offline)),
+  ).rejects.toThrow("captured request coverage");
+  await expect(
+    replayAcquisition(source, completed.trace, async () => {
+      await get(source, offline);
+      return get(detail, offline);
+    }),
+  ).resolves.toBe("card");
 });
 
 it("replays the complete saved body with its actual observation clock and current extractor", async () => {

@@ -64,7 +64,11 @@ Model discovery and pricing remain independent:
   OpenAI-compatible, Imagen, and Veo documents establish calculation inputs and selectors.
 
 The managed-open index's Model Garden links establish exact IDs from its hosted inventory.
-Public model cards add details where Google publishes them. The crawl excludes capability guides
+Public model cards add details where Google publishes them. The Google-model index now links
+its Gemini, Veo and Lyria cards under `/gemini/platform/models/`; the old root URL remains
+the reviewed index identity and redirects to the relocated document. Discover only exact
+card paths under the new namespace, not overview or capability-guide paths.
+The crawl excludes capability guides
 and bounds the number and size of cards without assuming that the live inventory has a fixed
 number of detail pages. The open-model deprecation table is required and owns retirement even
 after an older card or inventory row disappears. Where two inventory rows share a link, the

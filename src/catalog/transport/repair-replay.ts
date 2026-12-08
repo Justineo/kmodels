@@ -31,7 +31,7 @@ const traceSchema = z.strictObject({
 });
 
 interface TransportContext {
-  mode: "record" | "replay";
+  mode: "record" | "replay" | "complete";
   version: 1 | 2;
   responses: Map<string, string>;
   incomplete: boolean;
@@ -98,6 +98,70 @@ export async function captureAcquisition<T>(
   return result;
 }
 
+// Completion is deliberately separate from replay. Only the maintainer's reviewed
+// linked-document acquisition may extend a sealed v2 trace, never an active replay.
+function completionTrace(trace: string) {
+  if (Buffer.byteLength(trace) > maxReplayInputBytes)
+    throw new AcquisitionReplayUnavailable("Acquisition evidence exceeds its replay envelope");
+  const decoded = traceSchema.parse(JSON.parse(trace));
+  const responses = Object.entries(decoded.responses);
+  if (decoded.version !== 2 || responses.length === 0 || responses.length > maxInputs)
+    throw new AcquisitionReplayUnavailable("Completion requires bounded v2 acquisition evidence");
+  return decoded;
+}
+
+export function assertAcquisitionExtension(original: string, completed: string): void {
+  const before = completionTrace(original);
+  const after = completionTrace(completed);
+  if (
+    JSON.stringify(before.previous_model_ids) !== JSON.stringify(after.previous_model_ids) ||
+    Object.keys(after.responses).length <= Object.keys(before.responses).length ||
+    Object.entries(before.responses).some(([key, value]) => after.responses[key] !== value)
+  )
+    throw new AcquisitionReplayUnavailable(
+      "Completion must preserve every original acquisition input",
+    );
+}
+
+export async function completeAcquisition<T>(
+  source: SourceManifest,
+  original: string,
+  run: (previousModelIds: readonly string[]) => Promise<T>,
+): Promise<{ result: T; trace: string }> {
+  if (
+    transportContext.getStore() !== undefined ||
+    !canReplay(source) ||
+    source.transport !== undefined ||
+    source.linkedDocuments === undefined
+  )
+    throw new AcquisitionReplayUnavailable(
+      "Completion requires reviewed anonymous linked documents outside replay",
+    );
+  const decoded = completionTrace(original);
+  const responses = new Map(Object.entries(decoded.responses));
+  const consumed = new Set<string>();
+  const context: TransportContext = {
+    mode: "complete",
+    version: 2,
+    responses,
+    consumed,
+    incomplete: false,
+    bytes: 0,
+  };
+  const result = await transportContext.run(context, () => run(decoded.previous_model_ids));
+  if (context.incomplete || consumed.size !== responses.size)
+    throw new AcquisitionReplayUnavailable("Completion did not preserve captured request coverage");
+  const trace = JSON.stringify({
+    version: 2,
+    previous_model_ids: decoded.previous_model_ids,
+    responses: Object.fromEntries(
+      [...responses].sort(([left], [right]) => left.localeCompare(right)),
+    ),
+  });
+  assertAcquisitionExtension(original, trace);
+  return { result, trace };
+}
+
 export async function replayAcquisition<T>(
   source: SourceManifest,
   trace: string,
@@ -150,9 +214,13 @@ export async function withAcquisitionResponse<T>(
   if (context === undefined) return load();
   if (options.signed === true || !isAnonymous(source)) {
     context.incomplete = true;
-    if (context.mode === "replay")
+    if (context.mode !== "record")
       throw new AcquisitionReplayUnavailable("Acquisition requested an authenticated response");
     return load();
+  }
+  if (context.mode === "complete" && options.body !== undefined) {
+    context.incomplete = true;
+    throw new AcquisitionReplayUnavailable("Completion requested an unsupported POST response");
   }
   // Hash request identity without persisting query strings, header values or POST bytes.
   const key = sha256(
@@ -168,7 +236,7 @@ export async function withAcquisitionResponse<T>(
       options.body,
     ]),
   );
-  if (context.mode === "replay") {
+  if (context.mode === "replay" || (context.mode === "complete" && context.responses.has(key))) {
     const response = context.responses.get(key);
     if (response === undefined) {
       context.incomplete = true;
@@ -223,5 +291,6 @@ export async function withAcquisitionResponse<T>(
     context.responses.clear();
     context.incomplete = true;
   }
+  if (!context.incomplete) context.consumed?.add(key);
   return result;
 }
