@@ -125,19 +125,19 @@ export async function replayReview(path: string, hash: string) {
     retired_at,
     endpoints: api_endpoints?.map(({ name, path }) => [name, path]) ?? [],
   });
-  const before = new Map(previous?.models.map((model) => [model.uid, summarize(model)]));
-  const after = result.models.map(summarize);
+  const remaining = new Map(previous?.models.map((model) => [model.uid, summarize(model)]));
+  const changes = [];
+  for (const model of result.models) {
+    const before = remaining.get(model.uid);
+    const after = summarize(model);
+    remaining.delete(model.uid);
+    if (JSON.stringify(before) !== JSON.stringify(after)) changes.push({ before, after });
+  }
   return {
     revision,
     ...replay,
-    model_changes: after.flatMap((model) => {
-      const prior = before.get(model.uid);
-      before.delete(model.uid);
-      return JSON.stringify(prior) === JSON.stringify(model)
-        ? []
-        : [{ before: prior, after: model }];
-    }),
-    removed_models: [...before.values()],
+    model_changes: changes,
+    removed_models: [...remaining.values()],
     pricing_terms: result.coverage.pricing_term_count,
     sources: result.attempt.sources.map(({ source_id, outcome, pricing_reconciliation }) => ({
       source_id,

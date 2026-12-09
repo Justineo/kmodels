@@ -968,10 +968,9 @@ function parseModelTables(
   models: Map<string, Evidence>,
   input: Input,
   path: string,
-  body: string,
+  $: LoadedDocument,
   endpointEvidence: ReadonlySet<string>,
 ): boolean {
-  const $ = load(body);
   const tables = $(".devsite-article-body table").filter((_index, table) => {
     const cells = $(table).find("tr").first().find("th,td");
     return /^Model ID$/i.test(text(cells.eq(0).text()));
@@ -1083,9 +1082,8 @@ function ensure(
 function applyPartnerRetirementNotices(
   models: Map<string, Evidence>,
   input: Input,
-  body: string,
+  $: LoadedDocument,
 ): void {
-  const $ = load(body);
   $(".devsite-article-body p").each((_index, paragraph) => {
     const p = $(paragraph);
     const id = text(p.children("code").first().text());
@@ -1105,8 +1103,7 @@ function applyPartnerRetirementNotices(
   });
 }
 
-function applyLifecycle(models: Map<string, Evidence>, input: Input, body: string): boolean {
-  const $ = load(body);
+function applyLifecycle(models: Map<string, Evidence>, input: Input, $: LoadedDocument): boolean {
   let observedDates = false;
   $(".devsite-article-body table").each((_index, tableElement) => {
     const table = $(tableElement);
@@ -3001,14 +2998,16 @@ export function parseVertexCatalog(input: Input): SourceParseResult {
   let modelDocuments = 0;
   let managedLifecycleRead = false;
   for (const document of bundle.documents) {
-    const path = new URL(document.url).pathname;
+    const url = new URL(document.url);
+    const path = url.pathname;
     if (path.endsWith("/generative-ai/pricing")) continue;
-    const hasModelCard = parseModelTables(models, input, path, document.body, endpointEvidence);
-    if (!configured.has(new URL(document.url).href) && hasModelCard) modelDocuments += 1;
+    const $ = load(document.body);
+    const hasModelCard = parseModelTables(models, input, path, $, endpointEvidence);
+    if (hasModelCard && !configured.has(url.href)) modelDocuments += 1;
     if (/model-versions|\/deprecations\//.test(path)) {
-      const observedDates = applyLifecycle(models, input, document.body);
+      const observedDates = applyLifecycle(models, input, $);
       if (path.endsWith("/deprecations/partner-models"))
-        applyPartnerRetirementNotices(models, input, document.body);
+        applyPartnerRetirementNotices(models, input, $);
       if (path.endsWith("/deprecations/open-models")) managedLifecycleRead = observedDates;
     }
   }
