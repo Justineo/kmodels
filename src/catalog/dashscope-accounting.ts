@@ -218,21 +218,39 @@ export function extractDashscopePricingInputs(
   // Wan versions report effective resolution as either SR or size.
   const coverageKey = (key: string) =>
     key === "video.effective_size" ? "video.effective_resolution" : key;
+  // An absent optional guide leaves its inputs unknown, not structurally changed.
   const keys = new Set(contracts.map(({ key }) => coverageKey(key)));
+  const captured = contracts.filter(({ document }) => bodies.has(document));
+  const observed = new Set(captured.map(({ key }) => coverageKey(key)));
   const bound = new Set(facts.map(({ key }) => coverageKey(key)));
-  for (const key of keys) {
+  for (const key of observed) {
     if (bound.has(key)) continue;
-    const paths = contracts
+    const paths = captured
       .filter((item) => coverageKey(item.key) === key)
       .map((item) => `/documents${item.document}/${item.key}`);
     onFinding?.(contractExtensionEvidence([...new Set(paths)]));
   }
-  const complete = bound.size === keys.size;
-  onReconciliation?.({
-    disposition: complete ? "normalized" : "unbound",
-    reason_code: complete ? "pricing_input_contract_bound" : "pricing_input_contract_partial",
-    sample: `${bound.size}/${keys.size} DashScope pricing inputs`,
-  });
+  if (bound.size < observed.size) {
+    onReconciliation?.({
+      disposition: "unbound",
+      reason_code: "pricing_input_contract_partial",
+      sample: `${bound.size}/${observed.size} DashScope pricing inputs in captured guides`,
+    });
+  }
+  if (observed.size < keys.size) {
+    onReconciliation?.({
+      disposition: "unbound",
+      reason_code: "pricing_input_document_unavailable",
+      sample: `${keys.size - observed.size} DashScope pricing inputs without captured guides`,
+    });
+  }
+  if (bound.size === keys.size) {
+    onReconciliation?.({
+      disposition: "normalized",
+      reason_code: "pricing_input_contract_bound",
+      sample: `${bound.size}/${keys.size} DashScope pricing inputs`,
+    });
+  }
   return uniquePricingInputFacts([...facts, ...qwen4CacheInputs(documents, sourceRef, onFinding)]);
 }
 

@@ -34,6 +34,7 @@ function prices(ids = ["qwen3.7-plus"]) {
 }
 function parse(index: string, documents: Readonly<Record<string, string>>) {
   const diagnostics: PricingReconciliationItem[] = [];
+  const findings: string[] = [];
   const result = parseSource({
     provider,
     source,
@@ -43,8 +44,9 @@ function parse(index: string, documents: Readonly<Record<string, string>>) {
       documents: Object.entries(documents).map(([name, body]) => ({ url: origin + name, body })),
     }),
     onPricingReconciliation: (item) => diagnostics.push(item),
+    onContractFinding: (finding) => findings.push(...finding.diagnostics.map(({ path }) => path)),
   });
-  return { result, diagnostics };
+  return { result, diagnostics, findings };
 }
 
 const audioTokenUnits = ["USD/Per million tokens", "USD per million tokens"];
@@ -654,6 +656,72 @@ describe("DashScope Realtime audio pricing", () => {
 });
 
 describe("DashScope usage contracts", () => {
+  it("distinguishes an unavailable TTS reference from missing fields in a fetched reference", async () => {
+    const pricing = await readFile(
+      new URL("./fixtures/dashscope/pricing.html", import.meta.url),
+      "utf8",
+    );
+    const tts = "qwen-tts-api.md";
+    const ttsInputs = (body: string) => `## Response parameters
+
+\`\`\`json
+{"usage":{${body}}}
+\`\`\`
+
+Tokens consumed by the input text and tokens consumed by the output audio are reported separately.`;
+    const unavailable = parse(pricing, {});
+    const partial = parse(pricing, { [tts]: ttsInputs('"characters": 42') });
+    const complete = parse(pricing, {
+      [tts]: ttsInputs('"characters": 42, "input_tokens": 12, "output_tokens": 16'),
+    });
+    expect(unavailable.findings).not.toContainEqual(expect.stringContaining("/qwen-tts-api/"));
+    expect(unavailable.diagnostics).not.toContainEqual(
+      expect.objectContaining({ reason_code: "pricing_input_contract_partial" }),
+    );
+    expect(unavailable.diagnostics).toContainEqual(
+      expect.objectContaining({
+        disposition: "unbound",
+        reason_code: "pricing_input_document_unavailable",
+      }),
+    );
+    expect(partial.findings.filter((path) => path.includes("/qwen-tts-api/"))).toEqual([
+      "/documents/help/en/model-studio/qwen-tts-api/tts.input_text_tokens",
+      "/documents/help/en/model-studio/qwen-tts-api/tts.output_audio_tokens",
+    ]);
+    expect(partial.diagnostics).toContainEqual(
+      expect.objectContaining({
+        reason_code: "pricing_input_contract_partial",
+        sample: "1/3 DashScope pricing inputs in captured guides",
+      }),
+    );
+    expect(complete.findings).not.toContainEqual(expect.stringContaining("/qwen-tts-api/"));
+    expect(complete.diagnostics).not.toContainEqual(
+      expect.objectContaining({ reason_code: "pricing_input_contract_partial" }),
+    );
+
+    const locator = { kind: "json_pointer", value: "/usage/characters" };
+    expect(unavailable.result.pricing_inputs).toEqual([]);
+    expect(partial.result.pricing_inputs).toEqual([
+      expect.objectContaining({ key: "tts.input_characters", locator }),
+    ]);
+    expect(complete.result.pricing_inputs?.map(({ key }) => key)).toEqual([
+      "tts.input_characters",
+      "tts.input_text_tokens",
+      "tts.output_audio_tokens",
+    ]);
+    for (const { result } of [unavailable, partial, complete]) {
+      expect(
+        result.models.find(({ model_id }) => model_id === "qwen3-tts-flash")?.price_facts,
+      ).toContainEqual(
+        expect.objectContaining({
+          meter: "input_text",
+          unit: "million_characters",
+          price: "11.4682",
+        }),
+      );
+    }
+  });
+
   it("reads owned HTML properties, terminal stream options and alternative cache locators", async () => {
     const documents = await Promise.all(
       [

@@ -632,10 +632,11 @@ All public DashScope sources are independently optional and retain their last ve
 facts when temporarily unavailable or non-exhaustively omitted. The pricing page is nevertheless a
 required dependency for adopting a fresh DashScope pricing partition. Cache, tool, protocol, media,
 and regional companions are optional fetches. A missing price-bearing companion is reported for
-source-fact retention. Fixed accounting and base-URL companions are explicitly claim-local, so
-losing a whole accounting document has the same boundary as losing one field: it suppresses only
-the dependent input or selector contract and leaves its
-rate and verified siblings intact.
+source-fact retention. Fixed accounting and base-URL companions are explicitly claim-local:
+without a captured guide, its dependent inputs or selectors remain unknown, while independent
+rates and verified siblings stay intact. A missing guide is an acquisition gap, not structural
+drift. Report a missing accounting field as structural drift only when at least one guide that
+owns the logical input was captured and none of the captured alternatives establish it.
 
 Within a fetched source, table/card/row/plan failures are localized. Unknown object fields and new
 enum values do not reject recognized siblings. Systemic failures remain limited to conditions that
