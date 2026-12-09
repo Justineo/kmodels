@@ -47,10 +47,11 @@ function parse(index: string, documents: Readonly<Record<string, string>>) {
   return { result, diagnostics };
 }
 
-describe("DashScope audio understanding prices", () => {
+const audioTokenUnits = ["USD/Per million tokens", "USD per million tokens"];
+describe.each(audioTokenUnits)("DashScope audio understanding prices (%s)", (unit) => {
   const id = "qwen-audio-3.1-understanding";
-  const inputHeader = "Input (USD/Per million tokens)";
-  const outputHeader = "Output (USD/Per million tokens)";
+  const inputHeader = `Input (${unit})`;
+  const outputHeader = `Output (${unit})`;
   function regionTable(region: string, input: string, output: string) {
     const singapore = region === "Singapore";
     return `<section><h4>${region}</h4><table>
@@ -113,30 +114,35 @@ describe("DashScope audio understanding prices", () => {
 describe("DashScope price annotations", () => {
   const fixture = new URL("./fixtures/dashscope/pricing-original-discount.html", import.meta.url);
 
-  it("binds the exact ID of a regional price row with a dated retirement note", () => {
-    const label =
-      'decision-model-preview (<a href="/help/en/model-studio/product-announcements">retires on December 14, 2026</a>)';
-    const index = `<h2>Decision models</h2><h3>Singapore</h3><table>
+  it.each(["retires on", "discontinued on"])(
+    "binds the ID without treating a dated '%s' note as a price disposition",
+    (note) => {
+      const label = `decision-model-preview (<a href="/help/en/model-studio/product-announcements">${note} December 14, 2026</a>)`;
+      const index = `<h2>Decision models</h2><h3>Singapore</h3><table>
       <tr><th>Model ID</th><th>Input unit price (per million tokens)</th><th>Free quota</th></tr>
-      <tr><td><p>${label}</p></td><td>Limited Time Free</td><td>—</td></tr>
+      <tr><td><p>${label}</p></td><td colspan="2">Limited Time Free</td></tr>
     </table>`;
-    const { result } = parse(index, {});
-    expect(result.models).toContainEqual(
-      expect.objectContaining({
-        model_id: "decision-model-preview",
-        status: "active",
-        release_stage: "preview",
-        price_facts: [],
-      }),
-    );
-    expect(result.models[0]?.retired_at).toBeUndefined();
-    for (const invalid of [
-      index.replace("December 14", "December 32"),
-      index.replace("retires on", "available until"),
-    ]) {
-      expect(() => parse(invalid, {})).toThrow(/DashScope pricing model rows/);
-    }
-  });
+      const { result } = parse(index, {});
+      expect(result.models).toContainEqual(
+        expect.objectContaining({
+          model_id: "decision-model-preview",
+          status: "active",
+          release_stage: "preview",
+          pricing_state: "unknown",
+          price_facts: [],
+        }),
+      );
+      expect(result.models[0]?.retired_at).toBeUndefined();
+      const discontinued = parse(index.replace("Limited Time Free", "Discontinued"), {});
+      expect(discontinued.result.models[0]?.pricing_state).toBe("not_applicable");
+      for (const invalid of [
+        index.replace("December 14", "December 32"),
+        index.replace(note, "available until"),
+      ]) {
+        expect(() => parse(invalid, {})).toThrow(/DashScope pricing model rows/);
+      }
+    },
+  );
 
   it("keeps original and limited-time prices separate in each context tier", async () => {
     const { result, diagnostics } = parse(await readFile(fixture, "utf8"), {});

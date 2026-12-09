@@ -1449,7 +1449,7 @@ function cnyPrice(value: string): string | undefined {
   return decimal(value.match(/^CNY ([\d,.]+)$/)?.[1] ?? "");
 }
 
-const usdTokenDirectionHeader = /^(?:Input|Output) \(USD\/Per million tokens\)$/i;
+const usdTokenDirectionHeader = /^(?:Input|Output) \(USD[ /]per million tokens\)$/i;
 
 function isPriceHeader(header: string): boolean {
   return /price/i.test(header) || usdTokenDirectionHeader.test(header);
@@ -2765,7 +2765,9 @@ export function parseDashscopePricing(input: ParseInput): SourceParseResult {
       const previewQualifier = /\s*\((?:Invitational preview|invite-only beta)\)\s*$/i;
       const stripPreview = (value: string) => value.replace(previewQualifier, "");
       // The regional pricing row identifies the model. Lifecycle is collected independently.
-      const retirement = idCell?.text.match(/^(.+?)\s+\(retires on ([A-Za-z]+ \d{1,2}, \d{4})\)$/);
+      const retirement = idCell?.text.match(
+        /^(.+?)\s+\((?:retires|discontinued) on ([A-Za-z]+ \d{1,2}, \d{4})\)$/i,
+      );
       const annotatedId = retirement?.[1] === undefined ? undefined : exactId(retirement[1]);
       const rowIds =
         annotatedId !== undefined && modelDate(retirement?.[2]) !== undefined
@@ -2788,7 +2790,9 @@ export function parseDashscopePricing(input: ParseInput): SourceParseResult {
         continue;
       }
       if (!regional) coveredRows += 1;
-      const discontinued = row.some((cell) => /\bDiscontinued\b/i.test(cell.text));
+      const discontinued = row.some(
+        (cell, index) => index !== idIndex && /\bDiscontinued\b/i.test(cell.text),
+      );
       const customQuote = row.some((cell) => /contact (?:sales|us)/i.test(cell.text));
       for (const id of rowIds) {
         if (regional) {

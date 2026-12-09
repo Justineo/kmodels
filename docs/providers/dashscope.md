@@ -428,9 +428,10 @@ Published `L<Token≤U` bands use inclusive integer bounds `L + 1` through `U`;
 the strict lower bound must not overlap the preceding tier, including at zero.
 Published Batch rows retain a distinct extraction context so accounting remains exact. The ownership compiler restores their executable distinction as a condition within the relationship offer.
 
-An exact model ID followed by a regional price table's dated `retires on` annotation
-still identifies that model. These pricing rows establish neither model-wide retirement
-nor an executable zero tariff for the limited-time free label.
+An exact model ID followed by a regional price table's dated `retires on` or `discontinued on`
+annotation still identifies that model. The ID note does not establish model-wide retirement or a
+discontinued price. The accompanying `Limited Time Free` label does not establish an executable
+zero tariff.
 
 A single explicit `List price` with a reviewed integer percentage reduction, or a USD
 `Original$… (N% off for a limited time)` quote, establishes `promotion=false` for the list quote
@@ -450,9 +451,10 @@ resolution withholds the disputed numeric variant and retains both observations;
 does not choose a winning amount. Unrelated scopes remain usable.
 The USD guide's `United States (Virginia)` tab uses the same region as `US (Virginia)`.
 Keep that region even for Global rows so their prices do not overlap other regional tabs.
-For `qwen-audio-3.1-understanding`, the guide's `Input (USD/Per million tokens)` and
-`Output (USD/Per million tokens)` columns label bare USD amounts in both Singapore and
-Beijing. The console's `asr_input_token` and `asr_output_token` entries corroborate the
+For `qwen-audio-3.1-understanding`, the guide's `Input (USD per million tokens)` and
+`Output (USD per million tokens)` columns label bare USD amounts in both Singapore and
+Beijing. The earlier `USD/Per million tokens` spelling denotes the same unit. The console's
+`asr_input_token` and `asr_output_token` entries corroborate the
 `input_audio` and `output_text` meters and the Singapore International scope. Beijing's
 quote remains region-only. Neither the free quota nor missing amounts establish a tariff.
 Explicit per-image input and output headers select distinct meters even under a family heading
