@@ -122,6 +122,12 @@ const endpointReferences: Readonly<
     [
       "/gemini-enterprise-agent-platform/models/start",
       [
+        /\/v1\/projects\/\$\{GOOGLE_CLOUD_PROJECT\}\/locations\/\$\{GOOGLE_CLOUD_LOCATION\}\/publishers\/google\/models\/\$\{MODEL_ID\}:generateContent\b/,
+      ],
+    ],
+    [
+      "/gemini-enterprise-agent-platform/models/start",
+      [
         /GENERATE_CONTENT_API\s*=\s*"generateContent"/,
         /publishers\/google\/models\/\$\{MODEL_ID\}:\$\{GENERATE_CONTENT_API\}/,
       ],
@@ -694,23 +700,33 @@ function modelEndpoints(
   path: string,
   $: LoadedDocument,
   model: ProviderModel,
+  table: Selection,
   references: ReadonlySet<string>,
 ): ProviderModel["api_endpoints"] {
   if (sourceId === "vertex-google-models") {
     if (/\/models\/gemini\//.test(path)) {
       if (
-        references.has(
-          "/gemini-enterprise-agent-platform/models/embeddings/get-multimodal-embeddings",
-        ) &&
         $(".devsite-article-body a[href]").is(
-          '[href="/gemini-enterprise-agent-platform/models/embeddings/get-multimodal-embeddings"]',
+          '[href="/gemini-enterprise-agent-platform/models/embeddings/get-multimodal-embeddings"], [href="/gemini/platform/models/embeddings/get-multimodal-embeddings"]',
         )
       )
-        return [endpoints.embedding];
-      return model.tasks.includes("speech_to_speech") ||
-        !references.has("/gemini-enterprise-agent-platform/models/start")
-        ? undefined
-        : [endpoints.generate];
+        return references.has(
+          "/gemini-enterprise-agent-platform/models/embeddings/get-multimodal-embeddings",
+        )
+          ? [endpoints.embedding]
+          : undefined;
+      const apis = rowCell($, table, /^APIs$/i);
+      const canGenerate =
+        apis === undefined
+          ? !model.tasks.includes("speech_to_speech")
+          : apis
+              .find(".geap-feature")
+              .filter((_index, feature) =>
+                /^GenerateContent API Supported$/i.test(text($(feature).text())),
+              ).length === 1;
+      return canGenerate && references.has("/gemini-enterprise-agent-platform/models/start")
+        ? [endpoints.generate]
+        : undefined;
     }
     if (
       /\/models\/veo\//.test(path) &&
@@ -995,7 +1011,7 @@ function parseModelTables(
       availability: regions($, table),
       scope: "regional_catalog",
     } satisfies ProviderModel;
-    model.api_endpoints = modelEndpoints(input.source.id, path, $, model, endpointEvidence);
+    model.api_endpoints = modelEndpoints(input.source.id, path, $, model, table, endpointEvidence);
     const sectionText = text(section($, heading).text());
     const deprecated =
       versionText.match(/Deprecation date\s*:?\s*([A-Z][a-z]{2,8} \d{1,2}, \d{4})/i)?.[1] ??
@@ -1061,6 +1077,32 @@ function ensure(
   const evidence = { model, names: new Set([id]) };
   models.set(id, evidence);
   return evidence;
+}
+
+// A retired partner card can be replaced by a notice with a literal request ID.
+function applyPartnerRetirementNotices(
+  models: Map<string, Evidence>,
+  input: Input,
+  body: string,
+): void {
+  const $ = load(body);
+  $(".devsite-article-body p").each((_index, paragraph) => {
+    const p = $(paragraph);
+    const id = text(p.children("code").first().text());
+    if (!modelIdSchema.safeParse(id).success) return;
+    const [name, notice] = text(p.text()).split(` on Google Cloud (${id}) was deprecated as of `);
+    const dates = notice?.match(
+      /^([A-Z][a-z]+ \d{1,2}, \d{4}) and shut down on ([A-Z][a-z]+ \d{1,2}, \d{4})\./,
+    );
+    if (!name || !dates?.[1] || !dates[2]) return;
+    const retired = modelDate(dates[2]);
+    if (!retired || retired > input.observedAt.slice(0, 10)) return;
+    const model = ensure(models, input, id, []).model;
+    model.name = name;
+    model.status = "retired";
+    model.deprecated_at = modelDate(dates[1]);
+    model.retired_at = retired;
+  });
 }
 
 function applyLifecycle(models: Map<string, Evidence>, input: Input, body: string): boolean {
@@ -1353,10 +1395,17 @@ function addPriceQuote(
   skus?: PricingEvidence["claudeSkus"],
 ): void {
   if (issue === undefined) {
+    // Retired cards may only retain the exact billing name and ID from a shutdown notice.
+    // The SKU pair separately binds that identity to the meter, region and both ranges.
+    const namedRetiredClaude =
+      model.status === "retired" &&
+      model.service_families === undefined &&
+      /^Claude (?:Haiku|Sonnet|Opus|Fable) \d+(?:\.\d+)?$/.test(model.name) &&
+      model.name.toLowerCase().replace(/[ .]/g, "-") === model.model_id;
     const skuPair =
       dispute?.headerMatchesSkuPartition &&
       skus !== undefined &&
-      model.service_families?.includes("publishers/anthropic")
+      (model.service_families?.includes("publishers/anthropic") || namedRetiredClaude)
         ? claudeContextSkuPair(skus, model.model_id, rate, dispute.count)
         : undefined;
     if (skuPair !== undefined && dispute !== undefined) {
@@ -2958,6 +3007,8 @@ export function parseVertexCatalog(input: Input): SourceParseResult {
     if (!configured.has(new URL(document.url).href) && hasModelCard) modelDocuments += 1;
     if (/model-versions|\/deprecations\//.test(path)) {
       const observedDates = applyLifecycle(models, input, document.body);
+      if (path.endsWith("/deprecations/partner-models"))
+        applyPartnerRetirementNotices(models, input, document.body);
       if (path.endsWith("/deprecations/open-models")) managedLifecycleRead = observedDates;
     }
   }

@@ -189,12 +189,15 @@ jobs:
             vp node scripts/self-heal/triage.ts "${args[@]}" --require-source-evidence | tee "$PACKET/target.json"
             status="$(jq -r '.status // ""' "$PACKET/target.json")"
           fi
-          if [[ "$status" == "actionable" ]]; then
-            jq --raw-output0 '.target.evidence_files[] | (.relative_path, .context_relative_path) | strings' "$PACKET/target.json" |
-              (
-                cd "$WORK/evidence"
-                xargs -0 -r cp --parents -t "$PACKET/evidence" --
-              )
+          jq --raw-output0 '(.target.evidence_files[]?, .skipped_providers[].evidence_files[]?) | (.relative_path, .context_relative_path) | strings' "$PACKET/target.json" |
+            (
+              cd "$WORK/evidence"
+              xargs -0 -r cp --parents -t "$PACKET/evidence" --
+            )
+          if jq -e 'any(.skipped_providers[]; .reason == "discovery_review")' "$PACKET/target.json" >/dev/null; then
+            jq -n --arg base "$base_sha" --arg run "$TRIGGER_RUN_ID" --arg attempt "$TRIGGER_RUN_ATTEMPT" \
+              '{triage_base_sha:$base, trigger_run_id:$run, trigger_run_attempt:$attempt}' > "$PACKET/discovery-review.json"
+            echo "::warning title=Catalog discovery requires review::See the source, findings and bound evidence in the triage packet."
           fi
           provider="$(jq -r '.target.provider_id // ""' "$PACKET/target.json")"
           {

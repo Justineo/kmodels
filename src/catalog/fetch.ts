@@ -686,7 +686,20 @@ function linkedUrls(body: string, source: SourceManifest, pathPattern: RegExp): 
       if (!pathPattern.test(path)) return;
       const requestSuffix = crawl.requestSuffix ?? "";
       url.pathname = path.endsWith(requestSuffix) ? path : `${path}${requestSuffix}`;
-      urls.set(url.href, url);
+      // Prefer the relocated Vertex card when the index links both namespaces.
+      if (
+        source.extractor.kind === "vertex-catalog" &&
+        url.pathname.startsWith("/gemini-enterprise-agent-platform/models/")
+      ) {
+        const alias = new URL(url);
+        alias.pathname = url.pathname.replace(
+          "/gemini-enterprise-agent-platform/",
+          "/gemini/platform/",
+        );
+        if (!urls.has(alias.href)) urls.set(alias.href, url);
+      } else {
+        urls.set(url.href, url);
+      }
     } catch {
       return;
     }

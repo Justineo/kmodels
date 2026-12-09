@@ -63,6 +63,20 @@ Model discovery and pricing remain independent:
 - the Discovery schema and fixed first-party Batch, grounding, Claude, Grok Responses,
   OpenAI-compatible, Imagen, and Veo documents establish calculation inputs and selectors.
 
+The Google, partner and managed-open indexes can link cards in both
+`/gemini/platform/models/` and `/gemini-enterprise-agent-platform/models/`. Keep an
+old-only card and prefer the relocated URL when both paths identify the same card on the
+same origin. Partner discovery follows model-family paths so Claude guides do not count
+toward the model-card bound. The configured companion URLs remain the provenance keys
+for endpoint references across redirects. Both the literal and variable-based quickstart
+examples can establish the GenerateContent route. Where a card lists APIs, only its
+explicit support grants that model the route. A missing embedding guide cannot grant
+an embedding card a generation endpoint. Partner retirement notices can retain an exact
+inline model ID and its explicit shutdown date after a card disappears. Replacement
+display names alone do not establish request IDs. When a retired Claude notice retains
+both the exact billing name and ID, a matching pair of official billing SKUs can still
+resolve its context boundary. This does not restore an online or batch request spelling.
+
 The managed-open index's Model Garden links establish exact IDs from its hosted inventory.
 Public model cards add details where Google publishes them. The crawl excludes capability guides
 and bounds the number and size of cards without assuming that the live inventory has a fixed

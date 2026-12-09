@@ -1481,6 +1481,30 @@ it("fetches ARM model inventory without spending the public Retail Prices quota"
 });
 
 describe("linked source fetch", () => {
+  it("keeps old-only Vertex cards and prefers a discovered relocated alias in either order", () => {
+    const source = reviewedPublicSource("vertex-google-models");
+    if (!source?.linkedDocuments) throw new Error("Missing Vertex discovery policy");
+    const old = "/gemini-enterprise-agent-platform/models/";
+    const current = "/gemini/platform/models/";
+    const links = [
+      old + "lyria/lyria-3",
+      old + "lyria/lyria-002",
+      current + "lyria/lyria-002",
+      current + "gemini/embedding-2",
+      current + "gemini/embedding-2?private=1",
+      current + "video/generate-videos-from-text",
+    ];
+    for (const order of [links, links.toReversed()]) {
+      const urls = linkedDocumentUrls(order.map((path) => `<a href="${path}"></a>`).join(""), {
+        ...source,
+        linkedDocuments: { ...source.linkedDocuments, minDocuments: 3, maxDocuments: 3 },
+      });
+      expect(urls.map((url) => url.pathname).sort()).toEqual(
+        [old + "lyria/lyria-3", current + "gemini/embedding-2", current + "lyria/lyria-002"].sort(),
+      );
+    }
+  });
+
   it.each([true, false])(
     "captures page-owned Bedrock unit maps and their failures (available: %s)",
     async (available) => {

@@ -65,9 +65,9 @@ export function verifiedProviderEvidence(id: string, input: unknown) {
   };
 }
 
-export async function replayProviderAssembly(id: string, input: unknown) {
+export async function assembleProviderEvidence(id: string, input: unknown) {
   const { evidence, manifest, previous, sources } = verifiedProviderEvidence(id, input);
-  const { attempt, models } = await collectProvider(
+  const result = await collectProvider(
     manifest,
     previous,
     { sources: {} },
@@ -76,9 +76,10 @@ export async function replayProviderAssembly(id: string, input: unknown) {
     undefined,
     sources,
   );
+  const { attempt, models } = result;
   const issue = attempt.validation_issue;
   const pricing = attempt.pricing;
-  return {
+  const report = {
     schema_version: 1,
     stage: "parse",
     source_id: id,
@@ -105,7 +106,13 @@ export async function replayProviderAssembly(id: string, input: unknown) {
       },
     },
   };
+  return { result, report, manifest, previous };
 }
+
+export async function replayProviderAssembly(id: string, input: unknown) {
+  return (await assembleProviderEvidence(id, input)).report;
+}
+
 export const replayContextModelsSchema = z.array(
   providerModelSchema
     .extend({

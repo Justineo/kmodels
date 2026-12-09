@@ -3546,7 +3546,7 @@ describe("Vertex AI adapters", () => {
     const pricing = manifest("vertex").sources.find(({ id }) => id === "vertex-pricing");
     expect(pricing).toMatchObject({
       url: "https://cloud.google.com/gemini-enterprise-agent-platform/generative-ai/pricing.html",
-      extractorVersion: "vertex-pricing-v30",
+      extractorVersion: "vertex-pricing-v31",
       fields: expect.arrayContaining(["pricing", "pricing_inputs"]),
     });
     expect(pricing?.linkedDocuments?.documents?.map(({ id }) => id)).toEqual(
@@ -4942,6 +4942,60 @@ describe("Vertex AI adapters", () => {
     expect(endpoints(model)).toEqual([
       "embedContent /v1/projects/{project}/locations/{location}/publishers/google/models/{model}:embedContent",
     ]);
+  });
+
+  it("requires the documented route and respects the model card's API support", async () => {
+    const routes =
+      "<main>/v1/projects/${GOOGLE_CLOUD_PROJECT}/locations/${GOOGLE_CLOUD_LOCATION}/publishers/google/models/${MODEL_ID}:generateContent</main>";
+    const base = await fixture("vertex/model.html");
+    for (const [label, expected] of [
+      ["Supported", true],
+      ["Not supported", false],
+      ["Unknown", false],
+    ] as const) {
+      const card = base.replace(
+        "</table>",
+        `<tr><th>APIs</th><td><li class="geap-feature">GenerateContent API <span>${label}</span></li></td></tr></table>`,
+      );
+      const models = await vertexCatalog({ "model.html": card, "routes.html": routes });
+      expect(
+        models
+          .find((model) => model.model_id === "gemini-test")
+          ?.api_endpoints?.some((endpoint) => endpoint.name === "generateContent") ?? false,
+      ).toBe(expected);
+    }
+    const embedding = base.replace(
+      "</table>",
+      '</table><a href="/gemini/platform/models/embeddings/get-multimodal-embeddings">Guide</a>',
+    );
+    const models = await vertexCatalog({ "model.html": embedding, "routes.html": routes });
+    expect(models.find((model) => model.model_id === "gemini-test")?.api_endpoints).toBeUndefined();
+  });
+
+  it("retains a retired partner's literal ID after its card becomes a shutdown notice", async () => {
+    const notice = (id: string, date: string) =>
+      `<p>Claude Old on Google Cloud (<code>${id}</code>) was deprecated as of May 1, 2026 and shut down on ${date}. The recommended replacement is Claude New.</p>`;
+    const models = await vertexModels(
+      1,
+      [
+        [
+          "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/deprecations/partner-models",
+          "retirement.html",
+        ],
+      ],
+      {
+        "retirement.html": `<main><div class="devsite-article-body">${notice("claude-old", "June 1, 2026")}${notice("claude-future", "December 1, 2026")}</div></main>`,
+      },
+    );
+    expect(
+      models.map(({ model_id, status, retired_at, deprecated_at, replacement_model_ids }) => [
+        model_id,
+        status,
+        retired_at,
+        deprecated_at,
+        replacement_model_ids,
+      ]),
+    ).toEqual([["claude-old", "retired", "2026-06-01", "2026-05-01", []]]);
   });
 
   it("contains Vertex route and usage-schema drift to the affected claims", async () => {

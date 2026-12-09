@@ -6,6 +6,29 @@ Kmodels keeps catalog maintenance automated through **physical credential isolat
 privilege separation**, **trusted budget reservation & settlement**, and a **deterministic
 verification gate**.
 
+## Discovery changes
+
+A bound acquisition trace with the linked-document count rejection contains the index and
+successful companion responses. Collection stopped before fetching the discovered cards.
+Triage routes this failure to `discovery_review` before paid generation and retains the exact
+evidence, findings, base SHA and upstream run/attempt in the triage artifact. Other eligible
+sources can still proceed. The triage base is its checkout of main. Resolve the collection
+revision from the upstream run's frozen collection plan before replaying the original rejection
+with `vp node scripts/replay-catalog-evidence.ts SOURCE_ID ORIGINAL_RECEIPT` under network
+isolation. Keep that observation separate from later provider pages.
+
+Review the discovery policy, old-only links and duplicate aliases against the official indexes.
+On a clean maintainer-reviewed revision, run
+`vp node scripts/review-provider-discovery.ts capture vertex`. This fresh review collects
+anonymous linked-document sources and skips optional authenticated inventory. It verifies the
+published snapshot archive against the revision's pointer before using its catalog. It records
+the revision, acquisition interval, previous provider slice and exact public inputs outside
+the checkout. Use `vp node scripts/review-provider-discovery.ts verify RECEIPT SHA256`
+on that revision for network-isolated assembly (macOS sandbox or Linux user/network namespace).
+Inspect the reported identity, lifecycle and endpoint changes, pricing term count and
+reconciliation diagnostics as well as acceptance. Review receipts have
+their own scope. Normal code review, validation and scheduled catalog publication still apply.
+
 ## Security boundaries
 
 1. **Sealed credential transport (`src/catalog/transport/`)**:

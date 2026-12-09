@@ -152,6 +152,74 @@ function makeRefreshReport(
 }
 
 describe("self-heal triage, compressed evidence discovery & anti-starvation", () => {
+  it("retains pre-card acquisition failures for review while admitting parser repairs", () => {
+    const id = "vertex-google-models";
+    const hash = "a".repeat(64);
+    const evidence = {
+      source_id: id,
+      relative_path: "vertex.json.gz",
+      source_hash: hash,
+      sha256: "b".repeat(64),
+    };
+    const message =
+      "Linked documents contract mismatch: count_outside_bounds at / (expected 20..40 items, observed array)";
+    const report = {
+      generated_at: "2026-12-08T08:03:27.343Z",
+      providers: [
+        {
+          provider_id: "vertex",
+          signals: [],
+          attempt: {
+            outcome: "rejected",
+            sources: [
+              {
+                source_id: id,
+                outcome: "parse_failed",
+                message,
+                acquisition_evidence_hash: hash,
+                contract_findings: [
+                  {
+                    disposition: "reject",
+                    observed_items: 3,
+                    diagnostic_count: 1,
+                    diagnostics: [
+                      {
+                        kind: "count_outside_bounds",
+                        path: "/",
+                        expected: "20..40 items",
+                        observed: "array",
+                        affected_items: 3,
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    };
+    const captured = { ...evidence, acquisition: true as const };
+    const result = selectSelfHealTarget(report, [], {
+      requireSourceEvidence: true,
+      evidenceFiles: [captured],
+    });
+    expect(result).toMatchObject({
+      status: "idle",
+      skipped_providers: [{ reason: "discovery_review", evidence_files: [captured] }],
+    });
+    expect(
+      selectSelfHealTarget(report, [], { requireSourceEvidence: true, evidenceFiles: [evidence] })
+        .status,
+    ).toBe("actionable");
+    expect(
+      selectSelfHealTarget(report, [], {
+        requireSourceEvidence: true,
+        evidenceFiles: [{ ...captured, source_hash: "c".repeat(64) }],
+      }).skipped_providers[0]?.reason,
+    ).toBe("missing_evidence");
+  });
+
   it("discovers and replays real .json.gz captures from captureRepairSource with portable relative paths", async () => {
     const captureDir = await makeTempDir("kmodels-capture-");
     const providerManifests: readonly ProviderManifest[] = manifests;

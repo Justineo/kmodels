@@ -2832,7 +2832,7 @@ export const manifests = [
           minModelDocuments: 20,
           maxModelDocuments: 40,
         },
-        extractorVersion: "vertex-catalog-v13",
+        extractorVersion: "vertex-catalog-v14",
         fields: [
           "model_id",
           "name",
@@ -2858,7 +2858,7 @@ export const manifests = [
         role: "catalog",
         linkedDocuments: {
           indexFormat: "html",
-          path: /^\/gemini-enterprise-agent-platform\/models\/(?:gemini\/(?!gemini-robotics-er$)|veo\/|lyria\/)[a-z0-9-]+$/,
+          path: /^\/(?:gemini\/platform|gemini-enterprise-agent-platform)\/models\/(?:gemini\/(?!gemini-robotics-er$)|veo\/|lyria\/)[a-z0-9-]+$/,
           minDocuments: 20,
           maxDocuments: 40,
           concurrency: 8,
@@ -2929,7 +2929,7 @@ export const manifests = [
           minModelDocuments: 20,
           maxModelDocuments: 45,
         },
-        extractorVersion: "vertex-catalog-v11",
+        extractorVersion: "vertex-catalog-v12",
         fields: [
           "model_id",
           "name",
@@ -2956,7 +2956,7 @@ export const manifests = [
         role: "catalog",
         linkedDocuments: {
           indexFormat: "html",
-          path: /^\/gemini-enterprise-agent-platform\/models\/partner-models\/(?:claude\/(?!(?:use-claude|batch)$)|grok\/(?!responses$)|mistral\/|llama\/(?!use-llama$))[a-z0-9-]+$/,
+          path: /^\/(?:gemini\/platform|gemini-enterprise-agent-platform)\/models\/partner-models\/(?:claude\/(?:fable|haiku|opus|sonnet)-\d|grok\/grok-|mistral\/(?:codestral|mistral)-|llama\/llama)[a-z0-9-]*$/,
           minDocuments: 20,
           maxDocuments: 45,
           concurrency: 8,
@@ -3001,7 +3001,7 @@ export const manifests = [
           maxModelDocuments: 40,
           managedInventory: true,
         },
-        extractorVersion: "vertex-catalog-v12",
+        extractorVersion: "vertex-catalog-v13",
         fields: [
           "model_id",
           "name",
@@ -3027,7 +3027,7 @@ export const manifests = [
         role: "catalog",
         linkedDocuments: {
           indexFormat: "html",
-          path: /^\/gemini-enterprise-agent-platform\/models\/maas\/(?!capabilities\/)[a-z0-9-]+\/[a-z0-9-]+$/,
+          path: /^\/(?:gemini\/platform|gemini-enterprise-agent-platform)\/models\/maas\/(?!capabilities\/)[a-z0-9-]+\/[a-z0-9-]+$/,
           minDocuments: 0,
           maxDocuments: 40,
           concurrency: 8,
@@ -3065,7 +3065,7 @@ export const manifests = [
         format: "html",
         stability: "semi_structured",
         extractor: { kind: "vertex-pricing" },
-        extractorVersion: "vertex-pricing-v30",
+        extractorVersion: "vertex-pricing-v31",
         pricingEvidence: firstPartyPricing("price_book", "reviewed_unique_join"),
         fields: ["model_id", "tasks", "pricing", "pricing_inputs"],
         allowedHosts: [

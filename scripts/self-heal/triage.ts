@@ -428,6 +428,7 @@ const quarantineSchema = z.array(
 
 export const boundEvidenceFileSchema = z.strictObject({
   source_id: z.string().min(1),
+  acquisition: z.literal(true).optional(),
   /** Portable POSIX relative path inside the evidence directory (survives cross-job artifact moves). */
   relative_path: z.string().min(1),
   source_hash: z.string().regex(/^[0-9a-f]{64}$/),
@@ -457,7 +458,13 @@ export interface SelfHealTarget {
 export interface SkippedProvider {
   provider_id: string;
   source_id?: string;
-  reason: "recent_incomplete_repair" | "missing_evidence" | "acquisition_limit";
+  reason:
+    | "recent_incomplete_repair"
+    | "missing_evidence"
+    | "acquisition_limit"
+    | "discovery_review";
+  evidence_files?: BoundEvidenceFile[];
+  candidates?: CatalogRepairCandidate[];
   detail?: string;
 }
 
@@ -511,21 +518,6 @@ export function selectSelfHealTarget(
   } = {},
 ): TriageResult {
   const nowMs = options.nowMs ?? Date.now();
-  if (options.budgetLedger !== undefined) {
-    const budget = evaluateBudget(options.budgetLedger, {
-      nowMs,
-      ...(options.budgetLimits === undefined ? {} : { limits: options.budgetLimits }),
-    });
-    if (!budget.allowed) {
-      return {
-        status: "idle",
-        idle_reason: "budget_exhausted",
-        budget_reasons: budget.reasons,
-        total_candidates: 0,
-        skipped_providers: [],
-      };
-    }
-  }
 
   const candidates = catalogRepairCandidates(normalizeRefreshTelemetry(refreshTelemetry));
   const quarantined = new Map(
@@ -575,6 +567,11 @@ export function selectSelfHealTarget(
       sourceId: findings[0].source_id,
       quarantineRank: quarantined.has(findings[0].provider_id) ? 0 : 1,
       priority: Math.min(...findings.map(candidatePriority)),
+      evidenceFiles: filterEvidenceForTargetCandidates(
+        findings,
+        options.evidenceFiles ?? [],
+        providerOwnedSources.get(findings[0].provider_id) ?? new Set<string>(),
+      ),
       findings,
     }))
     .sort(
@@ -586,16 +583,53 @@ export function selectSelfHealTarget(
     );
 
   const skipped: SkippedProvider[] = [];
-  for (const { providerId, sourceId, findings: targetCandidates } of ranked) {
+  const eligible = ranked.filter(({ providerId, sourceId, findings, evidenceFiles }) => {
+    if (!sourceId) return true;
+    // The linked-document count is checked before any discovered card is fetched.
+    // An extractor-only change cannot recover those responses from this capture.
+    const review = findings.some(
+      (candidate) =>
+        candidate.trigger === "source_parse_failure" &&
+        primaryCandidateMessage(candidate.message).startsWith(
+          "Linked documents contract mismatch: count_outside_bounds at / (",
+        ) &&
+        candidate.diagnostics.some((d) => d.kind === "count_outside_bounds" && d.path === "/") &&
+        evidenceFiles.some(
+          (file) => file.acquisition && file.source_hash === candidate.source_hash,
+        ),
+    );
+    if (!review) return true;
+    skipped.push({
+      provider_id: providerId,
+      source_id: sourceId,
+      reason: "discovery_review",
+      detail:
+        "Review the index and discovery policy, then capture current provider inputs and verify assembly and pricing.",
+      candidates: findings,
+      evidence_files: evidenceFiles,
+    });
+    return false;
+  });
+  if (options.budgetLedger !== undefined) {
+    const budget = evaluateBudget(options.budgetLedger, {
+      nowMs,
+      ...(options.budgetLimits === undefined ? {} : { limits: options.budgetLimits }),
+    });
+    if (!budget.allowed) {
+      return {
+        status: "idle",
+        idle_reason: "budget_exhausted",
+        budget_reasons: budget.reasons,
+        total_candidates: candidates.length,
+        skipped_providers: skipped,
+      };
+    }
+  }
+  for (const { providerId, sourceId, findings: targetCandidates, evidenceFiles } of eligible) {
     const scope = {
       provider_id: providerId,
       ...(sourceId === undefined ? {} : { source_id: sourceId }),
     };
-    const evidenceFiles = filterEvidenceForTargetCandidates(
-      targetCandidates,
-      options.evidenceFiles ?? [],
-      providerOwnedSources.get(providerId) ?? new Set<string>(),
-    );
     if (options.requireSourceEvidence === true || options.probePublicEvidence === true) {
       const readiness = inspectTargetReplayReadiness(targetCandidates, evidenceFiles);
       if (readiness.hasUnboundProviderCandidate || readiness.unsupportedTriggers.length > 0) {
@@ -798,6 +832,7 @@ export async function discoverEvidenceFiles(
         results.push(
           boundEvidenceFileSchema.parse({
             source_id: evidence.source_id,
+            ...(evidence.scope === "acquisition" ? { acquisition: true } : {}),
             relative_path: relPath,
             source_hash: evidence.source_hash,
             sha256: sha256(raw),

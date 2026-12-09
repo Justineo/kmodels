@@ -87,8 +87,7 @@ export async function packSnapshot(directory: string, capturedAt: number) {
   return { archive, pointer };
 }
 
-export async function restoreSnapshot(directory: string, input: unknown, archive: Buffer) {
-  const pointer = pointerSchema.parse(input);
+function snapshotMembers(pointer: Pointer, archive: Buffer) {
   if (archive.length !== pointer.bytes || sha256(archive) !== pointer.sha256)
     throw new Error("Catalog snapshot does not match the checked-out pointer");
   const decoded = gunzipSync(archive, { maxOutputLength: maxBytes });
@@ -110,6 +109,20 @@ export async function restoreSnapshot(directory: string, input: unknown, archive
   const retiredBytes = legacy ? decoded.readUInt32BE(headerBytes - 4) : 0;
   if (offset + retiredBytes !== decoded.length)
     throw new Error("Unexpected trailing catalog snapshot bytes");
+  return contents;
+}
+
+export async function readPublishedCatalog(pointerPath: string) {
+  const pointer = await readPointer(pointerPath);
+  const members = snapshotMembers(pointer, await downloadSnapshot(pointer));
+  const catalog = members.find(({ name }) => name === "catalog.json");
+  if (!catalog) throw new Error("Missing published catalog");
+  return { pointer, body: catalog.content.toString("utf8") };
+}
+
+export async function restoreSnapshot(directory: string, input: unknown, archive: Buffer) {
+  const pointer = pointerSchema.parse(input);
+  const contents = snapshotMembers(pointer, archive);
   await mkdir(directory, { recursive: true });
   await rm(join(directory, markerFile), { force: true });
   await rm(join(directory, ".catalog-state"), { recursive: true, force: true });

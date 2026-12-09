@@ -184,6 +184,21 @@ it.each([
       `<tr><td>${service}</td><td>${modelLabel} — ${meter} — global — Context Window Size from ${min} to ${max} Tokens</td><td>${sku}</td><td></td></tr>`;
     const skuTable = `<table><thead><tr><th>Service Name</th><th>SKU Name</th><th>SKU ID</th><th>Date Added</th></tr></thead><tbody>${row("Input Tokens", 0, 100000, "ABCD-0000-0001")}${row("Input Tokens", 100001, 1000000, "ABCD-0000-0002")}${row("Output Tokens", 0, 100000, "ABCD-0000-0003")}</tbody></table>`;
     const result = parse(await nativePricing(), [{ url: vertexClaudeSkuSource, body: skuTable }]);
+    const retired = parse(
+      await nativePricing(),
+      [{ url: vertexClaudeSkuSource, body: skuTable }],
+      catalogModels.map((model) => ({ ...model, status: "retired", service_families: undefined })),
+    );
+    expect(
+      retired.models.find((m) => m.model_id === "claude-haiku-5-5")?.price_facts,
+    ).toContainEqual(
+      expect.objectContaining({
+        source_locator: { kind: "provider_key", value: "ABCD-0000-0001 / ABCD-0000-0002" },
+      }),
+    );
+    expect(retired.inference_prices?.some((rule) => rule.model_id === "claude-haiku-5-5")).toBe(
+      false,
+    );
     const haiku = result.models.find(({ model_id }) => model_id === "claude-haiku-5-5");
     expect(haiku?.price_facts).toContainEqual(
       expect.objectContaining({

@@ -36,7 +36,8 @@ export function vertexInferencePrices(
     model.service_families?.includes("publishers/anthropic"),
   );
   for (const model of models)
-    if (!claudeModels.includes(model))
+    // A Claude ID in a retirement notice does not prove the online request spelling.
+    if (!claudeModels.includes(model) && !model.model_id.startsWith("claude-"))
       add(model, model.model_id, input.source.url, ["sync", "batch"]);
 
   const claudeDocs = bundle.documents.filter(({ url }) => url === vertexClaudeIdSource);
