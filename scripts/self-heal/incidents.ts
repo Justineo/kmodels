@@ -270,7 +270,8 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
       review?.state !== "completed" ||
       review.sample !== e.sample ||
       !finding ||
-      (e.refuted && !e.document)
+      ((e.refuted || e.verified_input) && !e.document) ||
+      (e.verified_input && (e.refuted || review.audit !== "nvidia_inventory"))
     )
       throw Error("Unbound review follow-up");
     if (
@@ -280,6 +281,10 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
       finding.followup = { run: e.run, at: e.at };
       if (e.document) finding.document = e.document;
       if (e.refuted) finding.decision = "refuted";
+      if (e.verified_input) {
+        finding.decision = "confirmed";
+        finding.verified_input = e.verified_input;
+      }
     }
     return state;
   }

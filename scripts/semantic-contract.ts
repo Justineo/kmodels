@@ -31,6 +31,7 @@ export const evidenceFollowup = z.object({
   index: z.number().int().min(0).max(2),
   document: document.optional(),
   refuted: z.boolean(),
+  verified_input: z.literal("text").optional(),
 });
 export const reviewEvent = z.object({
   kind: z.literal("semantic_review"),
@@ -48,6 +49,7 @@ export const reviewEvent = z.object({
       suggestion.extend({
         decision: z.enum(["confirmed", "refuted", "needs_evidence"]),
         document: document.optional(),
+        verified_input: z.literal("text").optional(),
         followup: z.object({ run: z.string(), at: z.iso.datetime() }).optional(),
       }),
     )
@@ -55,6 +57,18 @@ export const reviewEvent = z.object({
 });
 export type Review = z.infer<typeof reviewEvent>;
 export function activeRules(reviews: Record<string, Review> = {}, kind: string) {
+  if (kind === "nvidia_retrieval_inputs")
+    return [
+      ...new Set(
+        Object.values(reviews)
+          .filter((r) => r.audit === "nvidia_inventory" && r.state === "completed")
+          .flatMap((r) =>
+            r.findings
+              .filter((f) => f.decision === "confirmed" && f.verified_input === "text")
+              .map((f) => f.model_id),
+          ),
+      ),
+    ].sort();
   return [
     ...new Set(
       Object.values(reviews)

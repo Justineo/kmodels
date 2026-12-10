@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { sha256, stableCompactJson } from "../../src/catalog/io.ts";
 import { cases } from "../publication-audits.ts";
+import { captureOperations, inputEvidence } from "../nvidia-retrieval-contract.ts";
 import { modelConsumer } from "../audit-publication.ts";
 import {
   authorizedRule,
@@ -386,7 +387,7 @@ export function pendingFollowup(reviews: Review[], now = Date.now()) {
   return reviews
     .filter(
       (r) =>
-        r.audit === "cerebras_inventory" &&
+        (r.audit === "cerebras_inventory" || r.audit === "nvidia_inventory") &&
         r.state === "completed" &&
         now - Date.parse(r.at) < 28 * 86400000 &&
         r.findings.some((f) => due(f, now)),
@@ -405,11 +406,51 @@ async function followup(review: Review, root: string) {
   const at = new Date().toISOString();
   const cards = new Map<string, ReturnType<typeof readModelCard>>();
   const events = [];
+  const operations =
+    review.audit === "nvidia_inventory"
+      ? await captureOperations(
+          review.findings
+            .filter((f) => due(f, Date.parse(at)) && packet.ids.includes(f.model_id))
+            .map((f) => f.model_id),
+        ).catch(() => undefined)
+      : undefined;
   for (const [index, f] of review.findings.entries()) {
     if (!due(f, Date.parse(at))) continue;
     const row = captured.rows.find((r) => r.id === f.model_id);
     const variants = captured.variants.get(f.model_id);
     if (!row || !variants || !packet.ids.includes(f.model_id)) continue;
+    const base = {
+      kind: "review_evidence",
+      run: process.env.GITHUB_RUN_ID,
+      review: review.run,
+      sample: review.sample,
+      at,
+      index,
+    };
+    if (review.audit === "nvidia_inventory") {
+      const fact = operations && inputEvidence(operations, row.id);
+      const variant = variants.length === 1 ? variants[0] : undefined;
+      const exported = z
+        .object({
+          api_endpoints: z.array(z.object({ path: z.string() })),
+          modalities: z.object({ input: z.array(z.string()) }),
+        })
+        .safeParse(variant).data;
+      const applicable =
+        fact?.text &&
+        exported?.api_endpoints.some((e) => e.path === "/v1/embeddings") &&
+        /^(?:published\.0\.)?modalities\.input\.text$/.test(f.target);
+      const present = !!exported?.modalities.input.includes("text");
+      events.push(
+        evidenceFollowup.parse({
+          ...base,
+          document: fact?.document,
+          refuted: !!applicable && present,
+          ...(applicable && !present && { verified_input: "text" }),
+        }),
+      );
+      continue;
+    }
     if (!cards.has(row.id))
       cards.set(
         row.id,
@@ -430,12 +471,7 @@ async function followup(review: Review, root: string) {
       );
     events.push(
       evidenceFollowup.parse({
-        kind: "review_evidence",
-        run: process.env.GITHUB_RUN_ID,
-        review: review.run,
-        sample: review.sample,
-        at,
-        index,
+        ...base,
         refuted: Boolean(clause),
         ...(card && {
           document: {

@@ -50,8 +50,8 @@ async function investigate(history: string, root: string, evidence: string, outp
   for (const kind of pendingConsumerAudits(ledger, process.env.PROVIDER_FILTER)) {
     const dir = join(root, kind);
     try {
-      await capture(dir, kind);
       const rules = activeRules(ledger.reviews, kind);
+      await capture(dir, kind, rules);
       offline("verify", dir, kind, rules);
       const result: unknown = JSON.parse(await readFile(join(dir, "result.json"), "utf8"));
       const event = publicationEvent(result, process.env.GITHUB_RUN_ID);

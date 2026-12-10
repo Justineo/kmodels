@@ -12,6 +12,7 @@ export const auditKind = z.enum([
   "regional_audio",
   "cerebras_token_rates",
   "nvidia_embed_qa",
+  "nvidia_retrieval_inputs",
   "cerebras_inventory",
   "nvidia_inventory",
   "vercel_inventory",
@@ -28,6 +29,11 @@ export const reproducedAudit = z.object({
   source_hash: z.string().regex(/^[a-f0-9]{64}$/),
 });
 export const cases = {
+  nvidia_retrieval_inputs: {
+    provider: "nvidia",
+    source: "nvidia-nim-retrieval",
+    guide: "https://docs.api.nvidia.com/nim/reference/retrieval-apis.md",
+  },
   cerebras_inventory: { provider: "cerebras", source: "cerebras-models", guide: cerebrasGuide },
   nvidia_inventory: {
     provider: "nvidia",

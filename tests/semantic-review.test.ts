@@ -1,4 +1,6 @@
 import { expect, it } from "vite-plus/test";
+import { inputEvidence } from "../scripts/nvidia-retrieval-contract.ts";
+import { modelConsumer } from "../scripts/audit-publication.ts";
 import {
   activeRules,
   authorizedRule,
@@ -40,6 +42,70 @@ const finding = {
   counterevidence: "Different model or scope",
   decision: "confirmed" as const,
 };
+it("requires the exact registered operation, provider, route, model and typed text declaration", () => {
+  const id = "vendor/sample",
+    link = "https://docs.api.nvidia.com/nim/reference/example";
+  const index = {
+    url: "https://docs.api.nvidia.com/nim/reference/retrieval-apis.md",
+    body: "## Models\n| [vendor / sample](" + link + ") | [run](" + link + "-infer) |",
+  };
+  const input = { type: "array", items: { type: "string" }, description: "Input text to embed." };
+  const post = {
+    requestBody: {
+      content: {
+        "application/json": { schema: { properties: { model: { default: id }, input } } },
+      },
+    },
+  };
+  const spec = {
+    servers: [{ url: "https://integrate.api.nvidia.com/v1" }],
+    paths: { "/embeddings": { post } },
+  };
+  const body = "# OpenAPI definition\n\n```json\n" + JSON.stringify(spec) + "\n```";
+  const doc = { url: link + "-infer.md", body },
+    bundle = { index, documents: [doc] };
+  expect(inputEvidence(bundle, id)?.text).toBe(true);
+  for (const [from, to] of [
+    [id, "vendor/other"],
+    ["integrate.api", "unrelated.api"],
+    ["Input text to embed.", "No text declared."],
+    ['"string"', '"integer"'],
+  ] as const)
+    expect(
+      inputEvidence({ ...bundle, documents: [{ ...doc, body: body.replace(from, to) }] }, id)?.text,
+    ).not.toBe(true);
+  expect(inputEvidence({ ...bundle, documents: [doc, doc] }, id)).toBeUndefined();
+  const meta = { provider_id: "nvidia", generated_at: at, catalog_version: "f".repeat(64) };
+  const check = (input: string[], id_kind = "api_id") =>
+    modelConsumer(
+      "nvidia_retrieval_inputs",
+      JSON.stringify(bundle),
+      {
+        ...meta,
+        models: [
+          {
+            model_id: id,
+            variants: [
+              {
+                id_kind,
+                status: "deprecated",
+                modalities: { input },
+                api_endpoints: [{ path: "/v1/embeddings" }],
+              },
+            ],
+          },
+        ],
+      },
+      { ...meta, provider: { coverage: { status: "fresh" } } },
+      at,
+      meta.catalog_version,
+      [id],
+    ).checks[0]?.ok;
+  expect(check([])).toBe(false);
+  expect(check(["text"])).toBe(true);
+  expect(check(["image"])).toBe(false);
+  expect(check(["text"], "alias")).toBe(false);
+});
 it("requests JSON explicitly for samples containing only IDs", () => {
   const request = reviewRequest("reviewer", JSON.stringify({ id: "model-a" }));
   expect(request.input).toMatch(/JSON/);

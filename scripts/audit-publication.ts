@@ -24,6 +24,7 @@ import { inferencePriceMappingSchema } from "../src/pricing/inference-schema.ts"
 import type { Selector } from "../src/pricing/schema.ts";
 
 import { nativeFacts, nativeRows, semanticChecks } from "./semantic-contract.ts";
+import { captureOperations, expectedInputs } from "./nvidia-retrieval-contract.ts";
 const site = "https://kmodels.void.app/";
 function sources(kind: AuditKind): Record<string, string> {
   const { provider, guide } = cases[kind];
@@ -39,7 +40,7 @@ function sources(kind: AuditKind): Record<string, string> {
         mapping: site + "pricing/inference.json",
       };
 }
-export async function capture(dir: string, kind: AuditKind) {
+export async function capture(dir: string, kind: AuditKind, rules: readonly string[] = []) {
   await mkdir(dir, { recursive: true });
   const urls = sources(kind);
   const spec = cases[kind];
@@ -65,7 +66,10 @@ export async function capture(dir: string, kind: AuditKind) {
               format: "json" as const,
               maxResponseBytes: 16 * 1024 * 1024,
             };
-      const { body } = await fetchSource(request);
+      const body =
+        name === "guide" && kind === "nvidia_retrieval_inputs"
+          ? JSON.stringify(await captureOperations(rules))
+          : (await fetchSource(request)).body;
       await writeFile(join(dir, name), body, { flag: "wx" });
       return [name, sha256(body)];
     }),
@@ -204,6 +208,16 @@ export function confirmProducerGuide(
   guide: string,
   rules: readonly string[] = [],
 ) {
+  if (kind === "nvidia_retrieval_inputs") {
+    const expected = expectedInputs(guide, rules);
+    if (
+      !rules.length ||
+      !expected.every((f) => f.text) ||
+      !isDeepStrictEqual(expectedInputs(body, rules), expected)
+    )
+      throw Error("Operation declarations changed between consumer and producer captures");
+    return;
+  }
   if (kind === "nvidia_embed_qa") return; // The Build card independently corroborates the NGC lifecycle record.
   const index = source.transport
     ? linkedBundleSchema.pick({ index: true }).parse(JSON.parse(body)).index
@@ -256,6 +270,32 @@ export function modelConsumer(
         i.generated_at === generatedAt &&
         i.catalog_version === version,
     ) && info.provider.coverage.status === "fresh";
+  if (kind === "nvidia_retrieval_inputs") {
+    const inputs = expectedInputs(guide, rules);
+    return {
+      complete: fresh && inputs.length > 0 && inputs.every((f) => f.text),
+      checks: inputs
+        .filter((f) => f.text)
+        .map(({ id }) => {
+          const rows = index.models.filter((m) => m.model_id === id);
+          const variants =
+            rows.length === 1 ? rows[0]?.variants.filter((v) => v.id_kind === "api_id") : [];
+          const v = variants?.length === 1 ? variants[0] : undefined;
+          return {
+            path: "/retrieval/" + id + "/embeddings/modalities/input/text",
+            ok:
+              !!v &&
+              !!v.api_endpoints?.some(
+                (e) => z.object({ path: z.literal("/v1/embeddings") }).safeParse(e).success,
+              ) &&
+              z
+                .object({ input: z.array(z.string()) })
+                .safeParse(v.modalities)
+                .data?.input.includes("text") === true,
+          };
+        }),
+    };
+  }
   if (kind !== "nvidia_embed_qa") {
     const inventory = publicInventory(kind, guide, rules);
     const rows = new Map(index.models.map((m) => [m.model_id, m.variants]));
@@ -471,9 +511,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
   const kind = auditKind.parse(raw ?? "regional_audio");
   if (!dir) throw new Error("Expected capture or verify and a directory");
-  if (mode === "capture") await capture(dir, kind);
+  const rules = z.array(z.string()).parse(JSON.parse(process.env.SEMANTIC_RULES || "[]"));
+  if (mode === "capture") await capture(dir, kind, rules);
   else if (mode === "verify") {
-    const rules = z.array(z.string()).parse(JSON.parse(process.env.SEMANTIC_RULES || "[]"));
     const r = await verify(dir, kind, rules);
     console.log(JSON.stringify(r, null, 2));
     if (r.status !== "verified") process.exitCode = 1;

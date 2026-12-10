@@ -24,6 +24,7 @@ on:
       - "scripts/check-discovery-repairs.ts"
       - "scripts/publication-audits.ts"
       - "scripts/semantic-contract.ts"
+      - "scripts/nvidia-retrieval-contract.ts"
       - "scripts/deploy-void.sh"
       - "src/**"
       - "tests/generated-data-tests.ts"
@@ -146,10 +147,11 @@ jobs:
           bash scripts/self-heal/incident-journal.sh read "$RUNNER_TEMP/incident-history.json"
           kinds="$(vp node scripts/audit-publication.ts list)"
           for kind in $kinds; do
+            rules="$(vp node scripts/self-heal/incidents.ts rules "$RUNNER_TEMP/incident-history.json" "$kind")"
+            if [[ "$kind" == nvidia_retrieval_inputs && "$rules" == '[]' ]]; then continue; fi
             dir="$root/$kind"
             mkdir -p "$dir"
-            if vp node scripts/audit-publication.ts capture "$dir" "$kind"; then
-              rules="$(vp node scripts/self-heal/incidents.ts rules "$RUNNER_TEMP/incident-history.json" "$kind")"
+            if SEMANTIC_RULES="$rules" vp node scripts/audit-publication.ts capture "$dir" "$kind"; then
               if ! sudo unshare --net -- sudo -u "$(id -un)" -- env SEMANTIC_RULES="$rules" "$node" scripts/audit-publication.ts verify "$dir" "$kind" > "$dir/result.json"; then failed=1; fi
             else
               failed=1
