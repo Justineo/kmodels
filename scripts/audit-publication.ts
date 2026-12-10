@@ -174,21 +174,37 @@ const identity = z.object({
   catalog_version: hash,
   generated_at: z.iso.datetime(),
 });
-export function publicInventory(guide: string) {
+function publicInventory(kind: AuditKind, guide: string) {
   const list = z
     .object({
       object: z.literal("list"),
       data: z
-        .array(z.object({ object: z.literal("model"), id: modelIdSchema }))
+        .array(
+          z.object({
+            object: z.literal("model"),
+            id: modelIdSchema,
+            type: z.string().optional(),
+            tags: z.array(z.string()).optional(),
+          }),
+        )
         .min(1)
         .max(10000),
       has_more: z.literal(false).optional(),
       next: z.null().optional(),
     })
     .parse(JSON.parse(guide));
-  const ids = new Set(list.data.map((row) => row.id));
-  if (ids.size !== list.data.length) throw Error("Repeated public inventory ID");
-  return ids;
+  const inventory = new Map<string, string[]>();
+  for (const { id, type, tags = [] } of list.data) {
+    if (inventory.has(id)) throw Error("Repeated public inventory ID");
+    const modes = [];
+    if (kind === "vercel_inventory") {
+      if (type === "speech" && tags.includes("websocket-speech")) modes.push("streaming");
+      if (tags.includes("websocket-realtime") || tags.includes("websocket-transcription"))
+        modes.push("realtime");
+    }
+    inventory.set(id, modes);
+  }
+  return inventory;
 }
 export function confirmProducerGuide(
   kind: AuditKind,
@@ -203,7 +219,7 @@ export function confirmProducerGuide(
   const facts = (text: string) => {
     if (kind === "cerebras_token_rates") return cerebrasQuotes(JSON.parse(text));
     if (kind === "regional_audio") return regionalQuotes({ url: index.url, body: text });
-    return publicInventory(text);
+    return publicInventory(kind, text);
   };
   if (index.url !== cases[kind].guide || !isDeepStrictEqual(facts(index.body), facts(guide)))
     throw Error("Provider facts changed between consumer and producer captures");
@@ -226,6 +242,7 @@ export function modelConsumer(
             z.object({
               status: z.string(),
               id_kind: z.string().optional(),
+              delivery_modes: z.array(z.string()).optional(),
               api_endpoints: z.array(z.unknown()).optional(),
             }),
           ),
@@ -245,14 +262,20 @@ export function modelConsumer(
         i.catalog_version === version,
     ) && info.provider.coverage.status === "fresh";
   if (kind !== "nvidia_embed_qa") {
-    const ids = publicInventory(guide);
+    const inventory = publicInventory(kind, guide);
     const rows = new Map(index.models.map((m) => [m.model_id, m.variants]));
     return {
       complete: fresh && rows.size === index.models.length,
-      checks: [...ids].map((id) => ({
-        path: "/inventory/" + id,
-        ok: rows.get(id)?.some((v) => v.id_kind === "api_id") === true,
-      })),
+      checks: [...inventory].flatMap(([id, modes]) => {
+        const variants = rows.get(id)?.filter((v) => v.id_kind === "api_id") ?? [];
+        return [
+          { path: "/inventory/" + id, ok: variants.length > 0 },
+          ...modes.map((mode) => ({
+            path: "/delivery/" + id + "/" + mode,
+            ok: variants.some((v) => v.delivery_modes?.includes(mode)),
+          })),
+        ];
+      }),
     };
   }
   const rows = index.models.filter((m) => m.model_id === "nvidia/embed-qa-4");

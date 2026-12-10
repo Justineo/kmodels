@@ -30,7 +30,10 @@ holds the original inputs and the result for each check.
 - The NVIDIA, Cerebras and Vercel inventory checks enumerate the IDs in the provider's
   public model API and require each one to appear as an API ID in the fresh consumer export.
   A new ID is checked on its first observation. Absence from the current feed does not prove
-  retirement. Extra historical entries and provider-specific limits are outside this check.
+  retirement. The Gateway check also verifies delivery modes declared by its WebSocket tags.
+  Streaming speech, realtime voice, and realtime transcription have distinct source evidence.
+  Vercel documents its streaming speech and dialogue examples in [ElevenLabs on AI Gateway](https://vercel.com/blog/elevenlabs-on-ai-gateway).
+  The live inventory supplies the current model IDs and tags.
 - DashScope checks the audio input and text output rates for one model in Beijing and Singapore.
 - Cerebras checks the two native per-token quotes for each exact ID in its public model feed.
   Both price checks exercise the public lookup, including currency, unit, scope and source.
@@ -38,7 +41,8 @@ holds the original inputs and the result for each check.
   `nvidia/embed-qa-4` endpoint and the exact public catalog variant. It closes only the
   corresponding missing operation incident.
 
-Scheduled triage also reads open consumer obligations from the incident ledger on a clean
+After recording a confirmed discrepancy, deployment dispatches the ordinary self-heal
+workflow. Scheduled triage also reads open consumer obligations from the ledger on a clean
 refresh. It captures the official guide and current public exports again, then runs the
 same check offline. A confirmed mismatch triggers a separate anonymous capture of the
 provider's reviewed inputs. Triage admits paid work only when offline provider assembly

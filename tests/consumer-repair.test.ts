@@ -6,6 +6,48 @@ import { pendingConsumerAudits } from "../scripts/self-heal/investigate-consumer
 import { selectSelfHealTarget } from "../scripts/self-heal/triage.ts";
 import { evaluateBeforeAfterReplay } from "../scripts/self-heal/gate.ts";
 
+it("checks declared Gateway delivery on the same API variant and keeps untagged speech independent", () => {
+  const meta = {
+    provider_id: "vercel",
+    catalog_version: "d".repeat(64),
+    generated_at: "2026-12-10T00:00:00.000Z",
+  };
+  const info = { ...meta, provider: { coverage: { status: "fresh" } } };
+  const feed = JSON.stringify({
+    object: "list",
+    data: ["voice", "plain"].map((id) => ({
+      id,
+      object: "model",
+      type: "speech",
+      tags: id === "voice" ? ["websocket-speech"] : [],
+    })),
+  });
+  const check = (delivery_modes: string[]) =>
+    modelConsumer(
+      "vercel_inventory",
+      feed,
+      {
+        ...meta,
+        models: ["voice", "plain"].map((model_id) => ({
+          model_id,
+          variants: [
+            { id_kind: "api_id", status: "active", delivery_modes },
+            { id_kind: "alias", status: "active", delivery_modes: ["streaming"] },
+          ],
+        })),
+      },
+      info,
+      meta.generated_at,
+      meta.catalog_version,
+    );
+  expect(
+    check(["realtime"])
+      .checks.filter((c) => !c.ok)
+      .map((c) => c.path),
+  ).toEqual(["/delivery/voice/streaming"]);
+  expect(check(["streaming"]).checks.every((c) => c.ok)).toBe(true);
+});
+
 it("discovers an unlisted API identity and requires an unambiguous, current publisher inventory", () => {
   const at = "2026-12-10T00:00:00.000Z",
     version = "b".repeat(64);

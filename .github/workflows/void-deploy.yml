@@ -196,6 +196,19 @@ jobs:
           jq -cn --argjson regular "$EVENT" --argjson moves "$DISCOVERY" '$regular + $moves' > "$RUNNER_TEMP/event.json"
           bash scripts/self-heal/incident-journal.sh update "$RUNNER_TEMP/event.json"
 
+  investigate:
+    needs: [audit, journal]
+    if: always() && needs.journal.result == 'success' && contains(fromJSON(needs.audit.outputs.event || '[]').*.status, 'mismatch')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Investigate the recorded consumer discrepancy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run self-heal.yml --ref main
+
   recover:
     needs: deploy
     if: failure() && needs.deploy.outputs.stale == 'true' && !inputs.stale_retry
