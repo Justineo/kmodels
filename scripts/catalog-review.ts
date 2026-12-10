@@ -146,8 +146,16 @@ export function sampleDocument(
     byId.set(r.id, group);
   }
   const text = prose.replace(/\s+/g, " ");
+  // A shorter model ID embedded in another API ID is not a mention.
+  function mention(id: string) {
+    const part = /[a-zA-Z0-9_./:-]/;
+    for (let at = text.indexOf(id); at >= 0; at = text.indexOf(id, at + id.length)) {
+      if (!part.test(text[at - 1] ?? "") && !part.test(text[at + id.length] ?? "")) return at;
+    }
+    return -1;
+  }
   return ids
-    .map((id) => ({ id, at: text.indexOf(id), rank: byId.has(id) ? 0 : 1, tie: sha256(id) }))
+    .map((id) => ({ id, at: mention(id), rank: byId.has(id) ? 0 : 1, tie: sha256(id) }))
     .filter((r) => !r.rank || r.at >= 0)
     .sort((a, b) => a.rank - b.rank || a.tie.localeCompare(b.tie))
     .map(({ id, at }) => {

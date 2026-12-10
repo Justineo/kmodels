@@ -2,7 +2,14 @@ import { readFile, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { sha256, stableCompactJson } from "../../src/catalog/io.ts";
-import { researchLinks, readLinkedEvidence, followLinkedEvidence } from "./research-links.ts";
+import {
+  researchLinks,
+  readLinkedEvidence,
+  followLinkedEvidence,
+  captureResearchCards,
+  researchCards,
+  linkedSamples,
+} from "./research-links.ts";
 import { fetchSource } from "../../src/catalog/fetch.ts";
 import { reviewedPublicSource } from "../../src/catalog/public-evidence.ts";
 import { auditCase } from "../publication-audits.ts";
@@ -90,7 +97,7 @@ async function evidence(root: string, kind: ReviewKind) {
       .models.map((r) => [r.model_id, r.variants.filter((v) => v.id_kind === "api_id")]),
   );
   const rows = isCatalogReview(kind)
-    ? sampleDocument(guide, [...variants.keys()])
+    ? (await reviewRows(dir, kind, guide, [...variants.keys()])).rows
     : nativeRows
         .parse(JSON.parse(guide))
         .data.toSorted((a, b) => sha256(a.id).localeCompare(sha256(b.id)));
@@ -153,6 +160,17 @@ function preview(row: Record<string, unknown>) {
     }),
   );
 }
+async function reviewRows(dir: string, kind: CatalogReview, guide: string, ids: string[]) {
+  const primary = sampleDocument(guide, ids);
+  if (primary.length) return { rows: primary, documents: 0 };
+  const raw = await readFile(join(dir, "research-cards.json"), "utf8").catch((e) => {
+    if (e.code === "ENOENT") return "[]";
+    throw e;
+  });
+  const cards = researchCards.parse(JSON.parse(raw));
+  const rows = linkedSamples(reviewedPublicSource(auditCase(kind).source), guide, cards, ids);
+  return { rows: [...new Map(rows.map((r) => [r.id, r])).values()], documents: cards.length };
+}
 async function researchSample(
   root: string,
   kind: CatalogReview,
@@ -168,6 +186,16 @@ async function researchSample(
   )
     throw Error("Public sample does not match the accepted deployment");
   await save(join(dir, "result.json"), result);
+  const guide = await readFile(join(dir, "guide"), "utf8"),
+    ids = publicRows.parse(await json(join(dir, "models"))).models.map((m) => m.model_id);
+  if (!sampleDocument(guide, ids).length) {
+    const cards = await captureResearchCards(
+      reviewedPublicSource(auditCase(kind).source),
+      guide,
+      ids,
+    );
+    await save(join(dir, "research-cards.json"), cards);
+  }
 }
 async function deployedSnapshot(root: string) {
   for (const kind of reviewKinds.filter((k) => !isCatalogReview(k))) {
@@ -226,15 +254,19 @@ async function attest(root: string, out: string, history: string) {
     const guide = await readFile(join(dir, "guide"), "utf8"),
       models = publicRows.parse(await json(join(dir, "models"))).models;
     const declarations = learnDeclarations(kind, guide, models);
+    const sampled = await reviewRows(
+      dir,
+      kind,
+      guide,
+      models.map((m) => m.model_id),
+    );
     const active = ledgerRules(ledger, kind);
     const bindings = declarations.map((d) => d.binding).filter((b) => !active.includes(b));
     return {
       ...row,
       models: models.length,
-      sampleable: sampleDocument(
-        guide,
-        models.map((m) => m.model_id),
-      ).length,
+      sampleable: sampled.rows.length,
+      linked_documents: sampled.documents,
       source_sha256: receipt.hashes.guide,
       declarations,
       event: bindings.length

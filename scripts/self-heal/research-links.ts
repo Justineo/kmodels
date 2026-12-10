@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { sampleDocument } from "../catalog-review.ts";
 import { load } from "cheerio";
 import { markdownProse } from "../../src/catalog/markdown.ts";
 import { fetchSource } from "../../src/catalog/fetch.ts";
@@ -65,6 +67,47 @@ export function researchLinks(source: SourceManifest, body: string, terms: reado
       .sort((a, b) => b.score - a.score || a.url.localeCompare(b.url))
       .slice(0, 12),
   };
+}
+// An index can list product names while only the linked model cards print API IDs.
+const cardSchema = z.object({
+  url: z.url(),
+  hash: z.string().length(64),
+  body: z.string().max(1024 * 1024),
+});
+export const researchCards = z.array(cardSchema).max(2);
+export function linkedSamples(
+  source: SourceManifest,
+  index: string,
+  cards: z.infer<typeof researchCards>,
+  ids: string[],
+): ReturnType<typeof sampleDocument> {
+  const { parent } = researchLinks(source, index, []);
+  return cards.flatMap((card) => {
+    linkedPublicSource(parent, index, card.url);
+    if (sha256(card.body) !== card.hash || new URL(card.url).origin !== new URL(parent.url).origin)
+      throw Error("Unbound discovery card");
+    return sampleDocument(card.body, ids).map((row) => ({
+      ...row,
+      source_document: card.url,
+      source_sha256: card.hash,
+    }));
+  });
+}
+export async function captureResearchCards(source: SourceManifest, index: string, ids: string[]) {
+  const tokens = ids
+    .flatMap((id) => [id, id.split("/").at(-1) ?? id])
+    .filter((id) => id.length > 3);
+  const { parent, links } = researchLinks(source, index, tokens);
+  const cards = [];
+  for (const link of links.slice(0, 2)) {
+    const child = linkedPublicSource(parent, index, link.url);
+    const result = await fetchSource({
+      ...child,
+      maxResponseBytes: Math.min(child.maxResponseBytes, 1024 * 1024),
+    }).catch(() => undefined);
+    if (result) cards.push({ url: child.url, hash: sha256(result.body), body: result.body });
+  }
+  return cards;
 }
 export async function readLinkedEvidence(
   sourceId: string,

@@ -8,7 +8,8 @@ import {
   proposalBinding,
 } from "../scripts/catalog-review.ts";
 import { catalogCase, catalogKinds } from "../scripts/review-registry.ts";
-import { researchLinks } from "../scripts/self-heal/research-links.ts";
+import { sha256 } from "../src/catalog/io.ts";
+import { linkedSamples, researchLinks } from "../scripts/self-heal/research-links.ts";
 import { applyEvent, incidentLedger, ledgerRules } from "../scripts/self-heal/incidents.ts";
 
 const kind = "catalog_together",
@@ -101,4 +102,18 @@ it("selects only published same-origin research links and gives the exact model 
   expect(researchLinks(source, index, ["third"]).links.map((l) => new URL(l.url).pathname)).toEqual(
     ["/models/third", "/reference"],
   );
+});
+it("binds discovery cards to a real index link and matches a complete API ID", () => {
+  const source = reviewedPublicSource(catalogCase(kind).source),
+    url = new URL("/models/model-card", source.url).href;
+  const body = "The public API uses `vendor/model-large`.";
+  const card = { url, body, hash: sha256(body) },
+    index = "[Model card](" + url + ")";
+  const read = (cards: (typeof card)[], parent = index) =>
+    linkedSamples(source, parent, cards, ["vendor/model", "vendor/model-large"]);
+  expect(read([card]).map((r) => [r.id, r.source_sha256])).toEqual([
+    ["vendor/model-large", card.hash],
+  ]);
+  expect(() => read([card], "No such link")).toThrow();
+  expect(() => read([{ ...card, body: "changed" }])).toThrow();
 });
