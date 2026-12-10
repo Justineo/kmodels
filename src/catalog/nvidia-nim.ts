@@ -196,6 +196,24 @@ const dimensionsRange = z.object({
   deprecated: z.boolean().optional(),
 });
 const inputDescription = z.object({ description: z.string() });
+const stringEmbeddingInput = z.union([
+  z.object({ type: z.literal("string") }),
+  z.object({ type: z.literal("array"), items: z.object({ type: z.literal("string") }) }),
+]);
+const typedEmbeddingInput = z.union([
+  stringEmbeddingInput,
+  z.object({ oneOf: z.array(stringEmbeddingInput).min(1) }),
+]);
+
+function isTextEmbeddingInput(input: unknown): boolean {
+  const description = inputDescription.safeParse(input).data?.description;
+  return (
+    description !== undefined &&
+    /^input text to embed(?:[.!]|$)/iu.test(description) &&
+    !/\b(?:ignored|not supported|not implemented)\b/iu.test(description) &&
+    typedEmbeddingInput.safeParse(input).success
+  );
+}
 
 function requestSchema(schema: unknown, components: Record<string, unknown> | undefined): unknown {
   const reference = z.object({ $ref: z.string() }).safeParse(schema);
@@ -583,9 +601,9 @@ export function parseNvidiaNimRetrieval(input: SourceParseInput): ParsedProvider
       model.api_endpoints.push({ name, path });
       if (task === "embeddings") {
         model.modalities.output.push("embedding");
-        model.modalities.input.push(
-          ...modalities(modalityChoices.safeParse(properties.modality).data?.enum),
-        );
+        const choices = modalityChoices.safeParse(properties.modality).data?.enum;
+        if (choices !== undefined) model.modalities.input.push(...modalities(choices));
+        else if (isTextEmbeddingInput(properties.input)) model.modalities.input.push("text");
         const dimensions = dimensionsRange.safeParse(properties.dimensions).data;
         if (
           dimensions !== undefined &&

@@ -75,9 +75,12 @@ The optional [Retrieval API registry](https://docs.api.nvidia.com/nim/reference/
 can admit models outside the shared inventory. A listed request must name the exact model
 in the linked OpenAPI definition and use a reviewed NVIDIA hosted retrieval or embedding
 route. Record the separate retrieval host explicitly. Published request schemas can supply
-modalities, maximum input sizes and supported embedding dimension ranges. An ignored or
-deprecated API compatibility parameter supplies no dimension limit. Local-only specs and
-model page slugs alone do not establish a hosted request identifier.
+modalities, maximum input sizes and supported embedding dimension ranges. Without an explicit
+modality enum, an embedding request supplies text input when its `input` field explicitly
+describes text to embed and is typed as a string, a string array, or a `oneOf` of those types.
+String types alone can also encode images; examples and model names do not supply modalities.
+An ignored or deprecated API compatibility parameter supplies no dimension limit. Local-only
+specs and model page slugs alone do not establish a hosted request identifier.
 Dedicated reranking paths may spell a model version with underscores while the registry and
 request selector retain dots. Match both path spellings only with the exact native selector.
 The registry still links `nvidia/embed-qa-4` to a retired embedding operation. If that exact

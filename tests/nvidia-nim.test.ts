@@ -350,6 +350,8 @@ it("keeps the hosted inventory when NVIDIA Build is unavailable", async () => {
 it("admits a retrieval-only model from an exact hosted request and rejects local or mismatched specs", async () => {
   const ref = "https://docs.api.nvidia.com/nim/reference";
   const reranker = "nvidia/rerank-3.5";
+  const textEmbed = "llama-3.2-nemoretriever-1b-vlm-embed-v1";
+  const stringInputs = [{ type: "string" }, { type: "array", items: { type: "string" } }];
   const versioned = [
     "llama-3.2-nemoretriever-500m-rerank-v2",
     "llama-3.2-nv-rerankqa-1b-v1",
@@ -361,7 +363,7 @@ it("admits a retrieval-only model from an exact hosted request and rejects local
     requestId: string;
     publisher?: string;
     path?: string;
-    input?: string;
+    input?: { description: string; oneOf?: typeof stringInputs };
     dimensions?: { minimum: number; maximum: number; description?: string };
   }[] = [
     ...versioned.map((name) => ({
@@ -381,16 +383,30 @@ it("admits a retrieval-only model from an exact hosted request and rejects local
     { name: "local-rerank", host: "http://localhost:8000", requestId: "nvidia/local-rerank" },
     { name: "other-rerank", host: "https://ai.api.nvidia.com/v1", requestId: reranker },
     {
+      name: textEmbed,
+      host: "https://integrate.api.nvidia.com/v1",
+      requestId: `nvidia/${textEmbed}`,
+      path: "/embeddings",
+      input: {
+        description: "Input text to embed. Max length is 4096 tokens.",
+        oneOf: stringInputs,
+      },
+    },
+    {
       name: "fixed-embed",
       host: "https://integrate.api.nvidia.com/v1",
       requestId: "nvidia/fixed-embed",
+      input: { description: "Input to embed.", oneOf: stringInputs },
       dimensions: { minimum: 1, maximum: 1, description: "This field is ignored." },
     },
     {
       name: "resize-embed",
       host: "https://integrate.api.nvidia.com/v1",
       requestId: "nvidia/resize-embed",
-      input: "The input must not exceed the max input tokens for the model (8192 tokens).",
+      input: {
+        description:
+          "Input text to embed. The input must not exceed the max input tokens for the model (8192 tokens).",
+      },
       dimensions: { minimum: 1, maximum: 4096 },
     },
   ];
@@ -425,7 +441,7 @@ it("admits a retrieval-only model from an exact hosted request and rejects local
                         schema: {
                           properties: {
                             model: { default: requestId },
-                            input: { description: input },
+                            input,
                             dimensions,
                             passages: { items: { $ref: "#/components/schemas/Passage" } },
                           },
@@ -494,10 +510,21 @@ it("admits a retrieval-only model from an exact hosted request and rejects local
   const historical = published.find((model) => model.model_id === retired);
   expect(historical?.status).toBe("deprecated");
   expect(historical?.api_endpoints ?? []).toEqual([]);
+  expect(published.find(({ model_id }) => model_id === `nvidia/${textEmbed}`)).toMatchObject({
+    status: "unknown",
+    tasks: ["embeddings"],
+    modalities: { input: ["text"], output: ["embedding"] },
+    limits: { max_input_tokens: 4096 },
+    api_endpoints: [{ name: "Embeddings", path: "/v1/embeddings" }],
+  });
   expect(
-    published.find((model) => model.model_id === "nvidia/resize-embed")?.limits.max_input_tokens,
-  ).toBe(8192);
-  expect(result.models).toHaveLength(8 + versioned.length);
+    published.find(({ model_id }) => model_id === "nvidia/fixed-embed")?.modalities.input,
+  ).toEqual([]);
+  expect(published.find(({ model_id }) => model_id === "nvidia/resize-embed")).toMatchObject({
+    modalities: { input: [], output: ["embedding"] },
+    limits: { max_input_tokens: 8192 },
+  });
+  expect(result.models).toHaveLength(9 + versioned.length);
   expect(result.models.find(({ model_id }) => model_id === reranker)).toMatchObject({
     status: "active",
     tasks: ["reranking"],
