@@ -5,7 +5,7 @@ import {
   type publishedRates,
 } from "../scripts/self-heal/review-pricing.ts";
 const guide =
-  "# Chat models\n| Model ID | Input pricing (per 1M tokens) | Output pricing (per 1M tokens) |\n|---|---|---|\n| example-id | Free | $1.25 |";
+  "# Chat models\nAll prices are in USD.\n| Model ID | Input pricing (per 1M tokens) | Output pricing (per 1M tokens) |\n|---|---|---|\n| example-id | Free | $1.25 |";
 const rates: ReturnType<typeof publishedRates> = [
   {
     meter: "input_text",
@@ -38,6 +38,7 @@ it("requires both exact ordinary token rates, source ownership and an unqualifie
   for (const s of [
     guide.replace("Chat models", "Regional chat models"),
     guide.replace("Free", "Free trial"),
+    guide.replace("in USD", "in CAD"),
     guide.replace("Output pricing", "Cached input pricing"),
     guide.replace("$1.25", "1.25"),
     guide + "\n| example-id | Free | Free |",

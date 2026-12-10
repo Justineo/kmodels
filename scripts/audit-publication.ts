@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { usdPerToken, matchesTokenAmount } from "./token-rate.ts";
 import { load as loadHtml } from "cheerio";
 import { auditKind, auditCase, cases, priceAudit, type AuditKind } from "./publication-audits.ts";
 
@@ -128,23 +129,14 @@ function checkedRate(
         : [],
     ),
   );
-  const [whole, fraction = ""] = amount.split(".");
   const ok =
     result.status === "matched" &&
     result.freshness?.publication === "fresh" &&
     result.freshness.observed_at === result.snapshot.generatedAt &&
     rates.length === 1 &&
     rates.every(({ price, applicability, evidence }) => {
-      const [factor] = price.per.factors;
       return (
-        price.denomination.kind === "fiat" &&
-        price.denomination.currency === "USD" &&
-        price.per.factors.length === 1 &&
-        factor?.power === 1 &&
-        factor.unit.namespace === "kmodels" &&
-        factor.unit.value === "token" &&
-        BigInt(price.value.numerator) * units * 10n ** BigInt(fraction.length) ===
-          BigInt(whole + fraction) * BigInt(price.value.denominator) &&
+        matchesTokenAmount(usdPerToken(price), amount, units) &&
         evidence.some((e) => e.source_ref === source) &&
         applicability.any_of.length > 0 &&
         applicability.any_of.every(

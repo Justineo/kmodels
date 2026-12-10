@@ -1,3 +1,4 @@
+import { usdPerToken, matchesTokenAmount } from "../token-rate.ts";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createInferencePriceLookup } from "../../src/pricing/inference.ts";
@@ -17,7 +18,7 @@ export function priceLookup(provider: string, prices: string, mapping: string) {
     rules: parsed.rules.filter((r) => r.provider_id === provider),
   });
 }
-// Both bounds and evidence belong to standard, synchronous public token usage.
+// Unqualified text-model rates describe ordinary requests.
 export function tokenQuote(guide: string, id: string) {
   const rows = documentRows(guide).rows.filter((r) => r.id === id);
   const row = rows.length === 1 ? rows[0] : undefined;
@@ -34,6 +35,13 @@ export function tokenQuote(guide: string, id: string) {
     );
     const [field, value] = fields[0] ?? [];
     if (fields.length !== 1 || !field || typeof value !== "string") return;
+    if (
+      value !== "Free" &&
+      !/\b(?:all )?(?:prices|pricing|rates) (?:are |is )?(?:in|denominated in) (?:USD|US dollars)\b/i.test(
+        guide,
+      )
+    )
+      return;
     const amount = value === "Free" ? "0" : value.replace(/^\\?\$/, "");
     if (
       (value !== "Free" && !/^\\?\$/.test(value)) ||
@@ -70,25 +78,34 @@ export function publishedRates(
           : [],
       ) ?? [];
     const rate = terms.length === 1 ? terms[0] : undefined;
-    const unit = rate?.price.per.factors[0];
+    const value = rate && usdPerToken(rate.price);
+    const requestScope =
+      rate?.applicability.any_of.length &&
+      rate.applicability.any_of.every((a) =>
+        a.all_of.every(
+          (c) =>
+            c.kind === "categorical" &&
+            c.dimension.namespace === "kmodels" &&
+            c.dimension.value === "execution" &&
+            c.values.length === 1 &&
+            c.values[0]?.namespace === "kmodels" &&
+            c.values[0]?.value === "request",
+        ),
+      );
     if (
       r.status !== "matched" ||
       r.freshness?.publication !== "fresh" ||
       r.freshness.observed_at !== snapshot.generatedAt ||
       candidate?.model_ref !== provider + "/" + id ||
       !rate ||
-      rate.price.denomination.kind !== "fiat" ||
-      rate.price.denomination.currency !== "USD" ||
-      rate.price.per.factors.length !== 1 ||
-      unit?.power !== 1 ||
-      unit.unit.namespace !== "kmodels" ||
-      unit.unit.value !== "token"
+      !requestScope ||
+      !value
     )
       return { meter, status: "unresolved" as const };
     return {
       meter,
       status: "matched" as const,
-      usd_per_token: rate.price.value,
+      usd_per_token: value,
       sources: rate.evidence.map((e) => e.source_ref),
     };
   });
@@ -143,11 +160,7 @@ export function quoteMatches(
       const rate = rates.find((r) => r.meter === meter),
         v = rate?.usd_per_token;
       if (!v || !rate?.sources?.includes(source)) return false;
-      const [whole, fraction = ""] = amount.split(".");
-      return (
-        BigInt(v.numerator) * 1000000n * 10n ** BigInt(fraction.length) ===
-        BigInt(whole + fraction) * BigInt(v.denominator)
-      );
+      return matchesTokenAmount(v, amount, 1000000n);
     })
   );
 }

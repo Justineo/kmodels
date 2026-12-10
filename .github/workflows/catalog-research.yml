@@ -75,13 +75,13 @@ jobs:
           bash scripts/self-heal/incident-journal.sh read "$history"
           node="$(vp node -p process.execPath)"
           sudo unshare --net -- sudo -u "$(id -un)" -- env GITHUB_RUN_ID="$GITHUB_RUN_ID" EVIDENCE_RUN="$EVIDENCE_RUN" "$node" scripts/self-heal/semantic-review.ts attest "$root/baseline" "$root" "$history" > "$RUNNER_TEMP/report.json"
-          jq -r '.[] | [.kind,.status,(.reason // ""),((.declarations // [])|length)]|@tsv' "$RUNNER_TEMP/report.json" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.[] | [.kind,.status,(.reason // ""),(.sampleable // 0),(.linked_documents // 0),((.declarations // [])|length)]|@tsv' "$RUNNER_TEMP/report.json" >> "$GITHUB_STEP_SUMMARY"
           jq '[.[].event|select(. != null)]' "$RUNNER_TEMP/report.json" > "$RUNNER_TEMP/events.json"
           if jq -e 'length > 0' "$RUNNER_TEMP/events.json" >/dev/null; then
             bash scripts/self-heal/incident-journal.sh update "$RUNNER_TEMP/events.json"
             gh workflow run void-deploy.yml --ref main
           fi
-          jq -e 'all(.[]; .status == "sampled")' "$RUNNER_TEMP/report.json" >/dev/null
+          jq -e 'all(.[]; .status == "sampled" and .sampleable > 0)' "$RUNNER_TEMP/report.json" >/dev/null
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

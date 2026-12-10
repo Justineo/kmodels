@@ -6,6 +6,7 @@ import {
   declaredFacts,
   learnDeclarations,
   proposalBinding,
+  sampleDocument,
 } from "../scripts/catalog-review.ts";
 import { catalogCase, catalogKinds } from "../scripts/review-registry.ts";
 import { sha256 } from "../src/catalog/io.ts";
@@ -116,4 +117,20 @@ it("binds discovery cards to a real index link and matches a complete API ID", (
   ]);
   expect(() => read([card], "No such link")).toThrow();
   expect(() => read([{ ...card, body: "changed" }])).toThrow();
+});
+it("keeps exact IDs separate from neighbouring buttons and rejects a shorter ID", () => {
+  const html =
+    "<main><span>Model path:</span><code>vendor/model-large</code><button>Copy</button></main>";
+  expect(sampleDocument(html, ["vendor/model", "vendor/model-large"]).map((r) => r.id)).toEqual([
+    "vendor/model-large",
+  ]);
+});
+it("keeps scoped HTML tables and introductory Markdown links out of authoritative evidence", () => {
+  const limits = { field: "Max output tokens", target: "limits.max_output_tokens" } as const;
+  const table =
+    "<table><tr><th>Model ID</th><th>Max output tokens</th></tr><tr><td>m</td><td>32</td></tr></table>";
+  expect(
+    declaredFacts(kind, "<section><h2>Examples</h2><div>" + table + "</div></section>", limits),
+  ).toEqual([]);
+  expect(sampleDocument("[m](https://example.org/m)", ["m"])).toHaveLength(1);
 });

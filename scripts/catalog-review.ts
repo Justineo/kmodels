@@ -68,7 +68,7 @@ export function documentRows(body: string) {
     }
   }
   let prose = body;
-  if (/^\s*[[{]/.test(body)) {
+  if (/^\s*(?:\{|\[\s*(?:\{|\]|\[|"))/.test(body)) {
     const value: unknown = JSON.parse(body);
     const top = record.safeParse(value).data;
     const lists = Array.isArray(value)
@@ -95,8 +95,17 @@ export function documentRows(body: string) {
         .toArray()
         .map((h) => $(h).text().trim());
       if (!headers.length || new Set(headers).size !== headers.length) return;
-      const context =
-        $(table).find("caption").text() || $(table).prevAll("h1,h2,h3,h4").first().text();
+      const context = [
+        $(table).find("caption").text(),
+        ...$(table)
+          .parents()
+          .addBack()
+          .toArray()
+          .flatMap((n) => [
+            $(n).prevAll("h1,h2,h3,h4,h5,h6").first().text(),
+            $(n).is("section,article") ? $(n).children("h1,h2,h3,h4,h5,h6").first().text() : "",
+          ]),
+      ].join(" ");
       const records = [];
       for (const line of lines.slice(1)) {
         const cells = $(line).children("td").toArray();
@@ -105,7 +114,14 @@ export function documentRows(body: string) {
       }
       tableRecords(records, context);
     });
-    prose = $("main").text() || $("body").text();
+    const content = $("main").length ? $("main") : $("body");
+    prose = content
+      .find("*")
+      .addBack()
+      .contents()
+      .toArray()
+      .flatMap((node) => (node.type === "text" ? [node.data] : []))
+      .join(" ");
   } else {
     prose = markdownProse(body);
     const headings: string[] = [];
