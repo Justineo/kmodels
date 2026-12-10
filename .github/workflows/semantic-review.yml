@@ -1,5 +1,6 @@
 name: Review published catalog semantics
 on:
+  workflow_dispatch:
   workflow_call:
     inputs:
       revision:
@@ -11,6 +12,7 @@ on:
 permissions: {}
 jobs:
   reserve:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -34,22 +36,33 @@ jobs:
           SELF_HEAL_MAX_RUN_USD: ${{ vars.SELF_HEAL_MAX_RUN_USD }}
           SELF_HEAL_MAX_WINDOW_USD: ${{ vars.SELF_HEAL_MAX_WINDOW_USD }}
           SELF_HEAL_MODEL: ${{ vars.SELF_HEAL_MODEL }}
+          CALLER_REVISION: ${{ inputs.revision }}
         run: |
           root="$RUNNER_TEMP/review"
           out="$RUNNER_TEMP/review-packet"
           mkdir -p "$out"
           history="$RUNNER_TEMP/review-history.json"
           bash scripts/self-heal/incident-journal.sh read "$history"
-          prior=$(vp node scripts/self-heal/semantic-review.ts pending "$history")
-          followup="$RUNNER_TEMP/prior-review"
-          if [[ -n "$prior" ]] && gh run download "$prior" -n "semantic-review-input-$prior-1" -D "$followup"; then
+          limit=1
+          if [[ -z "$CALLER_REVISION" ]]; then limit=4; fi
+          for ((i=0; i<limit; i++)); do
+            prior=$(vp node scripts/self-heal/semantic-review.ts pending "$history")
+            if [[ -z "$prior" ]]; then break; fi
+            followup="$RUNNER_TEMP/prior-review/$prior"
+            gh run download "$prior" -n "semantic-review-input-$prior-1" -D "$followup"
+            evidence_run=$(jq -er --arg id "$prior" '.reviews[$id].evidence_run' "$history")
+            revision=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$evidence_run" --jq '.head_sha')
+            mkdir -p "$followup/followup-evidence"
+            gh api -H "Accept: application/vnd.github.raw+json" "repos/$GITHUB_REPOSITORY/contents/data/catalog-snapshot.json?ref=$revision" > "$followup/followup-evidence/catalog-snapshot.json"
             env -u GH_TOKEN vp node scripts/self-heal/semantic-review.ts followup "$history" "$followup" >> "$GITHUB_STEP_SUMMARY"
             bash scripts/self-heal/incident-journal.sh update "$followup/followup.json"
             if jq -e 'any(.[]; .verified_input != null)' "$followup/followup.json" >/dev/null; then
               gh workflow run self-heal.yml --ref main
             fi
-            if jq -e 'any(.[]; .document != null or .research != null)' "$followup/followup.json" >/dev/null; then exit 0; fi
-          fi
+            if [[ -n "$CALLER_REVISION" ]] && jq -e 'any(.[]; .document != null or .research != null)' "$followup/followup.json" >/dev/null; then exit 0; fi
+            bash scripts/self-heal/incident-journal.sh read "$history"
+          done
+          if [[ -z "$CALLER_REVISION" ]]; then echo "Evidence-only run. No paid review." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
           run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/void-deploy.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0] | [.id,.run_attempt]|@tsv')
           read -r EVIDENCE_RUN attempt <<< "$run"
           export EVIDENCE_RUN
@@ -74,8 +87,8 @@ jobs:
         with:
           name: semantic-review-followup-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            ${{ runner.temp }}/prior-review/followup-evidence
-            ${{ runner.temp }}/prior-review/followup.json
+            ${{ runner.temp }}/prior-review/*/followup-evidence
+            ${{ runner.temp }}/prior-review/*/followup.json
           if-no-files-found: ignore
           retention-days: 30
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

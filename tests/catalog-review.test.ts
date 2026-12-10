@@ -10,7 +10,11 @@ import {
 } from "../scripts/catalog-review.ts";
 import { catalogCase, catalogKinds } from "../scripts/review-registry.ts";
 import { sha256 } from "../src/catalog/io.ts";
-import { linkedSamples, researchLinks } from "../scripts/self-heal/research-links.ts";
+import {
+  followLinkedEvidence,
+  linkedSamples,
+  researchLinks,
+} from "../scripts/self-heal/research-links.ts";
 import { applyEvent, incidentLedger, ledgerRules } from "../scripts/self-heal/incidents.ts";
 
 const kind = "catalog_together",
@@ -103,6 +107,34 @@ it("selects only published same-origin research links and gives the exact model 
   expect(researchLinks(source, index, ["third"]).links.map((l) => new URL(l.url).pathname)).toEqual(
     ["/models/third", "/reference"],
   );
+});
+it("cannot count the sealed model card as a new follow-up document", async () => {
+  const id = "vendor/exact";
+  const url = "https://fireworks.ai/models/vendor/exact/";
+  const body = "Model path " + id;
+  const visited: string[] = [];
+  const doc = await followLinkedEvidence(
+    "fireworks",
+    "fireworks-serverless",
+    "[Model vendor/exact](" + url + ")",
+    {
+      model_id: id,
+      source: "official.source_excerpt.truncated_preview",
+      target: "published.0.capabilities.reasoning",
+    },
+    [],
+    async (source) => {
+      visited.push(source.url);
+      if (source.url.endsWith("/llms.txt")) return "[Reasoning contract](/guides/reasoning.md)";
+      return "A provider-wide reasoning guide";
+    },
+    { url, body, hash: sha256(body) },
+  );
+  expect(visited).toEqual([
+    "https://docs.fireworks.ai/llms.txt",
+    "https://docs.fireworks.ai/guides/reasoning.md",
+  ]);
+  expect(doc?.url).toBe(visited[1]);
 });
 it("binds discovery cards to a real index link and matches a complete API ID", () => {
   const source = reviewedPublicSource(catalogCase(kind).source),

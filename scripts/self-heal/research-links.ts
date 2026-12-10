@@ -114,25 +114,27 @@ export async function readLinkedEvidence(
   body: string,
   f: { model_id: string; source: string; target: string; companion?: string | undefined },
   seen: readonly string[] = [],
+  parentUrl = reviewedPublicSource(sourceId).url,
+  loadBody = (source: SourceManifest) => fetchSource(source).then((r) => r.body),
 ) {
-  const source = reviewedPublicSource(sourceId);
   const terms = [
     f.model_id,
     f.model_id.split("/").at(-1) ?? "",
-    ...f.target.split("."),
-    ...f.source.split("."),
+    ...[f.source, f.target]
+      .flatMap((path) => (path.split(".").at(-1) ?? "").split(/[ _]/))
+      .filter((term) => !["excerpt", "preview", "truncated", "source"].includes(term)),
   ];
-  const { parent, links } = researchLinks(researchPublicSource(sourceId, source.url), body, terms);
+  const { parent, links } = researchLinks(researchPublicSource(sourceId, parentUrl), body, terms);
   const link =
     links.filter((l) => !seen.includes(l.url)).find((l) => l.key === f.companion) ??
     links.find((l) => !seen.includes(l.url) && l.score > 0);
   if (!link) return;
   const child = linkedPublicSource(parent, body, link.url);
-  const result = await fetchSource({
+  const result = await loadBody({
     ...child,
     maxResponseBytes: Math.min(child.maxResponseBytes, 1024 * 1024),
   });
-  return researchDocument(link.key, child.url, result.body, terms);
+  return researchDocument(link.key, child.url, result, terms);
 }
 export async function followLinkedEvidence(
   provider: string,
@@ -141,12 +143,26 @@ export async function followLinkedEvidence(
   f: Parameters<typeof readLinkedEvidence>[2],
   previous: readonly { url: string; key: string }[],
   loadIndex: (source: SourceManifest) => Promise<string>,
+  card?: z.infer<typeof cardSchema>,
 ) {
-  const seen = previous.map((d) => d.url);
-  const primary = await readLinkedEvidence(sourceId, guide, f, seen);
+  const seen = [reviewedPublicSource(sourceId).url, ...previous.map((d) => d.url)];
+  if (card) {
+    seen.push(card.url);
+    const child = await readLinkedEvidence(sourceId, card.body, f, seen, card.url, loadIndex).catch(
+      () => undefined,
+    );
+    if (child) return child;
+  }
+  const primary = await readLinkedEvidence(sourceId, guide, f, seen, undefined, loadIndex).catch(
+    () => undefined,
+  );
   if (primary) return primary;
-  const sources: readonly SourceManifest[] =
-    manifests.find((m) => m.provider.id === provider)?.sources ?? [];
+  const manifest = manifests.find((m) => m.provider.id === provider);
+  const sources: readonly SourceManifest[] = manifest?.sources ?? [];
+  const docs = manifest?.provider.docs_url;
+  const indexes: SourceManifest[] = [];
+  if (docs && reviewedPublicSource(sourceId).allowedHosts.includes(new URL(docs).hostname))
+    indexes.push(researchPublicSource(sourceId, new URL("/llms.txt", docs).href));
   const candidates = sources
     .filter((s) => s.id !== sourceId && s.access === "public" && !s.auth && !s.headers?.length)
     .sort(
@@ -154,13 +170,13 @@ export async function followLinkedEvidence(
         Number(previous.some((d) => d.key.startsWith(b.id + "/"))) -
         Number(previous.some((d) => d.key.startsWith(a.id + "/"))),
     );
-  for (const s of candidates.slice(0, 2)) {
-    const parent = researchPublicSource(s.id, s.url);
+  indexes.push(...candidates.slice(0, 2).map((s) => researchPublicSource(s.id, s.url)));
+  for (const parent of indexes) {
     const extra = await loadIndex({
       ...parent,
       maxResponseBytes: Math.min(parent.maxResponseBytes, 1024 * 1024),
     })
-      .then((body) => readLinkedEvidence(s.id, body, f, seen))
+      .then((body) => readLinkedEvidence(parent.id, body, f, seen, parent.url, loadIndex))
       .catch(() => undefined);
     if (extra) return extra;
   }

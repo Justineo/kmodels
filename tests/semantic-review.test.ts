@@ -1,5 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import { inputEvidence } from "../scripts/nvidia-retrieval-contract.ts";
+import { catalogContext, contextClaim } from "../scripts/self-heal/review-context.ts";
 import { modelConsumer } from "../scripts/audit-publication.ts";
 import {
   activeRules,
@@ -43,6 +44,50 @@ const finding = {
   counterevidence: "Different model or scope",
   decision: "confirmed" as const,
 };
+it("accepts the full scoped context literal only on the reviewed snapshot and unique API variant", () => {
+  const value = "80k per request / 12k per item";
+  const f = {
+    ...finding,
+    source: "official.Context window",
+    target: "published.0.limits",
+    counterevidence: "Equivalent limit elsewhere",
+  };
+  const native = { "Context window": value },
+    variant = { limits: { context_tokens: 80000 } };
+  expect(contextClaim(f, native, variant)).toBe(value);
+  expect(contextClaim(f, native, { limits: { context_tokens: 12000 } })).toBeUndefined();
+  expect(
+    contextClaim(
+      { ...f, counterevidence: "Equivalent machine-readable numeric field" },
+      native,
+      variant,
+    ),
+  ).toBeUndefined();
+  expect(contextClaim({ ...f, target: "limits.context_tokens" }, native, variant)).toBeUndefined();
+  const row = {
+    provider_id: "owner",
+    model_id: "exact",
+    uid: "owner/exact",
+    id_kind: "api_id",
+    model_card: { context_window: value },
+  };
+  const catalog = { generated_at: at, catalog_version: "same", data: { models: [row] } };
+  const snapshot = { generatedAt: at, coreCatalogVersion: "same" };
+  const match = catalogContext(catalog, snapshot);
+  expect(match("owner", "exact", row.uid, value)).toContain(value);
+  for (const args of [
+    ["other", "exact", row.uid, value],
+    ["owner", "exact", "other", value],
+    ["owner", "exact", row.uid, "80k"],
+  ] as const)
+    expect(match(args[0], args[1], args[2], args[3])).toBeUndefined();
+  for (const models of [[row, row], [{ ...row, id_kind: "alias" }]])
+    expect(
+      catalogContext({ ...catalog, data: { models } }, snapshot)("owner", "exact", row.uid, value),
+    ).toBeUndefined();
+  expect(() => catalogContext(catalog, { ...snapshot, coreCatalogVersion: "different" })).toThrow();
+  expect(() => catalogContext(catalog, { ...snapshot, generatedAt: "later" })).toThrow();
+});
 it("requires the exact registered operation, provider, route, model and typed text declaration", () => {
   const id = "vendor/sample",
     link = "https://docs.api.nvidia.com/nim/reference/example";

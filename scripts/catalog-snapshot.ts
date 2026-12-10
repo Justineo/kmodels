@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { z } from "zod";
+import { compressedAsset, decodeAssetPack } from "../src/catalog/asset-pack.ts";
 import { atomicWrite, sha256 } from "../src/catalog/io.ts";
 
 const repository = "Justineo/kmodels";
@@ -110,6 +111,23 @@ function snapshotMembers(pointer: Pointer, archive: Buffer) {
   if (offset + retiredBytes !== decoded.length)
     throw new Error("Unexpected trailing catalog snapshot bytes");
   return contents;
+}
+
+/** Read the same export bytes that the static build deploys for a retained snapshot. */
+export async function readPublishedExport(pointerPath: string, name: string) {
+  const pointer = await readPointer(pointerPath);
+  const members = snapshotMembers(pointer, await downloadSnapshot(pointer));
+  const manifest = members.find((m) => m.name === "export-assets.json");
+  const pack = members.find((m) => m.name === "export-assets.pack");
+  if (!manifest || !pack) throw Error("Missing published exports");
+  const decoded = decodeAssetPack("exports", manifest.content, pack.content);
+  const entry = decoded.manifest.assets.find((e) => e.file_name === name);
+  if (!entry) throw Error("Missing published export: " + name);
+  const gzip = compressedAsset(pack.content, entry);
+  const body = gunzipSync(gzip, { maxOutputLength: maxBytes });
+  if (body.length !== entry.source_length || sha256(body) !== entry.source_sha256)
+    throw Error("Invalid published export bytes");
+  return { body: body.toString("utf8"), hash: entry.source_sha256, gzip };
 }
 
 export async function readPublishedCatalog(pointerPath: string) {

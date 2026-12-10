@@ -18,6 +18,7 @@ import {
   tokenQuote,
 } from "./review-pricing.ts";
 import { fetchSource } from "../../src/catalog/fetch.ts";
+import { contextClaim, archivedContexts } from "./review-context.ts";
 import { reviewedPublicSource } from "../../src/catalog/public-evidence.ts";
 import { auditCase } from "../publication-audits.ts";
 import { captureOperations, inputEvidence } from "../nvidia-retrieval-contract.ts";
@@ -105,12 +106,15 @@ async function evidence(root: string, kind: ReviewKind) {
       .parse(models)
       .models.map((r) => [r.model_id, r.variants.filter((v) => v.id_kind === "api_id")]),
   );
-  const rows = isCatalogReview(kind)
-    ? (await reviewRows(dir, kind, guide, [...variants.keys()])).rows
-    : nativeRows
-        .parse(JSON.parse(guide))
-        .data.toSorted((a, b) => sha256(a.id).localeCompare(sha256(b.id)));
-  return { meta, check, rows, variants, guide };
+  const { rows, cards } = isCatalogReview(kind)
+    ? await reviewRows(dir, kind, guide, [...variants.keys()])
+    : {
+        rows: nativeRows
+          .parse(JSON.parse(guide))
+          .data.toSorted((a, b) => sha256(a.id).localeCompare(sha256(b.id))),
+        cards: [],
+      };
+  return { meta, check, rows, variants, guide, cards };
 }
 
 export function reviewSpend(reviews: Review[], limits: BudgetLimits, now = Date.now()) {
@@ -172,14 +176,14 @@ function preview(row: Record<string, unknown>) {
 }
 async function reviewRows(dir: string, kind: CatalogReview, guide: string, ids: string[]) {
   const primary = sampleDocument(guide, ids);
-  if (primary.length) return { rows: primary, documents: 0 };
+  if (primary.length) return { rows: primary, cards: [] };
   const raw = await readFile(join(dir, "research-cards.json"), "utf8").catch((e) => {
     if (e.code === "ENOENT") return "[]";
     throw e;
   });
   const cards = researchCards.parse(JSON.parse(raw));
   const rows = linkedSamples(reviewedPublicSource(auditCase(kind).source), guide, cards, ids);
-  return { rows: [...new Map(rows.map((r) => [r.id, r])).values()], documents: cards.length };
+  return { rows: [...new Map(rows.map((r) => [r.id, r])).values()], cards };
 }
 async function researchSample(
   root: string,
@@ -276,7 +280,7 @@ async function attest(root: string, out: string, history: string) {
       ...row,
       models: models.length,
       sampleable: sampled.rows.length,
-      linked_documents: sampled.documents,
+      linked_documents: sampled.cards.length,
       source_sha256: receipt.hashes.guide,
       declarations,
       event: bindings.length
@@ -563,38 +567,40 @@ async function settle(packet: Packet, out: string) {
   const result = judgement.optional().parse(await optional("suggestions.json"));
 
   if (result && usage && usage.spent_usd <= review.reserved_usd) {
-    const findings = result.findings.map((f) => {
-      if (isCatalogReview(kind) && packet.ids.includes(f.model_id)) {
-        const binding = proposalBinding(f.source, f.target);
-        if (binding) {
-          const result = captured.check([binding]);
-          const member = f.target.replace(/^published\.0\./, "").split(".")[2];
-          const checks = result.complete
-            ? result.checks.filter(
-                (c) =>
-                  "id" in c && c.id === f.model_id && (!member || c.path.endsWith("/" + member)),
-              )
-            : [];
-          if (checks.length)
-            return {
-              ...f,
-              binding,
-              decision: checks.some((c) => !c.ok) ? ("confirmed" as const) : ("refuted" as const),
-            };
+    const findings = result.findings
+      .filter((f) => packet.ids.includes(f.model_id))
+      .map((f) => {
+        if (isCatalogReview(kind)) {
+          const binding = proposalBinding(f.source, f.target);
+          if (binding) {
+            const result = captured.check([binding]);
+            const member = f.target.replace(/^published\.0\./, "").split(".")[2];
+            const checks = result.complete
+              ? result.checks.filter(
+                  (c) =>
+                    "id" in c && c.id === f.model_id && (!member || c.path.endsWith("/" + member)),
+                )
+              : [];
+            if (checks.length)
+              return {
+                ...f,
+                binding,
+                decision: checks.some((c) => !c.ok) ? ("confirmed" as const) : ("refuted" as const),
+              };
+          }
         }
-      }
-      if (!packet.ids.includes(f.model_id) || !authorizedRule(kind, f.source, f.target))
-        return { ...f, decision: "needs_evidence" as const };
-      const prefix = "/semantic/" + kind + "/" + f.model_id + "/" + f.target + "/";
-      const checks = captured.check([f.target]).checks.filter((c) => c.path.startsWith(prefix));
-      const decision = checks.some((c) => !c.ok)
-        ? ("confirmed" as const)
-        : checks.length
-          ? ("refuted" as const)
-          : ("needs_evidence" as const);
+        if (!authorizedRule(kind, f.source, f.target))
+          return { ...f, decision: "needs_evidence" as const };
+        const prefix = "/semantic/" + kind + "/" + f.model_id + "/" + f.target + "/";
+        const checks = captured.check([f.target]).checks.filter((c) => c.path.startsWith(prefix));
+        const decision = checks.some((c) => !c.ok)
+          ? ("confirmed" as const)
+          : checks.length
+            ? ("refuted" as const)
+            : ("needs_evidence" as const);
 
-      return { ...f, decision };
-    });
+        return { ...f, decision };
+      });
     const withEvidence = [];
     for (const f of findings) {
       let document;
@@ -602,7 +608,12 @@ async function settle(packet: Packet, out: string) {
         try {
           document =
             (await readCompanion(kind, f)) ??
-            (await readLinkedEvidence(auditCase(kind).source, captured.guide, f));
+            (await readLinkedEvidence(
+              auditCase(kind).source,
+              captured.guide,
+              f,
+              captured.cards.map((c) => c.url),
+            ));
         } catch {
           /* Keep the unresolved claim when its public companion is unavailable. */
         }
@@ -625,7 +636,7 @@ function due(f: Finding, now: number) {
   return (
     f.decision === "needs_evidence" &&
     (f.research?.length ?? 0) < 2 &&
-    (!f.followup || now - Date.parse(f.followup.at) >= 86400000)
+    (!f.followup?.strategy || now - Date.parse(f.followup.at) >= 86400000)
   );
 }
 export function pendingFollowup(reviews: Review[], now = Date.now()) {
@@ -636,7 +647,15 @@ export function pendingFollowup(reviews: Review[], now = Date.now()) {
         now - Date.parse(r.at) < 28 * 86400000 &&
         r.findings.some((f) => due(f, now)),
     )
-    .sort((a, b) => a.at.localeCompare(b.at))[0];
+    .sort((a, b) => lastAttempt(a).localeCompare(lastAttempt(b)) || a.at.localeCompare(b.at))[0];
+  function lastAttempt(r: Review) {
+    return (
+      r.findings
+        .filter((f) => due(f, now))
+        .map((f) => (f.followup?.strategy ? f.followup.at : ""))
+        .sort()[0] ?? ""
+    );
+  }
 }
 async function followup(review: Review, root: string) {
   const packet = packetSchema.parse(await json(join(root, "packet.json")));
@@ -649,6 +668,7 @@ async function followup(review: Review, root: string) {
     throw Error("Review evidence changed");
   const at = new Date().toISOString();
   let priceData: ReturnType<typeof captureReviewPrices> | undefined;
+  let contexts: ReturnType<typeof archivedContexts> | undefined;
   const indexes = new Map<string, Promise<string>>();
   const cards = new Map<string, ReturnType<typeof readModelCard>>();
   const events = [];
@@ -665,16 +685,47 @@ async function followup(review: Review, root: string) {
     if (!due(f, Date.parse(at))) continue;
     const row = captured.rows.find((r) => r.id === f.model_id);
     const variants = captured.variants.get(f.model_id);
-    if (!row || !variants || !packet.ids.includes(f.model_id)) continue;
     const base = {
       kind: "review_evidence",
+      strategy: 1,
       run: process.env.GITHUB_RUN_ID,
       review: review.run,
       sample: review.sample,
       at,
       index,
     };
+    if (!row || !variants || !packet.ids.includes(f.model_id)) {
+      events.push(evidenceFollowup.parse({ ...base, refuted: false }));
+      continue;
+    }
     const spec = auditCase(review.audit);
+    const literal = contextClaim(f, row, variants[0]);
+    if (literal && variants.length === 1) {
+      contexts ??= archivedContexts(join(root, "followup-evidence"), captured.meta.snapshot);
+      const archive = await contexts.catch((error: unknown) => {
+        console.warn(
+          "Full export unavailable:",
+          error instanceof Error ? error.message : "unknown failure",
+        );
+        return undefined;
+      });
+      const excerpt = archive?.match(spec.provider, row.id, variants[0]?.uid, literal);
+      if (archive && excerpt) {
+        events.push(
+          evidenceFollowup.parse({
+            ...base,
+            refuted: true,
+            document: {
+              key: "public-model-card-context",
+              url: "https://kmodels.void.app/catalog/index.json",
+              hash: archive.hash,
+              excerpt,
+            },
+          }),
+        );
+        continue;
+      }
+    }
     const quote = /^(?:(?:published(?:\.0|\[0\])?|variant)\.)?(?:price|pricing|prices)$/.test(
       f.target,
     )
@@ -735,6 +786,7 @@ async function followup(review: Review, root: string) {
           indexes.set(source.url, body);
           return body;
         },
+        captured.cards.find((card) => card.url === row.source_document),
       ).catch(() => undefined);
       events.push(evidenceFollowup.parse({ ...base, refuted: false, research: extra }));
       continue;

@@ -311,7 +311,7 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
       finding.decision === "needs_evidence" &&
       (!finding.followup || finding.followup.at < e.at)
     ) {
-      finding.followup = { run: e.run, at: e.at };
+      finding.followup = { run: e.run, at: e.at, ...(e.strategy && { strategy: e.strategy }) };
       if (
         e.research &&
         !(finding.research ?? []).some((d) => d.url === e.research?.url) &&
