@@ -424,8 +424,26 @@
       "evidence": "cf144233247890b5101af2a895a845fdcef8ef8753ae3d09a3b0020e90a65b74",
       "sample": "3bd833c5aa2ad7d6013efe2440c4b10e6d44dffd28ad9c77b082ac19623c1b54",
       "reserved_usd": 0.06785,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.006631,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "accounts/fireworks/models/minimax-m3p1-flash",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.capabilities.reasoning",
+          "observation": "The official excerpt says the model “keeps reasoning always on,” but the public capability is \"unknown\". The public description preserves the fact, but clients that filter on structured capabilities cannot identify this model as supporting reasoning.",
+          "counterevidence": "Documentation showing that this field means client-toggleable reasoning rather than reasoning support, or that the always-on claim does not apply to the exact exported API variant.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "accounts/fireworks/models/minimax-m3p1-flash",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.capabilities.effort_control",
+          "observation": "The official excerpt says “with adjustable eff,” and the public description supplies the full claim: “adjustable effort from low to max.” The structured effort_control field is nevertheless \"unknown\", so clients relying on that field cannot discover the advertised control.",
+          "counterevidence": "Exact-variant API documentation showing that callers cannot set reasoning effort and that the advertised adjustment is available only in another deployment or interface.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
