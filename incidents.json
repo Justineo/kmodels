@@ -1,0 +1,32 @@
+{
+  "incidents": {
+    "53b7f2f809358d124ac28a8419f99ce524653a3c125c635595bc1b9da56ac6bb": {
+      "id": "53b7f2f809358d124ac28a8419f99ce524653a3c125c635595bc1b9da56ac6bb",
+      "provider": "nvidia",
+      "source": "nvidia-nim-retrieval",
+      "triggers": [
+        "source_location_change"
+      ],
+      "findings": [
+        {
+          "subject": "nvidia-nim-retrieval",
+          "message": "Dependency evidence requires investigation: nvidia-nim-retrieval/nvidia-embedding-2b-infer: HTTP 404",
+          "paths": []
+        }
+      ],
+      "evidence": [],
+      "blocker": "missing_evidence",
+      "detail": "Trigger(s) cannot be verified via single-source offline replay: source_location_change(nvidia-nim-retrieval)",
+      "budget": [
+        "Paid repair is disabled by a zero USD ceiling."
+      ],
+      "next": "Capture the missing reviewed input or provider context and replay it offline.",
+      "at": "2026-12-10T01:09:09.951Z",
+      "run": "48453028259",
+      "refresh": "48445902675",
+      "refresh_attempt": 1,
+      "state": "open"
+    }
+  },
+  "attempts": {}
+}
