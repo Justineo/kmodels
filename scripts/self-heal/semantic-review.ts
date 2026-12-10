@@ -10,6 +10,13 @@ import {
   researchCards,
   linkedSamples,
 } from "./research-links.ts";
+import {
+  sealedReviewPrices,
+  captureReviewPrices,
+  publishedRates,
+  quoteMatches,
+  tokenQuote,
+} from "./review-pricing.ts";
 import { fetchSource } from "../../src/catalog/fetch.ts";
 import { reviewedPublicSource } from "../../src/catalog/public-evidence.ts";
 import { auditCase } from "../publication-audits.ts";
@@ -149,6 +156,7 @@ const packetSchema = z.object({
   model: z.string(),
   input: z.string().max(18000),
   ids: z.array(z.string()).min(1).max(4),
+  price_evidence: digest.optional(),
 });
 type Packet = z.infer<typeof packetSchema>;
 
@@ -334,6 +342,7 @@ async function plan(root: string, history: string, budgetPath: string, out: stri
       }
     const captured = await evidence(isCatalogReview(kind) ? out : root, kind);
     const sourceHash = sha256(stableCompactJson(captured.meta.hashes));
+    let priceData: ReturnType<typeof captureReviewPrices> | undefined;
     const priorFindings = reviews
       .filter((r) => r.audit === kind)
       .sort((a, b) => a.at.localeCompare(b.at))
@@ -342,9 +351,20 @@ async function plan(root: string, history: string, budgetPath: string, out: stri
     for (let start = 0; start < captured.rows.length;) {
       const rows = captured.rows.slice(start, start + 4);
       // Preserve both sides of each pair when one model has a large price book or route list.
+      if (!priceData && rows.some((r) => Object.keys(r).some((k) => /pric(?:e|ing)/i.test(k))))
+        priceData = captureReviewPrices(kind, join(out, kind, "public-pricing"));
+      const prices = await priceData?.catch(() => undefined);
       const samples = rows.map((row) => ({
         id: row.id,
         official: preview(row),
+        ...(prices && {
+          public_request_token_rates: publishedRates(
+            prices.lookup,
+            auditCase(kind).provider,
+            row.id,
+            captured.meta.snapshot,
+          ),
+        }),
         published: captured.variants.get(row.id)?.slice(0, 2).map(preview),
       }));
       const docs = new Map<string, NonNullable<Review["findings"][number]["document"]>>();
@@ -402,11 +422,12 @@ async function plan(root: string, history: string, budgetPath: string, out: stri
         model,
         input,
         ids: samples.map((r) => r.id),
+        price_evidence: prices?.hash,
       });
       await save(join(out, "reservation.json"), reservation);
       return;
     }
-    if (isCatalogReview(kind)) await rm(join(out, kind), { recursive: true, force: true });
+    await rm(join(out, kind), { recursive: true, force: true });
   }
 }
 const maxOutput = 1500;
@@ -588,6 +609,7 @@ async function followup(review: Review, root: string) {
   )
     throw Error("Review evidence changed");
   const at = new Date().toISOString();
+  let priceData: ReturnType<typeof captureReviewPrices> | undefined;
   const indexes = new Map<string, Promise<string>>();
   const cards = new Map<string, ReturnType<typeof readModelCard>>();
   const events = [];
@@ -613,11 +635,54 @@ async function followup(review: Review, root: string) {
       at,
       index,
     };
+    const spec = auditCase(review.audit);
+    const quote = /^(?:(?:published(?:\.0|\[0\])?|variant)\.)?(?:price|pricing|prices)$/.test(
+      f.target,
+    )
+      ? tokenQuote(captured.guide, f.model_id)
+      : undefined;
+    if (
+      quote?.some((q) => q.field === f.source.replace(/^(official|source)\./, "")) &&
+      reviewedPublicSource(spec.source).fields.includes("pricing")
+    ) {
+      const archived = packet.price_evidence;
+      priceData ??= archived
+        ? sealedReviewPrices(spec.provider, join(root, review.audit, "public-pricing"), archived)
+        : captureReviewPrices(review.audit, join(root, "followup-evidence"));
+      const data = await priceData.catch(() => undefined);
+      if (data && data.hash !== f.document?.hash) {
+        const rates = publishedRates(
+          data.lookup,
+          spec.provider,
+          f.model_id,
+          captured.meta.snapshot,
+        );
+        const evidence = {
+          key: "public-request-token-rates",
+          url: data.url,
+          hash: data.hash,
+          excerpt: JSON.stringify({ model_id: f.model_id, execution: "request", rates }).slice(
+            0,
+            800,
+          ),
+        };
+        events.push(
+          evidenceFollowup.parse({
+            ...base,
+            refuted:
+              /\b(?:no pric(?:e|ing)|absent|missing|not (?:present|exported|reported)|unreported pricing)\b/i.test(
+                f.observation,
+              ) && quoteMatches(quote, rates, spec.source),
+            document: evidence,
+          }),
+        );
+        continue;
+      }
+    }
     if (
       f.document ||
       (review.audit !== "nvidia_inventory" && review.audit !== "cerebras_inventory")
     ) {
-      const spec = auditCase(review.audit);
       const extra = await followLinkedEvidence(
         spec.provider,
         spec.source,

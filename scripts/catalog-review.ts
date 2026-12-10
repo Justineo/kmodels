@@ -27,6 +27,9 @@ const identityKeys = new Set([
 const scoped =
   /\b(?:examples?|hypothetical|preview only|regions?|regional|tiers?|tiered|scope|condition(?:al)?s?|historical|legacy|beta header|fine.tun|batch only|deprecated models|archived|per.question)\b/i;
 type Row = { id: string; fields: Record<string, unknown>; context: string };
+export function isScoped(row: Row) {
+  return scoped.test(row.context) || Object.keys(row.fields).some((k) => scoped.test(key(k)));
+}
 export function documentRows(body: string) {
   const rows: Row[] = [];
   function add(fields: Record<string, unknown>, context: string) {
@@ -246,12 +249,7 @@ function ownedFacts(
   for (const r of rows) seen.set(r.id, (seen.get(r.id) ?? 0) + 1);
   return rows
     .flatMap((r) => {
-      if (
-        seen.get(r.id) !== 1 ||
-        scoped.test(r.context) ||
-        Object.keys(r.fields).some((k) => scoped.test(key(k)))
-      )
-        return [];
+      if (seen.get(r.id) !== 1 || isScoped(r)) return [];
       const values = literal(r.fields[binding.field], binding.target);
       return values.length ? [{ id: r.id, values }] : [];
     })

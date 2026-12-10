@@ -43,7 +43,7 @@ jobs:
           prior=$(vp node scripts/self-heal/semantic-review.ts pending "$history")
           followup="$RUNNER_TEMP/prior-review"
           if [[ -n "$prior" ]] && gh run download "$prior" -n "semantic-review-input-$prior-1" -D "$followup"; then
-            vp node scripts/self-heal/semantic-review.ts followup "$history" "$followup" >> "$GITHUB_STEP_SUMMARY"
+            env -u GH_TOKEN vp node scripts/self-heal/semantic-review.ts followup "$history" "$followup" >> "$GITHUB_STEP_SUMMARY"
             bash scripts/self-heal/incident-journal.sh update "$followup/followup.json"
             if jq -e 'any(.[]; .verified_input != null)' "$followup/followup.json" >/dev/null; then
               gh workflow run self-heal.yml --ref main
@@ -58,12 +58,21 @@ jobs:
           env -u GH_TOKEN vp node scripts/self-heal/semantic-review.ts plan "$root" "$history" "$RUNNER_TEMP/self-heal/budget-ledger.json" "$out"
           if [[ -f "$out/reservation.json" ]]; then
             kind=$(jq -er .audit "$out/reservation.json")
-            if [[ ! -d "$out/$kind" ]]; then cp -R "$root/$kind" "$out/$kind"; fi
+            if [[ ! -f "$out/$kind/result.json" ]]; then mkdir -p "$out/$kind"; cp -R "$root/$kind/." "$out/$kind/"; fi
             bash scripts/self-heal/incident-journal.sh update "$out/reservation.json"
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "No funded new sample." >> "$GITHUB_STEP_SUMMARY"
           fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: semantic-review-followup-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/prior-review/followup-evidence
+            ${{ runner.temp }}/prior-review/followup.json
+          if-no-files-found: ignore
+          retention-days: 30
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         id: packet
         if: steps.plan.outputs.ready == 'true'
