@@ -183,6 +183,38 @@
       "published_after": "2026-12-10T05:28:53.964Z"
     }
   },
+  "reviews": {
+    "48512707883": {
+      "kind": "semantic_review",
+      "audit": "cerebras_inventory",
+      "run": "48512707883",
+      "at": "2026-12-10T09:16:40.034Z",
+      "evidence_run": "48502700563",
+      "evidence": "75f3266dd73421e3768c734d70965aef1c3c787f6cc83bf88458aaadaa2044f4",
+      "sample": "303e5f23b0e468a530a1b4463932f03a1735ab1f26c090ab1f9fb100b08f66b6",
+      "reserved_usd": 0.06617,
+      "spent_usd": 0.006246,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "qwen-3.8-27b",
+          "source": "limits.max_context_length",
+          "target": "limits.context_tokens",
+          "observation": "The native row reports 65,536 tokens, but the public variant for the same API ID advertises 131,072. If the native limit is enforced, users relying on the export may submit requests that exceed the context window.",
+          "counterevidence": "Provider documentation or an API test showing that this exact public API variant accepts a 131,072-token context, with the native 65,536-token limit applying to a different deployment or scope.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "qwen-3.8-27b",
+          "source": "limits.max_completion_tokens",
+          "target": "limits.max_output_tokens",
+          "observation": "The native row reports a completion ceiling of 32,768 tokens, but the public variant advertises 40,960. Users may request an output budget above the API's supported maximum.",
+          "counterevidence": "Provider documentation or an API test establishing a 40,960-token output ceiling for this exact API variant, or documentation showing that the two fields measure different token budgets.",
+          "decision": "needs_evidence"
+        }
+      ]
+    }
+  },
   "attempts": {
     "b6138478f7b07e4b44982d7f5a090ac02382982be44ece21c2c60d40da40ab71": {
       "kind": "attempt",
@@ -912,20 +944,6 @@
         "05bee855d19a84c261895b499b3c51d915749db33fd9a02c4fd4dcf756e5439f",
         "cf26f063c60300f53b2fd885ef1832fc304ecf7fb2c4133dcbfc7a7b6efa1a29"
       ]
-    }
-  },
-  "reviews": {
-    "48512707883": {
-      "kind": "semantic_review",
-      "audit": "cerebras_inventory",
-      "run": "48512707883",
-      "at": "2026-12-10T09:16:40.034Z",
-      "evidence_run": "48502700563",
-      "evidence": "75f3266dd73421e3768c734d70965aef1c3c787f6cc83bf88458aaadaa2044f4",
-      "sample": "303e5f23b0e468a530a1b4463932f03a1735ab1f26c090ab1f9fb100b08f66b6",
-      "reserved_usd": 0.06617,
-      "state": "reserved",
-      "findings": []
     }
   }
 }
