@@ -608,15 +608,16 @@
           "decision": "needs_evidence",
           "research": [
             {
-              "key": "link-0f2378b0051f5f785d30",
-              "url": "https://docs.typesafe.ai/concepts/how-to-build-with-system-one.md",
-              "hash": "959269398d5306e69fd98271a5370a090b255b38127f597e9405a341997a6342",
-              "excerpt": "rmal software workflow and insert Jev only where AI is needed. > > * Keep control flow, deterministic rules, and side effects in code. > * Break broad judgments into narrow, typed questions with explicit instructions and criteria. > * Give each question only the context it needs. > * Use probabilities and confidence to act, ask for review, or escalate. > * Ask independent questions together, then compose their answers in code. ## Three software architectures TypeSafe is designed for building **AI-powered software**, where code owns the workflow and AI handles narrow, structured decisions. > [tab] Traditional software > > Traditional code is a complex decision tree made from simple software primitives. Because each primitive is reliable, developers can compose them into higher-level abstrac"
+              "key": "link-c445191a5f48f44fa249",
+              "url": "https://docs.typesafe.ai/primitives/box.md",
+              "hash": "1e7205e4c0a5fdac0d6aee67cce5b849448c55a8a5a17bf4a4ad14c4a1653fe6",
+              "excerpt": "ading-images). A request can mix Box questions with the other types, and every question is evaluated against the same state. ## Response structure ```json theme={null} { \"model\": \"jev-1.14.0\", \"answers\": { \"mug\": { \"type\": \"box\", \"box\": { \"top\": 0.25, \"bottom\": 0.82, \"left\": 0.44, \"right\": 0.84 }, \"confidence\": 0.92 } }, \"usage\": {\"input_tokens\": 290, \"output_tokens\": 21} } ``` Each Box answer has these values: * `type`: The type of System One question. * `box`: The four edges, `top`, `bottom`, `left`, and `right`, each from 0 to 1. `left` is less than `right`, and `top` is less than `bottom`. * `confidence`: A number from 0 to 1. Higher means the model is more sure of its answer. See [Using confidence](#using-confidence). ## Reading a Box To draw the box or crop to it, multiply each edge "
             }
           ],
           "followup": {
-            "run": "48591230768",
-            "at": "2026-12-10T16:19:57.477Z"
+            "run": "48592940588",
+            "at": "2026-12-10T16:28:11.551Z",
+            "strategy": 2
           }
         }
       ]
