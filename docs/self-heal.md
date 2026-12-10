@@ -41,7 +41,20 @@ their specific claim.
 
 ## Discovery changes
 
-A bound acquisition trace with the linked-document count rejection contains the index and
+For an opted-in public index, collection can repair a same-origin directory move within the
+refresh that discovers it. It derives the new directory from the permanent redirect and the
+official index's canonical URL, applies the existing card selector, and captures the newly
+discovered cards. No maintainer supplies a destination, captures evidence, or applies a patch
+for the incident. The refresh report records the original and accepted counts, index digest
+and each relocated document's digest. Before publishing, a separate step with networking
+disabled replays every recorded request and checks the parsed identities against the provider
+assembly. Deployment checks that the live model and price exports match the accepted snapshot.
+Triage records the move in the incident ledger even with no paid generation. A deployment
+can close that move only for the matching index, acquisition receipt and catalog snapshot.
+The evidence and results are preserved in the refresh and deployment artifacts.
+
+A move without that proof still follows the investigation path. A bound acquisition trace
+with the linked-document count rejection contains the index and
 successful companion responses. Collection stopped before fetching the discovered cards.
 Triage routes this failure to `discovery_review` before paid generation and retains the exact
 evidence, findings, base SHA and upstream run/attempt in the triage artifact. Other eligible

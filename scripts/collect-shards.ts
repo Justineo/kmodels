@@ -43,6 +43,11 @@ async function main() {
     if (Number.isFinite(jitter) && jitter > 0) await wait(Math.floor(Math.random() * jitter));
     const shard = await collectShard(plan, id, data);
     await writeCollectionShard(resolve(third), shard);
+    if (
+      process.env.GITHUB_OUTPUT &&
+      shard.batch.results.some((p) => p.attempt.sources.some((s) => s.discovery_repair))
+    )
+      await appendFile(process.env.GITHUB_OUTPUT, "discovery_repaired=true\n");
     console.log(`Collected ${shard.batch.results.length} providers in ${id}`);
     return;
   }

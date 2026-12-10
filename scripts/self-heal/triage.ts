@@ -990,7 +990,11 @@ async function main(): Promise<void> {
           ),
         );
 
-  const { incidentLedger: ledgerSchema, observations } = await import("./incidents.ts");
+  const {
+    incidentLedger: ledgerSchema,
+    observations,
+    collectedRelocations,
+  } = await import("./incidents.ts");
   const historyPath = flag("--incident-history");
   const history = historyPath
     ? ledgerSchema.parse(JSON.parse(await readFile(historyPath, "utf8"))).attempts
@@ -1031,18 +1035,19 @@ async function main(): Promise<void> {
   }
   if (incidentPath) {
     const { generated_at } = z.object({ generated_at: z.iso.datetime() }).parse(refreshTelemetry);
-    await writeFile(
-      incidentPath,
-      JSON.stringify(
-        observations(
-          result,
-          generated_at,
-          process.env.GITHUB_RUN_ID ?? "0",
-          triggerRunId,
-          triggerRunAttempt,
-        ),
-      ),
+    const moves = collectedRelocations(
+      refreshTelemetry,
+      process.env.GITHUB_RUN_ID ?? "0",
+      triggerRunId,
     );
+    const triage = observations(
+      result,
+      generated_at,
+      process.env.GITHUB_RUN_ID ?? "0",
+      triggerRunId,
+      triggerRunAttempt,
+    );
+    await writeFile(incidentPath, JSON.stringify(moves.length ? [triage, ...moves] : triage));
   }
   console.log(JSON.stringify(result, null, 2));
 }

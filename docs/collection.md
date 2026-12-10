@@ -29,6 +29,12 @@ Status: implemented
   source must also fit the offline parser's 128 MiB decoded-input limit. The collector checks
   JSON escaping in slices before joining the source. Genuine aggregate exhaustion rejects the
   incomplete source. Claim-local and pricing omissions keep their declared impact.
+- An anonymous HTML index may opt into permanent directory relocation. Every redirect hop must
+  be permanent and on the same HTTPS origin. The destination must retain the index filename and
+  identify itself with a unique canonical link. Resolve links against that destination and apply
+  the original path selector to the same relative suffix. Fetch only indexed cards and require
+  each relocated card to confirm its canonical identity. An old-only link still counts once.
+  Document counts, sizes, provider identity parsing, and commercial validation remain in force.
 - When public source discovery rejects an index on a deterministic contract check, keep the
   downloaded bytes in the source proof envelope whenever the same check can run offline. Stop
   discovered requests at the failed check, reproduce the rejection in the normal parser, and

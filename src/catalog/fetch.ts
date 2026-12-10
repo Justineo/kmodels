@@ -37,6 +37,8 @@ import { modelIdSchema } from "./identity.ts";
 import { geminiStudioMarkdown } from "./gemini.ts";
 import type { SourceManifest } from "./manifests.ts";
 import { sha256 } from "./io.ts";
+import { indexRelocation, ownsCanonical, plainDocument } from "./index-relocation.ts";
+import type { DiscoveryRepair } from "./bundle.ts";
 import {
   assertItemCount,
   assertSourceConstraint,
@@ -191,6 +193,8 @@ export type FetchState = z.infer<typeof fetchStateSchema>;
 export type SourceState = z.infer<typeof sourceStateSchema>;
 
 export interface FetchPayload {
+  permanentTarget?: string;
+  otherRedirect?: true;
   body: string;
   contentHash: string;
   etag: string | undefined;
@@ -204,18 +208,28 @@ export interface StatusPayload extends FetchPayload {
 export type FetchObservation = Omit<FetchPayload, "body"> & { key: string };
 
 export interface FetchResult extends FetchPayload {
+  discoveryRepair?: DiscoveryRepair;
   dependencies: FetchObservation[];
   dependencyFailures?: DependencyFailure[];
 }
 
 const capturedPayloadFields = z.object({
+  permanentTarget: z.url().optional(),
+  otherRedirect: z.literal(true).optional(),
   body: z.string(),
   contentHash: z.string().regex(/^[a-f0-9]{64}$/),
   etag: z.string().optional(),
   lastModified: z.string().optional(),
 });
 const capturedPayloadSchema = capturedPayloadFields.transform(
-  ({ body, contentHash, etag, lastModified }) => ({ body, contentHash, etag, lastModified }),
+  ({ body, contentHash, etag, lastModified, permanentTarget, otherRedirect }) => ({
+    body,
+    contentHash,
+    etag,
+    lastModified,
+    ...(permanentTarget ? { permanentTarget } : {}),
+    ...(otherRedirect ? { otherRedirect } : {}),
+  }),
 );
 const capturedGetSchema = z
   .object({ payload: capturedPayloadSchema, link: z.string().optional() })
@@ -485,9 +499,12 @@ async function request(
   json?: string,
   usePool = true,
   transfer?: PublicTransfer,
-): Promise<Response> {
+  recordMove = false,
+): Promise<{ response: Response; permanentTarget?: string; otherRedirect?: true }> {
   let url = checkedUrl(source.url, source);
   const initialUrl = url.href;
+  let permanent =
+    recordMove && plainDocument(url) && !json && source.access === "public" && !source.auth;
   let successor: URL | undefined;
   if (
     source.successor !== undefined &&
@@ -533,6 +550,7 @@ async function request(
       source.successor?.pathsAfterGone?.includes(url.pathname) === true &&
       [404, 410].includes(response.status)
     ) {
+      permanent = false;
       url = successor;
       continue;
     }
@@ -542,6 +560,10 @@ async function request(
       const location = response.headers.get("location");
       if (location === null) throw new Error("Redirect response omitted Location");
       const target = new URL(location, url);
+      permanent &&=
+        [301, 308].includes(response.status) &&
+        target.origin === url.origin &&
+        plainDocument(target);
       url =
         url.href === initialUrl &&
         successor?.href === target.href &&
@@ -550,7 +572,14 @@ async function request(
           : checkedUrl(target.href, source);
       continue;
     }
-    return response;
+    return {
+      response,
+      ...(!recordMove || redirect === 0
+        ? {}
+        : permanent && url.href !== initialUrl
+          ? { permanentTarget: url.href }
+          : { otherRedirect: true }),
+    };
   }
   throw new Error("Too many redirects");
 }
@@ -559,8 +588,15 @@ async function attemptFetch(
   source: SourceManifest,
   attempt: number,
   transfer?: PublicTransfer,
+  recordMove = false,
 ): Promise<{ payload: FetchPayload; link: string | undefined }> {
-  const response = await request(source, undefined, attempt < 3, transfer);
+  const { response, ...redirect } = await request(
+    source,
+    undefined,
+    attempt < 3,
+    transfer,
+    recordMove,
+  );
   if (response.status === 429 || response.status >= 500)
     throw new TransientFetchError(
       `Transient HTTP ${response.status}`,
@@ -573,7 +609,7 @@ async function attemptFetch(
   if (
     source.access === "public" &&
     source.auth === undefined &&
-    source.format === "html" &&
+    (source.format === "html" || source.format === "mixed") &&
     (host === "cloud.google.com" || host === "docs.cloud.google.com")
   ) {
     // Google documentation embeds browser API keys unrelated to the catalog content.
@@ -586,6 +622,7 @@ async function attemptFetch(
       contentHash: sha256(body),
       etag: response.headers.get("etag") ?? undefined,
       lastModified: response.headers.get("last-modified") ?? undefined,
+      ...redirect,
     },
     link: response.headers.get("link") ?? undefined,
   };
@@ -598,7 +635,7 @@ async function attemptPost(
 ): Promise<StatusPayload> {
   const response =
     send === undefined
-      ? await request(source, body)
+      ? (await request(source, body)).response
       : await send().catch(() => {
           throw new TransientFetchError("Signed source request failed");
         });
@@ -643,14 +680,15 @@ async function fetchResponse(
   transfer = source.bufferResponseBytes === undefined
     ? undefined
     : { bufferBytes: source.bufferResponseBytes },
+  recordMove = false,
 ): Promise<{ payload: FetchPayload; link: string | undefined }> {
   return withAcquisitionResponse(source, {}, capturedGetSchema, () =>
-    retryTransient((attempt) => attemptFetch(source, attempt, transfer)),
+    retryTransient((attempt) => attemptFetch(source, attempt, transfer, recordMove)),
   );
 }
 
-async function fetchPayload(source: SourceManifest): Promise<FetchPayload> {
-  return (await fetchResponse(source)).payload;
+async function fetchPayload(source: SourceManifest, recordMove = false): Promise<FetchPayload> {
+  return (await fetchResponse(source, undefined, recordMove)).payload;
 }
 
 function observation(key: string, payload: FetchPayload): FetchObservation {
@@ -672,7 +710,12 @@ function generatedFetchResult(body: string): FetchResult {
   };
 }
 
-function linkedUrls(body: string, source: SourceManifest, pathPattern: RegExp): URL[] {
+function linkedUrls(
+  body: string,
+  source: SourceManifest,
+  pathPattern: RegExp,
+  move?: ReturnType<typeof indexRelocation>,
+): URL[] {
   const crawl = source.linkedDocuments;
   if (crawl === undefined) return [];
   if (source.extractor.kind === "gemini-catalog") body = geminiStudioMarkdown(body) ?? body;
@@ -680,7 +723,8 @@ function linkedUrls(body: string, source: SourceManifest, pathPattern: RegExp): 
   const add = (target: string | undefined): void => {
     if (target === undefined) return;
     try {
-      const url = new URL(target, source.url);
+      const url = new URL(target, move?.to ?? source.url);
+      if (crawl.followIndexDirectory && url.origin !== new URL(source.url).origin) return;
       if (
         url.protocol !== "https:" ||
         !source.allowedHosts.includes(url.hostname) ||
@@ -694,23 +738,13 @@ function linkedUrls(body: string, source: SourceManifest, pathPattern: RegExp): 
       const suffix = crawl.discoverySuffix;
       if (suffix !== undefined && !url.pathname.endsWith(suffix)) return;
       const path = suffix === undefined ? url.pathname : url.pathname.slice(0, -suffix.length);
-      if (!pathPattern.test(path)) return;
+      const original = move?.originalPath(url);
+      const moved = original !== undefined && pathPattern.test(original);
+      if (!moved && !pathPattern.test(path)) return;
       const requestSuffix = crawl.requestSuffix ?? "";
       url.pathname = path.endsWith(requestSuffix) ? path : `${path}${requestSuffix}`;
-      // Prefer the relocated Vertex card when the index links both namespaces.
-      if (
-        source.extractor.kind === "vertex-catalog" &&
-        url.pathname.startsWith("/gemini-enterprise-agent-platform/models/")
-      ) {
-        const alias = new URL(url);
-        alias.pathname = url.pathname.replace(
-          "/gemini-enterprise-agent-platform/",
-          "/gemini/platform/",
-        );
-        if (!urls.has(alias.href)) urls.set(alias.href, url);
-      } else {
-        urls.set(url.href, url);
-      }
+      const key = moved ? new URL(original, source.url).href : url.href;
+      if (moved || !urls.has(key)) urls.set(key, url);
     } catch {
       return;
     }
@@ -750,10 +784,19 @@ function linkedUrls(body: string, source: SourceManifest, pathPattern: RegExp): 
   return values;
 }
 
-export function linkedDocumentUrls(body: string, source: SourceManifest): URL[] {
+export function linkedDocumentUrls(
+  body: string,
+  source: SourceManifest,
+  permanentTarget?: string,
+): URL[] {
   const crawl = source.linkedDocuments;
   if (crawl === undefined) return [];
-  const values = linkedUrls(body, source, crawl.path);
+  const values = linkedUrls(
+    body,
+    source,
+    crawl.path,
+    indexRelocation(source, body, permanentTarget),
+  );
   assertItemCount("Linked documents", values.length, crawl.minDocuments, crawl.maxDocuments);
   return values;
 }
@@ -1216,6 +1259,7 @@ async function fetchDocumentEntry(
   source: SourceManifest,
   entry: DocumentEntry,
   transfer?: PublicTransfer,
+  recordMove = false,
 ): Promise<FetchedDocument | DependencyFailure> {
   try {
     const document = linkedSource(
@@ -1227,7 +1271,7 @@ async function fetchDocumentEntry(
     );
     if (entry.bufferResponseBytes !== undefined)
       document.bufferResponseBytes = entry.bufferResponseBytes;
-    const { payload } = await fetchResponse(document, transfer);
+    const { payload } = await fetchResponse(document, transfer, recordMove);
     return { key: entry.key, url: entry.url.href, payload };
   } catch (error) {
     if (entry.optional === true)
@@ -2653,7 +2697,7 @@ export async function fetchSource(
           : { bufferBytes: entry.bufferResponseBytes, consume },
       ),
     ),
-    fetchPayload(indexSource),
+    fetchPayload(indexSource, crawl.followIndexDirectory),
   ]);
   if (fixedTransferBytes > maxReplayInputBytes)
     throw new ResponseByteLimitError(
@@ -2714,7 +2758,10 @@ export async function fetchSource(
     },
   );
   const urls = new Map<string, URL>();
-  for (const url of linkedUrls(index.body, source, crawl.path)) urls.set(url.href, url);
+  if (crawl.followIndexDirectory && index.otherRedirect)
+    throw Error("Index relocation requires a permanent same-origin redirect");
+  const move = indexRelocation(source, index.body, index.permanentTarget);
+  for (const url of linkedUrls(index.body, source, crawl.path, move)) urls.set(url.href, url);
   for (const nested of nestedIndexes)
     for (const url of linkedUrls(nested.payload.body, source, crawl.path)) urls.set(url.href, url);
   const discoveredUrls = [...urls.values()].sort((left, right) =>
@@ -2794,7 +2841,19 @@ export async function fetchSource(
   if (new Set(entries.map((entry) => entry.key)).size !== entries.length)
     throw new Error("Linked document keys must be unique");
   const discoveredDocuments = await mapConcurrent(discovered, crawl.concurrency, async (entry) => {
-    const result = await fetchDocumentEntry(source, entry);
+    const original = move?.originalPath(entry.url);
+    const result = await fetchDocumentEntry(source, entry, undefined, original !== undefined);
+    if (original && "payload" in result) {
+      const { body, permanentTarget, otherRedirect } = result.payload;
+      if (
+        otherRedirect ||
+        (permanentTarget && permanentTarget !== new URL(original, source.url).href) ||
+        !ownsCanonical(body, permanentTarget ?? entry.url.href)
+      )
+        throw Error(
+          "Moved document did not confirm its indexed canonical URL: " + entry.url.pathname,
+        );
+    }
     if (
       source.id !== "nvidia-nim-retrieval" ||
       entry.url.href !== qaOperation + ".md" ||
@@ -2868,6 +2927,20 @@ export async function fetchSource(
     contentHash: sha256(body),
     etag: index.etag,
     lastModified: index.lastModified,
+    ...(move && discoveredUrls.some((url) => move.originalPath(url))
+      ? {
+          discoveryRepair: {
+            from: move.from,
+            to: move.to,
+            index_sha256: index.contentHash,
+            original_count: linkedUrls(index.body, source, crawl.path).length,
+            accepted_count: discovered.length,
+            documents: fetched(discoveredDocuments)
+              .filter((d) => move.originalPath(new URL(d.url)))
+              .map((d) => ({ key: d.key, url: d.url, sha256: d.payload.contentHash })),
+          },
+        }
+      : {}),
     dependencies: [
       observation(indexKey, index),
       ...nestedIndexes.map((document) => observation(document.key, document.payload)),

@@ -296,7 +296,7 @@ export async function readCollectionShards(
   return mergeCollectionShards(plan, shards);
 }
 
-async function readCollectionShard(path: string): Promise<CollectionShard> {
+export async function readCollectionShard(path: string): Promise<CollectionShard> {
   if ((await stat(path)).size > pricingLimits.pricingInputBytes)
     throw new Error("Collection shard exceeds its encoded byte limit");
   // Schema cloning needs only the parse tree, not its expanded byte buffer.

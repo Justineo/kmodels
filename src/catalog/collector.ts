@@ -867,7 +867,8 @@ async function fetchProviderSources(
               (trace) => {
                 acquisitionTrace = trace;
               },
-              ({ dependencyFailures }) => hasReplayableDependencyFailures(dependencyFailures),
+              ({ dependencyFailures, discoveryRepair }) =>
+                !!discoveryRepair || hasReplayableDependencyFailures(dependencyFailures),
             )
           : await fetch();
         return {
@@ -1469,6 +1470,7 @@ export async function collectProvider(
         source_id: source.id,
         outcome: contentChanged || extractorChanged ? "changed" : "unchanged",
         parsed_models: parsed.length,
+        ...(result.discoveryRepair ? { discovery_repair: result.discoveryRepair } : {}),
         content_changed: contentChanged,
         extractor_changed: extractorChanged,
         ...(acquisitionHash === undefined ? {} : { acquisition_evidence_hash: acquisitionHash }),

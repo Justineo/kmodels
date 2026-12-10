@@ -1,6 +1,11 @@
 import { expect, it } from "vite-plus/test";
 import { selectSelfHealTarget } from "../scripts/self-heal/triage.ts";
-import { applyEvent, incidentLedger, observations } from "../scripts/self-heal/incidents.ts";
+import {
+  applyEvent,
+  incidentLedger,
+  observations,
+  collectedRelocations,
+} from "../scripts/self-heal/incidents.ts";
 import { repairInputs } from "../scripts/self-heal/incident-identity.ts";
 import { parseBudgetLimitsFromEnv, emptyBudgetLedger } from "../scripts/self-heal/budget.ts";
 import { audioModel } from "../src/catalog/regional-price-audit.ts";
@@ -168,6 +173,49 @@ it("requires the previously failed public quote even after an inconclusive recap
   expect(issue?.state).toBe("open");
   applyEvent(state, { ...event, at: latest, status: "verified", paths: [path] });
   expect(issue?.state).toBe("verified");
+});
+
+it("records a directory move until its verified snapshot reaches consumers", () => {
+  const acquisition = "b".repeat(64);
+  const report = {
+    generated_at: at,
+    catalog_version: hash,
+    providers: [
+      {
+        provider_id: "a",
+        attempt: {
+          sources: [
+            {
+              source_id: "a-models",
+              discovery_repair: {
+                from: "https://example.org/old/index",
+                to: "https://example.org/new/index",
+                index_sha256: hash,
+              },
+              acquisition_evidence_hash: acquisition,
+            },
+          ],
+        },
+      },
+    ],
+  };
+  const [event] = collectedRelocations(report, "8", "6");
+  if (!event) throw Error("Missing recovery");
+  const s = incidentLedger.parse({ incidents: {}, attempts: {} });
+  applyEvent(s, event);
+  expect(Object.values(s.incidents)[0]).toMatchObject({
+    state: "awaiting_publication",
+    refresh: "6",
+  });
+  expect(() => applyEvent(s, { ...event, stage: "published", acquisition: hash })).toThrow(
+    "Conflicting",
+  );
+  applyEvent(s, { ...event, stage: "published", run: "9" });
+  applyEvent(s, event);
+  expect(Object.values(s.incidents)[0]).toMatchObject({ state: "verified", proof: "9" });
+  applyEvent(s, { ...event, at: later, run: "10" });
+  applyEvent(s, { ...event, stage: "published", run: "11" });
+  expect(Object.values(s.incidents)[0]).toMatchObject({ state: "awaiting_publication", at: later });
 });
 
 it("requires unused verified feedback to repeat paid work across refreshes and unrelated revisions", () => {

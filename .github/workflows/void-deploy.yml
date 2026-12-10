@@ -21,6 +21,7 @@ on:
       - "scripts/check-price-assets.ts"
       - "scripts/deployment-receipt.ts"
       - "scripts/audit-publication.ts"
+      - "scripts/check-discovery-repairs.ts"
       - "scripts/publication-audits.ts"
       - "scripts/deploy-void.sh"
       - "src/**"
@@ -156,6 +157,15 @@ jobs:
           done
           echo "event=$(jq -cs . "$root"/*/event.json)" >> "$GITHUB_OUTPUT"
           exit "$failed"
+      - name: Verify public consumer assets for autonomously recovered indexes
+        id: discovery
+        if: always() && steps.event.outcome != 'skipped'
+        run: |
+          dir="$RUNNER_TEMP/publication-audits/index-repairs"
+          vp node scripts/check-discovery-repairs.ts capture "$dir"
+          node="$(vp node -p process.execPath)"
+          sudo unshare --net -- sudo -u "$(id -un)" -- "$node" scripts/check-discovery-repairs.ts published "$dir" > "$dir/results.jsonl"
+          echo "events=$(jq -c . "$dir/events.json")" >> "$GITHUB_OUTPUT"
       - name: Preserve official sources, consumer inputs and offline results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -166,10 +176,11 @@ jobs:
           retention-days: 30
     outputs:
       event: ${{ steps.event.outputs.event }}
+      discovery: ${{ steps.discovery.outputs.events }}
 
   journal:
     needs: audit
-    if: always() && needs.audit.outputs.event != ''
+    if: always() && (needs.audit.outputs.event != '' || needs.audit.outputs.discovery != '')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -178,9 +189,10 @@ jobs:
       - uses: ./.github/actions/setup-catalog-toolchain
       - name: Record the observed consumer outcome
         env:
-          EVENT: ${{ needs.audit.outputs.event }}
+          EVENT: ${{ needs.audit.outputs.event || '[]' }}
+          DISCOVERY: ${{ needs.audit.outputs.discovery || '[]' }}
         run: |
-          printf '%s\n' "$EVENT" > "$RUNNER_TEMP/event.json"
+          jq -cn --argjson regular "$EVENT" --argjson moves "$DISCOVERY" '$regular + $moves' > "$RUNNER_TEMP/event.json"
           bash scripts/self-heal/incident-journal.sh update "$RUNNER_TEMP/event.json"
 
   recover:

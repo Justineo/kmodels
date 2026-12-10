@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { FetchResult } from "../fetch.ts";
 import { sha256 } from "../io.ts";
+import { discoveryRepairSchema } from "../bundle.ts";
 import type { ProviderManifest } from "../manifests.ts";
 import { catalogSchema } from "../schema.ts";
 import { dependencyFailureSchema } from "../source-failure.ts";
@@ -16,6 +17,7 @@ const fetchResultSchema = observationSchema.omit({ key: true }).extend({
   body: z.string(),
   dependencies: z.array(observationSchema),
   dependencyFailures: z.array(dependencyFailureSchema).optional(),
+  discoveryRepair: discoveryRepairSchema.optional(),
 });
 export const providerReplaySchema = z.strictObject({
   version: z.literal(1),
@@ -73,6 +75,7 @@ export function providerReplaySources(
       throw new Error("Provider replay requires exact anonymous public source inputs");
     results.set(source.id, {
       body: result.body,
+      ...(result.discoveryRepair ? { discoveryRepair: result.discoveryRepair } : {}),
       contentHash: result.contentHash,
       etag: result.etag,
       lastModified: result.lastModified,

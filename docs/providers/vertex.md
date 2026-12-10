@@ -63,10 +63,11 @@ Model discovery and pricing remain independent:
 - the Discovery schema and fixed first-party Batch, grounding, Claude, Grok Responses,
   OpenAI-compatible, Imagen, and Veo documents establish calculation inputs and selectors.
 
-The Google, partner and managed-open indexes can link cards in both
-`/gemini/platform/models/` and `/gemini-enterprise-agent-platform/models/`. Keep an
-old-only card and prefer the relocated URL when both paths identify the same card on the
-same origin. Partner discovery follows model-family paths so Claude guides do not count
+The Google, partner and managed-open indexes use permanent directory relocation. The collector
+learns the new directory from the index redirect and its canonical link. It preserves old-only
+cards and deduplicates links to the same relative card. Some indexed cards redirect back to
+their original canonical address. This is accepted only for the same relative card.
+Partner discovery follows model-family paths so Claude guides do not count
 toward the model-card bound. The configured companion URLs remain the provenance keys
 for endpoint references across redirects. Both the literal and variable-based quickstart
 examples can establish the GenerateContent route. Where a card lists APIs, only its

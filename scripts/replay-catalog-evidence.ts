@@ -294,6 +294,7 @@ export async function replayRepairEvidence(
   const verified = verifiedCatalogEvidence(sourceId, input);
   const { source, evidence } = verified;
   let body = evidence.body;
+  let discovery;
   if (evidence.scope === "acquisition") {
     try {
       const fetched = await replayAcquisition(source, body, (previousModelIds) => {
@@ -301,6 +302,8 @@ export async function replayRepairEvidence(
         return fetchSource(source, undefined, previousModelIds);
       });
       body = fetched.body;
+      if (fetched.discoveryRepair)
+        discovery = { receipt: fetched.discoveryRepair, body_hash: fetched.contentHash };
       if (fetched.dependencyFailures?.some(({ outcome }) => outcome !== "parse_failed"))
         throw new AcquisitionReplayUnavailable("Replay produced an unavailable dependency");
       const dependencyFindings = acquisitionDependencyFindings(fetched.dependencyFailures ?? []);
@@ -310,7 +313,10 @@ export async function replayRepairEvidence(
       throw error;
     }
   }
-  return replaySummary(sourceId, parseVerifiedEvidence(verified, body, context, onStage, findings));
+  return {
+    ...replaySummary(sourceId, parseVerifiedEvidence(verified, body, context, onStage, findings)),
+    ...(discovery ? { discovery } : {}),
+  };
 }
 
 function replaySummary(sourceId: string, parsed: ReturnType<typeof parseVerifiedEvidence>) {

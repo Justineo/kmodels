@@ -63,7 +63,74 @@ const audit = z.object({
   status: z.enum(["verified", "mismatch", "inconclusive"]),
   evidence: z.array(hash),
 });
-const event = z.discriminatedUnion("kind", [observation, attempt, audit]);
+const relocation = z.object({
+  kind: z.literal("index_relocation"),
+  stage: z.enum(["collected", "published"]),
+  at: iso,
+  run,
+  refresh: run.optional(),
+  provider: z.string(),
+  source: z.string(),
+  from: z.url(),
+  to: z.url(),
+  index: hash,
+  acquisition: hash,
+  catalog_version: hash,
+});
+const event = z.discriminatedUnion("kind", [observation, attempt, audit, relocation]);
+
+export function collectedRelocations(raw: unknown, runId: string, refresh?: string) {
+  const report = z
+    .object({
+      generated_at: iso,
+      catalog_version: hash.optional(),
+      providers: z
+        .array(
+          z.object({
+            provider_id: z.string(),
+            attempt: z
+              .object({
+                sources: z
+                  .array(
+                    z.object({
+                      source_id: z.string(),
+                      acquisition_evidence_hash: hash.optional(),
+                      discovery_repair: z
+                        .object({ from: z.url(), to: z.url(), index_sha256: hash })
+                        .optional(),
+                    }),
+                  )
+                  .optional(),
+              })
+              .nullish(),
+          }),
+        )
+        .optional(),
+    })
+    .parse(raw);
+  return (report.providers ?? []).flatMap((p) =>
+    (p.attempt?.sources ?? []).flatMap((s) =>
+      s.discovery_repair && s.acquisition_evidence_hash
+        ? [
+            relocation.parse({
+              kind: "index_relocation",
+              stage: "collected",
+              at: report.generated_at,
+              run: runId,
+              refresh,
+              provider: p.provider_id,
+              source: s.source_id,
+              from: s.discovery_repair.from,
+              to: s.discovery_repair.to,
+              index: s.discovery_repair.index_sha256,
+              acquisition: s.acquisition_evidence_hash,
+              catalog_version: report.catalog_version,
+            }),
+          ]
+        : [],
+    ),
+  );
+}
 const record = group.extend({
   at: iso,
   run,
@@ -186,6 +253,39 @@ function applyProof(state: Ledger) {
 }
 
 export function applyEvent(state: Ledger, e: Event): Ledger {
+  if (e.kind === "index_relocation") {
+    const id = sha256(stableCompactJson([e.kind, e.provider, e.source, e.from, e.to]));
+    const previous = state.incidents[id];
+    if (previous && previous.at > e.at) return state;
+    const evidence = [e.index, e.acquisition, e.catalog_version];
+    if (previous?.at === e.at) {
+      if (previous.evidence.join() !== evidence.join())
+        throw Error("Conflicting index recovery evidence for the same snapshot");
+      if (previous.state === "verified") {
+        if (e.refresh) previous.refresh = e.refresh;
+        return state;
+      }
+    }
+    const verified = e.stage === "published";
+    state.incidents[id] = {
+      id,
+      provider: e.provider,
+      source: e.source,
+      triggers: [e.kind],
+      evidence,
+      detail: e.from + " -> " + e.to,
+      at: e.at,
+      run: e.run,
+      refresh: e.refresh ?? (previous?.at === e.at ? previous.refresh : undefined),
+      state: verified ? "verified" : "awaiting_publication",
+      blocker: verified ? "none" : "published_consumer_unverified",
+      next: verified
+        ? "Reopen on a newer observation."
+        : "Verify the recovered catalog and public exports.",
+      ...(verified ? { proof: e.run } : {}),
+    };
+    return state;
+  }
   if (e.kind === "triage") {
     for (const g of e.groups) {
       const previous = state.incidents[g.id];

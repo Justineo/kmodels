@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { discoveryRepairSchema } from "./bundle.ts";
 import { providerModelSchema } from "./schema.ts";
 import { providerValidationIssueSchema } from "./validation.ts";
 import { sourceContractEvidenceSchema, maxContractFindings } from "./source-contract.ts";
@@ -22,6 +23,7 @@ export const sourceRefreshAttemptSchema = z.object({
     "skipped_not_configured",
   ]),
   parsed_models: z.number().int().nonnegative().optional(),
+  discovery_repair: discoveryRepairSchema.optional(),
   content_changed: z.boolean().optional(),
   content_hash: z
     .string()

@@ -793,17 +793,20 @@ it("keeps the Anthropic root when an optional commercial companion fails", async
   );
 });
 
-it("strips embedded Google Cloud browser keys before hashing reviewed evidence", async () => {
-  const source = reviewedPublicSource("vertex-pricing", "--index");
-  const key = "AIzaSy" + "A".repeat(33);
-  const html = `<script>const key = "${key}";</script><p>Input: $1</p>`;
-  transport.responses.set("cloud.google.com", [
-    `HTTP/1.1 200 OK\r\ncontent-type: text/html\r\n\r\n${html}`,
-  ]);
-  const result = await fetchSource(source);
-  expect(result.body).toBe(html.replace(key, "[redacted browser API key]"));
-  expect(result.contentHash).toBe(sha256(result.body));
-});
+it.each(["html", "mixed"] as const)(
+  "strips embedded Google Cloud browser keys before hashing %s evidence",
+  async (format) => {
+    const source = reviewedPublicSource("vertex-pricing", "--index");
+    const key = "AIzaSy" + "A".repeat(33);
+    const html = `<script>const key = "${key}";</script><p>Input: $1</p>`;
+    transport.responses.set("cloud.google.com", [
+      `HTTP/1.1 200 OK\r\ncontent-type: text/html\r\n\r\n${html}`,
+    ]);
+    const result = await fetchSource({ ...source, format });
+    expect(result.body).toBe(html.replace(key, "[redacted browser API key]"));
+    expect(result.contentHash).toBe(sha256(result.body));
+  },
+);
 
 vi.mock("node:timers/promises", () => ({
   setTimeout: (delay: number) => new Promise<void>((resolve) => setTimeout(resolve, delay)),
@@ -1530,6 +1533,86 @@ it("fetches ARM model inventory without spending the public Retail Prices quota"
 });
 
 describe("linked source fetch", () => {
+  it.each([
+    "repair",
+    "temporary index",
+    "foreign index",
+    "wrong index canonical",
+    "spoofed card",
+    "redirected sibling",
+    "missing card",
+    "unconfirmed index",
+    "old canonical",
+    "wrong leaf",
+    "extra card",
+  ] as const)("verifies provider-owned directory recovery: %s", async (scenario) => {
+    const configured = reviewedPublicSource("vertex-google-models");
+    const origin = "https://docs.cloud.google.com",
+      old = origin + "/original/models/",
+      next = origin + "/new-layout/models/";
+    const source: SourceManifest = {
+      ...configured,
+      url: old + "index",
+      linkedDocuments: {
+        path: /^\/original\/models\/family\/[a-z-]+$/,
+        followIndexDirectory: true,
+        indexFormat: "html",
+        minDocuments: 1,
+        maxDocuments: 1,
+        concurrency: 1,
+      },
+    };
+    const target =
+      (scenario === "foreign index" ? "https://cloud.google.com/new-layout/models/" : next) +
+      (scenario === "wrong leaf" ? "different" : "index");
+    const card = next + "family/one",
+      oldCard = old + "family/one";
+    const page = (url: string) => '<head><link rel="canonical" href="' + url + '"></head>';
+    const ok = (body: string) => "HTTP/1.1 200 OK\r\n\r\n" + body;
+    const moved = (url: string, status = 301) =>
+      "HTTP/1.1 " + status + " Moved\r\nLocation: " + url + "\r\n\r\n";
+    const index =
+      page(scenario === "wrong index canonical" ? source.url : target) +
+      '<a href="' +
+      (scenario === "unconfirmed index" ? card : "family/one") +
+      '">one</a><a href="' +
+      next +
+      'guide/other">guide</a><a href="https://foreign.test/family/x">external</a><a href="' +
+      next +
+      'family/one?private=true">query</a>' +
+      (scenario === "extra card" ? '<a href="family/two">two</a>' : "");
+    transport.responses.set(source.url, [
+      scenario === "unconfirmed index"
+        ? ok(index)
+        : moved(target, scenario === "temporary index" ? 302 : 301),
+    ]);
+    transport.responses.set(target, [ok(index)]);
+    const sibling = next + "family/two";
+    transport.responses.set(card, [
+      scenario === "missing card"
+        ? "HTTP/1.1 404 Missing\r\n\r\n"
+        : scenario === "old canonical"
+          ? moved(oldCard)
+          : scenario === "redirected sibling"
+            ? moved(sibling)
+            : ok(page(scenario === "spoofed card" ? sibling : card)),
+    ]);
+    transport.responses.set(oldCard, [ok(page(oldCard))]);
+    transport.responses.set(sibling, [ok(page(sibling))]);
+    if (scenario === "repair" || scenario === "old canonical") {
+      const result = await fetchSource(source);
+      expect(result.discoveryRepair).toMatchObject({
+        from: source.url,
+        to: target,
+        original_count: 1,
+        accepted_count: 1,
+        documents: [{ key: source.id + "/one", url: card }],
+      });
+    } else await expect(fetchSource(source)).rejects.toThrow();
+    expect(transport.calls).not.toContain("https://foreign.test/family/x");
+    expect(transport.calls).not.toContain(next + "guide/other");
+    if (scenario === "extra card") expect(transport.calls).not.toContain(card);
+  });
   it("keeps old-only Vertex cards and prefers a discovered relocated alias in either order", () => {
     const source = reviewedPublicSource("vertex-google-models");
     if (!source?.linkedDocuments) throw new Error("Missing Vertex discovery policy");
@@ -1544,10 +1627,18 @@ describe("linked source fetch", () => {
       current + "video/generate-videos-from-text",
     ];
     for (const order of [links, links.toReversed()]) {
-      const urls = linkedDocumentUrls(order.map((path) => `<a href="${path}"></a>`).join(""), {
-        ...source,
-        linkedDocuments: { ...source.linkedDocuments, minDocuments: 3, maxDocuments: 3 },
-      });
+      const canonical = "https://docs.cloud.google.com" + current + "google-models";
+      const urls = linkedDocumentUrls(
+        '<link rel="canonical" href="' +
+          canonical +
+          '">' +
+          order.map((path) => `<a href="${path}"></a>`).join(""),
+        {
+          ...source,
+          linkedDocuments: { ...source.linkedDocuments, minDocuments: 3, maxDocuments: 3 },
+        },
+        canonical,
+      );
       expect(urls.map((url) => url.pathname).sort()).toEqual(
         [old + "lyria/lyria-3", current + "gemini/embedding-2", current + "lyria/lyria-002"].sort(),
       );
