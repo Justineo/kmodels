@@ -509,21 +509,22 @@
           "decision": "needs_evidence",
           "research": [
             {
-              "key": "link-d5d553c5ad5a62553256",
-              "url": "https://fireworks.ai/models/fireworks/minimax-m3p1-flash/",
-              "hash": "04b76a55b7622d9ce1b52bacd13f619c5070c0d18a8381b567879826b55805fd",
-              "excerpt": "The right model for every task. Try NexusDocsLog inNexusPlatformGet startedNexusFor work and co-workPlatformFor systems and appsMiniMax M3.1 FlashReadymodel path:accounts/fireworks/models/minimax-m3p1-flashTry in playgroundDeploy on demandMiniMax-M3.1-Flash is a native multimodal model with 1M context running ~428B parameters and ~23B activated parameters. Built for agentic reasoning, tool use, coding, and long-context tasks, it keeps reasoning always on with adjustable effort from low to max. M3.1 Flash ranks among the top performers on long-horizon agentic benchmarks, scoring 62.8 on AutomationBench-AA and 73.7% on DeepSWE v1.1.MiniMax M3.1 Flash API FeaturesServerlessDocsMiniMax M3.1 Flash is available via Fireworks' serverless API, where you pay per token. There are several ways to cal"
-            },
-            {
               "key": "link-663f38bbe3e5ee6ec7c7",
               "url": "https://docs.fireworks.ai/guides/reasoning.md",
               "hash": "71af07a7935e5e3cfe6c2c0f512997ef274d41a56528a0686338fd0bf623be2f",
               "excerpt": " ## Documentation Index > Fetch the complete documentation index at: https://docs.fireworks.ai/llms.txt > Use this file to discover all available pages before exploring further. # Reasoning > How to enable reasoning on Fireworks chat and completion APIs, including reasoning_effort, extracting reasoning traces, and tuning depth for supported models. For thinking/reasoning models, Fireworks provides access to the model's reasoning process through the `reasoning_content` field. This field contains the model's internal reasoning, which would otherwise appear in `<think></think>` tags within the content field. For some models, the reasoning content may instead be included directly in the content field itself. ### Prerequisites We recommend using the [Fireworks Python SDK](https://docs.fireworks"
+            },
+            {
+              "key": "link-e046e44fd92ca7bcc855",
+              "url": "https://docs.fireworks.ai/fine-tuning/thinking-history.md",
+              "hash": "f94c80dde3e966a296dbb7caa13c4d4067ebb71a36524f60eb37c0f2605b6551",
+              "excerpt": "te documentation index at: https://docs.fireworks.ai/llms.txt > Use this file to discover all available pages before exploring further. # Thinking history in training > Choose how reasoning from earlier turns appears in Fireworks training data, with the thinking_trace_history_mode recipe setting, so a fine-tuned thinking model matches how you serve it. Thinking models can store an assistant turn's reasoning in `reasoning_content`. A thinking-history mode controls whether that existing reasoning remains visible in the context of later turns. This setting does **not** enable or disable thinking generation. It only controls how reasoning already present in the dataset is rendered. Thinking enablement, context-length splitting, and truncation are separate concerns. ## Interleaved and Preserved"
             }
           ],
           "followup": {
-            "run": "48591230768",
-            "at": "2026-12-10T16:19:51.394Z"
+            "run": "48592940588",
+            "at": "2026-12-10T16:28:04.140Z",
+            "strategy": 2
           }
         },
         {
@@ -535,21 +536,16 @@
           "decision": "needs_evidence",
           "research": [
             {
-              "key": "link-d5d553c5ad5a62553256",
-              "url": "https://fireworks.ai/models/fireworks/minimax-m3p1-flash/",
-              "hash": "51afb536972797657f4aa6543e5b133ad86ec0c453aecca2d53b15a9e27e9408",
-              "excerpt": "The right model for every task. Try NexusDocsLog inNexusPlatformGet startedNexusFor work and co-workPlatformFor systems and appsMiniMax M3.1 FlashReadymodel path:accounts/fireworks/models/minimax-m3p1-flashTry in playgroundDeploy on demandMiniMax-M3.1-Flash is a native multimodal model with 1M context running ~428B parameters and ~23B activated parameters. Built for agentic reasoning, tool use, coding, and long-context tasks, it keeps reasoning always on with adjustable effort from low to max. M3.1 Flash ranks among the top performers on long-horizon agentic benchmarks, scoring 62.8 on AutomationBench-AA and 73.7% on DeepSWE v1.1.MiniMax M3.1 Flash API FeaturesServerlessDocsMiniMax M3.1 Flash is available via Fireworks' serverless API, where you pay per token. There are several ways to cal"
-            },
-            {
-              "key": "link-7757d4ff58b16296a9be",
-              "url": "https://docs.fireworks.ai/nexus/enterprise-controls.md",
-              "hash": "b8dbd8e8e201ae92f45ce9354dd8a1e4f86741cce95755cbe8f7c3d798553d59",
-              "excerpt": "tation Index > Fetch the complete documentation index at: https://docs.fireworks.ai/llms.txt > Use this file to discover all available pages before exploring further. # Enterprise Controls > Security and admin controls for Nexus Enterprise: Zero Data Retention, custom SSO, SCIM, roles, Model Providers, model access, inference and dedicated training location, Spend Limits, and audit logs. | Control | What it gives you | Availability | | :- | :- | :- | | [Zero Data Retention](https://docs.fireworks.ai/nexus/data-security.md) | Nexus never stores prompts, responses, or traces | Every account | | [Custom SSO](https://docs.fireworks.ai/accounts/sso.md) | Sign in through your OIDC or SAML identity provider, in the web app and in Nexus CLI | Enterprise | | [SCIM provisioning](https://docs.firewor"
+              "key": "link-663f38bbe3e5ee6ec7c7",
+              "url": "https://docs.fireworks.ai/guides/reasoning.md",
+              "hash": "71af07a7935e5e3cfe6c2c0f512997ef274d41a56528a0686338fd0bf623be2f",
+              "excerpt": "eworks.ai/llms.txt > Use this file to discover all available pages before exploring further. # Reasoning > How to enable reasoning on Fireworks chat and completion APIs, including reasoning_effort, extracting reasoning traces, and tuning depth for supported models. For thinking/reasoning models, Fireworks provides access to the model's reasoning process through the `reasoning_content` field. This field contains the model's internal reasoning, which would otherwise appear in `<think></think>` tags within the content field. For some models, the reasoning content may instead be included directly in the content field itself. ### Prerequisites We recommend using the [Fireworks Python SDK](https://docs.fireworks.ai/tools-sdks/python-sdk.md) to work with reasoning, as it supports Fireworks-specif"
             }
           ],
           "followup": {
-            "run": "48591230768",
-            "at": "2026-12-10T16:19:51.394Z"
+            "run": "48592940588",
+            "at": "2026-12-10T16:28:04.140Z",
+            "strategy": 2
           }
         }
       ]
