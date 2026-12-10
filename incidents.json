@@ -66,13 +66,14 @@
         "6c993d45c592e6c89f7cc07b54b13539d340d157e8c15765a5ef3ab0a04af930",
         "9c8b8c95d05c9c3aa7ecf483c7836ffa51bcf5c703089337643b99d649e5a854"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-10T14:03:55.296Z",
       "run": "48565593570",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "48565593570"
+      "proof": "48565593570",
+      "refresh": "48563267227"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -86,13 +87,14 @@
         "342dbb4d65de46f4c6fd4722671aa640a92db858a8eed6f753568dfa31d150e6",
         "9c8b8c95d05c9c3aa7ecf483c7836ffa51bcf5c703089337643b99d649e5a854"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-10T14:03:55.296Z",
       "run": "48565593570",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "48565593570"
+      "proof": "48565593570",
+      "refresh": "48563267227"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -106,13 +108,14 @@
         "8a8518ed0cee1d78426cc46e61a3306cc48c3006b969f95b48a066478f9e52fa",
         "9c8b8c95d05c9c3aa7ecf483c7836ffa51bcf5c703089337643b99d649e5a854"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-10T14:03:55.296Z",
       "run": "48565593570",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "48565593570"
+      "proof": "48565593570",
+      "refresh": "48563267227"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -239,6 +242,64 @@
       "state": "verified",
       "proof": "48565593570",
       "published_after": "2026-12-10T09:57:49.046Z"
+    },
+    "952368438112b55ba0740ebeeffde700990e5f587ec29f07faa1fd281d01cc5b": {
+      "id": "952368438112b55ba0740ebeeffde700990e5f587ec29f07faa1fd281d01cc5b",
+      "provider": "mistral",
+      "triggers": [
+        "pricing_validation",
+        "provider_validation"
+      ],
+      "findings": [
+        {
+          "subject": "pricing_validation",
+          "message": "Mistral model definitions contract mismatch: count_outside_bounds at / (expected 50..90 items, observed array)",
+          "paths": []
+        },
+        {
+          "subject": "provider_quarantined",
+          "message": "Mistral model definitions contract mismatch: count_outside_bounds at / (expected 50..90 items, observed array)",
+          "paths": []
+        }
+      ],
+      "evidence": [],
+      "blocker": "missing_evidence",
+      "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation), provider_validation(provider_quarantined)",
+      "next": "Capture the missing reviewed input or provider context and replay it offline.",
+      "at": "2026-12-10T14:03:55.296Z",
+      "run": "48565622383",
+      "refresh": "48563267227",
+      "refresh_attempt": 1,
+      "state": "open"
+    },
+    "09a10093853788d2203d2aa076f98f118a33f0247e8e723f095a265750fe7149": {
+      "id": "09a10093853788d2203d2aa076f98f118a33f0247e8e723f095a265750fe7149",
+      "provider": "mistral",
+      "source": "mistral-models",
+      "triggers": [
+        "source_parse_failure"
+      ],
+      "findings": [
+        {
+          "subject": "mistral-models",
+          "message": "Mistral model definitions contract mismatch: count_outside_bounds at / (expected 50..90 items, observed array)",
+          "paths": [
+            "/"
+          ]
+        }
+      ],
+      "evidence": [
+        "949e32d90f06abcdc90e8cb183f992aec200d8f5a0bf23c33392541ba1a76c93",
+        "27c4274239ea8e45cd59b1593eb73c01478891c9ab4aab7ab3fe6d8cffebb9dc"
+      ],
+      "blocker": "selected",
+      "detail": "Run offline repair and verify the published consumer.",
+      "next": "Run offline repair and verify the published consumer.",
+      "at": "2026-12-10T14:03:55.296Z",
+      "run": "48565622383",
+      "refresh": "48563267227",
+      "refresh_attempt": 1,
+      "state": "open"
     }
   },
   "declarations": {
