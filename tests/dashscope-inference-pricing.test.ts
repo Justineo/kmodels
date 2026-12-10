@@ -1,13 +1,8 @@
 import { gunzipSync } from "node:zlib";
 import { readFile } from "node:fs/promises";
-import { load } from "cheerio";
+import * as dashscope from "../src/catalog/dashscope.ts";
+import * as audit from "../src/catalog/regional-price-audit.ts";
 import { checkConsumer } from "../scripts/audit-regional-prices.ts";
-import {
-  audioModel,
-  pricingGuide,
-  regionalQuotes,
-  verifyExtractedQuotes,
-} from "../src/catalog/regional-price-audit.ts";
 import { beforeAll, expect, it, vi } from "vite-plus/test";
 import { dashscopeInferenceFixture } from "./dashscope-inference-fixture.ts";
 import type { LinkedBundle } from "../src/catalog/bundle.ts";
@@ -122,42 +117,53 @@ it("detects a silent regional rate omission through the public lookup and an ind
     new URL("./fixtures/dashscope/audio-regions.html", import.meta.url),
     "utf8",
   );
-  const quotes = regionalQuotes({ url: pricingGuide, body: guide });
+  const quotes = audit.regionalQuotes({ url: audit.pricingGuide, body: guide });
   expect(quotes).toHaveLength(4);
   const beijing = quotes.find((q) => q.region === "China (Beijing)" && q.meter === "input_audio");
   if (!beijing || !manifest || !source) throw new Error("Missing reviewed row");
   expect(beijing).toMatchObject({ header: "Input (USD per million tokens)", amount: "0.848" });
-  // Give only the production extractor an incomplete view. Keep the audit capture unchanged.
-  const $ = load(guide);
-  $("section")
-    .filter((_, section) => $(section).children("h4").text() === "China (Beijing)")
-    .find("tr")
-    .each((_, row) => {
-      $(row).children().eq(1).remove();
-    });
-  const collectWith = (html: string) =>
+  const collectGuide = () =>
     collect((bundles) => {
       const b = bundles.get("dashscope-pricing");
       if (!b) throw new Error("Missing fixture");
-      b.index.body += html;
+      b.index.body += guide;
     });
-  const incomplete = await collectWith($.html());
-  const lookupIncomplete = lookup(incomplete);
+  const original = dashscope.parseDashscopePricing;
+  const fault = vi.spyOn(dashscope, "parseDashscopePricing").mockImplementation((input) => {
+    const result = original(input);
+    const model = result.models.find((m) => m.model_id === audit.audioModel);
+    if (!model) throw new Error("Missing model in the control");
+    model.price_facts = model.price_facts.filter(
+      (f) => f.conditions.region !== beijing.region || f.meter !== beijing.meter,
+    );
+    return result;
+  });
+  // First expose the pre-audit result to the real consumer. Then restore the guard while
+  // keeping the same broken extractor and exactly the same official document.
+  let lookupIncomplete;
+  try {
+    const guard = vi.spyOn(audit, "verifyExtractedQuotes").mockImplementationOnce(() => {});
+    try {
+      lookupIncomplete = lookup(await collectGuide());
+    } finally {
+      guard.mockRestore();
+    }
+    expect(() =>
+      parseSource({
+        provider: { ...manifest.provider, source_ids: [source.id] },
+        source,
+        observedAt: at,
+        body: JSON.stringify({ index: { url: audit.pricingGuide, body: guide }, documents: [] }),
+      }),
+    ).toThrow("DashScope regional price audit");
+  } finally {
+    fault.mockRestore();
+  }
   expect(checkConsumer(lookupIncomplete, beijing)).toMatchObject({ status: "unknown", ok: false });
   expect(
     quotes.filter((q) => q !== beijing).map((q) => checkConsumer(lookupIncomplete, q).ok),
   ).toEqual([true, true, true]);
-  const extracted = parseSource({
-    provider: { ...manifest.provider, source_ids: [source.id] },
-    source,
-    observedAt: at,
-    body: JSON.stringify({ index: { url: pricingGuide, body: $.html() }, documents: [] }),
-  });
-  expect(extracted.models.some((m) => m.model_id === audioModel)).toBe(true);
-  expect(() => verifyExtractedQuotes(quotes, extracted.models)).toThrow(
-    "DashScope regional price audit",
-  );
-  const corrected = lookup(await collectWith(guide));
+  const corrected = lookup(await collectGuide());
   expect(quotes.map((q) => checkConsumer(corrected, q).ok)).toEqual([true, true, true, true]);
 }, 20000);
 
