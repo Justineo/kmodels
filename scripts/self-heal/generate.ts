@@ -598,6 +598,8 @@ export async function runGenerate(options: {
       }
       if (budgetStopReason !== undefined || !allUsageKnown) break;
       if (codex !== undefined) {
+        // A completed session with no diff has no candidate for gate feedback to improve.
+        if (agentError === undefined && !verdict.changed_files.length) break;
         if ((attemptUsage.estimated_usd ?? 0) <= 0 || attemptedFeedback.has(feedback)) break;
         attemptedFeedback.add(feedback);
       }

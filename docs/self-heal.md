@@ -20,7 +20,15 @@ source or provider group, its evidence or missing input, the budget decision, an
 step. For recorded attempts, a paid retry of the same diagnostic and extractor version
 requires unused verifier feedback for a replay-proven patch. Triage must recover that exact
 patch and feedback before scheduling the retry. A change elsewhere in the repository or
-expiration of the spend window cannot authorize it. Rolling spend limits still apply.
+expiration of the spend window cannot authorize it. A completed Codex session that leaves no
+candidate ends generation for that input. Rolling spend limits still apply.
+
+An upstream inventory can recover without a patch. For a root inventory-count rejection,
+deployment verifies a newer, changed source digest, a positive parsed inventory, fresh
+accepted catalog and pricing, and the actual provider, model and pricing export bytes.
+Only the matching source incident and quarantine findings repeating the same failure from
+the same run receive this recovery receipt. It proves current availability and makes no
+claim about the cause of the historical failure.
 
 The publisher timestamps its confirmed outcome before requesting a refresh. The journal uses
 that time to require a newer accepted snapshot, even when the refresh starts before the journal

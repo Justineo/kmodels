@@ -23,12 +23,11 @@ export function researchLinks(source: SourceManifest, body: string, terms: reado
           .toArray()
           .map((a) => [$(a).text().trim(), $(a).attr("href")]);
       })()
-    : [...markdownProse(body).matchAll(/(?<!!)\[([^\]\n]+)\]\(([^)\s]+)\)/g)].map((m) => [
-        m[1],
-        m[2],
-      ]);
+    : [
+        ...markdownProse(body).matchAll(/(?<!!)\[([^\]\n]+)\]\(([^)\s]+)\)(?:: ([^\n]{1,400}))?/g),
+      ].map((m) => [m[1], m[2], m[3]]);
   const candidates = new Map<string, { key: string; label: string; url: string; score: number }>();
-  for (const [label, href] of links) {
+  for (const [label, href, description] of links) {
     if (!href || !label || href.startsWith("#")) continue;
     let url: URL;
     try {
@@ -48,9 +47,13 @@ export function researchLinks(source: SourceManifest, body: string, terms: reado
       )
     )
       continue;
-    const text = (label + " " + url.pathname).toLowerCase();
+    const text = [label, url.pathname, description].join(" ").toLowerCase();
     const score = terms.reduce(
-      (s, t) => s + (t.length > 2 && text.includes(t.toLowerCase()) ? Math.min(50, t.length) : 0),
+      (s, t) =>
+        s +
+        (t.length > 2 && text.includes(t.toLowerCase())
+          ? Math.min(50, t.length) + (label.toLowerCase() === t.toLowerCase() ? 4 : 0)
+          : 0),
       0,
     );
     if (score || /model|reference|specification|limits|modalit|capabilit/i.test(text))
@@ -109,21 +112,48 @@ export async function captureResearchCards(source: SourceManifest, index: string
   }
   return cards;
 }
+type ResearchFinding = {
+  model_id: string;
+  source: string;
+  target: string;
+  companion?: string | undefined;
+  counterevidence?: string;
+};
+export function researchTerms(f: ResearchFinding, row?: Record<string, unknown>) {
+  const field = f.source.replace(/^official\./, "");
+  const literal = row?.[field];
+  const members =
+    typeof literal === "string" && literal.includes(",")
+      ? literal
+          .split(",")
+          .map((v) => v.trim())
+          .filter(
+            (v) =>
+              /^[A-Za-z][\w -]{1,40}$/.test(v) && f.counterevidence?.split(/[^\w-]+/).includes(v),
+          )
+      : [];
+  const target = f.target.split(".").at(-1) ?? "";
+  const topics = members.length
+    ? members
+    : [
+        ...(target === "effort_control" ? ["reasoning_effort", "effort"] : target.split("_")),
+        ...(field.split(".").at(-1)?.split(/[ _]/) ?? []),
+      ].filter(
+        (v) =>
+          v.length > 2 &&
+          !["excerpt", "truncated", "source", "preview", "types", "control"].includes(v),
+      );
+  return [f.model_id, f.model_id.split("/").at(-1) ?? "", ...topics].filter(Boolean);
+}
 export async function readLinkedEvidence(
   sourceId: string,
   body: string,
-  f: { model_id: string; source: string; target: string; companion?: string | undefined },
+  f: ResearchFinding,
   seen: readonly string[] = [],
   parentUrl = reviewedPublicSource(sourceId).url,
   loadBody = (source: SourceManifest) => fetchSource(source).then((r) => r.body),
+  terms = researchTerms(f),
 ) {
-  const terms = [
-    f.model_id,
-    f.model_id.split("/").at(-1) ?? "",
-    ...[f.source, f.target]
-      .flatMap((path) => (path.split(".").at(-1) ?? "").split(/[ _]/))
-      .filter((term) => !["excerpt", "preview", "truncated", "source"].includes(term)),
-  ];
   const { parent, links } = researchLinks(researchPublicSource(sourceId, parentUrl), body, terms);
   const link =
     links.filter((l) => !seen.includes(l.url)).find((l) => l.key === f.companion) ??
@@ -144,18 +174,17 @@ export async function followLinkedEvidence(
   previous: readonly { url: string; key: string }[],
   loadIndex: (source: SourceManifest) => Promise<string>,
   card?: z.infer<typeof cardSchema>,
+  terms = researchTerms(f),
 ) {
   const seen = [reviewedPublicSource(sourceId).url, ...previous.map((d) => d.url)];
+  const read = (id: string, body: string, url?: string) =>
+    readLinkedEvidence(id, body, f, seen, url, loadIndex, terms).catch(() => undefined);
   if (card) {
     seen.push(card.url);
-    const child = await readLinkedEvidence(sourceId, card.body, f, seen, card.url, loadIndex).catch(
-      () => undefined,
-    );
+    const child = await read(sourceId, card.body, card.url);
     if (child) return child;
   }
-  const primary = await readLinkedEvidence(sourceId, guide, f, seen, undefined, loadIndex).catch(
-    () => undefined,
-  );
+  const primary = await read(sourceId, guide);
   if (primary) return primary;
   const manifest = manifests.find((m) => m.provider.id === provider);
   const sources: readonly SourceManifest[] = manifest?.sources ?? [];
@@ -176,7 +205,7 @@ export async function followLinkedEvidence(
       ...parent,
       maxResponseBytes: Math.min(parent.maxResponseBytes, 1024 * 1024),
     })
-      .then((body) => readLinkedEvidence(parent.id, body, f, seen, parent.url, loadIndex))
+      .then((body) => read(parent.id, body, parent.url))
       .catch(() => undefined);
     if (extra) return extra;
   }

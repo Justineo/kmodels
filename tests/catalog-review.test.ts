@@ -14,6 +14,7 @@ import {
   followLinkedEvidence,
   linkedSamples,
   researchLinks,
+  researchTerms,
 } from "../scripts/self-heal/research-links.ts";
 import { applyEvent, incidentLedger, ledgerRules } from "../scripts/self-heal/incidents.ts";
 
@@ -107,6 +108,30 @@ it("selects only published same-origin research links and gives the exact model 
   expect(researchLinks(source, index, ["third"]).links.map((l) => new URL(l.url).pathname)).toEqual(
     ["/models/third", "/reference"],
   );
+});
+it("uses the declared member and index descriptions to distinguish product controls from inference controls", () => {
+  const src = reviewedPublicSource("fireworks-serverless");
+  const f = {
+    model_id: "sample",
+    source: "official.source_excerpt.truncated_preview",
+    target: "published.0.capabilities.effort_control",
+  };
+  const body =
+    "- [Enterprise controls](/enterprise-controls.md): Manage an organization.\n- [Effort](/harness.md): Configure the harness.\n- [Reasoning](/reasoning.md): Configure reasoning_effort on the API.";
+  expect(researchLinks(src, body, researchTerms(f)).links[0]?.url).toBe(
+    "https://fireworks.ai/reasoning.md",
+  );
+  expect(
+    researchTerms(
+      {
+        ...f,
+        source: "official.Question types",
+        target: "capabilities.structured_output",
+        counterevidence: "Published Square support",
+      },
+      { "Question types": "Choice, Square" },
+    ),
+  ).toContain("Square");
 });
 it("cannot count the sealed model card as a new follow-up document", async () => {
   const id = "vendor/exact";

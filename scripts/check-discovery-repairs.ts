@@ -9,7 +9,7 @@ import { fetchStateSchema } from "../src/catalog/fetch.ts";
 import { sourceRefreshAttemptSchema } from "../src/catalog/refresh-attempt.ts";
 import { assetPackManifestSchema } from "../src/catalog/asset-pack.ts";
 import { sha256 } from "../src/catalog/io.ts";
-import { collectedRelocations } from "./self-heal/incidents.ts";
+import { collectedRelocations, incidentLedger, recoveryTargets } from "./self-heal/incidents.ts";
 
 const json = async (p: string): Promise<unknown> => JSON.parse(await readFile(p, "utf8"));
 export async function verifyShard(path: string, dir: string) {
@@ -62,23 +62,70 @@ const summary = z.object({
   providers: z.array(
     z.object({
       provider_id: z.string(),
+      status: z.string(),
       publication: z.string(),
       pricing_publication: z.string(),
       attempt: z
-        .object({ outcome: z.string(), sources: z.array(sourceRefreshAttemptSchema) })
+        .object({
+          outcome: z.string(),
+          sources: z.array(sourceRefreshAttemptSchema),
+          pricing: z.object({ outcome: z.string() }).optional(),
+        })
         .optional(),
     }),
   ),
 });
-async function publication(dir: string, capture: boolean, deploymentRun?: string) {
+async function publication(
+  dir: string,
+  capture: boolean,
+  deploymentRun?: string,
+  history?: string,
+) {
   if (deploymentRun !== undefined && !/^[1-9]\d*$/.test(deploymentRun))
     throw Error("Invalid deployment run ID");
   const report = summary.parse(await json("data/refresh-summary.json"));
   const pack = assetPackManifestSchema.parse(await json("data/export-assets.json"));
   const state = fetchStateSchema.parse(await json("data/fetch-state.json"));
+  const ledger = history ? incidentLedger.parse(await json(history)) : undefined;
+  const recoveries = [];
+  const captured = new Set<string>();
   for (const p of report.providers) {
-    const sources = p.attempt?.sources.filter((s) => s.discovery_repair);
-    if (!sources?.length) continue;
+    const sources = p.attempt?.sources.filter((s) => s.discovery_repair) ?? [];
+    const recovered =
+      ledger &&
+      p.status === "fresh" &&
+      p.publication === "accepted" &&
+      p.attempt?.outcome === "accepted" &&
+      p.pricing_publication === "accepted" &&
+      p.attempt.pricing?.outcome === "accepted"
+        ? recoveryTargets(ledger, p.provider_id).flatMap(({ item, source, original }) => {
+            const s = p.attempt?.sources.find((s) => s.source_id === source);
+            const current = state.sources[source];
+            return item.at < report.generated_at &&
+              s?.parsed_models &&
+              ["changed", "unchanged"].includes(s.outcome) &&
+              current?.contentHash &&
+              !original.includes(current.contentHash) &&
+              current.checkedAt === report.generated_at &&
+              current.lastSuccessAt === report.generated_at &&
+              current.consecutiveFailures === 0
+              ? [
+                  {
+                    kind: "source_recovery",
+                    id: item.id,
+                    observation: item.run,
+                    source,
+                    provider: p.provider_id,
+                    source_hash: current.contentHash,
+                    catalog_version: report.catalog_version,
+                    at: report.generated_at,
+                    run: deploymentRun,
+                  },
+                ]
+              : [];
+          })
+        : [];
+    if (!sources.length && !recovered.length) continue;
     if (
       p.publication !== "accepted" ||
       p.attempt?.outcome !== "accepted" ||
@@ -116,11 +163,15 @@ async function publication(dir: string, capture: boolean, deploymentRun?: string
     ];
     if (p.pricing_publication === "accepted")
       paths.push("pricing/lookup/providers/" + p.provider_id + ".json", "pricing/inference.json");
+    const hashes: string[] = [];
     for (const path of paths) {
       const asset = pack.assets.find((a) => a.file_name === path);
       if (!asset) throw Error("Missing expected public asset: " + path);
+      hashes.push(asset.source_sha256);
       const file = join(dir, path.replaceAll("/", "_"));
       if (capture) {
+        if (captured.has(path)) continue;
+        captured.add(path);
         const response = await fetch(new URL(path, "https://kmodels.void.app/"), {
           redirect: "error",
           signal: AbortSignal.timeout(60000),
@@ -137,6 +188,14 @@ async function publication(dir: string, capture: boolean, deploymentRun?: string
         await writeFile(file, Buffer.concat(parts));
       } else if (sha256(await readFile(file)) !== asset.source_sha256)
         throw Error("Deployed bytes differ from accepted export: " + path);
+    }
+    if (!capture && recovered.length) {
+      z.object({
+        generated_at: z.literal(report.generated_at),
+        catalog_version: z.literal(report.catalog_version),
+        provider: z.object({ coverage: z.object({ status: z.literal("fresh") }) }),
+      }).parse(await json(join(dir, "providers_" + p.provider_id + "_index.json")));
+      recoveries.push(...recovered.map((e) => ({ ...e, assets: hashes })));
     }
     if (!capture)
       console.log(
@@ -158,20 +217,26 @@ async function publication(dir: string, capture: boolean, deploymentRun?: string
   if (!capture && deploymentRun !== undefined)
     await writeFile(
       join(dir, "events.json"),
-      JSON.stringify(
-        collectedRelocations(report, deploymentRun).map((e) => ({
+      JSON.stringify([
+        ...collectedRelocations(report, deploymentRun).map((e) => ({
           ...e,
           stage: "published",
         })),
-      ),
+        ...recoveries,
+      ]),
     );
 }
 if (process.argv[1] === import.meta.filename) {
-  const [command, dir, path] = process.argv.slice(2);
+  const [command, dir, path, history] = process.argv.slice(2);
   if (!dir) throw Error("Expected a directory");
   if (command === "shard" && path) await verifyShard(path, dir);
   else if (command === "capture" || command === "published") {
     await mkdir(dir, { recursive: true });
-    await publication(dir, command === "capture", path);
+    await publication(
+      dir,
+      command === "capture",
+      command === "published" ? path : undefined,
+      command === "published" ? history : path,
+    );
   } else throw Error("Unknown discovery check");
 }

@@ -1419,6 +1419,7 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
   });
 
   const replayScenarios = [
+    "no candidate",
     "retry",
     "accept stopped patch",
     "reject stopped patch",
@@ -1536,6 +1537,7 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
         "});",
         "if (!res.ok) process.exit(92);",
         "await res.text();",
+        ...(scenario === "no candidate" ? ["process.exit(0);"] : []),
         ...(rejectSharedPatch
           ? [
               "writeFileSync('src/catalog/shared.ts', 'export   const shared=1;');",
@@ -1697,6 +1699,18 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
         return;
       }
       const genResult = await generation;
+      if (scenario === "no candidate") {
+        expect(genResult.hasPatch).toBe(false);
+        expect(genResult.usage).toMatchObject({
+          attempts: 1,
+          status: "no_patch",
+          usage_known: true,
+          input_tokens: 100,
+          output_tokens: 50,
+        });
+        expect(codexFetcher).toHaveBeenCalledTimes(1);
+        return;
+      }
       const attempts = malformedBaseline ? 0 : scenario === "retry" ? 3 : 1;
       expect(genResult.hasPatch).toBe(
         !malformedBaseline && scenario !== "reject stopped patch" && !rejectSharedPatch,

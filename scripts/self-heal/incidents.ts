@@ -80,6 +80,18 @@ const relocation = z.object({
   acquisition: hash,
   catalog_version: hash,
 });
+const sourceRecovery = z.object({
+  kind: z.literal("source_recovery"),
+  id: hash,
+  observation: run,
+  run: run,
+  at: iso,
+  source: z.string(),
+  provider: z.string(),
+  catalog_version: hash,
+  source_hash: hash,
+  assets: z.array(hash).min(4).max(4),
+});
 const learned = z.object({
   kind: z.literal("learned_declarations"),
   audit: z.enum(catalogKinds),
@@ -94,6 +106,7 @@ const event = z.discriminatedUnion("kind", [
   attempt,
   audit,
   relocation,
+  sourceRecovery,
   reviewEvent,
   evidenceFollowup,
   learned,
@@ -160,6 +173,7 @@ const record = group.extend({
   proof: run.optional(),
   published_after: iso.optional(),
   audited_snapshot_at: iso.optional(),
+  recovery: sourceRecovery.optional(),
 });
 export const incidentLedger = z
   .object({
@@ -179,6 +193,49 @@ export const incidentLedger = z
   }));
 type Ledger = z.infer<typeof incidentLedger>;
 type Event = z.infer<typeof event>;
+
+// A quarantine can repeat the same failed source assertion under provider and pricing validation.
+export function recoveryTargets(ledger: Ledger, provider: string) {
+  const open = Object.values(ledger.incidents).filter(
+    (i) =>
+      i.provider === provider && i.state === "open" && !i.audit && !i.published_after && i.refresh,
+  );
+  return open.flatMap((i) => {
+    if (
+      !i.source ||
+      i.triggers.length !== 1 ||
+      i.triggers[0] !== "source_parse_failure" ||
+      i.findings?.length !== 1 ||
+      !i.findings[0]?.message.includes("count_outside_bounds at / (") ||
+      !i.evidence.length
+    )
+      return [];
+    const source = i.source,
+      message = i.findings[0].message;
+    // An aggregate message shared by multiple source failures has no unique owner.
+    const ambiguous = open.some(
+      (other) =>
+        other.source &&
+        other.id !== i.id &&
+        other.refresh === i.refresh &&
+        other.run === i.run &&
+        other.findings?.some((f) => f.message === message),
+    );
+    const related = ambiguous
+      ? []
+      : open.filter(
+          (p) =>
+            !p.source &&
+            p.refresh === i.refresh &&
+            p.run === i.run &&
+            p.triggers.length &&
+            p.triggers.every((t) => t === "provider_validation" || t === "pricing_validation") &&
+            p.findings?.length &&
+            p.findings.every((f) => f.message === message),
+        );
+    return [i, ...related].map((item) => ({ item, source, original: i.evidence }));
+  });
+}
 export function ledgerRules(ledger: Ledger, kind: string) {
   return [
     ...new Set([
@@ -312,6 +369,8 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
       (!finding.followup || finding.followup.at < e.at)
     ) {
       finding.followup = { run: e.run, at: e.at, ...(e.strategy && { strategy: e.strategy }) };
+      if (e.discarded?.length && finding.research)
+        finding.research = finding.research.filter((d) => !e.discarded?.includes(d.hash));
       if (
         e.research &&
         !(finding.research ?? []).some((d) => d.url === e.research?.url) &&
@@ -343,6 +402,23 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
     )
       throw Error("Different review for this run");
     if (!prior || prior.state === "reserved") reviews[e.run] = e;
+    return state;
+  }
+  if (e.kind === "source_recovery") {
+    const item = state.incidents[e.id];
+    if (
+      item?.state === "open" &&
+      item.run === e.observation &&
+      item.at < e.at &&
+      item.provider === e.provider &&
+      !item.published_after
+    ) {
+      item.state = "verified";
+      item.proof = e.run;
+      item.recovery = e;
+      item.blocker = "none";
+      item.next = "The current source and its published exports recovered. Reopen on recurrence.";
+    }
     return state;
   }
   if (e.kind === "index_relocation") {

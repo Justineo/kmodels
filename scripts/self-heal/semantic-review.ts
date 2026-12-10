@@ -4,6 +4,7 @@ import { z } from "zod";
 import { sha256, stableCompactJson } from "../../src/catalog/io.ts";
 import {
   researchLinks,
+  researchTerms,
   readLinkedEvidence,
   followLinkedEvidence,
   captureResearchCards,
@@ -635,8 +636,8 @@ type Finding = Review["findings"][number];
 function due(f: Finding, now: number) {
   return (
     f.decision === "needs_evidence" &&
-    (f.research?.length ?? 0) < 2 &&
-    (!f.followup?.strategy || now - Date.parse(f.followup.at) >= 86400000)
+    (f.followup?.strategy !== 2 ||
+      ((f.research?.length ?? 0) < 2 && now - Date.parse(f.followup.at) >= 86400000))
   );
 }
 export function pendingFollowup(reviews: Review[], now = Date.now()) {
@@ -687,7 +688,7 @@ async function followup(review: Review, root: string) {
     const variants = captured.variants.get(f.model_id);
     const base = {
       kind: "review_evidence",
-      strategy: 1,
+      strategy: 2,
       run: process.env.GITHUB_RUN_ID,
       review: review.run,
       sample: review.sample,
@@ -773,6 +774,14 @@ async function followup(review: Review, root: string) {
       f.document ||
       (review.audit !== "nvidia_inventory" && review.audit !== "cerebras_inventory")
     ) {
+      const terms = researchTerms(f, row);
+      const discarded = (f.research ?? [])
+        .filter(
+          (d) =>
+            d.url === row.source_document ||
+            !terms.some((t) => (d.url + " " + d.excerpt).toLowerCase().includes(t.toLowerCase())),
+        )
+        .map((d) => d.hash);
       const extra = await followLinkedEvidence(
         spec.provider,
         spec.source,
@@ -787,8 +796,9 @@ async function followup(review: Review, root: string) {
           return body;
         },
         captured.cards.find((card) => card.url === row.source_document),
+        terms,
       ).catch(() => undefined);
-      events.push(evidenceFollowup.parse({ ...base, refuted: false, research: extra }));
+      events.push(evidenceFollowup.parse({ ...base, refuted: false, research: extra, discarded }));
       continue;
     }
     if (review.audit === "nvidia_inventory") {

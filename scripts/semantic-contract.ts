@@ -38,7 +38,8 @@ export const evidenceFollowup = z.object({
   document: document.optional(),
   refuted: z.boolean(),
   research: document.optional(),
-  strategy: z.literal(1).optional(),
+  discarded: z.array(hash).max(2).optional(),
+  strategy: z.literal([1, 2]).optional(),
   verified_input: z.literal("text").optional(),
 });
 export const reviewEvent = z.object({
@@ -62,7 +63,7 @@ export const reviewEvent = z.object({
         binding: z.string().max(350).optional(),
         research: z.array(document).max(2).optional(),
         followup: z
-          .object({ run: z.string(), at: z.iso.datetime(), strategy: z.literal(1).optional() })
+          .object({ run: z.string(), at: z.iso.datetime(), strategy: z.literal([1, 2]).optional() })
           .optional(),
       }),
     )

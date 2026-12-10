@@ -9,6 +9,7 @@ import {
 import { repairInputs } from "../scripts/self-heal/incident-identity.ts";
 import { parseBudgetLimitsFromEnv, emptyBudgetLedger } from "../scripts/self-heal/budget.ts";
 import { audioModel } from "../src/catalog/regional-price-audit.ts";
+import { recoveryTargets } from "../scripts/self-heal/incidents.ts";
 
 const at = "2026-12-08T00:00:00.000Z",
   later = "2026-12-09T00:00:00.000Z",
@@ -45,6 +46,61 @@ const report = {
     },
   ],
 };
+it("links only the failed source count and its own quarantine, and ignores a superseded observation", () => {
+  const id = "a".repeat(64),
+    sibling = "b".repeat(64),
+    unrelated = "c".repeat(64);
+  const finding = {
+    subject: "src",
+    message:
+      "Inventory contract mismatch: count_outside_bounds at / (expected 50..90 items, observed array)",
+    paths: ["/"],
+  };
+  const item = {
+    provider: "provider",
+    source: "src",
+    triggers: ["source_parse_failure"],
+    findings: [finding],
+    evidence: [hash],
+    blocker: "selected",
+    next: "replay",
+    at,
+    run: "5",
+    refresh: "4",
+    state: "open",
+  };
+  const group = {
+    ...item,
+    source: undefined,
+    triggers: ["pricing_validation", "provider_validation"],
+  };
+  const state = incidentLedger.parse({
+    attempts: {},
+    incidents: {
+      [id]: { ...item, id },
+      [sibling]: { ...group, id: sibling },
+      [unrelated]: { ...group, id: unrelated, refresh: "3" },
+    },
+  });
+  expect(recoveryTargets(state, "provider").map((r) => r.item.id)).toEqual([id, sibling]);
+  const event = {
+    kind: "source_recovery" as const,
+    id,
+    provider: "provider",
+    source: "src",
+    observation: "5",
+    run: "8",
+    at: later,
+    catalog_version: hash,
+    source_hash: hash,
+    assets: Array<string>(4).fill(hash),
+  };
+  applyEvent(state, { ...event, observation: "2" });
+  expect(state.incidents[id]?.state).toBe("open");
+  applyEvent(state, event);
+  expect(state.incidents[id]?.recovery?.run).toBe("8");
+  expect(state.incidents[unrelated]?.state).toBe("open");
+});
 const options = {
   repairRevision: "first",
   budgetLedger: emptyBudgetLedger(),
