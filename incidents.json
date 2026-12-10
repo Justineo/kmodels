@@ -244,6 +244,30 @@
       "published_after": "2026-12-10T09:57:49.046Z"
     }
   },
+  "declarations": {
+    "c5d2b9a625f7b4212f65d971a8cf13428e9af9247d834e47411e28d4ea3dd48a": {
+      "kind": "learned_declarations",
+      "audit": "catalog_together",
+      "at": "2026-12-10T12:40:16.361Z",
+      "run": "48547908783",
+      "evidence_run": "48543724407",
+      "evidence": "a5b63fc7b9187ac6cc168ce55f9d8e5b38e687188e7643b1b9eb04d4811166b7",
+      "bindings": [
+        "{\"field\":\"Function calling\",\"target\":\"capabilities.tool_call\"}"
+      ]
+    },
+    "89ba10221d1da93c812669cb0b5b0f8f84f89acc46d525bb7a55e72bdb2798b1": {
+      "kind": "learned_declarations",
+      "audit": "catalog_together",
+      "at": "2026-12-10T12:40:16.361Z",
+      "run": "48547908783",
+      "evidence_run": "48543724407",
+      "evidence": "a5b63fc7b9187ac6cc168ce55f9d8e5b38e687188e7643b1b9eb04d4811166b7",
+      "bindings": [
+        "{\"field\":\"Structured outputs\",\"target\":\"capabilities.structured_output\"}"
+      ]
+    }
+  },
   "reviews": {
     "48512707883": {
       "kind": "semantic_review",
@@ -1122,29 +1146,49 @@
         "f4dd2ab05337ed4977efeec66ba421f39eaca172f5668e5ee9de6fe719870b66",
         "7c4464a519c74dc3b8ab7c11d120d834ac23967a6b962ef9115b9e0b0d4ed0a6"
       ]
-    }
-  },
-  "declarations": {
-    "c5d2b9a625f7b4212f65d971a8cf13428e9af9247d834e47411e28d4ea3dd48a": {
-      "kind": "learned_declarations",
-      "audit": "catalog_together",
-      "at": "2026-12-10T12:40:16.361Z",
-      "run": "48547908783",
-      "evidence_run": "48543724407",
-      "evidence": "a5b63fc7b9187ac6cc168ce55f9d8e5b38e687188e7643b1b9eb04d4811166b7",
-      "bindings": [
-        "{\"field\":\"Function calling\",\"target\":\"capabilities.tool_call\"}"
-      ]
     },
-    "89ba10221d1da93c812669cb0b5b0f8f84f89acc46d525bb7a55e72bdb2798b1": {
-      "kind": "learned_declarations",
-      "audit": "catalog_together",
-      "at": "2026-12-10T12:40:16.361Z",
-      "run": "48547908783",
-      "evidence_run": "48543724407",
-      "evidence": "a5b63fc7b9187ac6cc168ce55f9d8e5b38e687188e7643b1b9eb04d4811166b7",
-      "bindings": [
+    "catalog_together": {
+      "kind": "catalog_together",
+      "paths": [
+        "/declarations/deepseek-ai/DeepSeek-V4.1-Flash/capabilities.tool_call/true",
+        "/declarations/deepseek-ai/DeepSeek-V4.1-Flash-1017/capabilities.tool_call/true",
+        "/declarations/deepseek-ai/DeepSeek-V4.1-Flash-1017-fast/capabilities.tool_call/true",
+        "/declarations/elorian-labs/glimpse-1.0/capabilities.tool_call/true",
+        "/declarations/meta-models/Muse-Glimmer-30B/capabilities.tool_call/true",
+        "/declarations/meta-models/Muse-Spark-Open-816B-A42B/capabilities.tool_call/true",
+        "/declarations/MiniMaxAI/MiniMax-M3.1-Flash/capabilities.tool_call/true",
+        "/declarations/Prism-ML/Ternary-Bonsai-27B/capabilities.tool_call/true",
+        "/declarations/ricursive-ai/Ripple-65B-Preview/capabilities.tool_call/true",
+        "/declarations/zai-org/GLM-5.2/capabilities.tool_call/true",
+        "/declarations/zai-org/GLM-5.3/capabilities.tool_call/true",
+        "/declarations/zai-org/GLM-5.3-Flash/capabilities.tool_call/true",
+        "/declarations/deepseek-ai/DeepSeek-V4.1-Flash/capabilities.structured_output/true",
+        "/declarations/deepseek-ai/DeepSeek-V4.1-Flash-1017/capabilities.structured_output/true",
+        "/declarations/deepseek-ai/DeepSeek-V4.1-Flash-1017-fast/capabilities.structured_output/true",
+        "/declarations/elorian-labs/glimpse-1.0/capabilities.structured_output/true",
+        "/declarations/meta-models/Muse-Glimmer-30B/capabilities.structured_output/true",
+        "/declarations/meta-models/Muse-Spark-Open-816B-A42B/capabilities.structured_output/true",
+        "/declarations/MiniMaxAI/MiniMax-M3.1-Flash/capabilities.structured_output/true",
+        "/declarations/Prism-ML/Ternary-Bonsai-27B/capabilities.structured_output/true",
+        "/declarations/ricursive-ai/Ripple-65B-Preview/capabilities.structured_output/true",
+        "/declarations/zai-org/GLM-5.2/capabilities.structured_output/true",
+        "/declarations/zai-org/GLM-5.3/capabilities.structured_output/true",
+        "/declarations/zai-org/GLM-5.3-Flash/capabilities.structured_output/true"
+      ],
+      "failed_paths": [],
+      "rules": [
+        "{\"field\":\"Function calling\",\"target\":\"capabilities.tool_call\"}",
         "{\"field\":\"Structured outputs\",\"target\":\"capabilities.structured_output\"}"
+      ],
+      "at": "2026-12-10T12:41:36.124Z",
+      "run": "48548128783",
+      "generated_at": "2026-12-10T12:04:32.720Z",
+      "catalog_version": "8bf48e99afac0e6d9a644f3951ce5e3b7e832029d6cbfeb15df7ec16d5c35449",
+      "status": "verified",
+      "evidence": [
+        "f1f0cf3782f7fe94c88184e016b4733364d2f441ee47fda934800d7efb529e90",
+        "d2250bea2ac02ccbe17c06db6596003d465896abeeadf832238cf38af00ee3fb",
+        "a7a05963b0e7dd324c0b573310609ebbbcd3b7a53837c6d8c6e6898cb69ee142"
       ]
     }
   }
