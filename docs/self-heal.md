@@ -67,6 +67,12 @@ Triage records the move in the incident ledger even with no paid generation. A d
 can close that move only for the matching index, acquisition receipt and catalog snapshot.
 The evidence and results are preserved in the refresh and deployment artifacts.
 
+When an otherwise replayable public parser failure lacks its body, scheduled triage fetches
+the registered source again. It admits the receipt only if the bytes match the original
+diagnostic's digest, the acquisition completed, and the parser needs no missing companion
+context. Changed bytes stay in a separate investigation artifact. For a count failure before
+card acquisition it captures the current reviewed index separately from the original trace.
+
 A move without that proof still follows the investigation path. A bound acquisition trace
 with the linked-document count rejection contains the index and
 successful companion responses. Collection stopped before fetching the discovered cards.

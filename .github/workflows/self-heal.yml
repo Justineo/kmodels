@@ -201,7 +201,7 @@ jobs:
           jq -r '.outcomes[] | [.kind,.status,(.reason // "")] | @tsv' "$PACKET/investigations.json" >> "$GITHUB_STEP_SUMMARY"
           args=(--data-dir "$WORK" --evidence-dir "$WORK/evidence" --budget-ledger "$RUNNER_TEMP/self-heal/budget-ledger.json" --incident-history "$WORK/incident-history.json" --investigations "$PACKET/investigations.json" --incident-report "$PACKET/incidents.json")
           if [[ "$EVENT_NAME" == "workflow_run" || -f "$WORK/refresh-report.json" ]]; then
-            args+=(--require-refresh-report --require-source-evidence)
+            args+=(--require-refresh-report --require-source-evidence --recover-public-evidence "$WORK/source-investigations")
           else
             args+=(--probe-public-evidence)
           fi
@@ -295,7 +295,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: consumer-investigations-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/self-heal/triage-input/consumer-audits/
+          path: |
+            ${{ runner.temp }}/self-heal/triage-input/consumer-audits/
+            ${{ runner.temp }}/self-heal/triage-input/source-investigations/
           if-no-files-found: ignore
           retention-days: 30
 

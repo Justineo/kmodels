@@ -983,7 +983,7 @@ async function main(): Promise<void> {
   const requireRefreshReport = args.includes("--require-refresh-report");
   const requireSourceEvidence = args.includes("--require-source-evidence");
 
-  const [refreshTelemetry, quarantineRaw, evidenceFiles, budgetLedger] = await Promise.all([
+  const [refreshTelemetry, quarantineRaw, archivedFiles, budgetLedger] = await Promise.all([
     readTelemetry(dataDir, requireRefreshReport),
     readFile(join(dataDir, "quarantine.json"), "utf8").catch(() => "[]"),
     discoverEvidenceFiles(evidenceDir),
@@ -1031,6 +1031,7 @@ async function main(): Promise<void> {
         .parse(JSON.parse(await readFile(investigated, "utf8")))
     : undefined;
   const quarantine: unknown = JSON.parse(quarantineRaw);
+  let evidenceFiles = archivedFiles;
   const select = () =>
     selectSelfHealTarget(refreshTelemetry, quarantine, {
       reproducedAudits: investigations?.reproduced ?? [],
@@ -1049,6 +1050,24 @@ async function main(): Promise<void> {
 
   const incidentPath = flag("--incident-report");
   let result = select();
+  const recoveryDir = flag("--recover-public-evidence");
+  if (recoveryDir && evidenceDir && requireSourceEvidence && incidentPath) {
+    const { recoverSourceEvidence } = await import("./recover-evidence.ts");
+    const captures = await recoverSourceEvidence(
+      result.skipped_providers,
+      evidenceDir,
+      recoveryDir,
+    );
+    if (captures.length)
+      await writeFile(
+        join(dirname(incidentPath), "source-investigations.json"),
+        JSON.stringify(captures),
+      );
+    if (captures.some((c) => c.outcome === "recovered")) {
+      evidenceFiles = await discoverEvidenceFiles(evidenceDir);
+      result = select();
+    }
+  }
   while (result.target?.required_feedback && incidentPath && budgetLedgerPath) {
     const { restorePriorProposal, MissingVerifiedFeedback } = await import("./restore-proposal.ts");
     const packet = dirname(incidentPath);
