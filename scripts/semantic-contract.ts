@@ -16,6 +16,22 @@ export const suggestion = z.object({
 });
 export const judgement = z.object({ findings: z.array(suggestion).max(3) });
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
+const document = z.object({
+  key: z.string(),
+  url: z.url(),
+  hash,
+  excerpt: z.string().max(800),
+});
+export const evidenceFollowup = z.object({
+  kind: z.literal("review_evidence"),
+  run: z.string().regex(/^[1-9]\d*$/),
+  review: z.string().regex(/^[1-9]\d*$/),
+  sample: hash,
+  at: z.iso.datetime(),
+  index: z.number().int().min(0).max(2),
+  document: document.optional(),
+  refuted: z.boolean(),
+});
 export const reviewEvent = z.object({
   kind: z.literal("semantic_review"),
   audit: reviewKind,
@@ -31,14 +47,8 @@ export const reviewEvent = z.object({
     .array(
       suggestion.extend({
         decision: z.enum(["confirmed", "refuted", "needs_evidence"]),
-        document: z
-          .object({
-            key: z.string(),
-            url: z.url(),
-            hash: z.string().regex(/^[a-f0-9]{64}$/),
-            excerpt: z.string().max(800),
-          })
-          .optional(),
+        document: document.optional(),
+        followup: z.object({ run: z.string(), at: z.iso.datetime() }).optional(),
       }),
     )
     .max(3),

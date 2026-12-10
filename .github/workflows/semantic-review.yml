@@ -38,13 +38,21 @@ jobs:
           root="$RUNNER_TEMP/review"
           out="$RUNNER_TEMP/review-packet"
           mkdir -p "$out"
+          history="$RUNNER_TEMP/review-history.json"
+          bash scripts/self-heal/incident-journal.sh read "$history"
+          prior=$(vp node scripts/self-heal/semantic-review.ts pending "$history")
+          followup="$RUNNER_TEMP/prior-review"
+          if [[ -n "$prior" ]] && gh run download "$prior" -n "semantic-review-input-$prior-1" -D "$followup"; then
+            vp node scripts/self-heal/semantic-review.ts followup "$history" "$followup" >> "$GITHUB_STEP_SUMMARY"
+            bash scripts/self-heal/incident-journal.sh update "$followup/followup.json"
+            if jq -e 'any(.[]; .document != null)' "$followup/followup.json" >/dev/null; then exit 0; fi
+          fi
           run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/void-deploy.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0] | [.id,.run_attempt]|@tsv')
           read -r EVIDENCE_RUN attempt <<< "$run"
           export EVIDENCE_RUN
           gh run download "$EVIDENCE_RUN" -n "publication-audits-$EVIDENCE_RUN-$attempt" -D "$root"
-          bash scripts/self-heal/incident-journal.sh read "$out/history.json"
           vp node scripts/catalog-snapshot.ts hydrate
-          vp node scripts/self-heal/semantic-review.ts plan "$root" "$out/history.json" "$RUNNER_TEMP/self-heal/budget-ledger.json" "$out"
+          vp node scripts/self-heal/semantic-review.ts plan "$root" "$history" "$RUNNER_TEMP/self-heal/budget-ledger.json" "$out"
           if [[ -f "$out/reservation.json" ]]; then
             kind=$(jq -er .audit "$out/reservation.json")
             cp -R "$root/$kind" "$out/$kind"

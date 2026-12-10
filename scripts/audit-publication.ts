@@ -372,6 +372,7 @@ export async function verify(dir: string, kind: AuditKind, rules: readonly strin
     if (kind !== "nvidia_embed_qa")
       return {
         ...meta,
+        rules,
         source: cases[kind].guide,
         snapshot,
         status: status(complete, checks),

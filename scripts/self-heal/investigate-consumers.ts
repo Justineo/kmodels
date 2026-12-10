@@ -21,11 +21,8 @@ export function pendingConsumerAudits(ledger: z.infer<typeof incidentLedger>, pr
       (Object.values(ledger.incidents).some(
         (item) => item.audit === kind && item.state !== "verified",
       ) ||
-        Object.values(ledger.reviews ?? {}).some(
-          (r) =>
-            r.audit === kind &&
-            r.findings.some((f) => f.decision === "confirmed") &&
-            r.at > (ledger.audits[kind]?.at ?? ""),
+        activeRules(ledger.reviews, kind).some(
+          (rule) => !ledger.audits[kind]?.rules?.includes(rule),
         )),
   );
 }

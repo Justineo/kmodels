@@ -143,13 +143,13 @@ jobs:
           mkdir -p "$root"
           node="$(vp node -p process.execPath)"
           failed=0
-          bash scripts/self-heal/incident-journal.sh read "$root/incident-history.json"
+          bash scripts/self-heal/incident-journal.sh read "$RUNNER_TEMP/incident-history.json"
           kinds="$(vp node scripts/audit-publication.ts list)"
           for kind in $kinds; do
             dir="$root/$kind"
             mkdir -p "$dir"
             if vp node scripts/audit-publication.ts capture "$dir" "$kind"; then
-              rules="$(vp node scripts/self-heal/incidents.ts rules "$root/incident-history.json" "$kind")"
+              rules="$(vp node scripts/self-heal/incidents.ts rules "$RUNNER_TEMP/incident-history.json" "$kind")"
               if ! sudo unshare --net -- sudo -u "$(id -un)" -- env SEMANTIC_RULES="$rules" "$node" scripts/audit-publication.ts verify "$dir" "$kind" > "$dir/result.json"; then failed=1; fi
             else
               failed=1

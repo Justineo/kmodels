@@ -6,7 +6,12 @@ import {
   semanticChecks,
   reviewEvent,
 } from "../scripts/semantic-contract.ts";
-import { reviewSpend, reviewAllowance } from "../scripts/self-heal/semantic-review.ts";
+import {
+  reviewSpend,
+  reviewAllowance,
+  pendingFollowup,
+} from "../scripts/self-heal/semantic-review.ts";
+import { indexedModelCard, tierCounterexample } from "../scripts/self-heal/review-documents.ts";
 import { applyEvent, incidentLedger } from "../scripts/self-heal/incidents.ts";
 import { pendingConsumerAudits } from "../scripts/self-heal/investigate-consumers.ts";
 
@@ -49,8 +54,59 @@ it("charges interrupted requests, preserves one full repair allowance and cannot
   expect(reviewSpend(Object.values(ledger.reviews ?? {}), budget, now)).toBe(0.013);
   expect(pendingConsumerAudits(ledger)).toEqual([kind]);
   expect(activeRules(ledger.reviews, kind)).toEqual([rule]);
+  const concurrent = { kind, at, run: "456", status: "verified", evidence: [] } as const;
+  applyEvent(ledger, { ...concurrent, evidence: [] });
+  expect(pendingConsumerAudits(ledger)).toEqual([kind]);
+  applyEvent(ledger, { ...concurrent, evidence: [], rules: [rule] });
+  expect(pendingConsumerAudits(ledger)).toEqual([]);
   expect(() => applyEvent(ledger, { ...reservation, sample: "f".repeat(64) })).toThrow();
   expect(reviewSpend([reservation], budget, now + 25 * 3600000)).toBe(0);
+});
+it("refutes an exact scoped difference only with linked identity and both independently labelled quantities", () => {
+  const row = "| [Example](/models/example.md) | `example-api` |";
+  expect(indexedModelCard(row, "example-api")?.href).toBe("/models/example.md");
+  expect(indexedModelCard(row + "\n" + row, "example-api")).toBeUndefined();
+  expect(
+    indexedModelCard("\x60\x60\x60\n" + row + "\n\x60\x60\x60", "example-api"),
+  ).toBeUndefined();
+  expect(indexedModelCard(row, "example")).toBeUndefined();
+  const claim =
+    "Maximum output: 2K tokens (2,048) for Free Trial and 4K tokens (4,096) for paid tiers and trial customers.";
+  const proof = (s: string, a = 2048, b = 4096) =>
+    tierCounterexample("limits.max_completion_tokens", "limits.max_output_tokens", a, b, s);
+  expect(proof(claim)).toBe(claim);
+  expect(proof(claim + claim)).toBeUndefined();
+  expect(proof(claim, 4096, 2048)).toBeUndefined();
+  expect(proof(claim.replace("Maximum output", "Context window"))).toBeUndefined();
+  expect(proof(claim.replace("paid tiers", "Dedicated tiers"))).toBeUndefined();
+  const ledger = incidentLedger.parse({ incidents: {}, attempts: {} });
+  applyEvent(ledger, reservation);
+  const review = {
+    ...reservation,
+    state: "completed" as const,
+    findings: [{ ...finding, decision: "needs_evidence" as const }],
+  };
+  applyEvent(ledger, review);
+  expect(pendingFollowup([review], Date.parse(at))?.run).toBe(review.run);
+  const followup = {
+    kind: "review_evidence" as const,
+    run: "321",
+    review: review.run,
+    sample: review.sample,
+    index: 0,
+    at,
+    refuted: true,
+    document: {
+      key: "test",
+      url: "https://example.org/card",
+      hash: "e".repeat(64),
+      excerpt: claim,
+    },
+  };
+  expect(() => applyEvent(ledger, { ...followup, sample: "e".repeat(64) })).toThrow();
+  applyEvent(ledger, followup);
+  expect(pendingFollowup(Object.values(ledger.reviews ?? {}), Date.parse(at))).toBeUndefined();
+  expect(activeRules(ledger.reviews, kind)).toEqual([]);
 });
 it("rechecks each future native value independently and withholds conflicting or ambiguous claims", () => {
   const facts = nativeFacts(kind, rule, { capabilities: { streaming: true } });

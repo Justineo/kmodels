@@ -53,7 +53,7 @@ Docs are local at `node_modules/vite-plus/docs` or online at https://viteplus.de
 
 - On a healthy refresh, compare a bounded sample of first-party facts with the same deployed public variants. Leave the expected defect, model IDs and proposed mapping out of the blind review instructions.
 - Preserve competing explanations, field ownership and explicit negative controls. Model output is a hypothesis. Only trusted checks over independently captured facts may enable a recurring rule or queue a repair. Close on the published consumer after repair.
-- Fund discovery inside the existing repair budget. Reserve before calling a model, charge uncertain usage conservatively and reuse evidence before paying again. See [the self-healing contract](docs/self-heal.md#blind-semantic-review).
+- Fund discovery inside the existing repair budget. Reserve before calling a model, charge uncertain usage conservatively and reuse evidence before paying again. Follow exact model links from registered public indexes when the reviewer omits a companion. Keep unresolved and refuted claims distinct from verified repairs. See [the self-healing contract](docs/self-heal.md#blind-semantic-review).
 
 ## Toolchain
 

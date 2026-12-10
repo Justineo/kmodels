@@ -6,6 +6,7 @@ import { cases } from "../publication-audits.ts";
 import { modelConsumer } from "../audit-publication.ts";
 import {
   authorizedRule,
+  evidenceFollowup,
   judgement,
   nativeRows,
   publicRows,
@@ -15,7 +16,12 @@ import {
   type ReviewKind,
 } from "../semantic-contract.ts";
 import { incidentLedger } from "./incidents.ts";
-import { companions, readCompanion } from "./review-documents.ts";
+import {
+  companions,
+  readCompanion,
+  readModelCard,
+  tierCounterexample,
+} from "./review-documents.ts";
 import {
   evaluateBudget,
   parseBudgetLimitsFromEnv,
@@ -181,7 +187,11 @@ async function plan(root: string, history: string, budgetPath: string, out: stri
         .filter((r) => r.audit === kind)
         .sort((a, b) => a.at.localeCompare(b.at)))
         for (const f of past.findings) {
-          if (f.document && rows.some((row) => row.id === f.model_id))
+          if (
+            f.decision === "needs_evidence" &&
+            f.document &&
+            rows.some((row) => row.id === f.model_id)
+          )
             docs.set(f.document.key, f.document);
         }
       const available = companions(kind)
@@ -348,10 +358,100 @@ async function settle(packet: Packet, out: string) {
     }),
   );
 }
+type Finding = Review["findings"][number];
+function due(f: Finding, now: number) {
+  return (
+    f.decision === "needs_evidence" &&
+    !f.document &&
+    (!f.followup || now - Date.parse(f.followup.at) >= 86400000)
+  );
+}
+export function pendingFollowup(reviews: Review[], now = Date.now()) {
+  return reviews
+    .filter(
+      (r) =>
+        r.audit === "cerebras_inventory" &&
+        r.state === "completed" &&
+        now - Date.parse(r.at) < 28 * 86400000 &&
+        r.findings.some((f) => due(f, now)),
+    )
+    .sort((a, b) => a.at.localeCompare(b.at))[0];
+}
+async function followup(review: Review, root: string) {
+  const packet = packetSchema.parse(await json(join(root, "packet.json")));
+  const captured = await evidence(root, review.audit);
+  if (
+    packet.reservation.run !== review.run ||
+    sha256(packet.input) !== review.sample ||
+    sha256(stableCompactJson(captured.meta.hashes)) !== review.evidence
+  )
+    throw Error("Review evidence changed");
+  const at = new Date().toISOString();
+  const cards = new Map<string, ReturnType<typeof readModelCard>>();
+  const events = [];
+  for (const [index, f] of review.findings.entries()) {
+    if (!due(f, Date.parse(at))) continue;
+    const row = captured.rows.find((r) => r.id === f.model_id);
+    const variants = captured.variants.get(f.model_id);
+    if (!row || !variants || !packet.ids.includes(f.model_id)) continue;
+    if (!cards.has(row.id))
+      cards.set(
+        row.id,
+        readModelCard(row.id).catch(() => undefined),
+      );
+    const card = await cards.get(row.id);
+    const getLimit = (value: unknown, path: string) =>
+      z.record(z.string(), z.unknown()).safeParse(value).data?.[path.slice(7)];
+    const clause =
+      card &&
+      variants.length === 1 &&
+      tierCounterexample(
+        f.source,
+        f.target,
+        getLimit(row.limits, f.source),
+        getLimit(variants[0]?.limits, f.target),
+        card.summary,
+      );
+    events.push(
+      evidenceFollowup.parse({
+        kind: "review_evidence",
+        run: process.env.GITHUB_RUN_ID,
+        review: review.run,
+        sample: review.sample,
+        at,
+        index,
+        refuted: Boolean(clause),
+        ...(card && {
+          document: {
+            key: card.key,
+            url: card.url,
+            hash: card.hash,
+            excerpt: (clause || card.summary).slice(0, 800),
+          },
+        }),
+      }),
+    );
+  }
+  await save(join(root, "followup.json"), events);
+  console.log(
+    JSON.stringify({
+      review: review.run,
+      findings: events.length,
+      refuted: events.filter((e) => e.refuted).length,
+      model_calls: 0,
+    }),
+  );
+}
 if (process.argv[1] === import.meta.filename) {
   const [mode, root, history, budget, out] = process.argv.slice(2);
   if (!root) throw Error("Missing review input");
-  if (mode === "window") {
+  if (mode === "pending" || mode === "followup") {
+    const ledger = incidentLedger.parse(await json(root));
+    const review = pendingFollowup(Object.values(ledger.reviews ?? {}));
+    if (mode === "pending") console.log(review?.run ?? "");
+    else if (review && history) await followup(review, history);
+    else throw Error("No pending review evidence");
+  } else if (mode === "window") {
     const ledger = incidentLedger.parse(await json(root)),
       limits = parseBudgetLimitsFromEnv();
     console.log(

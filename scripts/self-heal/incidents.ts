@@ -10,7 +10,7 @@ import { budgetOutcomeSchema } from "./budget.ts";
 import { continuationIdentity, repairInputs } from "./incident-identity.ts";
 import type { TriageResult } from "./triage.ts";
 
-import { activeRules, reviewEvent } from "../semantic-contract.ts";
+import { activeRules, reviewEvent, evidenceFollowup } from "../semantic-contract.ts";
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const iso = z.iso.datetime();
 const run = z.string().regex(/^\d+$/);
@@ -56,6 +56,7 @@ const audit = z.object({
   kind: auditKind,
   paths: z.array(z.string()).optional(),
   failed_paths: z.array(z.string()).optional(),
+  rules: z.array(z.string()).optional(),
   at: iso,
   run,
   generated_at: iso.optional(),
@@ -78,7 +79,14 @@ const relocation = z.object({
   acquisition: hash,
   catalog_version: hash,
 });
-const event = z.discriminatedUnion("kind", [observation, attempt, audit, relocation, reviewEvent]);
+const event = z.discriminatedUnion("kind", [
+  observation,
+  attempt,
+  audit,
+  relocation,
+  reviewEvent,
+  evidenceFollowup,
+]);
 
 export function collectedRelocations(raw: unknown, runId: string, refresh?: string) {
   const report = z
@@ -255,6 +263,26 @@ function applyProof(state: Ledger) {
 }
 
 export function applyEvent(state: Ledger, e: Event): Ledger {
+  if (e.kind === "review_evidence") {
+    const review = state.reviews?.[e.review],
+      finding = review?.findings[e.index];
+    if (
+      review?.state !== "completed" ||
+      review.sample !== e.sample ||
+      !finding ||
+      (e.refuted && !e.document)
+    )
+      throw Error("Unbound review follow-up");
+    if (
+      finding.decision === "needs_evidence" &&
+      (!finding.followup || finding.followup.at < e.at)
+    ) {
+      finding.followup = { run: e.run, at: e.at };
+      if (e.document) finding.document = e.document;
+      if (e.refuted) finding.decision = "refuted";
+    }
+    return state;
+  }
   if (e.kind === "semantic_review") {
     const reviews = (state.reviews ??= {});
     const prior = reviews[e.run];
@@ -396,10 +424,12 @@ export function publicationEvent(input: unknown, runId: string | undefined) {
       }),
       checks: z.array(z.object({ path: z.string().optional(), ok: z.boolean() })),
       lifecycle_digest: hash.optional(),
+      rules: audit.shape.rules,
     })
     .parse(input);
   return audit.parse({
     kind: r.kind,
+    rules: r.rules,
     paths: r.checks.flatMap((c) => (c.path ? [c.path] : [])),
     failed_paths: r.checks.flatMap((c) => (!c.ok && c.path ? [c.path] : [])),
     at: r.observed_at,
