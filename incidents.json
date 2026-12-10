@@ -66,13 +66,13 @@
         "26bee6a2cd1b749ad213d37a2b6fc9c1682b202fb3e78d339f9a4e4ac4530c33",
         "64f132a85ebbef3664e3b34b95795e7e17a3c94a3a32561abf698c20b24094e4"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-10T16:04:00.788Z",
       "run": "48590376075",
       "refresh": "48587900721",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -86,13 +86,13 @@
         "4a06cc957c6c2c635a69bca766bf2bfaec699b648a7d5b17120f6d864ee96a5a",
         "64f132a85ebbef3664e3b34b95795e7e17a3c94a3a32561abf698c20b24094e4"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-10T16:04:00.788Z",
       "run": "48590376075",
       "refresh": "48587900721",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -106,13 +106,13 @@
         "8999db4da6c177ea7e321af3709082f290f2a722653c2da5b855c38b80959632",
         "64f132a85ebbef3664e3b34b95795e7e17a3c94a3a32561abf698c20b24094e4"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-10T16:04:00.788Z",
       "run": "48590376075",
       "refresh": "48587900721",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -543,7 +543,11 @@
           "target": "published.0.limits",
           "observation": "The native row states \"64k per-request / 32k per-question\", but the public variant exposes only context_tokens: 64000. Users can see the request ceiling but not the lower ceiling for an individual question, so they may submit a question that exceeds its limit even when the request fits.",
           "counterevidence": "An equivalent 32k per-question limit exposed elsewhere in the public API contract and explicitly scoped to this variant, or authoritative evidence that the per-question limit does not apply to this deployment.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "48590376075",
+            "at": "2026-12-10T16:16:28.709Z"
+          }
         },
         {
           "model_id": "jev-1.14.0",
@@ -551,7 +555,11 @@
           "target": "published.0.limits",
           "observation": "The native row states \"64k per-request / 32k per-question\", but the public variant exposes only context_tokens: 64000. The exported limit alone does not tell users that an individual question must fit within 32k.",
           "counterevidence": "An equivalent 32k per-question limit exposed elsewhere in the public API contract and explicitly scoped to this variant, or authoritative evidence that the per-question limit does not apply to this deployment.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "48590376075",
+            "at": "2026-12-10T16:16:28.709Z"
+          }
         },
         {
           "model_id": "jev-1.14.0",
@@ -559,7 +567,11 @@
           "target": "published.0.capabilities.structured_output",
           "observation": "The native row lists \"Choice, Score, Noul, Box\", whereas jev-1.13.0 lists only \"Choice, Score, Noul\". Both public variants expose structured_output: true and tasks: [\"classification\"], so those fields do not let users distinguish the variant that supports the Box question type.",
           "counterevidence": "A public per-variant question-type list, schema, or equivalent capability descriptor that identifies Box support, or authoritative evidence that Box is not available on this exact API variant.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "48590376075",
+            "at": "2026-12-10T16:16:28.709Z"
+          }
         }
       ]
     }
