@@ -1,52 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { sha256, stableCompactJson } from "../../src/catalog/io.ts";
+import { sha256 } from "../../src/catalog/io.ts";
 import { auditDiffSafety, classifyChangedPaths, parsePatchPaths } from "./gate.ts";
 import { runGit } from "./runtime.ts";
-import {
-  mayBeRedactedOrTruncatedMessage,
-  primaryCandidateMessage,
-  type SelfHealTarget,
-} from "./triage.ts";
-
-// Capture bytes, sample order, affected counts and checkout revision can change while the
-// same failed source contract still needs repair. The current packet owns the final replay.
-export function continuationIdentity(target: SelfHealTarget): string {
-  const obligations = target.candidates
-    .map((candidate) => {
-      const triggers = [...(candidate.triggers ?? [candidate.trigger])].sort();
-      const reasons = Object.keys(candidate.reconciliation_reasons ?? {}).sort();
-      const diagnostics = [
-        ...new Set(
-          candidate.diagnostics.map((d) =>
-            stableCompactJson([
-              d.kind,
-              d.path,
-              d.disposition ?? null,
-              d.expected ?? null,
-              d.observed ?? null,
-            ]),
-          ),
-        ),
-      ].sort();
-      const primary = primaryCandidateMessage(candidate.message);
-      const message =
-        triggers.includes("source_parse_failure") || (!reasons.length && !diagnostics.length)
-          ? (candidate.error_fingerprint ??
-            (mayBeRedactedOrTruncatedMessage(primary) ? [primary, candidate.source_hash] : primary))
-          : undefined;
-      return stableCompactJson([
-        candidate.subject_id,
-        triggers,
-        reasons,
-        diagnostics,
-        message ?? null,
-      ]);
-    })
-    .sort();
-  return sha256(stableCompactJson([target.provider_id, target.source_id, obligations]));
-}
+import type { SelfHealTarget } from "./triage.ts";
+import { continuationIdentity } from "./incident-identity.ts";
+export { continuationIdentity } from "./incident-identity.ts";
 
 export const continuationSchema = z.strictObject({
   run_id: z.string().regex(/^\d+$/),

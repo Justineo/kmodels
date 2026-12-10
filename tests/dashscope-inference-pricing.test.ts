@@ -1,5 +1,13 @@
 import { gunzipSync } from "node:zlib";
 import { readFile } from "node:fs/promises";
+import { load } from "cheerio";
+import { checkConsumer } from "../scripts/audit-regional-prices.ts";
+import {
+  audioModel,
+  pricingGuide,
+  regionalQuotes,
+  verifyExtractedQuotes,
+} from "../src/catalog/regional-price-audit.ts";
 import { beforeAll, expect, it, vi } from "vite-plus/test";
 import { dashscopeInferenceFixture } from "./dashscope-inference-fixture.ts";
 import type { LinkedBundle } from "../src/catalog/bundle.ts";
@@ -108,6 +116,50 @@ function lookup(candidate: CatalogPairCandidate) {
     candidate.inference?.mapping,
   );
 }
+
+it("detects a silent regional rate omission through the public lookup and an independent official quote", async () => {
+  const guide = await readFile(
+    new URL("./fixtures/dashscope/audio-regions.html", import.meta.url),
+    "utf8",
+  );
+  const quotes = regionalQuotes({ url: pricingGuide, body: guide });
+  expect(quotes).toHaveLength(4);
+  const beijing = quotes.find((q) => q.region === "China (Beijing)" && q.meter === "input_audio");
+  if (!beijing || !manifest || !source) throw new Error("Missing reviewed row");
+  expect(beijing).toMatchObject({ header: "Input (USD per million tokens)", amount: "0.848" });
+  // Give only the production extractor an incomplete view. Keep the audit capture unchanged.
+  const $ = load(guide);
+  $("section")
+    .filter((_, section) => $(section).children("h4").text() === "China (Beijing)")
+    .find("tr")
+    .each((_, row) => {
+      $(row).children().eq(1).remove();
+    });
+  const collectWith = (html: string) =>
+    collect((bundles) => {
+      const b = bundles.get("dashscope-pricing");
+      if (!b) throw new Error("Missing fixture");
+      b.index.body += html;
+    });
+  const incomplete = await collectWith($.html());
+  const lookupIncomplete = lookup(incomplete);
+  expect(checkConsumer(lookupIncomplete, beijing)).toMatchObject({ status: "unknown", ok: false });
+  expect(
+    quotes.filter((q) => q !== beijing).map((q) => checkConsumer(lookupIncomplete, q).ok),
+  ).toEqual([true, true, true]);
+  const extracted = parseSource({
+    provider: { ...manifest.provider, source_ids: [source.id] },
+    source,
+    observedAt: at,
+    body: JSON.stringify({ index: { url: pricingGuide, body: $.html() }, documents: [] }),
+  });
+  expect(extracted.models.some((m) => m.model_id === audioModel)).toBe(true);
+  expect(() => verifyExtractedQuotes(quotes, extracted.models)).toThrow(
+    "DashScope regional price audit",
+  );
+  const corrected = lookup(await collectWith(guide));
+  expect(quotes.map((q) => checkConsumer(corrected, q).ok)).toEqual([true, true, true, true]);
+}, 20000);
 
 function condition(
   dimension: "deployment_scope" | "region" | "operation",

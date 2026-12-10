@@ -13,6 +13,7 @@ import { auditDiffSafety, classifyChangedPaths } from "./gate.ts";
 import { SELF_HEAL_MAX_BUFFER } from "./runtime.ts";
 import { readActionableTriage } from "./triage.ts";
 import { verificationReceiptSchema } from "./verify.ts";
+import { feedbackDigest } from "./incidents.ts";
 
 const artifactSchema = z.object({
   id: z.number().int().positive(),
@@ -108,6 +109,8 @@ function verificationFeedback(run: string, attempt: number) {
       .slice(-8000) || `validate-changes failed in verify job ${job.id}`
   );
 }
+
+export class MissingVerifiedFeedback extends Error {}
 
 export async function restorePriorProposal(packet: string, ledgerPath: string): Promise<void> {
   const target = await readActionableTriage(join(packet, "target.json"));
@@ -226,11 +229,21 @@ export async function restorePriorProposal(packet: string, ledgerPath: string): 
         break;
       }
     }
+    if (
+      target.required_feedback &&
+      (!retained ||
+        feedbackDigest(retained.metadata.patch_sha256, retained.metadata.feedback) !==
+          target.required_feedback)
+    ) {
+      throw new MissingVerifiedFeedback(
+        "The exact verified continuation is unavailable. No paid retry is permitted.",
+      );
+    }
     if (retained) {
       await mkdir(dest, { recursive: true });
       await writeFile(join(dest, "candidate.patch"), retained.bytes);
       await writeFile(join(dest, "continuation.json"), JSON.stringify(retained.metadata));
-      console.log(
+      console.error(
         `Retained replay-proven patch from run ${retained.metadata.run_id}, generation ${retained.metadata.attempt}`,
       );
     } else {

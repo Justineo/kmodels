@@ -12,7 +12,12 @@ import {
 import { manifests } from "../../src/catalog/manifests.ts";
 import { sha256, stableCompactJson } from "../../src/catalog/io.ts";
 import { providerModelSchema } from "../../src/catalog/schema.ts";
-import { sourceErrorMessage } from "../../src/catalog/source-failure.ts";
+import {
+  repairInputs,
+  mayBeRedactedOrTruncatedMessage,
+  primaryCandidateMessage,
+} from "./incident-identity.ts";
+export { mayBeRedactedOrTruncatedMessage, primaryCandidateMessage } from "./incident-identity.ts";
 import {
   parseReplayContext,
   verifiedCatalogEvidence,
@@ -29,6 +34,7 @@ import {
   type BudgetLimits,
 } from "./budget.ts";
 import { parseCliFlag, runGit } from "./runtime.ts";
+import type { incidentLedger } from "./incidents.ts";
 
 /**
  * Only source-level parse/contract/pricing-structure triggers can be verified offline via
@@ -137,38 +143,10 @@ export function filterEvidenceForTargetCandidates(
   });
 }
 
-const REDACTION_PLACEHOLDER_PATTERN = /\[(?:source|resource|account|identity|credential)\]/;
 const GENERIC_PARSE_FAILURE_MESSAGES = new Set([
   "the reviewed source no longer satisfies its parser contract",
   "the source contains unresolved contract evidence; investigate before deciding whether a code repair is needed",
 ]);
-
-/**
- * Inspect raw (pre-whitespace-collapse) message text so 1,024-char truncation by `sourceErrorMessage`
- * or redaction placeholders (`[source]`, etc.) are detected identically across triage, generate, and verify.
- */
-export function mayBeRedactedOrTruncatedMessage(raw: string): boolean {
-  const sanitized = sourceErrorMessage(new Error(raw));
-  return (
-    raw.length >= 1024 ||
-    sanitized.length >= 1024 ||
-    REDACTION_PLACEHOLDER_PATTERN.test(raw) ||
-    REDACTION_PLACEHOLDER_PATTERN.test(sanitized)
-  );
-}
-
-export function primaryCandidateMessage(message: string): string {
-  let primary = message;
-  for (const marker of [
-    " Missing reviewed source contracts:",
-    " The source contains unresolved contract evidence",
-    " Provider validation:",
-  ]) {
-    const idx = primary.indexOf(marker);
-    if (idx >= 0) primary = primary.slice(0, idx);
-  }
-  return primary;
-}
 
 export function isGenericParseFailureMessage(normalizedMessage: string): boolean {
   return GENERIC_PARSE_FAILURE_MESSAGES.has(normalizedMessage.toLowerCase());
@@ -444,6 +422,7 @@ export const boundEvidenceFileSchema = z.strictObject({
 export type BoundEvidenceFile = z.infer<typeof boundEvidenceFileSchema>;
 
 export interface SelfHealTarget {
+  required_feedback?: string;
   provider_id: string;
   source_id?: string;
   quarantined: boolean;
@@ -459,6 +438,8 @@ export interface SkippedProvider {
   provider_id: string;
   source_id?: string;
   reason:
+    | "budget_exhausted"
+    | "queued"
     | "recent_incomplete_repair"
     | "missing_evidence"
     | "acquisition_limit"
@@ -513,6 +494,7 @@ export function selectSelfHealTarget(
     budgetLedger?: BudgetLedger;
     budgetLimits?: BudgetLimits;
     repairRevision?: string;
+    history?: z.infer<typeof incidentLedger>["attempts"];
     triggerRunId?: string;
     triggerRunAttempt?: number;
   } = {},
@@ -610,25 +592,20 @@ export function selectSelfHealTarget(
     });
     return false;
   });
-  if (options.budgetLedger !== undefined) {
-    const budget = evaluateBudget(options.budgetLedger, {
-      nowMs,
-      ...(options.budgetLimits === undefined ? {} : { limits: options.budgetLimits }),
-    });
-    if (!budget.allowed) {
-      return {
-        status: "idle",
-        idle_reason: "budget_exhausted",
-        budget_reasons: budget.reasons,
-        total_candidates: candidates.length,
-        skipped_providers: skipped,
-      };
-    }
-  }
+  const budget =
+    options.budgetLedger === undefined
+      ? undefined
+      : evaluateBudget(options.budgetLedger, {
+          nowMs,
+          ...(options.budgetLimits === undefined ? {} : { limits: options.budgetLimits }),
+        });
+  let selected: SelfHealTarget | undefined;
   for (const { providerId, sourceId, findings: targetCandidates, evidenceFiles } of eligible) {
     const scope = {
       provider_id: providerId,
       ...(sourceId === undefined ? {} : { source_id: sourceId }),
+      candidates: targetCandidates,
+      evidence_files: evidenceFiles,
     };
     if (options.requireSourceEvidence === true || options.probePublicEvidence === true) {
       const readiness = inspectTargetReplayReadiness(targetCandidates, evidenceFiles);
@@ -695,40 +672,59 @@ export function selectSelfHealTarget(
             nowMs,
             (options.budgetLimits ?? defaultBudgetLimits).windowHours,
           );
-    if (previousRun !== undefined) {
+    const last = options.history?.[repairInputs(scope)];
+    const feedback =
+      last && last.feedback && !last.used.includes(last.feedback) ? last.feedback : undefined;
+    if (!feedback && (last || previousRun !== undefined)) {
       skipped.push({
         ...scope,
         reason: "recent_incomplete_repair",
-        detail: `Run ${previousRun} did not complete a repair for these inputs`,
+        detail: `Inspect run ${last ? last.run : previousRun} and obtain new verification feedback before repeating these inputs.`,
+      });
+      continue;
+    }
+    if (budget?.allowed === false || selected !== undefined) {
+      skipped.push({
+        ...scope,
+        reason: budget?.allowed === false ? "budget_exhausted" : "queued",
+        detail:
+          budget?.allowed === false
+            ? "Resume verified repair when spend is available."
+            : "Reconsider this source after the selected repair.",
       });
       continue;
     }
     const quarantineReason = quarantined.get(providerId);
-    return {
-      status: "actionable",
-      total_candidates: candidates.length,
-      skipped_providers: skipped,
-      target: {
-        ...scope,
-        quarantined: quarantineReason !== undefined,
-        ...(quarantineReason === undefined ? {} : { quarantine_reason: quarantineReason }),
-        ...(options.triggerRunId === undefined ? {} : { trigger_run_id: options.triggerRunId }),
-        ...(options.triggerRunAttempt === undefined
-          ? {}
-          : { trigger_run_attempt: options.triggerRunAttempt }),
-        ...(incidentFingerprint === undefined ? {} : { incident_fingerprint: incidentFingerprint }),
-        candidates: targetCandidates,
-        evidence_files: evidenceFiles,
-      },
+    selected = {
+      ...(feedback ? { required_feedback: feedback } : {}),
+      ...scope,
+      quarantined: quarantineReason !== undefined,
+      ...(quarantineReason === undefined ? {} : { quarantine_reason: quarantineReason }),
+      ...(options.triggerRunId === undefined ? {} : { trigger_run_id: options.triggerRunId }),
+      ...(options.triggerRunAttempt === undefined
+        ? {}
+        : { trigger_run_attempt: options.triggerRunAttempt }),
+      ...(incidentFingerprint === undefined ? {} : { incident_fingerprint: incidentFingerprint }),
     };
   }
 
+  const total_candidates = ranked.reduce((n, group) => n + group.findings.length, 0);
+  if (selected)
+    return { status: "actionable", total_candidates, skipped_providers: skipped, target: selected };
+  if (budget?.allowed === false)
+    return {
+      status: "idle",
+      idle_reason: "budget_exhausted",
+      budget_reasons: budget.reasons,
+      total_candidates,
+      skipped_providers: skipped,
+    };
   const onlyMissingEvidence =
     skipped.length > 0 && skipped.every((item) => item.reason === "missing_evidence");
   return {
     status: "idle",
     idle_reason: onlyMissingEvidence ? "missing_evidence" : "all_deferred",
-    total_candidates: candidates.length,
+    total_candidates,
     skipped_providers: skipped,
   };
 }
@@ -994,22 +990,66 @@ async function main(): Promise<void> {
           ),
         );
 
-  const result = selectSelfHealTarget(refreshTelemetry, JSON.parse(quarantineRaw), {
-    ...(providerFilter === undefined ? {} : { providerFilter }),
-    evidenceFiles,
-    ...(requireSourceEvidence ? { requireSourceEvidence: true } : {}),
-    probePublicEvidence: args.includes("--probe-public-evidence"),
-    ...(budgetLedger === undefined
-      ? {}
-      : { budgetLedger, budgetLimits: parseBudgetLimitsFromEnv() }),
-    ...(triggerRunId === undefined ? {} : { triggerRunId }),
-    ...(triggerRunAttempt === undefined ? {} : { triggerRunAttempt }),
-    ...(repairRevision === undefined ? {} : { repairRevision }),
-  });
+  const { incidentLedger: ledgerSchema, observations } = await import("./incidents.ts");
+  const historyPath = flag("--incident-history");
+  const history = historyPath
+    ? ledgerSchema.parse(JSON.parse(await readFile(historyPath, "utf8"))).attempts
+    : {};
+  const quarantine: unknown = JSON.parse(quarantineRaw);
+  const select = () =>
+    selectSelfHealTarget(refreshTelemetry, quarantine, {
+      history,
+      ...(providerFilter === undefined ? {} : { providerFilter }),
+      evidenceFiles,
+      ...(requireSourceEvidence ? { requireSourceEvidence: true } : {}),
+      probePublicEvidence: args.includes("--probe-public-evidence"),
+      ...(budgetLedger === undefined
+        ? {}
+        : { budgetLedger, budgetLimits: parseBudgetLimitsFromEnv() }),
+      ...(triggerRunId === undefined ? {} : { triggerRunId }),
+      ...(triggerRunAttempt === undefined ? {} : { triggerRunAttempt }),
+      ...(repairRevision === undefined ? {} : { repairRevision }),
+    });
 
+  const incidentPath = flag("--incident-report");
+  let result = select();
+  while (result.target?.required_feedback && incidentPath && budgetLedgerPath) {
+    const { restorePriorProposal, MissingVerifiedFeedback } = await import("./restore-proposal.ts");
+    const packet = dirname(incidentPath);
+    await writeFile(join(packet, "target.json"), JSON.stringify(result));
+    try {
+      await restorePriorProposal(packet, budgetLedgerPath);
+      break;
+    } catch (error) {
+      if (!(error instanceof MissingVerifiedFeedback)) throw error;
+      const last = history[repairInputs(result.target)];
+      if (!last) throw error;
+      // Keep the historical record unchanged. Only skip this unavailable continuation in this pass.
+      last.used.push(result.target.required_feedback);
+      result = select();
+    }
+  }
+  if (incidentPath) {
+    const { generated_at } = z.object({ generated_at: z.iso.datetime() }).parse(refreshTelemetry);
+    await writeFile(
+      incidentPath,
+      JSON.stringify(
+        observations(
+          result,
+          generated_at,
+          process.env.GITHUB_RUN_ID ?? "0",
+          triggerRunId,
+          triggerRunAttempt,
+        ),
+      ),
+    );
+  }
   console.log(JSON.stringify(result, null, 2));
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await main();
+  void main().catch((error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
 }

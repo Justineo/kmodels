@@ -3,8 +3,33 @@
 Status: current
 
 Kmodels keeps catalog maintenance automated through **physical credential isolation**, **4-job
-privilege separation**, **trusted budget reservation & settlement**, and a **deterministic
+repair stages**, **trusted budget reservation & settlement**, and a **deterministic
 verification gate**.
+
+## Incident evidence and publication
+
+The `catalog-incidents` branch holds a data-only `incidents.json` ledger. Its Git history
+preserves observations, repair outcomes, evidence digests and references to exact workflow
+runs. Raw public receipts remain in the upstream artifacts for their configured retention.
+The journal writer checks out trusted code separately from generation and retries concurrent
+updates without forcing the branch. An absent incident in a later report leaves its state intact.
+
+A zero per-run or window ceiling disables paid generation. A manual `observe_only` run
+applies a zero ceiling without changing repository configuration. Triage still records every
+source or provider group, its evidence or missing input, the budget decision, and its next
+step. For recorded attempts, a paid retry of the same diagnostic and extractor version
+requires unused verifier feedback for a replay-proven patch. Triage must recover that exact
+patch and feedback before scheduling the retry. A change elsewhere in the repository or
+expiration of the spend window cannot authorize it. Rolling spend limits still apply.
+
+A pushed repair waits for publication. The regional audio price audit can close its own
+obligations only after a newer accepted refresh and a matching public consumer query.
+Other obligations remain open until there is a check for their specific claim.
+On each successful deployment, a separate read-only job captures the reviewed Alibaba
+pricing guide, published price partition and inference mapping. It checks the capture hashes
+and replays the queries without networking. Missing source text, an old snapshot or a failed
+capture cannot establish recovery. The original guide and query inputs accompany the
+30-day audit artifact. This bounded check covers one model and two regions.
 
 ## Discovery changes
 
@@ -93,16 +118,15 @@ their own scope. Normal code review, validation and scheduled catalog publicatio
      `parseReplayContext()` (shared with `scripts/replay-catalog-evidence.ts`; `sagemaker-pricing`
      is self-contained and requires no external catalog context) before admitting any target.
      Records each decision and deferral reason in the job summary and preserves the decision even
-     when generation is skipped. Uploads only evidence and replay context bound to the selected
-     target. An open repair PR
-     defers its source. Scheduled triage defers an identical incident for the rolling budget
+     when generation is skipped. Uploads replay bytes for the selected target and for discovery
+     review. For attempts predating the durable journal, triage defers an identical incident for the rolling budget
      window after an incomplete attempt with observed spend. If verification was blocked, it
      defers that incident for at least seven days while the existing proposal is retained, even
      if usage is unknown. The retry identity uses the source,
      failure diagnostics and the checked-out collection, replay and toolchain inputs. Recaptured
      HTML, replay context and generated data can change independently of that identity. Exact
      evidence and context hashes still bind every replay. A sibling source, changed diagnostic or
-     changed collection or replay code can be eligible immediately.
+     changed collection or replay code can be eligible under this legacy rule.
      When generation is eligible, triage searches the retained rejected runs in the budget
      ledger, newest first, for the same source and diagnostic obligations. It binds the original
      triage, proposal and verification artifacts to their attempts, patch digest and paths.

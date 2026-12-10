@@ -664,6 +664,13 @@ semantic-family matcher.
 
 ## Presentation
 
+The regional tariff for `qwen-audio-3.1-understanding` has an independent source-to-query
+check. It reads the exact model row, region heading and USD-per-million-token column from the
+official guide. The consumer must return the matching USD-per-token rational for audio input
+and text output in both Beijing and Singapore, with the International deployment scope for
+Singapore. A free-quota cell cannot establish a rate. A missing or ambiguous reviewed row
+leaves publication verification inconclusive. See [incident evidence](../self-heal.md#incident-evidence-and-publication).
+
 Model details show invocation mechanisms, only the dimensions needed to choose an applicable rate,
 published meter/rate rows, observable usage fields when known, and compatible built-in search
 rates. The UI does not calculate a total and does not expose training, storage, capacity procurement,

@@ -12341,10 +12341,11 @@ describe("DashScope adapters", () => {
       fields: expect.arrayContaining(["status"]),
       retainOmittedFacts: true,
     });
-    expect(source("dashscope-pricing")).toMatchObject({
+    const pricing = source("dashscope-pricing");
+    expect(pricing.extractorVersion).toBe("dashscope-pricing-v39");
+    expect(pricing).toMatchObject({
       url: "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
       format: "html",
-      extractorVersion: "dashscope-pricing-v38",
       linkedDocuments: {
         documents: [
           expect.objectContaining({ id: "beijing-pricing", optional: true, claimLocal: true }),

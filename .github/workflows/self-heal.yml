@@ -8,6 +8,11 @@ on:
     types: [completed]
   workflow_dispatch:
     inputs:
+      observe_only:
+        description: Record all incidents with zero paid generation
+        required: false
+        default: false
+        type: boolean
       provider:
         description: Optional provider ID to target
         required: false
@@ -26,6 +31,42 @@ env:
   VITEST_MAX_WORKERS: "2"
 
 jobs:
+  journal:
+    needs: [triage, generate, verify, publish]
+    if: always() && github.ref == 'refs/heads/main' && needs.triage.outputs.triage_artifact_id != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.triage.outputs.base_sha }}
+      - uses: ./.github/actions/setup-catalog-toolchain
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.triage.outputs.triage_artifact_id }}
+          path: ${{ runner.temp }}/incident/triage-packet
+          merge-multiple: true
+      - name: Preserve every observation including idle runs
+        run: bash scripts/self-heal/incident-journal.sh update "$RUNNER_TEMP/incident/triage-packet/incidents.json"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.verify.outputs.verify_artifact_id != ''
+        with:
+          artifact-ids: ${{ needs.verify.outputs.verify_artifact_id }}
+          path: ${{ runner.temp }}/incident/verify-out
+          merge-multiple: true
+      - name: Record repair outcome and consumed verifier feedback
+        if: needs.publish.outputs.outcome != ''
+        env:
+          REPAIR_OUTCOME: ${{ needs.publish.outputs.outcome }}
+          REPAIR_PATCH: ${{ needs.publish.outputs.patch }}
+          REPAIR_REVISION: ${{ needs.publish.outputs.revision }}
+        run: |
+          out="$RUNNER_TEMP/incident/attempt.json"
+          vp node scripts/self-heal/incidents.ts attempt "$out" "$RUNNER_TEMP/incident"
+          if [[ -f "$out" ]]; then bash scripts/self-heal/incident-journal.sh update "$out"; fi
+
   # Job 1 (Read-only): download exact-attempt refresh-report.json & .json.gz public evidence
   # into $RUNNER_TEMP (outside checkout), check spend, and emit target.json.
   triage:
@@ -148,14 +189,15 @@ jobs:
           PROVIDER_FILTER: ${{ inputs.provider }}
           TRIGGER_RUN_ID: ${{ steps.evidence.outputs.run_id }}
           TRIGGER_RUN_ATTEMPT: ${{ steps.evidence.outputs.run_attempt }}
-          SELF_HEAL_MAX_RUN_USD: ${{ vars.SELF_HEAL_MAX_RUN_USD }}
+          SELF_HEAL_MAX_RUN_USD: ${{ inputs.observe_only && '0' || vars.SELF_HEAL_MAX_RUN_USD }}
           SELF_HEAL_MAX_WINDOW_USD: ${{ vars.SELF_HEAL_MAX_WINDOW_USD }}
         run: |
           WORK="$RUNNER_TEMP/self-heal/triage-input"
           PACKET="$RUNNER_TEMP/self-heal/triage-packet"
           mkdir -p "$PACKET/evidence"
           base_sha="$(git rev-parse HEAD)"
-          args=(--data-dir "$WORK" --evidence-dir "$WORK/evidence" --budget-ledger "$RUNNER_TEMP/self-heal/budget-ledger.json")
+          bash scripts/self-heal/incident-journal.sh read "$WORK/incident-history.json"
+          args=(--data-dir "$WORK" --evidence-dir "$WORK/evidence" --budget-ledger "$RUNNER_TEMP/self-heal/budget-ledger.json" --incident-history "$WORK/incident-history.json" --incident-report "$PACKET/incidents.json")
           if [[ "$EVENT_NAME" == "workflow_run" || -f "$WORK/refresh-report.json" ]]; then
             args+=(--require-refresh-report --require-source-evidence)
           else
@@ -164,7 +206,11 @@ jobs:
           if [[ -n "$PROVIDER_FILTER" ]]; then args+=(--provider "$PROVIDER_FILTER"); fi
           if [[ -n "$TRIGGER_RUN_ID" ]]; then args+=(--trigger-run-id "$TRIGGER_RUN_ID"); fi
           if [[ -n "$TRIGGER_RUN_ATTEMPT" ]]; then args+=(--trigger-run-attempt "$TRIGGER_RUN_ATTEMPT"); fi
-          vp node scripts/self-heal/triage.ts "${args[@]}" | tee "$PACKET/target.json"
+          triage() {
+            vp node scripts/self-heal/triage.ts "${args[@]}" "$@" > "$WORK/selection.json"
+            cp "$WORK/selection.json" "$PACKET/target.json"
+          }
+          triage
           status="$(jq -r '.status // ""' "$PACKET/target.json")"
           if [[ "$EVENT_NAME" == "workflow_dispatch" && ! -f "$WORK/refresh-report.json" && "$status" == "actionable" ]]; then
             # A manual dispatch without an archive can investigate one public source.
@@ -186,10 +232,10 @@ jobs:
                 done < <(find /tmp/gh-aw/agent/catalog-evidence -type f -name '*.json')
               fi
             fi
-            vp node scripts/self-heal/triage.ts "${args[@]}" --require-source-evidence | tee "$PACKET/target.json"
+            triage --require-source-evidence
             status="$(jq -r '.status // ""' "$PACKET/target.json")"
           fi
-          jq --raw-output0 '(.target.evidence_files[]?, .skipped_providers[].evidence_files[]?) | (.relative_path, .context_relative_path) | strings' "$PACKET/target.json" |
+          jq --raw-output0 '(.target.evidence_files[]?, (.skipped_providers[] | select(.reason == "discovery_review") | .evidence_files[]?)) | (.relative_path, .context_relative_path) | strings' "$PACKET/target.json" |
             (
               cd "$WORK/evidence"
               xargs -0 -r cp --parents -t "$PACKET/evidence" --
@@ -205,7 +251,8 @@ jobs:
             echo
             jq -r '
               "- Decision: " + .status + (if .idle_reason then " (" + .idle_reason + ")" else "" end),
-              "- Incidents evaluated: " + (.total_candidates | tostring),
+              "- Findings evaluated: " + (.total_candidates | tostring),
+              "- Source or provider incidents: " + ((.skipped_providers | length) + (if .target then 1 else 0 end) | tostring),
               (if .target then "- Selected: " + .target.provider_id + "/" + (.target.source_id // "provider") else empty end),
               (.budget_reasons[]? | "- Budget: " + .),
               (.skipped_providers[]? | "- " + .provider_id + (if .source_id then "/" + .source_id else "" end) + ": " + .reason + (if .detail then " — " + .detail else "" end))
@@ -235,7 +282,11 @@ jobs:
         if: steps.check.outputs.actionable == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: vp node scripts/self-heal/restore-proposal.ts "$RUNNER_TEMP/self-heal/triage-packet" "$RUNNER_TEMP/self-heal/budget-ledger.json"
+        run: |
+          packet="$RUNNER_TEMP/self-heal/triage-packet"
+          if [[ ! -s "$packet/continuation/continuation.json" ]]; then
+            vp node scripts/self-heal/restore-proposal.ts "$packet" "$RUNNER_TEMP/self-heal/budget-ledger.json"
+          fi
 
       - name: Upload triage packet
         id: upload_triage
@@ -398,6 +449,10 @@ jobs:
   # Job 4 (Trusted publish & budget settlement, ZERO LLM secrets, NEVER executes candidate code):
   # always settles spend even when generate or verify failed; publishes ONLY exact verified patches.
   publish:
+    outputs:
+      outcome: ${{ steps.publish.outputs.outcome }}
+      patch: ${{ steps.publish.outputs.patch_sha256 }}
+      revision: ${{ steps.publish.outputs.published_sha }}
     needs: [triage, generate, verify]
     if: always() && needs.triage.outputs.actionable == 'true' && vars.SELF_HEAL_AGENT_CMD != ''
     runs-on: ubuntu-latest

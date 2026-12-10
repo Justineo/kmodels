@@ -27,8 +27,8 @@ For a targeted repair, use the admitted candidates, publication boundary and inv
 Triage (`scripts/self-heal/triage.ts`) selects one source incident from the triggering refresh report
 and quarantine state using severity, incident history, and replay evidence availability.
 It keeps all findings bound to that source together alongside the verified public
-evidence. The refresh report retains sibling incidents and unbound provider findings. The skipped
-list explains why triage passed over higher-ranked candidates. Reruns use the latest exact-run
+evidence. The incident ledger retains sibling incidents and unbound provider findings. The skipped
+list explains the decision for every remaining target, including those waiting for budget. Reruns use the latest exact-run
 evidence, and source acquisition follows the admitted source.
 Daily proactive provider rotation is retired; broader multi-provider or architecture reviews are run
 explicitly on demand.

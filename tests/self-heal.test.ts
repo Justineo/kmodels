@@ -390,7 +390,9 @@ describe("self-heal triage, compressed evidence discovery & anti-starvation", ()
     expect(result.target?.source_id).toBe("openai-models");
     expect(result.target?.trigger_run_id).toBe("999");
     expect(result.target?.trigger_run_attempt).toBe(2);
-    expect(result.skipped_providers).toEqual([]);
+    expect(result.skipped_providers).toMatchObject([
+      { provider_id: "openai", source_id: "openai-pricing", reason: "queued" },
+    ]);
   });
 
   it("admits another repair whenever the rolling balance covers a full run", () => {

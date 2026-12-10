@@ -96,12 +96,11 @@ export function parsePositiveNumber(raw: string | undefined, fallback: number): 
 }
 
 export function parseBudgetLimitsFromEnv(env: NodeJS.ProcessEnv = process.env): BudgetLimits {
+  const ceiling = (raw: string | undefined, fallback: number) =>
+    raw?.trim() && Number(raw) === 0 ? 0 : parsePositiveNumber(raw, fallback);
   return {
-    maxRunUsd: parsePositiveNumber(env.SELF_HEAL_MAX_RUN_USD, defaultBudgetLimits.maxRunUsd),
-    maxWindowUsd: parsePositiveNumber(
-      env.SELF_HEAL_MAX_WINDOW_USD,
-      defaultBudgetLimits.maxWindowUsd,
-    ),
+    maxRunUsd: ceiling(env.SELF_HEAL_MAX_RUN_USD, defaultBudgetLimits.maxRunUsd),
+    maxWindowUsd: ceiling(env.SELF_HEAL_MAX_WINDOW_USD, defaultBudgetLimits.maxWindowUsd),
     windowHours: parsePositiveNumber(env.SELF_HEAL_WINDOW_HOURS, defaultBudgetLimits.windowHours),
   };
 }
@@ -243,7 +242,9 @@ export function evaluateBudget(
   }
   if (options.runUsage === undefined && (availableRunUsd === 0 || availableRunUsd < fullRunUsd)) {
     reasons.push(
-      `Rolling ${limits.windowHours}h budget has ${availableRunUsd.toFixed(6)} USD of available spend. A repair requires ${fullRunUsd.toFixed(6)} USD (${windowUsd.toFixed(6)} USD used, cap ${maxWindowUsd.toFixed(6)} USD)`,
+      fullRunUsd === 0
+        ? "Paid repair is disabled by a zero USD ceiling."
+        : `Rolling ${limits.windowHours}h budget has ${availableRunUsd.toFixed(6)} USD of available spend. A repair requires ${fullRunUsd.toFixed(6)} USD (${windowUsd.toFixed(6)} USD used, cap ${maxWindowUsd.toFixed(6)} USD)`,
     );
   } else if (projectedUsd > maxWindowUsd) {
     reasons.push(

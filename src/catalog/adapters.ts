@@ -1,3 +1,5 @@
+import { audioModel, regionalQuotes, verifyExtractedQuotes } from "./regional-price-audit.ts";
+import { linkedBundleSchema } from "./bundle.ts";
 import { parseTypesafeCatalog } from "./typesafe.ts";
 import { parseTogetherApi, parseTogetherServerless } from "./together.ts";
 import { parseTogetherCards, parseTogetherReleases } from "./together-metadata.ts";
@@ -237,6 +239,10 @@ function parseSourceBody(input: ParseInput): SourceParseResult {
 export function parseSource(input: ParseInput): SourceParseResult {
   try {
     const result = parseSourceBody(input);
+    if (input.source.id === "dashscope-pricing" && input.body.includes(audioModel)) {
+      const { index } = linkedBundleSchema.parse(JSON.parse(input.body));
+      verifyExtractedQuotes(regionalQuotes(index), result.models);
+    }
     return { ...result, ...sourcePricingFacts(result) };
   } catch (error) {
     if (error instanceof SourceContractError) throw error;

@@ -401,11 +401,17 @@ export async function runGenerate(options: {
             target,
           );
     const attemptedFeedback = new Set<string>();
+    if (target.required_feedback && !continuation) {
+      finalStatus = "deferred";
+      finalError = "The verified continuation could not be applied to this checkout.";
+    }
     let feedback: string | undefined;
     const promptTarget: SelfHealTarget = { ...target, evidence_files: hashMatchedEvidence };
     for (
       let attempt = 1;
-      typeof preflight !== "string" && (codex !== undefined || attempt <= 2);
+      typeof preflight !== "string" &&
+      (!target.required_feedback || continuation !== undefined) &&
+      (codex !== undefined || attempt <= 2);
       attempt += 1
     ) {
       const roundedTotalUsd = roundUsd(totalEstimatedUsd);
