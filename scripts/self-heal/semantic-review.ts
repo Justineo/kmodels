@@ -32,6 +32,7 @@ import {
 import {
   DEFAULT_CODEX_MODEL,
   OPENAI_RESPONSES_URL,
+  nonBillableResponseStatuses,
   estimateRequestReservationUsd,
   loadOpenAIPricingLookup,
   responseUsageSchema,
@@ -210,7 +211,7 @@ async function plan(root: string, history: string, budgetPath: string, out: stri
         sample = sha256(input);
         reserved = estimateRequestReservationUsd(
           model,
-          Buffer.byteLength(JSON.stringify(request(model, input))),
+          Buffer.byteLength(JSON.stringify(reviewRequest(model, input))),
           maxOutput,
           lookup,
         );
@@ -244,11 +245,11 @@ async function plan(root: string, history: string, budgetPath: string, out: stri
   }
 }
 const maxOutput = 1500;
-function request(model: string, input: string) {
+export function reviewRequest(model: string, input: string) {
   return {
     model,
     instructions,
-    input,
+    input: "Return a JSON object for the following catalog sample.\n" + input,
     max_output_tokens: maxOutput,
     service_tier: "default",
     store: false,
@@ -260,7 +261,7 @@ function request(model: string, input: string) {
 async function ask(packet: Packet, out: string) {
   if (sha256(packet.input) !== packet.reservation.sample) throw Error("Review sample changed");
   const lookup = await loadOpenAIPricingLookup(),
-    body = JSON.stringify(request(packet.model, packet.input));
+    body = JSON.stringify(reviewRequest(packet.model, packet.input));
   const key = process.env.SELF_HEAL_API_KEY;
   if (
     !key ||
@@ -275,7 +276,22 @@ async function ask(packet: Packet, out: string) {
     redirect: "error",
     signal: AbortSignal.timeout(100000),
   });
-  if (!res.ok) throw Error("Review request returned HTTP " + res.status);
+  if (!res.ok) {
+    if (nonBillableResponseStatuses.has(res.status)) {
+      await save(join(out, "usage.json"), {
+        spent_usd: 0,
+        input_tokens: 0,
+        output_tokens: 0,
+        http_status: res.status,
+      });
+    }
+    // Log bounded error identifiers only. Server messages can echo untrusted sample text.
+    const error = z
+      .object({ error: z.object({ code: z.string().nullish(), param: z.string().nullish() }) })
+      .safeParse(await res.json().catch(() => null)).data?.error;
+    const details = [error?.code, error?.param].filter((s) => s && /^[a-z0-9_.-]{1,80}$/i.test(s));
+    throw Error(["Review request returned HTTP " + res.status, ...details].join(" "));
+  }
   const raw: unknown = await res.json();
   const billed = z.object({ model: z.string(), usage: responseUsageSchema }).parse(raw);
   if (!matchesExpectedModel(billed.model, packet.model)) throw Error("Unexpected review model");

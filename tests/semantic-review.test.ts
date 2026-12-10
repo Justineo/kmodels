@@ -10,6 +10,7 @@ import {
   reviewSpend,
   reviewAllowance,
   pendingFollowup,
+  reviewRequest,
 } from "../scripts/self-heal/semantic-review.ts";
 import { indexedModelCard, tierCounterexample } from "../scripts/self-heal/review-documents.ts";
 import { applyEvent, incidentLedger } from "../scripts/self-heal/incidents.ts";
@@ -39,6 +40,12 @@ const finding = {
   counterevidence: "Different model or scope",
   decision: "confirmed" as const,
 };
+it("requests JSON explicitly for samples containing only IDs", () => {
+  const request = reviewRequest("reviewer", JSON.stringify({ id: "model-a" }));
+  expect(request.input).toMatch(/JSON/);
+  expect(request.input.endsWith('{"id":"model-a"}')).toBe(true);
+  expect(request.text.format.type).toBe("json_object");
+});
 it("charges interrupted requests, preserves one full repair allowance and cannot pay twice on replay", () => {
   const now = Date.parse(at);
   expect(reviewAllowance([], 8, budget, now)).toBe(0);

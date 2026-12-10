@@ -48,7 +48,9 @@ const DOWNLOAD_TIMEOUT_MS = 120_000;
 // Only HTTP statuses emitted before upstream model execution can safely clear pending spend
 // back to known $0; gateway/server errors (408, 500, 502, 503, 504, ...) cannot prove the
 // upstream model request did not execute and must remain unsettled (`estimated_usd: null`).
-const NON_BILLABLE_PRE_EXECUTION_STATUSES = new Set([400, 401, 403, 404, 413, 415, 422, 429]);
+export const nonBillableResponseStatuses: ReadonlySet<number> = new Set([
+  400, 401, 403, 404, 413, 415, 422, 429,
+]);
 
 export interface RationalRate {
   readonly numerator: bigint;
@@ -741,7 +743,7 @@ export async function startMeteredOpenAIProxy(options: {
         return;
       }
       inFlightUnsettled = false;
-      if (!NON_BILLABLE_PRE_EXECUTION_STATUSES.has(upstream.status)) {
+      if (!nonBillableResponseStatuses.has(upstream.status)) {
         usageIncomplete = true;
       }
       await persistUsage();
