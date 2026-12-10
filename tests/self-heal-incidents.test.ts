@@ -210,6 +210,13 @@ it("records a directory move until its verified snapshot reaches consumers", () 
   expect(() => applyEvent(s, { ...event, stage: "published", acquisition: hash })).toThrow(
     "Conflicting",
   );
+  expect(() => applyEvent(s, { ...event, stage: "published", run: "0" })).toThrow(
+    "Missing deployment run",
+  );
+  applyEvent(s, { ...event, stage: "published", run: "9" });
+  const saved = Object.values(s.incidents)[0];
+  if (!saved) throw Error("Missing incident");
+  saved.proof = "0";
   applyEvent(s, { ...event, stage: "published", run: "9" });
   applyEvent(s, event);
   expect(Object.values(s.incidents)[0]).toMatchObject({ state: "verified", proof: "9" });

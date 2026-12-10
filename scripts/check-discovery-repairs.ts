@@ -70,7 +70,9 @@ const summary = z.object({
     }),
   ),
 });
-async function publication(dir: string, capture: boolean) {
+async function publication(dir: string, capture: boolean, deploymentRun?: string) {
+  if (deploymentRun !== undefined && !/^[1-9]\d*$/.test(deploymentRun))
+    throw Error("Invalid deployment run ID");
   const report = summary.parse(await json("data/refresh-summary.json"));
   const pack = assetPackManifestSchema.parse(await json("data/export-assets.json"));
   const state = fetchStateSchema.parse(await json("data/fetch-state.json"));
@@ -153,11 +155,11 @@ async function publication(dir: string, capture: boolean) {
         }),
       );
   }
-  if (!capture)
+  if (!capture && deploymentRun !== undefined)
     await writeFile(
       join(dir, "events.json"),
       JSON.stringify(
-        collectedRelocations(report, process.env.GITHUB_RUN_ID ?? "0").map((e) => ({
+        collectedRelocations(report, deploymentRun).map((e) => ({
           ...e,
           stage: "published",
         })),
@@ -170,6 +172,6 @@ if (process.argv[1] === import.meta.filename) {
   if (command === "shard" && path) await verifyShard(path, dir);
   else if (command === "capture" || command === "published") {
     await mkdir(dir, { recursive: true });
-    await publication(dir, command === "capture");
+    await publication(dir, command === "capture", path);
   } else throw Error("Unknown discovery check");
 }

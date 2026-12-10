@@ -254,6 +254,8 @@ function applyProof(state: Ledger) {
 
 export function applyEvent(state: Ledger, e: Event): Ledger {
   if (e.kind === "index_relocation") {
+    if (e.stage === "published" && !/^[1-9]\d*$/.test(e.run))
+      throw Error("Missing deployment run for discovery proof");
     const id = sha256(stableCompactJson([e.kind, e.provider, e.source, e.from, e.to]));
     const previous = state.incidents[id];
     if (previous && previous.at > e.at) return state;
@@ -263,6 +265,10 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
         throw Error("Conflicting index recovery evidence for the same snapshot");
       if (previous.state === "verified") {
         if (e.refresh) previous.refresh = e.refresh;
+        if (e.stage === "published" && (!previous.proof || previous.proof === "0")) {
+          previous.proof = e.run;
+          previous.run = e.run;
+        }
         return state;
       }
     }

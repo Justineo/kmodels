@@ -164,7 +164,7 @@ jobs:
           dir="$RUNNER_TEMP/publication-audits/index-repairs"
           vp node scripts/check-discovery-repairs.ts capture "$dir"
           node="$(vp node -p process.execPath)"
-          sudo unshare --net -- sudo -u "$(id -un)" -- "$node" scripts/check-discovery-repairs.ts published "$dir" > "$dir/results.jsonl"
+          sudo unshare --net -- sudo -u "$(id -un)" -- "$node" scripts/check-discovery-repairs.ts published "$dir" "$GITHUB_RUN_ID" > "$dir/results.jsonl"
           echo "events=$(jq -c . "$dir/events.json")" >> "$GITHUB_OUTPUT"
       - name: Preserve official sources, consumer inputs and offline results
         if: always()
