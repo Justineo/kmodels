@@ -66,13 +66,13 @@
         "8609eefa27d2c61d8883fe77ffc7003021d0f3dba74c1f0de5fdadba6ab7e58b",
         "acd2da7a83bf6ba03ea0f486a06e5aeb3812a4b219388553af9664479b656221"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-10T09:03:51.276Z",
       "run": "48517332092",
       "refresh": "48510618911",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -86,13 +86,13 @@
         "4743f8520239e7bbe6795578462a4e5b28969c4b2ab46d89c43301e43b27a90a",
         "acd2da7a83bf6ba03ea0f486a06e5aeb3812a4b219388553af9664479b656221"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-10T09:03:51.276Z",
       "run": "48517332092",
       "refresh": "48510618911",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -106,13 +106,13 @@
         "9b436cbd1ab7c5fcea72d7887f0c5ce439fe15fcef1ed482adddfada349c848e",
         "acd2da7a83bf6ba03ea0f486a06e5aeb3812a4b219388553af9664479b656221"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-10T09:03:51.276Z",
       "run": "48517332092",
       "refresh": "48510618911",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -227,15 +227,16 @@
         "3781a2bbca7f31e27629eb28a419c8a05250f527f4a3104377e4be7f81cf657c",
         "ab8083275bd429ad9d9d01c3bc4f95fed59d0f56dcb9399859dce6852f3aec50"
       ],
-      "blocker": "selected",
+      "blocker": "published_consumer_unverified",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "Run offline repair and verify the published consumer.",
+      "next": "Verify this obligation against fresh published data and its consumer.",
       "audit": "nvidia_retrieval_inputs",
       "at": "2026-12-10T09:03:51.276Z",
       "run": "48517332092",
       "refresh": "48510618911",
       "refresh_attempt": 1,
-      "state": "open"
+      "state": "awaiting_publication",
+      "published_after": "2026-12-10T09:57:49.046Z"
     }
   },
   "reviews": {
@@ -363,6 +364,17 @@
       "outcome": "auto_push",
       "patch": "8c3994de19685444c5ec4c8a553b50fefb58b38e61bc953055f2a69be5435d0b",
       "revision": "fb80d8ca1cabe717e3a662435cf5fe0a485b005b",
+      "used": []
+    },
+    "edcb5ce57692a554b701899c6a46c732f4824d30b8ee6ee452ee88139100ebea": {
+      "kind": "attempt",
+      "at": "2026-12-10T09:57:49.046Z",
+      "run": "48517332092",
+      "id": "26a63e85b7668d12e42909d51ad937ed01ed96381095daa86a0f075d9857965f",
+      "inputs": "edcb5ce57692a554b701899c6a46c732f4824d30b8ee6ee452ee88139100ebea",
+      "outcome": "auto_push",
+      "patch": "48c4718bb5f4bf99644ebb16474ad4e9cc7e064637f7e93f41448ac048001ba1",
+      "revision": "f8545f8dad4f55efc0bf1134d43b193f07a9af7d",
       "used": []
     }
   },
