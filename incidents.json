@@ -430,11 +430,6 @@
             "hash": "d58f3e77c2153b1f2f597433c7bc384fb7e1817b9674bbb61cec2932d4fc4cfa",
             "excerpt": "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1 POST /v1/embeddings requestBody.properties.input {\"description\":\"Input text to embed. Max length is 4096 tokens.\",\"oneOf\":[{\"type\":\"string\"},{\"items\":{\"type\":\"string\"},\"type\":\"array\"}],\"minLength\":1,\"maxLength\":4096,\"title\":\"Input\"}"
           },
-          "followup": {
-            "run": "48591230768",
-            "at": "2026-12-10T16:19:43.293Z",
-            "strategy": 1
-          },
           "research": [
             {
               "key": "link-bf6d355a9bd1244c91d9",
@@ -442,7 +437,12 @@
               "hash": "c8f77ca4c0e21f2bcb02e153b2103a495db419c79ba6d93b5a640e3f644a2f61",
               "excerpt": "nvidia / llama-3.2-nemoretriever-1b-vlm-embed-v1Model Overview Description The Llama 3.2 NeMo Retriever Multimodal Embedding 1B model is optimized for multimodal question-answering retrieval. The model can embed 'documents' in the form of image, text, or image and text combined. Documents can be retrieved given a user query in text form. The model supports images containing text, tables, charts, and infographics. This model was evaluated on ViDoRe V1 and two internal multimodal retrieval benchmarks. An embedding model is a crucial component of a retrieval system, because it transforms information into dense vector representations. An embedding model is typically a transformer encoder that processes tokens of input (text or image) (for example: question, passage) to output an embedding. The"
             }
-          ]
+          ],
+          "followup": {
+            "run": "48591230768",
+            "at": "2026-12-10T16:19:43.293Z",
+            "strategy": 1
+          }
         }
       ]
     },
@@ -504,11 +504,18 @@
               "url": "https://fireworks.ai/models/fireworks/minimax-m3p1-flash/",
               "hash": "04b76a55b7622d9ce1b52bacd13f619c5070c0d18a8381b567879826b55805fd",
               "excerpt": "The right model for every task. Try NexusDocsLog inNexusPlatformGet startedNexusFor work and co-workPlatformFor systems and appsMiniMax M3.1 FlashReadymodel path:accounts/fireworks/models/minimax-m3p1-flashTry in playgroundDeploy on demandMiniMax-M3.1-Flash is a native multimodal model with 1M context running ~428B parameters and ~23B activated parameters. Built for agentic reasoning, tool use, coding, and long-context tasks, it keeps reasoning always on with adjustable effort from low to max. M3.1 Flash ranks among the top performers on long-horizon agentic benchmarks, scoring 62.8 on AutomationBench-AA and 73.7% on DeepSWE v1.1.MiniMax M3.1 Flash API FeaturesServerlessDocsMiniMax M3.1 Flash is available via Fireworks' serverless API, where you pay per token. There are several ways to cal"
+            },
+            {
+              "key": "link-663f38bbe3e5ee6ec7c7",
+              "url": "https://docs.fireworks.ai/guides/reasoning.md",
+              "hash": "71af07a7935e5e3cfe6c2c0f512997ef274d41a56528a0686338fd0bf623be2f",
+              "excerpt": " ## Documentation Index > Fetch the complete documentation index at: https://docs.fireworks.ai/llms.txt > Use this file to discover all available pages before exploring further. # Reasoning > How to enable reasoning on Fireworks chat and completion APIs, including reasoning_effort, extracting reasoning traces, and tuning depth for supported models. For thinking/reasoning models, Fireworks provides access to the model's reasoning process through the `reasoning_content` field. This field contains the model's internal reasoning, which would otherwise appear in `<think></think>` tags within the content field. For some models, the reasoning content may instead be included directly in the content field itself. ### Prerequisites We recommend using the [Fireworks Python SDK](https://docs.fireworks"
             }
           ],
           "followup": {
-            "run": "48555512130",
-            "at": "2026-12-10T13:23:17.589Z"
+            "run": "48591230768",
+            "at": "2026-12-10T16:19:51.394Z",
+            "strategy": 1
           }
         },
         {
@@ -524,11 +531,18 @@
               "url": "https://fireworks.ai/models/fireworks/minimax-m3p1-flash/",
               "hash": "51afb536972797657f4aa6543e5b133ad86ec0c453aecca2d53b15a9e27e9408",
               "excerpt": "The right model for every task. Try NexusDocsLog inNexusPlatformGet startedNexusFor work and co-workPlatformFor systems and appsMiniMax M3.1 FlashReadymodel path:accounts/fireworks/models/minimax-m3p1-flashTry in playgroundDeploy on demandMiniMax-M3.1-Flash is a native multimodal model with 1M context running ~428B parameters and ~23B activated parameters. Built for agentic reasoning, tool use, coding, and long-context tasks, it keeps reasoning always on with adjustable effort from low to max. M3.1 Flash ranks among the top performers on long-horizon agentic benchmarks, scoring 62.8 on AutomationBench-AA and 73.7% on DeepSWE v1.1.MiniMax M3.1 Flash API FeaturesServerlessDocsMiniMax M3.1 Flash is available via Fireworks' serverless API, where you pay per token. There are several ways to cal"
+            },
+            {
+              "key": "link-7757d4ff58b16296a9be",
+              "url": "https://docs.fireworks.ai/nexus/enterprise-controls.md",
+              "hash": "b8dbd8e8e201ae92f45ce9354dd8a1e4f86741cce95755cbe8f7c3d798553d59",
+              "excerpt": "tation Index > Fetch the complete documentation index at: https://docs.fireworks.ai/llms.txt > Use this file to discover all available pages before exploring further. # Enterprise Controls > Security and admin controls for Nexus Enterprise: Zero Data Retention, custom SSO, SCIM, roles, Model Providers, model access, inference and dedicated training location, Spend Limits, and audit logs. | Control | What it gives you | Availability | | :- | :- | :- | | [Zero Data Retention](https://docs.fireworks.ai/nexus/data-security.md) | Nexus never stores prompts, responses, or traces | Every account | | [Custom SSO](https://docs.fireworks.ai/accounts/sso.md) | Sign in through your OIDC or SAML identity provider, in the web app and in Nexus CLI | Enterprise | | [SCIM provisioning](https://docs.firewor"
             }
           ],
           "followup": {
-            "run": "48555512130",
-            "at": "2026-12-10T13:23:17.589Z"
+            "run": "48591230768",
+            "at": "2026-12-10T16:19:51.394Z",
+            "strategy": 1
           }
         }
       ]
