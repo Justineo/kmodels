@@ -534,8 +534,34 @@
       "evidence": "a43d85037294d2cf693f3645d353f50270ea2541880518e87faf29caf6094c89",
       "sample": "854f56f2c73044f9950129f20901e02a7fc65ac73c9c175a49fb5ed7be724e57",
       "reserved_usd": 0.055725,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.006362,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "jev-1.13.0",
+          "source": "official.Context length",
+          "target": "published.0.limits",
+          "observation": "The native row states \"64k per-request / 32k per-question\", but the public variant exposes only context_tokens: 64000. Users can see the request ceiling but not the lower ceiling for an individual question, so they may submit a question that exceeds its limit even when the request fits.",
+          "counterevidence": "An equivalent 32k per-question limit exposed elsewhere in the public API contract and explicitly scoped to this variant, or authoritative evidence that the per-question limit does not apply to this deployment.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "jev-1.14.0",
+          "source": "official.Context length",
+          "target": "published.0.limits",
+          "observation": "The native row states \"64k per-request / 32k per-question\", but the public variant exposes only context_tokens: 64000. The exported limit alone does not tell users that an individual question must fit within 32k.",
+          "counterevidence": "An equivalent 32k per-question limit exposed elsewhere in the public API contract and explicitly scoped to this variant, or authoritative evidence that the per-question limit does not apply to this deployment.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "jev-1.14.0",
+          "source": "official.Question types",
+          "target": "published.0.capabilities.structured_output",
+          "observation": "The native row lists \"Choice, Score, Noul, Box\", whereas jev-1.13.0 lists only \"Choice, Score, Noul\". Both public variants expose structured_output: true and tasks: [\"classification\"], so those fields do not let users distinguish the variant that supports the Box question type.",
+          "counterevidence": "A public per-variant question-type list, schema, or equivalent capability descriptor that identifies Box support, or authoritative evidence that Box is not available on this exact API variant.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
