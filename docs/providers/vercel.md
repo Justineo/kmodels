@@ -109,11 +109,15 @@ before issuing discovered requests and again by the same parser during offline r
 discovery rejects a downloaded list, the collector captures the original list in the source bundle
 and rejects the catalog during parsing, so the refresh diagnostic and replay evidence share a digest.
 
-The model list is the exhaustive inventory and primary model-level price source. The documented
-per-model endpoint API enriches exact route identity and route-specific rates. A public model page
-is fetched when the model-list price object is empty, contains only an unqualified per-request
-field, or an endpoint publishes X Search pricing keys
-that require independent page evidence. The page is requested at
+The model list is the exhaustive inventory and primary model-level price source. A `speech` row
+tagged `websocket-speech` declares streaming delivery; `websocket-realtime` and
+`websocket-transcription` declare realtime delivery. The original tag is retained as evidence.
+Speech type or audio output alone does not establish streaming.
+
+The documented per-model endpoint API enriches exact route identity and route-specific rates.
+A public model page is fetched when the model-list price object is empty, contains only an
+unqualified per-request field, or an endpoint publishes X Search pricing keys that require
+independent page evidence. The page is requested at
 `/ai-gateway/models/<creator>/<model>` and must declare that exact canonical URL. Two creators can
 publish the same short slug. Both retain their exact models and endpoint rates. Legacy captures'
 bare page URLs and slug-keyed client pricing registries can supply model-level claims only when the

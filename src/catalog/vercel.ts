@@ -25,7 +25,14 @@ import {
   recognizeItems,
   zodContractEvidence,
 } from "./source-contract.ts";
-import { modalitySchema, type ModelRoute, type ModelTask, unknownCapabilities } from "./schema.ts";
+import {
+  type DeliveryMode,
+  type DeliveryModeEvidence,
+  modalitySchema,
+  type ModelRoute,
+  type ModelTask,
+  unknownCapabilities,
+} from "./schema.ts";
 import { classifyModelTasks, orderedTasks } from "./task.ts";
 import { vercelCommercialFacts } from "./vercel-commercial-source.ts";
 import { extractVercelPricingInputs } from "./vercel-accounting.ts";
@@ -1446,8 +1453,28 @@ function model(
     (item.reasoning_options?.length ?? 0) > 0
       ? true
       : supports(parameters, "reasoning");
-  const realtimeTag = tags.find(
-    (tag) => tag === "websocket-realtime" || tag === "websocket-transcription",
+  const deliveryTags: [DeliveryMode, string | undefined][] = [
+    [
+      "streaming",
+      item.type === "speech" && tags.includes("websocket-speech") ? "websocket-speech" : undefined,
+    ],
+    [
+      "realtime",
+      tags.find((tag) => tag === "websocket-realtime" || tag === "websocket-transcription"),
+    ],
+  ];
+  const deliveryEvidence = deliveryTags.flatMap<DeliveryModeEvidence>(([mode, tag]) =>
+    tag === undefined
+      ? []
+      : [
+          {
+            mode,
+            source_ref: input.source.id,
+            namespace: "vercel.tag",
+            raw_value: tag,
+            kind: "capability",
+          },
+        ],
   );
   const pagePricing =
     page === undefined || !("provider" in page)
@@ -1592,19 +1619,9 @@ function model(
     }),
     description: item.description || undefined,
     tasks: tasks(item, modelModalities),
-    delivery_modes: realtimeTag === undefined ? undefined : ["realtime"],
-    delivery_mode_evidence:
-      realtimeTag === undefined
-        ? undefined
-        : [
-            {
-              mode: "realtime",
-              source_ref: input.source.id,
-              namespace: "vercel.tag",
-              raw_value: realtimeTag,
-              kind: "capability",
-            },
-          ],
+    delivery_modes:
+      deliveryEvidence.length === 0 ? undefined : deliveryEvidence.map(({ mode }) => mode),
+    delivery_mode_evidence: deliveryEvidence.length === 0 ? undefined : deliveryEvidence,
     raw_type: item.type,
     routes: endpointValues.length === 0 ? undefined : routes(item, endpointValues, input.source.id),
     modalities: modelModalities,
