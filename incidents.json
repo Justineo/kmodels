@@ -439,11 +439,18 @@
               "url": "https://docs.api.nvidia.com/nim/reference/nvidia-llama-3_2-nemoretriever-1b-vlm-embed-v1",
               "hash": "c8f77ca4c0e21f2bcb02e153b2103a495db419c79ba6d93b5a640e3f644a2f61",
               "excerpt": "nvidia / llama-3.2-nemoretriever-1b-vlm-embed-v1Model Overview Description The Llama 3.2 NeMo Retriever Multimodal Embedding 1B model is optimized for multimodal question-answering retrieval. The model can embed 'documents' in the form of image, text, or image and text combined. Documents can be retrieved given a user query in text form. The model supports images containing text, tables, charts, and infographics. This model was evaluated on ViDoRe V1 and two internal multimodal retrieval benchmarks. An embedding model is a crucial component of a retrieval system, because it transforms information into dense vector representations. An embedding model is typically a transformer encoder that processes tokens of input (text or image) (for example: question, passage) to output an embedding. The"
+            },
+            {
+              "key": "link-e9f053981b94709fbfc7",
+              "url": "https://docs.api.nvidia.com/nim/reference/nvidia-llama-3_2-nemoretriever-1b-vlm-embed-v1-infer",
+              "hash": "71b2b72733de406e4c46121e3136203ec42098192d7562110ce5d0e3389f6c84",
+              "excerpt": "toryTimeStatusUser Agent Retrieving recent requests…LoadingLoading…Body ParamsinputstringarrayrequiredInput text to embed. Max length is 4096 tokens.modelstringrequiredDefaults to nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1ID of the embedding model.input_typestringenumnvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1 operates in passage or query mode, and thus require the input_type parameter. passage is used when generating embeddings during indexing. query is used when generating embeddings during querying. It is very important to use the correct input_type. Failure to do so will result in large drops in retrieval accuracy.passagequeryAllowed:passagequeryencoding_formatstringenumDefaults to floatThe format to return the embeddings in.floatbase64Allowed:floatbase64truncatestringenumDefaul"
             }
           ],
           "followup": {
-            "run": "48591230768",
-            "at": "2026-12-10T16:19:43.293Z"
+            "run": "48592940588",
+            "at": "2026-12-10T16:27:54.423Z",
+            "strategy": 2
           }
         }
       ]
