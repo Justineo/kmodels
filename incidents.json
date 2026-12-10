@@ -24,7 +24,7 @@
       "refresh": "48461382611",
       "refresh_attempt": 1,
       "state": "verified",
-      "proof": "48591230373"
+      "proof": "48592941054"
     },
     "f90ccc59198198a04fece68b41ce641068fb86c20228e99c3b1003c4abf21700": {
       "id": "f90ccc59198198a04fece68b41ce641068fb86c20228e99c3b1003c4abf21700",
@@ -51,7 +51,7 @@
       "at": "2026-12-10T03:08:44.884Z",
       "run": "48461629707",
       "state": "verified",
-      "proof": "48591230373",
+      "proof": "48592941054",
       "audited_snapshot_at": "2026-12-10T02:04:34.088Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
@@ -142,7 +142,7 @@
       "at": "2026-12-10T06:17:02.775Z",
       "run": "48486042138",
       "state": "verified",
-      "proof": "48591230373",
+      "proof": "48592941054",
       "audited_snapshot_at": "2026-12-10T06:04:51.009Z"
     },
     "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906": {
@@ -179,7 +179,7 @@
       "refresh": "48469044085",
       "refresh_attempt": 1,
       "state": "verified",
-      "proof": "48591230373",
+      "proof": "48592941054",
       "published_after": "2026-12-10T05:28:53.964Z"
     },
     "53fed912cf0ffd277b10f60a2f5630d786ba66b37a592f0ba690ae90bd510f7f": {
@@ -209,7 +209,7 @@
       "at": "2026-12-10T09:58:57.583Z",
       "run": "48517651447",
       "state": "verified",
-      "proof": "48591230373",
+      "proof": "48592941054",
       "audited_snapshot_at": "2026-12-10T08:04:05.941Z"
     },
     "26a63e85b7668d12e42909d51ad937ed01ed96381095daa86a0f075d9857965f": {
@@ -240,7 +240,7 @@
       "refresh": "48510618911",
       "refresh_attempt": 1,
       "state": "verified",
-      "proof": "48591230373",
+      "proof": "48592941054",
       "published_after": "2026-12-10T09:57:49.046Z"
     },
     "952368438112b55ba0740ebeeffde700990e5f587ec29f07faa1fd281d01cc5b": {
@@ -263,14 +263,32 @@
         }
       ],
       "evidence": [],
-      "blocker": "missing_evidence",
+      "blocker": "none",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation), provider_validation(provider_quarantined)",
-      "next": "Capture the missing reviewed input or provider context and replay it offline.",
+      "next": "The current source and its published exports recovered. Reopen on recurrence.",
       "at": "2026-12-10T14:03:55.296Z",
       "run": "48565622383",
       "refresh": "48563267227",
       "refresh_attempt": 1,
-      "state": "open"
+      "state": "verified",
+      "proof": "48592941054",
+      "recovery": {
+        "kind": "source_recovery",
+        "id": "952368438112b55ba0740ebeeffde700990e5f587ec29f07faa1fd281d01cc5b",
+        "observation": "48565622383",
+        "run": "48592941054",
+        "at": "2026-12-10T16:04:00.788Z",
+        "source": "mistral-models",
+        "provider": "mistral",
+        "catalog_version": "64f132a85ebbef3664e3b34b95795e7e17a3c94a3a32561abf698c20b24094e4",
+        "source_hash": "5c001b2ed8acb19ac3b69bbfb5f0cff79a25ac33ddca8a6391ea9b3d23c4c1fb",
+        "assets": [
+          "6b189d6b7d6606a7a0f91f10dcbf62596609a4de6190b839d08ef19721bacccf",
+          "7c43e4ff0a14cbc1606062f1f1441d2b19c90844186255d7ed10427508c8546e",
+          "362f2af21e80297f41f6a9c4a7738ecb6409e863f6b10fde914fd521ed1fabe1",
+          "265d8009a7a1933eab77a4ccd5156a01ea3036bb59bcbc7c63544ede466ad06d"
+        ]
+      }
     },
     "09a10093853788d2203d2aa076f98f118a33f0247e8e723f095a265750fe7149": {
       "id": "09a10093853788d2203d2aa076f98f118a33f0247e8e723f095a265750fe7149",
@@ -292,14 +310,32 @@
         "949e32d90f06abcdc90e8cb183f992aec200d8f5a0bf23c33392541ba1a76c93",
         "27c4274239ea8e45cd59b1593eb73c01478891c9ab4aab7ab3fe6d8cffebb9dc"
       ],
-      "blocker": "selected",
+      "blocker": "none",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "Run offline repair and verify the published consumer.",
+      "next": "The current source and its published exports recovered. Reopen on recurrence.",
       "at": "2026-12-10T14:03:55.296Z",
       "run": "48565622383",
       "refresh": "48563267227",
       "refresh_attempt": 1,
-      "state": "open"
+      "state": "verified",
+      "proof": "48592941054",
+      "recovery": {
+        "kind": "source_recovery",
+        "id": "09a10093853788d2203d2aa076f98f118a33f0247e8e723f095a265750fe7149",
+        "observation": "48565622383",
+        "run": "48592941054",
+        "at": "2026-12-10T16:04:00.788Z",
+        "source": "mistral-models",
+        "provider": "mistral",
+        "catalog_version": "64f132a85ebbef3664e3b34b95795e7e17a3c94a3a32561abf698c20b24094e4",
+        "source_hash": "5c001b2ed8acb19ac3b69bbfb5f0cff79a25ac33ddca8a6391ea9b3d23c4c1fb",
+        "assets": [
+          "6b189d6b7d6606a7a0f91f10dcbf62596609a4de6190b839d08ef19721bacccf",
+          "7c43e4ff0a14cbc1606062f1f1441d2b19c90844186255d7ed10427508c8546e",
+          "362f2af21e80297f41f6a9c4a7738ecb6409e863f6b10fde914fd521ed1fabe1",
+          "265d8009a7a1933eab77a4ccd5156a01ea3036bb59bcbc7c63544ede466ad06d"
+        ]
+      }
     }
   },
   "declarations": {
@@ -680,14 +716,14 @@
         "/regional_prices/qwen-audio-3.1-understanding/China (Beijing)/output_text"
       ],
       "failed_paths": [],
-      "at": "2026-12-10T16:21:49.296Z",
-      "run": "48591230373",
+      "at": "2026-12-10T16:31:09.844Z",
+      "run": "48592941054",
       "generated_at": "2026-12-10T16:04:00.788Z",
       "catalog_version": "64f132a85ebbef3664e3b34b95795e7e17a3c94a3a32561abf698c20b24094e4",
       "pricing_data_version": "5768baa5135e2c25ebc9fc4838dfb3805a999731f370d90318e3c2e79705d31f",
       "status": "verified",
       "evidence": [
-        "a940648d6dca9d22a8c2b848fcfe9648ca00b413d2ebf0fe38ba415f1cadc689",
+        "18fb6eefe15e496a566c7fe05806042a73838ed0d21cd0844b5df6342ec6ee10",
         "424b0b1251cd4ca2c7dfdad6a6426a815498583668efcb07c7cdbc020939598e",
         "265d8009a7a1933eab77a4ccd5156a01ea3036bb59bcbc7c63544ede466ad06d"
       ]
@@ -701,8 +737,8 @@
         "/public_token_rates/qwen-3.8-27b/completion"
       ],
       "failed_paths": [],
-      "at": "2026-12-10T16:21:51.424Z",
-      "run": "48591230373",
+      "at": "2026-12-10T16:31:12.916Z",
+      "run": "48592941054",
       "generated_at": "2026-12-10T16:04:00.788Z",
       "catalog_version": "64f132a85ebbef3664e3b34b95795e7e17a3c94a3a32561abf698c20b24094e4",
       "pricing_data_version": "5768baa5135e2c25ebc9fc4838dfb3805a999731f370d90318e3c2e79705d31f",
@@ -719,13 +755,13 @@
         "/models/nvidia/embed-qa-4/lifecycle"
       ],
       "failed_paths": [],
-      "at": "2026-12-10T16:22:02.124Z",
-      "run": "48591230373",
+      "at": "2026-12-10T16:31:23.439Z",
+      "run": "48592941054",
       "generated_at": "2026-12-10T16:04:00.788Z",
       "catalog_version": "64f132a85ebbef3664e3b34b95795e7e17a3c94a3a32561abf698c20b24094e4",
       "status": "verified",
       "evidence": [
-        "e28acd057ff739333cb561d02e9f858abb03c58aaeb35291b86d997ff340dbee",
+        "6620c911dd4230ff56c08f219d9abacdbeaf5d8f274b1e139b1f84a48db8597c",
         "67200f85f630ba27a6769d35dfb1bac1f83a0c519adc52f6e0bee7a1846ab20d",
         "b65d1cc6424b410f2c2c0581e8bff7d953cba55d0e160babb2884aeedc166ee7",
         "b0fdc8ed6fca05524e3b3019713b128c92838d5bdc85b7115516a2e2f838232d"
@@ -739,8 +775,8 @@
       ],
       "failed_paths": [],
       "rules": [],
-      "at": "2026-12-10T16:22:06.882Z",
-      "run": "48591230373",
+      "at": "2026-12-10T16:31:29.644Z",
+      "run": "48592941054",
       "generated_at": "2026-12-10T16:04:00.788Z",
       "catalog_version": "64f132a85ebbef3664e3b34b95795e7e17a3c94a3a32561abf698c20b24094e4",
       "status": "verified",
@@ -789,8 +825,8 @@
       ],
       "failed_paths": [],
       "rules": [],
-      "at": "2026-12-10T16:22:08.342Z",
-      "run": "48591230373",
+      "at": "2026-12-10T16:31:31.864Z",
+      "run": "48592941054",
       "generated_at": "2026-12-10T16:04:00.788Z",
       "catalog_version": "64f132a85ebbef3664e3b34b95795e7e17a3c94a3a32561abf698c20b24094e4",
       "status": "verified",
@@ -1379,8 +1415,8 @@
       ],
       "failed_paths": [],
       "rules": [],
-      "at": "2026-12-10T16:22:10.100Z",
-      "run": "48591230373",
+      "at": "2026-12-10T16:31:34.374Z",
+      "run": "48592941054",
       "generated_at": "2026-12-10T16:04:00.788Z",
       "catalog_version": "64f132a85ebbef3664e3b34b95795e7e17a3c94a3a32561abf698c20b24094e4",
       "status": "verified",
@@ -1399,8 +1435,8 @@
       "rules": [
         "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1"
       ],
-      "at": "2026-12-10T16:22:05.036Z",
-      "run": "48591230373",
+      "at": "2026-12-10T16:31:27.126Z",
+      "run": "48592941054",
       "generated_at": "2026-12-10T16:04:00.788Z",
       "catalog_version": "64f132a85ebbef3664e3b34b95795e7e17a3c94a3a32561abf698c20b24094e4",
       "status": "verified",
@@ -1443,8 +1479,8 @@
         "{\"field\":\"Function calling\",\"target\":\"capabilities.tool_call\"}",
         "{\"field\":\"Structured outputs\",\"target\":\"capabilities.structured_output\"}"
       ],
-      "at": "2026-12-10T16:22:11.852Z",
-      "run": "48591230373",
+      "at": "2026-12-10T16:31:36.981Z",
+      "run": "48592941054",
       "generated_at": "2026-12-10T16:04:00.788Z",
       "catalog_version": "64f132a85ebbef3664e3b34b95795e7e17a3c94a3a32561abf698c20b24094e4",
       "status": "verified",
