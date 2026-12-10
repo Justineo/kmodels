@@ -391,8 +391,18 @@
       "evidence": "a5b63fc7b9187ac6cc168ce55f9d8e5b38e687188e7643b1b9eb04d4811166b7",
       "sample": "701c6590386fc95231355539066a1af623dd02f4d1a7f99c6e6eb9490e60aef8",
       "reserved_usd": 0.070745,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.005341,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "Prism-ML/Ternary-Bonsai-27B",
+          "source": "official.Input pricing (per 1M tokens)",
+          "target": "published[0].pricing",
+          "observation": "The official chat-model row lists both input and output pricing as \"Free\". The exported variant has no pricing field, so users cannot distinguish free token usage from unreported pricing from this record alone.",
+          "counterevidence": "A public pricing record keyed to this exact API model and serving scope that preserves both free rates, or provider documentation showing that the listed rates apply to a different scope.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
