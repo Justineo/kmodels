@@ -3466,7 +3466,9 @@ describe("self-heal zero-cost end-to-end 4-job pipeline", () => {
     expect((await readBudgetLedger(ledgerPath)).entries).toHaveLength(1);
   });
 
-  it("delivers an exact verified patch via generate -> isolated verify -> publish without leaking workflow files", async () => {
+  it("delivers an exact verified patch and journals its confirmed publication time", async ({
+    onTestFinished,
+  }) => {
     const { artifactsDir, evidenceDir, triagePath, cloneCheckout } = await createTestFixtureRepos();
     const genRepo = cloneCheckout("gen");
     const verifyRepo = cloneCheckout("verify");
@@ -3499,6 +3501,11 @@ describe("self-heal zero-cost end-to-end 4-job pipeline", () => {
     expect(receipt.ok).toBe(true);
     expect(receipt.mode).toBe("auto_push");
 
+    const output = join(artifactsDir, "publish-output");
+    vi.stubEnv("GITHUB_OUTPUT", output);
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
     const published = await runPublish({
       cwd: publishRepo,
       triageFile: triagePath,
@@ -3518,6 +3525,29 @@ describe("self-heal zero-cost end-to-end 4-job pipeline", () => {
       publishRepo,
     ).split("\n");
     expect(committedFiles).toEqual(["src/catalog/fireworks.ts"]);
+
+    const path = join(artifactsDir, "attempt.json");
+    const completedAt = z.iso
+      .datetime()
+      .parse(/^completed_at=(.+)$/m.exec(await readFile(output, "utf8"))?.[1]);
+    const result = spawnSync(
+      process.execPath,
+      ["scripts/self-heal/incidents.ts", "attempt", path, artifactsDir],
+      {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          GITHUB_RUN_ID: "123",
+          REPAIR_OUTCOME: "auto_push",
+          REPAIR_COMPLETED_AT: completedAt,
+        },
+      },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(await readFile(path, "utf8"))).toMatchObject({
+      at: completedAt,
+      outcome: "auto_push",
+    });
   }, 15_000);
 
   it("refuses paid generation and rejects verification when any failing source or provider quarantine lacks bound evidence", async () => {

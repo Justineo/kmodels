@@ -22,8 +22,9 @@ requires unused verifier feedback for a replay-proven patch. Triage must recover
 patch and feedback before scheduling the retry. A change elsewhere in the repository or
 expiration of the spend window cannot authorize it. Rolling spend limits still apply.
 
-A pushed repair waits for a newer accepted refresh and an independent check of its published
-consumer. A read-only deployment job captures official evidence and the relevant public
+The publisher timestamps its confirmed outcome before requesting a refresh. The journal uses
+that time to require a newer accepted snapshot, even when the refresh starts before the journal
+runs. A read-only deployment job captures official evidence and the relevant public
 assets, checks their digests and replays each contract without networking. Its 30-day artifact
 holds the original inputs and the result for each check.
 
@@ -50,12 +51,8 @@ and the rebuilt consumer reproduce the same failed paths on that capture. Source
 consumer checks, and acquisition times stay distinct from the original refresh. Unavailable
 inputs, changed discrepancies and inconclusive checks remain visible without authorizing
 a patch. Candidate replay must repair every failing path and preserve the passing paths.
-Only fresh public consumer evidence can close the incident.
-
-Missing evidence, an incomplete source or a stale publication cannot establish recovery. The
-ledger keeps the checks independent. A later deployment must cover every previously failed
-price path to close an audit incident. Other incidents remain open until there is proof for
-their specific claim.
+To close the incident, a later deployment must verify every previously failed path against
+fresh public consumer data.
 
 ## Discovery changes
 

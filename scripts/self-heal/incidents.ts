@@ -440,7 +440,7 @@ async function main() {
         : undefined;
     const e = attempt.parse({
       kind: "attempt",
-      at: new Date().toISOString(),
+      at: process.env.REPAIR_COMPLETED_AT,
       run: process.env.GITHUB_RUN_ID,
       id: continuationIdentity(target),
       inputs: repairInputs(target),

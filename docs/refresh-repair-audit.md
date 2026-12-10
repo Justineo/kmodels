@@ -24,8 +24,8 @@ own exact identities, pricing policies, known source limits and reviewed fixture
 ### Set a finite scope
 
 For a targeted repair, use the admitted candidates, publication boundary and investigation deadline.
-Triage (`scripts/self-heal/triage.ts`) selects one source incident from the triggering refresh report
-and quarantine state using severity, incident history, and replay evidence availability.
+Triage considers the refresh report, quarantine state and open publication discrepancies. It
+selects a repair using severity, incident history and replay evidence availability.
 It keeps all findings bound to that source together alongside the verified public
 evidence. The incident ledger retains sibling incidents and unbound provider findings. The skipped
 list explains the decision for every remaining target, including those waiting for budget. Reruns use the latest exact-run
@@ -207,10 +207,9 @@ no-defect conclusion for every admitted candidate.
 
 ## Periodic review
 
-Automated daily proactive provider rotation is retired in favor of reactive, evidence-driven
-self-healing (`.github/workflows/self-heal.yml`) and on-demand manual reviews. Maintainers can still
-trigger targeted manual investigations via `workflow_dispatch` (`self-heal.yml`) or run full
-source-to-consumer provider audits locally using the [review method](#review-method) and
+Each deployment independently checks the registered [public consumer contracts](self-heal.md#incident-evidence-and-publication).
+A discrepancy can start an investigation even after a healthy refresh. Broader source-to-consumer
+reviews run on demand using the [review method](#review-method) and
 `vp node scripts/fetch-catalog-evidence.ts <source-id>`.
 
 When conducting a comprehensive manual review, examine discovery, identity/lifecycle, pricing

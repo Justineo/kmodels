@@ -59,6 +59,7 @@ async function emitGithubOutputs(outcome: PublishOutcome): Promise<void> {
   if (!outputPath) return;
   const lines = [
     `outcome=${outcome.outcome}`,
+    `completed_at=${new Date().toISOString()}`,
     `provider=${outcome.provider_id}`,
     `patch_sha256=${outcome.patch_sha256 ?? ""}`,
     `published_sha=${outcome.published_sha ?? ""}`,

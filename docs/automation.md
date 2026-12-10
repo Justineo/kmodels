@@ -57,15 +57,15 @@ Status: implemented
 
 ## Autonomous self-healing (`.github/workflows/self-heal.yml`)
 
-- Triggered automatically after `Refresh catalog` completes on `main` (or via manual dispatch).
+- Runs after `Refresh catalog` completes on `main`, when a deployment records a confirmed public
+  consumer mismatch, or on manual dispatch.
 - Uses a 4-job privilege-separated pipeline (`triage` → `generate` → `verify` → `publish`) with
   zero access to the 22 cloud/provider API credentials, reverse-dependency provider ownership
   enforcement, trusted budget reservation and failure settlement, anti-starvation scheduling, and
   before-vs-after `.json.gz` evidence replay proof. The trusted job pushes eligible verified repairs
   directly to `main`. A separate trusted job writes incident metadata to the data-only
-  `catalog-incidents` branch, including runs with no paid generation. The deployment's
-  read-only audit and separate journal writer record independent publication checks for
-  DashScope regional prices, Cerebras public token rates and the retired NVIDIA QA endpoint.
+  `catalog-incidents` branch, including runs with no paid generation. The deployment's read-only
+  audit compares public exports with provider evidence and records which checks passed or failed.
 - See [Autonomous self-healing contract](self-heal.md) for the exact security, budget, evidence,
   and delivery boundaries.
 - The former `gh-aw` / AWF dual-engine harness, Jev manual semantic-audit experiment, and daily

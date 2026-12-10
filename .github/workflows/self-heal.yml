@@ -60,6 +60,7 @@ jobs:
         if: needs.publish.outputs.outcome != ''
         env:
           REPAIR_OUTCOME: ${{ needs.publish.outputs.outcome }}
+          REPAIR_COMPLETED_AT: ${{ needs.publish.outputs.completed_at }}
           REPAIR_PATCH: ${{ needs.publish.outputs.patch }}
           REPAIR_REVISION: ${{ needs.publish.outputs.revision }}
         run: |
@@ -464,6 +465,7 @@ jobs:
   publish:
     outputs:
       outcome: ${{ steps.publish.outputs.outcome }}
+      completed_at: ${{ steps.publish.outputs.completed_at }}
       patch: ${{ steps.publish.outputs.patch_sha256 }}
       revision: ${{ steps.publish.outputs.published_sha }}
     needs: [triage, generate, verify]
