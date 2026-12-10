@@ -400,7 +400,17 @@
           "target": "published[0].pricing",
           "observation": "The official chat-model row lists both input and output pricing as \"Free\". The exported variant has no pricing field, so users cannot distinguish free token usage from unreported pricing from this record alone.",
           "counterevidence": "A public pricing record keyed to this exact API model and serving scope that preserves both free rates, or provider documentation showing that the listed rates apply to a different scope.",
-          "decision": "needs_evidence"
+          "decision": "refuted",
+          "followup": {
+            "run": "48549616510",
+            "at": "2026-12-10T12:50:32.375Z"
+          },
+          "document": {
+            "key": "public-request-token-rates",
+            "url": "https://kmodels.void.app/pricing/lookup/providers/together.json",
+            "hash": "67350ccfb196a365566c93ba5fba0f1dfdfda2e1139b62f065e675eff4ede9c7",
+            "excerpt": "{\"model_id\":\"Prism-ML/Ternary-Bonsai-27B\",\"execution\":\"request\",\"rates\":[{\"meter\":\"input_text\",\"status\":\"matched\",\"usd_per_token\":{\"numerator\":\"0\",\"denominator\":\"1\"},\"sources\":[\"together-serverless\"]},{\"meter\":\"output_text\",\"status\":\"matched\",\"usd_per_token\":{\"numerator\":\"0\",\"denominator\":\"1\"},\"sources\":[\"together-serverless\"]}]}"
+          }
         }
       ]
     }
