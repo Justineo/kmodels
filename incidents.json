@@ -15,15 +15,16 @@
         }
       ],
       "evidence": [],
-      "blocker": "missing_evidence",
+      "blocker": "none",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: source_location_change(nvidia-nim-retrieval)",
-      "next": "Capture the missing reviewed input or provider context and replay it offline.",
+      "next": "Reopen if the source or published query regresses.",
       "audit": "nvidia_embed_qa",
       "at": "2026-12-10T03:03:45.237Z",
       "run": "48462829815",
       "refresh": "48461382611",
       "refresh_attempt": 1,
-      "state": "open"
+      "state": "verified",
+      "proof": "48464247932"
     },
     "f90ccc59198198a04fece68b41ce641068fb86c20228e99c3b1003c4abf21700": {
       "id": "f90ccc59198198a04fece68b41ce641068fb86c20228e99c3b1003c4abf21700",
@@ -44,13 +45,14 @@
         "347e02da647db80bbdb30842d038f642c516839c8ef456b1c8bc9108ab873835",
         "c494289db2f6dd059a51d28ec6d5266c157306457a9cd2b3e4e9e4c75344d0b2"
       ],
-      "blocker": "inconclusive",
-      "next": "Recapture official evidence and replay the published consumer check.",
+      "blocker": "none",
+      "next": "Reopen if the source or published query regresses.",
       "audit": "nvidia_embed_qa",
       "at": "2026-12-10T03:08:44.884Z",
       "run": "48461629707",
-      "state": "open",
-      "audited_snapshot_at": "2026-12-10T02:04:34.088Z"
+      "state": "verified",
+      "audited_snapshot_at": "2026-12-10T02:04:34.088Z",
+      "proof": "48464247932"
     }
   },
   "attempts": {},
@@ -64,16 +66,16 @@
         "/regional_prices/qwen-audio-3.1-understanding/China (Beijing)/output_text"
       ],
       "failed_paths": [],
-      "at": "2026-12-10T03:08:30.358Z",
-      "run": "48461629707",
-      "generated_at": "2026-12-10T02:04:34.088Z",
-      "catalog_version": "f4dc8d4661d07b5d6913bb8ae7628840543be229da075afeaff1fdb0a2443496",
-      "pricing_data_version": "df5fb0e23a6e3394ed3243177f5c63c6ecd3a8e73c42d4e89fbdf0b6d38dc8c0",
+      "at": "2026-12-10T03:29:17.874Z",
+      "run": "48464247932",
+      "generated_at": "2026-12-10T03:14:52.725Z",
+      "catalog_version": "c6f68809434f8cfd5e2a70addc1d4c6ad2ba1dcc61ec98872fa7e52e9c580a9a",
+      "pricing_data_version": "2b002f6c54c079340218771e7022002fee4f48c2e7077b1241aa63802248eeb8",
       "status": "verified",
       "evidence": [
-        "09700b2cdde3a2e943f4eb54ad1fd6e012355c6921a6ec2875b2eda80cef70b1",
-        "17b65521ea57711f12703a808598d81be9273eb425be1ab2ff90a0624876667c",
-        "c9a82c9da8844db3e1b85efcd9ff2d32fb06de9cdb10a7f5b51dcc46b13cbe9b"
+        "fa3a6224b9e351e1a2c6cdaabf09ea89eac2d135cfcd50531b8bd6dcc50b632d",
+        "4e4497c8ffab86b6e2700133685f22caf2016db283348995f0cd56ef64beb0df",
+        "b358bb4fdb36b2aba881898d656bdaa17e836c84574357e8acb9ecc0776e48fe"
       ]
     },
     "cerebras_token_rates": {
@@ -85,31 +87,32 @@
         "/public_token_rates/qwen-3.8-27b/completion"
       ],
       "failed_paths": [],
-      "at": "2026-12-10T03:08:32.875Z",
-      "run": "48461629707",
-      "generated_at": "2026-12-10T02:04:34.088Z",
-      "catalog_version": "f4dc8d4661d07b5d6913bb8ae7628840543be229da075afeaff1fdb0a2443496",
-      "pricing_data_version": "df5fb0e23a6e3394ed3243177f5c63c6ecd3a8e73c42d4e89fbdf0b6d38dc8c0",
+      "at": "2026-12-10T03:29:20.590Z",
+      "run": "48464247932",
+      "generated_at": "2026-12-10T03:14:52.725Z",
+      "catalog_version": "c6f68809434f8cfd5e2a70addc1d4c6ad2ba1dcc61ec98872fa7e52e9c580a9a",
+      "pricing_data_version": "2b002f6c54c079340218771e7022002fee4f48c2e7077b1241aa63802248eeb8",
       "status": "verified",
       "evidence": [
         "212f0f8c5a2ec790216a9327d1b1c44ec9a3f8b5f8fbc26418f71cde1fce3395",
-        "7af430faa6aaab3b6f9809b56e175ab329bf683cfe16293bce510a4193fd44e9",
-        "c9a82c9da8844db3e1b85efcd9ff2d32fb06de9cdb10a7f5b51dcc46b13cbe9b"
+        "5701697cbdc0c16c5864b62406c8fbf6cdffc2890ba1cfdd5954dad90083d0aa",
+        "b358bb4fdb36b2aba881898d656bdaa17e836c84574357e8acb9ecc0776e48fe"
       ]
     },
     "nvidia_embed_qa": {
       "kind": "nvidia_embed_qa",
       "paths": [],
       "failed_paths": [],
-      "at": "2026-12-10T03:08:44.884Z",
-      "run": "48461629707",
-      "generated_at": "2026-12-10T02:04:34.088Z",
-      "catalog_version": "f4dc8d4661d07b5d6913bb8ae7628840543be229da075afeaff1fdb0a2443496",
-      "status": "inconclusive",
+      "at": "2026-12-10T03:29:31.787Z",
+      "run": "48464247932",
+      "generated_at": "2026-12-10T03:14:52.725Z",
+      "catalog_version": "c6f68809434f8cfd5e2a70addc1d4c6ad2ba1dcc61ec98872fa7e52e9c580a9a",
+      "status": "verified",
       "evidence": [
-        "dd0879a8d1a413ccbca7ffe7357ea05b1f7ec441c6165948a72d1685315c1f36",
-        "347e02da647db80bbdb30842d038f642c516839c8ef456b1c8bc9108ab873835",
-        "c494289db2f6dd059a51d28ec6d5266c157306457a9cd2b3e4e9e4c75344d0b2"
+        "12779492ea8aa1789d1aa5f0dcf427f240aefbe4566923a306fbd7c5ba2507b4",
+        "d02def08536563e4223d2de2f40406b8ed16989f200248a1a92cce5e16c5810b",
+        "43d84d6a3d760d33d0dddf9c12901590b271ae041e577f9d18d6c0b39354f29d",
+        "bae637716c54a0b6ac2401bab38f3ef4379925baf2e9dd81c3adaaafe523274e"
       ]
     }
   }
