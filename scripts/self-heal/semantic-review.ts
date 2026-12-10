@@ -5,6 +5,7 @@ import { sha256, stableCompactJson } from "../../src/catalog/io.ts";
 import {
   researchLinks,
   researchTerms,
+  repeatedDocuments,
   readLinkedEvidence,
   followLinkedEvidence,
   captureResearchCards,
@@ -637,6 +638,7 @@ function due(f: Finding, now: number) {
   return (
     f.decision === "needs_evidence" &&
     (f.followup?.strategy !== 2 ||
+      repeatedDocuments(f.research ?? [], f.document ? [f.document] : []).length > 0 ||
       ((f.research?.length ?? 0) < 2 && now - Date.parse(f.followup.at) >= 86400000))
   );
 }
@@ -775,19 +777,23 @@ async function followup(review: Review, root: string) {
       (review.audit !== "nvidia_inventory" && review.audit !== "cerebras_inventory")
     ) {
       const terms = researchTerms(f, row);
-      const discarded = (f.research ?? [])
+      const card = captured.cards.find((c) => c.url === row.source_document);
+      const originals = [...(f.document ? [f.document] : []), ...(card ? [card] : [])];
+      const previous = f.research ?? [];
+      const duplicates = repeatedDocuments(previous, originals);
+      const discarded = previous
         .filter(
           (d) =>
-            d.url === row.source_document ||
+            duplicates.includes(d) ||
             !terms.some((t) => (d.url + " " + d.excerpt).toLowerCase().includes(t.toLowerCase())),
         )
-        .map((d) => d.hash);
+        .map((d) => d.url);
       const extra = await followLinkedEvidence(
         spec.provider,
         spec.source,
         captured.guide,
         f,
-        [...(f.document ? [f.document] : []), ...(f.research ?? [])],
+        [...(f.document ? [f.document] : []), ...previous],
         (source) => {
           const cached = indexes.get(source.url);
           if (cached) return cached;
@@ -795,10 +801,14 @@ async function followup(review: Review, root: string) {
           indexes.set(source.url, body);
           return body;
         },
-        captured.cards.find((card) => card.url === row.source_document),
+        card,
         terms,
       ).catch(() => undefined);
-      events.push(evidenceFollowup.parse({ ...base, refuted: false, research: extra, discarded }));
+      const research =
+        extra && !repeatedDocuments([extra], [...originals, ...previous]).length
+          ? extra
+          : undefined;
+      events.push(evidenceFollowup.parse({ ...base, refuted: false, research, discarded }));
       continue;
     }
     if (review.audit === "nvidia_inventory") {

@@ -38,7 +38,10 @@ export const evidenceFollowup = z.object({
   document: document.optional(),
   refuted: z.boolean(),
   research: document.optional(),
-  discarded: z.array(hash).max(2).optional(),
+  discarded: z
+    .array(z.union([z.url(), hash]))
+    .max(2)
+    .optional(),
   strategy: z.literal([1, 2]).optional(),
   verified_input: z.literal("text").optional(),
 });

@@ -15,6 +15,7 @@ import {
   linkedSamples,
   researchLinks,
   researchTerms,
+  repeatedDocuments,
 } from "../scripts/self-heal/research-links.ts";
 import { applyEvent, incidentLedger, ledgerRules } from "../scripts/self-heal/incidents.ts";
 
@@ -132,6 +133,13 @@ it("uses the declared member and index descriptions to distinguish product contr
       { "Question types": "Choice, Square" },
     ),
   ).toContain("Square");
+});
+it("treats Markdown, HTML and byte-identical mirrors of one reference as the same evidence", () => {
+  const card = { url: "https://docs.example.org/reference/model-infer.md", hash: "a" };
+  const alias = { url: "https://docs.example.org/reference/model-infer/", hash: "b" };
+  const mirror = { url: "https://docs.example.org/copy", hash: "a" };
+  const other = { url: "https://docs.example.org/reference/model", hash: "c" };
+  expect(repeatedDocuments([alias, mirror, other], [card])).toEqual([alias, mirror]);
 });
 it("cannot count the sealed model card as a new follow-up document", async () => {
   const id = "vendor/exact";

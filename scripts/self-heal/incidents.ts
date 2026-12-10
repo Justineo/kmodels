@@ -369,8 +369,12 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
       (!finding.followup || finding.followup.at < e.at)
     ) {
       finding.followup = { run: e.run, at: e.at, ...(e.strategy && { strategy: e.strategy }) };
-      if (e.discarded?.length && finding.research)
-        finding.research = finding.research.filter((d) => !e.discarded?.includes(d.hash));
+      if (e.discarded?.length && finding.research) {
+        const removed = new Set(e.discarded);
+        finding.research = finding.research.filter(
+          (d) => !removed.has(d.url) && !removed.has(d.hash),
+        );
+      }
       if (
         e.research &&
         !(finding.research ?? []).some((d) => d.url === e.research?.url) &&

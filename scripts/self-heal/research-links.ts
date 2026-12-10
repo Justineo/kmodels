@@ -11,6 +11,27 @@ import {
 import { sha256 } from "../../src/catalog/io.ts";
 import { manifests, type SourceManifest } from "../../src/catalog/manifests.ts";
 
+// Publishers serve the same reference page as HTML or Markdown. Keep the actual URL on the receipt.
+function documentKey(url: string) {
+  const page = new URL(url);
+  page.pathname = page.pathname.replace(/\/(?:index\.(?:html?|md))$|\.(?:html?|md)$|\/$/i, "");
+  page.hash = "";
+  return page.href;
+}
+export function repeatedDocuments(
+  documents: readonly { url: string; hash: string }[],
+  original: readonly { url: string; hash: string }[],
+) {
+  const pages = new Set(original.map((d) => documentKey(d.url))),
+    hashes = new Set(original.map((d) => d.hash));
+  return documents.filter((d) => {
+    const page = documentKey(d.url);
+    if (pages.has(page) || hashes.has(d.hash)) return true;
+    pages.add(page);
+    hashes.add(d.hash);
+    return false;
+  });
+}
 // Suggestions select from these published links. They never supply a fetch URL.
 export function researchLinks(source: SourceManifest, body: string, terms: readonly string[]) {
   const html = /^\s*</.test(body);
@@ -155,9 +176,9 @@ export async function readLinkedEvidence(
   terms = researchTerms(f),
 ) {
   const { parent, links } = researchLinks(researchPublicSource(sourceId, parentUrl), body, terms);
-  const link =
-    links.filter((l) => !seen.includes(l.url)).find((l) => l.key === f.companion) ??
-    links.find((l) => !seen.includes(l.url) && l.score > 0);
+  const used = new Set(seen.map(documentKey));
+  const available = links.filter((l) => !used.has(documentKey(l.url)));
+  const link = available.find((l) => l.key === f.companion) ?? available.find((l) => l.score > 0);
   if (!link) return;
   const child = linkedPublicSource(parent, body, link.url);
   const result = await loadBody({
