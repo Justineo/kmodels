@@ -26,7 +26,8 @@ The publisher timestamps its confirmed outcome before requesting a refresh. The 
 that time to require a newer accepted snapshot, even when the refresh starts before the journal
 runs. A read-only deployment job captures official evidence and the relevant public
 assets, checks their digests and replays each contract without networking. Its 30-day artifact
-holds the original inputs and the result for each check.
+holds the original inputs and the result for each check. The journal reads events from the
+artifact. Only its ID and the discrepancy flag pass through workflow outputs.
 
 - The NVIDIA, Cerebras and Vercel inventory checks enumerate the IDs in the provider's
   public model API and require each one to appear as an API ID in the fresh consumer export.

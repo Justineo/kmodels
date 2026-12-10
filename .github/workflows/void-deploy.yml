@@ -156,18 +156,16 @@ jobs:
               jq -n --arg kind "$kind" --arg at "$(date -u +%FT%T.000Z)" --arg run "$GITHUB_RUN_ID" '{kind:$kind,at:$at,run:$run,status:"inconclusive",evidence:[]}' > "$dir/event.json"
             fi
           done
-          echo "event=$(jq -cs . "$root"/*/event.json)" >> "$GITHUB_OUTPUT"
           exit "$failed"
       - name: Verify public consumer assets for autonomously recovered indexes
-        id: discovery
         if: always() && steps.event.outcome != 'skipped'
         run: |
           dir="$RUNNER_TEMP/publication-audits/index-repairs"
           vp node scripts/check-discovery-repairs.ts capture "$dir"
           node="$(vp node -p process.execPath)"
           sudo unshare --net -- sudo -u "$(id -un)" -- "$node" scripts/check-discovery-repairs.ts published "$dir" "$GITHUB_RUN_ID" > "$dir/results.jsonl"
-          echo "events=$(jq -c . "$dir/events.json")" >> "$GITHUB_OUTPUT"
       - name: Preserve official sources, consumer inputs and offline results
+        id: evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -176,29 +174,38 @@ jobs:
           if-no-files-found: error
           retention-days: 30
     outputs:
-      event: ${{ steps.event.outputs.event }}
-      discovery: ${{ steps.discovery.outputs.events }}
+      artifact: ${{ steps.evidence.outputs.artifact-id }}
 
   journal:
     needs: audit
-    if: always() && (needs.audit.outputs.event != '' || needs.audit.outputs.discovery != '')
+    if: always() && needs.audit.outputs.artifact != ''
+    outputs:
+      mismatch: ${{ steps.record.outputs.mismatch }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-catalog-toolchain
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.audit.outputs.artifact }}
+          path: ${{ runner.temp }}/publication-audits
+          merge-multiple: true
       - name: Record the observed consumer outcome
-        env:
-          EVENT: ${{ needs.audit.outputs.event || '[]' }}
-          DISCOVERY: ${{ needs.audit.outputs.discovery || '[]' }}
+        id: record
         run: |
-          jq -cn --argjson regular "$EVENT" --argjson moves "$DISCOVERY" '$regular + $moves' > "$RUNNER_TEMP/event.json"
+          root="$RUNNER_TEMP/publication-audits"
+          shopt -s nullglob
+          events=("$root"/*/event.json "$root"/*/events.json)
+          (( ${#events[@]} > 0 ))
+          jq -cs 'flatten(1)' "${events[@]}" > "$RUNNER_TEMP/event.json"
           bash scripts/self-heal/incident-journal.sh update "$RUNNER_TEMP/event.json"
+          echo "mismatch=$(jq 'any(.[]; .status == "mismatch")' "$RUNNER_TEMP/event.json")" >> "$GITHUB_OUTPUT"
 
   investigate:
-    needs: [audit, journal]
-    if: always() && needs.journal.result == 'success' && contains(fromJSON(needs.audit.outputs.event || '[]').*.status, 'mismatch')
+    needs: journal
+    if: always() && needs.journal.result == 'success' && needs.journal.outputs.mismatch == 'true'
     runs-on: ubuntu-latest
     permissions:
       actions: write
