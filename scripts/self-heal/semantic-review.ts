@@ -6,6 +6,7 @@ import {
   researchLinks,
   researchTerms,
   repeatedDocuments,
+  differentOperation,
   readLinkedEvidence,
   followLinkedEvidence,
   captureResearchCards,
@@ -638,6 +639,7 @@ function due(f: Finding, now: number) {
   return (
     f.decision === "needs_evidence" &&
     (f.followup?.strategy !== 2 ||
+      f.research?.some((d) => differentOperation(f, d.url)) ||
       repeatedDocuments(f.research ?? [], f.document ? [f.document] : []).length > 0 ||
       ((f.research?.length ?? 0) < 2 && now - Date.parse(f.followup.at) >= 86400000))
   );
@@ -785,6 +787,7 @@ async function followup(review: Review, root: string) {
         .filter(
           (d) =>
             duplicates.includes(d) ||
+            differentOperation(f, d.url) ||
             !terms.some((t) => (d.url + " " + d.excerpt).toLowerCase().includes(t.toLowerCase())),
         )
         .map((d) => d.url);

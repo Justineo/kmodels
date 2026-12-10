@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { sampleDocument } from "../catalog-review.ts";
+import { retrievalReferences } from "../nvidia-retrieval-contract.ts";
 import { load } from "cheerio";
 import { markdownProse } from "../../src/catalog/markdown.ts";
 import { fetchSource } from "../../src/catalog/fetch.ts";
@@ -139,7 +140,18 @@ type ResearchFinding = {
   target: string;
   companion?: string | undefined;
   counterevidence?: string;
+  document?: { key: string; url: string } | undefined;
 };
+export function differentOperation(f: ResearchFinding, url: string) {
+  if (f.document?.key !== "nvidia-nim-retrieval/" + f.model_id) return false;
+  const source = reviewedPublicSource("nvidia-nim-retrieval");
+  const page = new URL(documentKey(url));
+  return (
+    source.allowedHosts.includes(page.hostname) &&
+    source.linkedDocuments?.path.test(page.pathname) === true &&
+    page.href !== documentKey(f.document.url)
+  );
+}
 export function researchTerms(f: ResearchFinding, row?: Record<string, unknown>) {
   const field = f.source.replace(/^official\./, "");
   const literal = row?.[field];
@@ -177,7 +189,15 @@ export async function readLinkedEvidence(
 ) {
   const { parent, links } = researchLinks(researchPublicSource(sourceId, parentUrl), body, terms);
   const used = new Set(seen.map(documentKey));
-  const available = links.filter((l) => !used.has(documentKey(l.url)));
+  const registry =
+    sourceId === "nvidia-nim-retrieval" && parentUrl === reviewedPublicSource(sourceId).url;
+  const refs = registry ? retrievalReferences(body, f.model_id) : undefined;
+  const available = links.filter(
+    (l) =>
+      !used.has(documentKey(l.url)) &&
+      !differentOperation(f, l.url) &&
+      (!registry || l.url === refs?.card || l.url === refs?.operation),
+  );
   const link = available.find((l) => l.key === f.companion) ?? available.find((l) => l.score > 0);
   if (!link) return;
   const child = linkedPublicSource(parent, body, link.url);

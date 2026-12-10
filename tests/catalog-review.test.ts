@@ -12,6 +12,8 @@ import { catalogCase, catalogKinds } from "../scripts/review-registry.ts";
 import { sha256 } from "../src/catalog/io.ts";
 import {
   followLinkedEvidence,
+  readLinkedEvidence,
+  differentOperation,
   linkedSamples,
   researchLinks,
   researchTerms,
@@ -140,6 +142,43 @@ it("treats Markdown, HTML and byte-identical mirrors of one reference as the sam
   const mirror = { url: "https://docs.example.org/copy", hash: "a" };
   const other = { url: "https://docs.example.org/reference/model", hash: "c" };
   expect(repeatedDocuments([alias, mirror, other], [card])).toEqual([alias, mirror]);
+});
+it("rejects a neighbouring model's operation even when its link answers the exact modality question", async () => {
+  const base = "https://docs.api.nvidia.com/nim/reference/";
+  const doc = { key: "nvidia-nim-retrieval/vendor/first", url: base + "vendor-first-infer.md" };
+  const f = {
+    model_id: "vendor/first",
+    source: "published.description",
+    target: "modalities.input.image",
+    document: doc,
+  };
+  const registry =
+    "## Models\n| [vendor / first](" +
+    base +
+    "vendor-first) | [text](" +
+    base +
+    "vendor-first-infer) |\n| [vendor / other](" +
+    base +
+    "vendor-other) | [image](" +
+    base +
+    "vendor-other-infer) |";
+  expect(differentOperation(f, base + "vendor-other-infer")).toBe(true);
+  expect(differentOperation(f, base + "vendor-first-infer")).toBe(false);
+  const reads: string[] = [];
+  expect(
+    await readLinkedEvidence(
+      "nvidia-nim-retrieval",
+      registry,
+      f,
+      [base + "vendor-first", doc.url],
+      undefined,
+      async (s) => {
+        reads.push(s.url);
+        return "image contract";
+      },
+    ),
+  ).toBeUndefined();
+  expect(reads).toEqual([]);
 });
 it("cannot count the sealed model card as a new follow-up document", async () => {
   const id = "vendor/exact";

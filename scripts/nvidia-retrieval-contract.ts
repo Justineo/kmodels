@@ -11,21 +11,22 @@ import { sha256 } from "../src/catalog/io.ts";
 
 // Independent of the candidate-editable provider extractor. A registry row alone cannot prove a modality.
 const sourceId = "nvidia-nim-retrieval";
-export function operationLink(index: string, id: string) {
+export function retrievalReferences(index: string, id: string) {
   const section = markdownSection(index, 2, "Models");
   const rows = [
     ...markdownProse(section ?? "").matchAll(
-      /^\| \[([a-z0-9._-]+) \/ ([a-z0-9._-]+)\]\(https:\/\/docs\.api\.nvidia\.com\/nim\/reference\/[a-z0-9_-]+\)\s*\| \[[^\]\n]+\]\((https:\/\/docs\.api\.nvidia\.com\/nim\/reference\/[a-z0-9_-]+-(?:infer|invoke))\)/gim,
+      /^\| \[([a-z0-9._-]+) \/ ([a-z0-9._-]+)\]\((https:\/\/docs\.api\.nvidia\.com\/nim\/reference\/[a-z0-9_-]+)\)\s*\| \[[^\]\n]+\]\((https:\/\/docs\.api\.nvidia\.com\/nim\/reference\/[a-z0-9_-]+-(?:infer|invoke))\)/gim,
     ),
   ].filter((m) => m[1] + "/" + m[2] === id);
-  return rows.length === 1 ? rows[0]?.[3] : undefined;
+  const row = rows.length === 1 ? rows[0] : undefined;
+  if (row?.[3] && row[4]) return { card: row[3], operation: row[4] };
 }
 export async function captureOperations(ids: readonly string[]): Promise<LinkedBundle> {
   const parent = reviewedPublicSource(sourceId, "--index");
   const { body } = await fetchSource(parent);
   const documents = [];
   for (const id of new Set(ids)) {
-    const href = operationLink(body, id);
+    const href = retrievalReferences(body, id)?.operation;
     if (!href) continue;
     const linked = linkedPublicSource(parent, body, href);
     const suffix = reviewedPublicSource(sourceId).linkedDocuments?.requestSuffix;
@@ -38,7 +39,7 @@ export async function captureOperations(ids: readonly string[]): Promise<LinkedB
 const obj = z.record(z.string(), z.unknown());
 
 export function inputEvidence(bundle: LinkedBundle, id: string) {
-  const href = operationLink(bundle.index.body, id);
+  const href = retrievalReferences(bundle.index.body, id)?.operation;
   if (!href || bundle.index.url !== reviewedPublicSource(sourceId).url) return;
   const docs = bundle.documents.filter((d) => d.url === href + ".md"),
     doc = docs[0];
