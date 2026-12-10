@@ -1,9 +1,22 @@
 import { z } from "zod";
+import { assemblyFingerprint } from "../src/catalog/transport/provider-replay.ts";
+
 import { audioModel, pricingGuide } from "../src/catalog/regional-price-audit.ts";
 import { cerebrasGuide } from "../src/catalog/cerebras-price-audit.ts";
 
+export function consumerFingerprint(check: { kind: string; failed: string[] }) {
+  return assemblyFingerprint(check.kind, JSON.stringify(check.failed.toSorted()));
+}
+
 export const auditKind = z.enum(["regional_audio", "cerebras_token_rates", "nvidia_embed_qa"]);
 export type AuditKind = z.infer<typeof auditKind>;
+
+// Only a live mismatch reproduced on captured producer inputs can fund a repair.
+export const reproducedAudit = z.object({
+  kind: auditKind,
+  failed: z.array(z.string().min(1)).nonempty(),
+  source_hash: z.string().regex(/^[a-f0-9]{64}$/),
+});
 export const cases = {
   regional_audio: { provider: "dashscope", source: "dashscope-pricing", guide: pricingGuide },
   cerebras_token_rates: { provider: "cerebras", source: "cerebras-models", guide: cerebrasGuide },
@@ -20,6 +33,10 @@ export function coveredAudit(
   triggers: readonly string[],
 ): AuditKind | undefined {
   if (!findings.length || !triggers.length) return;
+  if (triggers.every((t) => t === "published_consumer_audit"))
+    return auditKind.options.find(
+      (kind) => cases[kind].provider === provider && findings.every((f) => f.subject === kind),
+    );
   if (
     provider === "nvidia" &&
     source === cases.nvidia_embed_qa.source &&

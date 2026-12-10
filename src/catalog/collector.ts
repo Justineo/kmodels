@@ -833,6 +833,14 @@ function retainsPricingOnFailure(source: SourceManifest): boolean {
   return isPricingSource(source) || isRequiredPricingSource(source);
 }
 
+export function previousCardModelIds(source: SourceManifest, previous: readonly ProviderModel[]) {
+  return source.transport?.kind === "nvidia-nim-cards"
+    ? previous
+        .filter((m) => m.status === "unknown" || m.status === "deprecated")
+        .map((m) => m.model_id)
+    : [];
+}
+
 async function fetchProviderSources(
   sources: readonly SourceManifest[],
   previousModels: readonly ProviderModel[],
@@ -849,12 +857,7 @@ async function fetchProviderSources(
       const started = performance.now();
       let acquisitionTrace: string | undefined;
       try {
-        const previousModelIds =
-          source.transport?.kind === "nvidia-nim-cards"
-            ? previousModels
-                .filter(({ status }) => status === "unknown" || status === "deprecated")
-                .map(({ model_id }) => model_id)
-            : [];
+        const previousModelIds = previousCardModelIds(source, previousModels);
         const fetch = () =>
           source.transport?.kind === "nvidia-nim-cards"
             ? fetchSource(source, discoveryCache, previousModelIds)

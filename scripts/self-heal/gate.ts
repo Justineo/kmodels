@@ -19,6 +19,7 @@ import { sourceErrorMessage } from "../../src/catalog/source-failure.ts";
 import { repairEvidenceId, type CatalogRepairCandidate } from "../../src/catalog/catalog-repair.ts";
 import { repairableReconciliationReasons } from "../../src/catalog/pricing-reconciliation.ts";
 import { moduleDependencies } from "../module-dependencies.ts";
+import { consumerFingerprint } from "../publication-audits.ts";
 import { runGit, sanitizedUntrustedEnv, SELF_HEAL_MAX_BUFFER } from "./runtime.ts";
 import {
   hasOmittedDependencyFailure,
@@ -65,6 +66,7 @@ const HARD_FORBIDDEN_PATTERNS: readonly RegExp[] = [
 
 const PROTECTED_CORE_CATALOG_FILES = new Set([
   "src/catalog/collector.ts",
+  "src/catalog/cerebras-price-audit.ts",
   "src/catalog/collection-shards.ts",
   "src/catalog/fetch.ts",
   "src/catalog/io.ts",
@@ -483,6 +485,9 @@ const replaySummarySchema = z.object({
       pricing: z.enum(["accepted", "failed", "not_observed"]),
       failure: z.string().optional(),
       failed_sources: z.array(z.string()),
+      consumer: z
+        .object({ kind: z.string(), paths: z.array(z.string()), failed: z.array(z.string()) })
+        .optional(),
       issues: z.object({
         provider_validation: z.string().optional(),
         pricing_validation: z.string().optional(),
@@ -515,6 +520,19 @@ function assemblyBaselineError(
   if (assembly === undefined) return "Baseline replay omitted provider assembly verification";
   for (const target of targets) {
     const trigger = target.trigger;
+    if (trigger === "published_consumer_audit") {
+      const audit = assembly.consumer;
+      if (
+        !audit ||
+        !audit.failed.length ||
+        audit.kind !== target.subject_id ||
+        baseline.source_hash !== target.source_hash ||
+        consumerFingerprint(audit) !== target.error_fingerprint ||
+        target.diagnostics.some((d) => !audit.failed.includes(d.path))
+      )
+        return "Baseline did not reproduce the published consumer discrepancy";
+      continue;
+    }
     if (
       (trigger !== "provider_validation" && trigger !== "pricing_validation") ||
       baseline.source_hash !== target.source_hash ||
@@ -1076,6 +1094,14 @@ export function evaluateBeforeAfterReplay(params: {
     const failure = assemblyBaselineError(baselineSummary, matchingCandidates);
     if (failure !== undefined) return { ok: false, reason: failure };
     const assembly = candidateSummary.assembly;
+    const audit = baselineSummary.assembly?.consumer;
+    if (
+      audit &&
+      (assembly?.consumer?.kind !== audit.kind ||
+        assembly.consumer.failed.length ||
+        audit.paths.some((p) => !assembly.consumer?.paths.includes(p)))
+    )
+      return { ok: false, reason: "Candidate did not verify every baseline consumer obligation" };
     const needsPricing =
       baselineSummary.assembly?.pricing === "accepted" ||
       matchingCandidates.some(({ trigger }) => trigger === "pricing_validation");

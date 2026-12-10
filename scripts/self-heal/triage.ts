@@ -35,6 +35,7 @@ import {
 } from "./budget.ts";
 import { parseCliFlag, runGit } from "./runtime.ts";
 import type { incidentLedger } from "./incidents.ts";
+import { cases, consumerFingerprint, reproducedAudit } from "../publication-audits.ts";
 
 /**
  * Only source-level parse/contract/pricing-structure triggers can be verified offline via
@@ -207,7 +208,9 @@ export function nonReplayVerifiableTriggers(
       const assembly =
         candidate.scope === "provider" &&
         repairEvidenceId(candidate) !== undefined &&
-        (trigger === "provider_validation" || trigger === "pricing_validation");
+        (trigger === "provider_validation" ||
+          trigger === "pricing_validation" ||
+          trigger === "published_consumer_audit");
       if (!assembly && !REPLAY_VERIFIABLE_TRIGGERS.has(trigger)) {
         unsupported.push(
           `${trigger}(${trigger === "source_response_limit" ? candidate.message : subject})`,
@@ -459,6 +462,7 @@ export interface TriageResult {
 }
 
 const triggerPriority: Readonly<Record<string, number>> = {
+  published_consumer_audit: 0,
   provider_validation: 0,
   source_parse_failure: 1,
   source_contract_change: 2,
@@ -495,6 +499,7 @@ export function selectSelfHealTarget(
     budgetLimits?: BudgetLimits;
     repairRevision?: string;
     history?: z.infer<typeof incidentLedger>["attempts"];
+    reproducedAudits?: readonly z.infer<typeof reproducedAudit>[];
     triggerRunId?: string;
     triggerRunAttempt?: number;
   } = {},
@@ -511,12 +516,32 @@ export function selectSelfHealTarget(
     if (options.providerFilter !== undefined && candidate.provider_id !== options.providerFilter) {
       return;
     }
-    const key = JSON.stringify([candidate.provider_id, repairEvidenceId(candidate)]);
+    const key = JSON.stringify([
+      candidate.provider_id,
+      repairEvidenceId(candidate),
+      candidate.scope === "provider" ? candidate.source_hash : undefined,
+    ]);
     const group = byTarget.get(key);
     if (group === undefined) byTarget.set(key, [candidate]);
     else group.push(candidate);
   }
   candidates.forEach(addCandidate);
+  for (const audit of options.reproducedAudits ?? []) {
+    addCandidate({
+      provider_id: cases[audit.kind].provider,
+      scope: "provider",
+      subject_id: audit.kind,
+      trigger: "published_consumer_audit",
+      message: "Published consumer mismatch: " + audit.failed.join(", "),
+      diagnostics: audit.failed.map((path) => ({
+        kind: "consumer_mismatch",
+        path,
+        affected_items: 1,
+      })),
+      source_hash: audit.source_hash,
+      error_fingerprint: consumerFingerprint(audit),
+    });
+  }
   for (const [providerId, reason] of quarantined) {
     if (
       !candidates.some(
@@ -999,9 +1024,16 @@ async function main(): Promise<void> {
   const history = historyPath
     ? ledgerSchema.parse(JSON.parse(await readFile(historyPath, "utf8"))).attempts
     : {};
+  const investigated = flag("--investigations");
+  const investigations = investigated
+    ? z
+        .object({ reproduced: z.array(reproducedAudit), events: z.array(z.unknown()) })
+        .parse(JSON.parse(await readFile(investigated, "utf8")))
+    : undefined;
   const quarantine: unknown = JSON.parse(quarantineRaw);
   const select = () =>
     selectSelfHealTarget(refreshTelemetry, quarantine, {
+      reproducedAudits: investigations?.reproduced ?? [],
       history,
       ...(providerFilter === undefined ? {} : { providerFilter }),
       evidenceFiles,
@@ -1047,7 +1079,8 @@ async function main(): Promise<void> {
       triggerRunId,
       triggerRunAttempt,
     );
-    await writeFile(incidentPath, JSON.stringify(moves.length ? [triage, ...moves] : triage));
+    const events = [...moves, ...(investigations?.events ?? [])];
+    await writeFile(incidentPath, JSON.stringify(events.length ? [triage, ...events] : triage));
   }
   console.log(JSON.stringify(result, null, 2));
 }

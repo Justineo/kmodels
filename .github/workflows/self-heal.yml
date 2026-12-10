@@ -197,7 +197,9 @@ jobs:
           mkdir -p "$PACKET/evidence"
           base_sha="$(git rev-parse HEAD)"
           bash scripts/self-heal/incident-journal.sh read "$WORK/incident-history.json"
-          args=(--data-dir "$WORK" --evidence-dir "$WORK/evidence" --budget-ledger "$RUNNER_TEMP/self-heal/budget-ledger.json" --incident-history "$WORK/incident-history.json" --incident-report "$PACKET/incidents.json")
+          env -u GH_TOKEN vp node scripts/self-heal/investigate-consumers.ts investigate "$WORK/incident-history.json" "$WORK/consumer-audits" "$WORK/evidence" "$PACKET/investigations.json"
+          jq -r '.outcomes[] | [.kind,.status,(.reason // "")] | @tsv' "$PACKET/investigations.json" >> "$GITHUB_STEP_SUMMARY"
+          args=(--data-dir "$WORK" --evidence-dir "$WORK/evidence" --budget-ledger "$RUNNER_TEMP/self-heal/budget-ledger.json" --incident-history "$WORK/incident-history.json" --investigations "$PACKET/investigations.json" --incident-report "$PACKET/incidents.json")
           if [[ "$EVENT_NAME" == "workflow_run" || -f "$WORK/refresh-report.json" ]]; then
             args+=(--require-refresh-report --require-source-evidence)
           else
@@ -287,6 +289,15 @@ jobs:
           if [[ ! -s "$packet/continuation/continuation.json" ]]; then
             vp node scripts/self-heal/restore-proposal.ts "$packet" "$RUNNER_TEMP/self-heal/budget-ledger.json"
           fi
+
+      - name: Preserve independent consumer investigation inputs and results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: consumer-investigations-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/self-heal/triage-input/consumer-audits/
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Upload triage packet
         id: upload_triage

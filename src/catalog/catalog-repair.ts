@@ -118,7 +118,8 @@ export interface CatalogRepairCandidate {
     | "source_contract_change"
     | "source_pricing_structure"
     | "provider_validation"
-    | "pricing_validation";
+    | "pricing_validation"
+    | "published_consumer_audit";
   /** All distinct triggers merged into this candidate when multiple obligations co-occur on the same subject. */
   triggers?: CatalogRepairCandidate["trigger"][];
   /** Individual dependency parse failures recorded alongside this source candidate. */

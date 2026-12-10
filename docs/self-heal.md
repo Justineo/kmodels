@@ -34,6 +34,16 @@ holds the original inputs and the result for each check.
   `nvidia/embed-qa-4` endpoint and the exact public catalog variant. It closes only the
   corresponding missing operation incident.
 
+Scheduled triage also reads open consumer obligations from the incident ledger on a clean
+refresh. It captures the official guide and current public exports again, then runs the
+same check offline. A confirmed mismatch triggers a separate anonymous capture of the
+provider's reviewed inputs. Triage admits paid work only when offline provider assembly
+and the rebuilt consumer reproduce the same failed paths on that capture. Source hashes,
+consumer checks, and acquisition times stay distinct from the original refresh. Unavailable
+inputs, changed discrepancies and inconclusive checks remain visible without authorizing
+a patch. Candidate replay must repair every failing path and preserve the passing paths.
+Only fresh public consumer evidence can close the incident.
+
 Missing evidence, an incomplete source or a stale publication cannot establish recovery. The
 ledger keeps the checks independent. A later deployment must cover every previously failed
 price path to close an audit incident. Other incidents remain open until there is proof for

@@ -34,7 +34,7 @@ function sources(kind: AuditKind): Record<string, string> {
         mapping: site + "pricing/inference.json",
       };
 }
-async function capture(dir: string, kind: AuditKind) {
+export async function capture(dir: string, kind: AuditKind) {
   await mkdir(dir, { recursive: true });
   const urls = sources(kind);
   const spec = cases[kind];
@@ -203,6 +203,7 @@ export function nvidiaConsumer(
     complete: owned && fresh,
     checks: [
       {
+        path: "/models/nvidia/embed-qa-4/lifecycle",
         model_id: "nvidia/embed-qa-4",
         expected: "deprecated without a published operation",
         observed: rows.flatMap((m) => m.variants),
@@ -239,7 +240,7 @@ const refreshSchema = z.object({
     }),
   ),
 });
-async function verify(dir: string, kind: AuditKind) {
+export async function verify(dir: string, kind: AuditKind) {
   const meta = z
     .object({
       kind: auditKind.default("regional_audio"),
@@ -318,23 +319,7 @@ async function verify(dir: string, kind: AuditKind) {
     ...published,
     rules: published.rules.filter((r) => r.provider_id === provider),
   });
-  const result =
-    kind === "regional_audio"
-      ? (() => {
-          const checks = regionalQuotes({ url: pricingGuide, body: guide }).map((q) =>
-            checkConsumer(lookup, q),
-          );
-          return {
-            checks,
-            complete: auditRegions.every((region) =>
-              ["input_audio", "output_text"].every(
-                (meter) =>
-                  checks.filter((c) => c.region === region && c.meter === meter).length === 1,
-              ),
-            ),
-          };
-        })()
-      : checkCerebras(lookup, JSON.parse(guide));
+  const result = checkPrices(kind, lookup, guide);
   const fresh =
     current?.pricing_publication === "accepted" &&
     attempt?.pricing?.outcome === "accepted" &&
@@ -346,6 +331,25 @@ async function verify(dir: string, kind: AuditKind) {
     snapshot: { ...snapshot, pricingDataVersion: published.pricing_data_version },
     status: status(fresh && result.complete, result.checks),
     checks: result.checks,
+  };
+}
+
+export function checkPrices(
+  kind: Exclude<AuditKind, "nvidia_embed_qa">,
+  lookup: ReturnType<typeof createInferencePriceLookup>,
+  guide: string,
+) {
+  if (kind === "cerebras_token_rates") return checkCerebras(lookup, JSON.parse(guide));
+  const checks = regionalQuotes({ url: pricingGuide, body: guide }).map((q) =>
+    checkConsumer(lookup, q),
+  );
+  return {
+    checks,
+    complete: auditRegions.every((region) =>
+      ["input_audio", "output_text"].every(
+        (meter) => checks.filter((c) => c.region === region && c.meter === meter).length === 1,
+      ),
+    ),
   };
 }
 

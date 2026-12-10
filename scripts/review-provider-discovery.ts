@@ -5,6 +5,8 @@ import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { z } from "zod";
 import { fetchSource } from "../src/catalog/fetch.ts";
+import { cases, type AuditKind } from "./publication-audits.ts";
+import { previousCardModelIds } from "../src/catalog/collector.ts";
 import { maxReplayInputBytes } from "../src/catalog/acquisition-budget.ts";
 import { sha256 } from "../src/catalog/io.ts";
 import { manifests, type SourceManifest } from "../src/catalog/manifests.ts";
@@ -24,21 +26,26 @@ function reviewedRevision() {
   return runGit(["rev-parse", "HEAD"], root).trim();
 }
 
-async function capture(providerId: string) {
-  const revision = reviewedRevision();
+export async function captureProviderInputs(
+  providerId: string,
+  consumer?: { kind: AuditKind; guide: string },
+) {
   const manifest = manifests.find(({ provider }) => provider.id === providerId);
-  if (!manifest) throw new Error("Unknown provider");
+  if (!manifest || (consumer && cases[consumer.kind].provider !== providerId))
+    throw new Error("Unknown provider for this investigation");
   const sources: readonly SourceManifest[] = manifest.sources;
   for (const source of sources) {
     if (source.optional && source.access !== "public") continue;
     if (
       source.access !== "public" ||
       source.auth ||
-      source.transport ||
-      !source.linkedDocuments ||
+      (consumer
+        ? source.transport &&
+          !["nvidia-nim-cards", "dashscope-pricing"].includes(source.transport.kind)
+        : source.transport || !source.linkedDocuments) ||
       source.headers?.some(({ name }) => name.toLowerCase() !== "accept-language")
     )
-      throw new Error("Review capture requires anonymous linked documents: " + source.id);
+      throw new Error("Unsupported public provider input: " + source.id);
   }
   const { pointer, body: catalogBody } = await readPublishedCatalog(
     join(root, "data", "catalog-snapshot.json"),
@@ -57,14 +64,29 @@ async function capture(providerId: string) {
   const inputs = [];
   let bytes = Buffer.byteLength(JSON.stringify(previous));
   for (const source of sources) {
-    const result = source.access === "public" ? await fetchSource(source) : null;
+    const result =
+      source.access === "public"
+        ? await fetchSource(source, undefined, previousCardModelIds(source, previous.models))
+        : null;
     if (result?.dependencyFailures?.length)
       throw new Error("Incomplete review input: " + source.id);
     bytes += Buffer.byteLength(result?.body ?? "");
     if (bytes > maxReplayInputBytes) throw new Error("Provider inputs exceed replay limit");
     inputs.push({ id: source.id, url: source.url, result });
   }
-  const body = JSON.stringify({ version: 1, provider_id: providerId, previous, sources: inputs });
+  const body = JSON.stringify({
+    version: 1,
+    provider_id: providerId,
+    previous,
+    sources: inputs,
+    consumer,
+  });
+  return { pointer, manifest, started, body };
+}
+
+async function capture(providerId: string) {
+  const revision = reviewedRevision();
+  const { pointer, manifest, started, body } = await captureProviderInputs(providerId);
   if (reviewedRevision() !== revision) throw new Error("Reviewed checkout changed during capture");
   const receipt = gzipSync(
     JSON.stringify({

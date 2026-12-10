@@ -335,7 +335,7 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
     if (e.status !== "verified") {
       const prior = state.incidents[auditId];
       const outstanding =
-        prior?.state === "open" ? (prior.findings?.flatMap((f) => f.paths) ?? []) : [];
+        prior && prior.state !== "verified" ? (prior.findings?.flatMap((f) => f.paths) ?? []) : [];
       const paths = [...new Set([...outstanding, ...(e.failed_paths ?? [])])];
       state.incidents[auditId] = {
         id: auditId,
@@ -343,6 +343,7 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
         source,
         triggers: ["published_consumer_audit"],
         findings: [{ subject: source, message: "Published consumer audit", paths }],
+        ...(prior?.published_after ? { published_after: prior.published_after } : {}),
         audited_snapshot_at:
           prior?.audited_snapshot_at &&
           (!e.generated_at || prior.audited_snapshot_at > e.generated_at)
@@ -362,6 +363,36 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
   return state;
 }
 
+export function publicationEvent(input: unknown, runId: string | undefined) {
+  const r = z
+    .object({
+      status: audit.shape.status,
+      observed_at: iso,
+      hashes: z.record(z.string(), hash),
+      kind: auditKind,
+      snapshot: z.object({
+        generatedAt: iso,
+        coreCatalogVersion: hash,
+        pricingDataVersion: hash.optional(),
+      }),
+      checks: z.array(z.object({ path: z.string().optional(), ok: z.boolean() })),
+      lifecycle_digest: hash.optional(),
+    })
+    .parse(input);
+  return audit.parse({
+    kind: r.kind,
+    paths: r.checks.flatMap((c) => (c.path ? [c.path] : [])),
+    failed_paths: r.checks.flatMap((c) => (!c.ok && c.path ? [c.path] : [])),
+    at: r.observed_at,
+    run: runId,
+    status: r.status,
+    generated_at: r.snapshot.generatedAt,
+    catalog_version: r.snapshot.coreCatalogVersion,
+    pricing_data_version: r.snapshot.pricingDataVersion,
+    evidence: [...Object.values(r.hashes), ...(r.lifecycle_digest ? [r.lifecycle_digest] : [])],
+  });
+}
+
 async function main() {
   const [mode, path, input] = process.argv.slice(2);
   if (!path || !input) throw new Error("Missing incident inputs");
@@ -373,33 +404,7 @@ async function main() {
       applyEvent(ledger, e);
     await writeFile(path, JSON.stringify(ledger, null, 2) + "\n");
   } else if (mode === "audit") {
-    const r = z
-      .object({
-        status: audit.shape.status,
-        observed_at: iso,
-        hashes: z.record(z.string(), hash),
-        kind: auditKind,
-        snapshot: z.object({
-          generatedAt: iso,
-          coreCatalogVersion: hash,
-          pricingDataVersion: hash.optional(),
-        }),
-        checks: z.array(z.object({ path: z.string().optional(), ok: z.boolean() })),
-        lifecycle_digest: hash.optional(),
-      })
-      .parse(await json(input));
-    const e = audit.parse({
-      kind: r.kind,
-      paths: r.checks.flatMap((c) => (c.path ? [c.path] : [])),
-      failed_paths: r.checks.flatMap((c) => (!c.ok && c.path ? [c.path] : [])),
-      at: r.observed_at,
-      run: process.env.GITHUB_RUN_ID,
-      status: r.status,
-      generated_at: r.snapshot.generatedAt,
-      catalog_version: r.snapshot.coreCatalogVersion,
-      pricing_data_version: r.snapshot.pricingDataVersion,
-      evidence: [...Object.values(r.hashes), ...(r.lifecycle_digest ? [r.lifecycle_digest] : [])],
-    });
+    const e = publicationEvent(await json(input), process.env.GITHUB_RUN_ID);
     await writeFile(path, JSON.stringify(e));
   } else if (mode === "attempt") {
     const { verificationReceiptSchema } = await import("./verify.ts");

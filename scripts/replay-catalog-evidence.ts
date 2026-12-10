@@ -61,12 +61,13 @@ export function verifiedProviderEvidence(id: string, input: unknown) {
     evidence,
     manifest,
     previous: replay.previous,
+    consumer: replay.consumer,
     sources: providerReplaySources(manifest, replay),
   };
 }
 
 export async function assembleProviderEvidence(id: string, input: unknown) {
-  const { evidence, manifest, previous, sources } = verifiedProviderEvidence(id, input);
+  const { evidence, manifest, previous, sources, consumer } = verifiedProviderEvidence(id, input);
   const result = await collectProvider(
     manifest,
     previous,
@@ -86,6 +87,15 @@ export async function assembleProviderEvidence(id: string, input: unknown) {
     source_hash: evidence.source_hash,
     models: models.map(({ uid }) => ({ uid })),
     assembly: {
+      ...(consumer
+        ? {
+            consumer: (await import("./replay-consumer.ts")).checkAssembledConsumer(
+              result,
+              evidence.observed_at,
+              consumer,
+            ),
+          }
+        : {}),
       outcome: attempt.outcome,
       pricing: pricing?.outcome ?? "not_observed",
       failure: attempt.failure?.message ?? pricing?.message,
