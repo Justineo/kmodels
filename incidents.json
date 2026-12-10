@@ -139,7 +139,6 @@
           ]
         }
       ],
-      "audited_snapshot_at": "2026-12-10T04:03:45.821Z",
       "evidence": [
         "1c042f0895f305e4c1702e70926d9876372d5207375f3ed8e9e695e5e0bc1e61",
         "904a86204adb05f5929b4f9e27c92cf1d844aad24ddb9f51601390299f772a23",
@@ -150,7 +149,8 @@
       "audit": "vercel_inventory",
       "at": "2026-12-10T05:12:39.148Z",
       "run": "48477719111",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-10T04:03:45.821Z"
     },
     "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906": {
       "id": "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906",
@@ -177,18 +177,31 @@
         "e7116df1b1ef1a15d9edf04be918b7e2fe61b1a535062b4228aac939cd66483c",
         "8f2ca8526dcbcfb92225da2b97fc13b842b8305802687b2d749ab0952118d4cb"
       ],
-      "blocker": "selected",
+      "blocker": "published_consumer_unverified",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "Run offline repair and verify the published consumer.",
+      "next": "Verify this obligation against fresh published data and its consumer.",
       "audit": "vercel_inventory",
       "at": "2026-12-10T04:03:45.821Z",
       "run": "48477719111",
       "refresh": "48469044085",
       "refresh_attempt": 1,
-      "state": "open"
+      "state": "awaiting_publication",
+      "published_after": "2026-12-10T05:28:53.964Z"
     }
   },
-  "attempts": {},
+  "attempts": {
+    "b6138478f7b07e4b44982d7f5a090ac02382982be44ece21c2c60d40da40ab71": {
+      "kind": "attempt",
+      "at": "2026-12-10T05:28:53.964Z",
+      "run": "48477719111",
+      "id": "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906",
+      "inputs": "b6138478f7b07e4b44982d7f5a090ac02382982be44ece21c2c60d40da40ab71",
+      "outcome": "auto_push",
+      "patch": "8c3994de19685444c5ec4c8a553b50fefb58b38e61bc953055f2a69be5435d0b",
+      "revision": "fb80d8ca1cabe717e3a662435cf5fe0a485b005b",
+      "used": []
+    }
+  },
   "audits": {
     "regional_audio": {
       "kind": "regional_audio",
