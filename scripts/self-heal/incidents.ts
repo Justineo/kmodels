@@ -338,6 +338,7 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
         prior.evidence !== e.evidence ||
         prior.at !== e.at ||
         prior.reserved_usd !== e.reserved_usd ||
+        prior.evidence_origin !== e.evidence_origin ||
         prior.evidence_run !== e.evidence_run)
     )
       throw Error("Different review for this run");

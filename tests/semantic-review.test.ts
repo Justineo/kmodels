@@ -12,6 +12,7 @@ import {
   reviewSpend,
   reviewAllowance,
   pendingFollowup,
+  reusableSurvey,
   reviewRequest,
 } from "../scripts/self-heal/semantic-review.ts";
 import { indexedModelCard, tierCounterexample } from "../scripts/self-heal/review-documents.ts";
@@ -213,4 +214,12 @@ it("rechecks each future native value independently and withholds conflicting or
       kind,
     ),
   ).toEqual([]);
+});
+it("reuses a sealed nomination across deployments only for its provider and bounded age", () => {
+  const sample = { kind: "catalog_together" as const, observed_at: at },
+    time = Date.parse(at);
+  expect(reusableSurvey(sample, sample.kind, time + 7 * 86400000)).toBe(true);
+  expect(reusableSurvey(sample, "catalog_other", time)).toBe(false);
+  expect(reusableSurvey(sample, sample.kind, time - 1)).toBe(false);
+  expect(reusableSurvey(sample, sample.kind, time + 8 * 86400000 + 1)).toBe(false);
 });

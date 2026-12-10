@@ -1,4 +1,4 @@
-import { readFile, writeFile, rm } from "node:fs/promises";
+import { readFile, writeFile, rm, cp } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { sha256, stableCompactJson } from "../../src/catalog/io.ts";
@@ -69,12 +69,14 @@ const evidenceMeta = z.object({
   observed_at: z.iso.datetime(),
   hashes: z.object({ guide: digest, models: digest, provider: digest }),
   status: z.literal("verified"),
+  source: z.url(),
   snapshot: z.object({ generatedAt: z.iso.datetime(), coreCatalogVersion: digest }),
 });
 async function evidence(root: string, kind: ReviewKind) {
   const dir = join(root, kind);
   const meta = evidenceMeta.parse(await json(join(dir, "result.json")));
-  if (meta.kind !== kind) throw Error("Audit scope mismatch");
+  if (meta.kind !== kind || meta.source !== auditCase(kind).guide)
+    throw Error("Audit scope mismatch");
   async function body(key: keyof typeof meta.hashes) {
     const value = await readFile(join(dir, key), "utf8");
     if (sha256(value) !== meta.hashes[key]) throw Error("Changed deployment artifact: " + key);
@@ -291,6 +293,14 @@ async function attest(root: string, out: string, history: string) {
     };
   });
 }
+export function reusableSurvey(
+  meta: { kind: ReviewKind; observed_at: string },
+  kind: ReviewKind,
+  now: number,
+) {
+  const age = now - Date.parse(meta.observed_at);
+  return meta.kind === kind && age >= 0 && age <= 8 * 86400000;
+}
 async function plan(root: string, history: string, budgetPath: string, out: string) {
   const ledger = incidentLedger.parse(await json(history)),
     reviews = Object.values(ledger.reviews ?? {});
@@ -315,6 +325,14 @@ async function plan(root: string, history: string, budgetPath: string, out: stri
   const model = process.env.SELF_HEAL_MODEL || DEFAULT_CODEX_MODEL;
   const lookup = await loadOpenAIPricingLookup();
   const snapshot = await deployedSnapshot(root);
+  const local = z
+    .object({ generated_at: z.string(), catalog_version: digest })
+    .parse(await json("data/refresh-summary.json"));
+  const live =
+    local.generated_at === snapshot.generatedAt &&
+    local.catalog_version === snapshot.coreCatalogVersion;
+  const survey = process.env.REVIEW_SURVEY_ROOT,
+    surveyRun = process.env.REVIEW_SURVEY_RUN;
   for (const kind of reviewKinds.toSorted(
     (a, b) =>
       lastVisit(a).localeCompare(lastVisit(b)) ||
@@ -328,8 +346,27 @@ async function plan(root: string, history: string, budgetPath: string, out: stri
       continue;
     const previous = lastVisit(kind);
     if (previous && now - Date.parse(previous) < limits.windowHours * 3_600_000) continue;
-    if (isCatalogReview(kind))
+    let origin = root,
+      fromSurvey = false;
+    if (isCatalogReview(kind) && survey && surveyRun) {
+      const raw = await readFile(join(survey, kind, "result.json"), "utf8").catch((e) => {
+        if (e.code === "ENOENT") return;
+        throw e;
+      });
+      const candidate = raw && evidenceMeta.parse(JSON.parse(raw));
+      if (
+        candidate &&
+        candidate.source === auditCase(kind).guide &&
+        reusableSurvey(candidate, kind, now)
+      ) {
+        origin = survey;
+        fromSurvey = true;
+      }
+    }
+    if (isCatalogReview(kind) && !fromSurvey && !live) continue;
+    if (isCatalogReview(kind) && !fromSurvey)
       try {
+        origin = out;
         await researchSample(out, kind, snapshot);
       } catch (error) {
         console.warn(
@@ -340,7 +377,7 @@ async function plan(root: string, history: string, budgetPath: string, out: stri
         await rm(join(out, kind), { recursive: true, force: true });
         continue;
       }
-    const captured = await evidence(isCatalogReview(kind) ? out : root, kind);
+    const captured = await evidence(origin, kind);
     const sourceHash = sha256(stableCompactJson(captured.meta.hashes));
     let priceData: ReturnType<typeof captureReviewPrices> | undefined;
     const priorFindings = reviews
@@ -409,7 +446,8 @@ async function plan(root: string, history: string, budgetPath: string, out: stri
         kind: "semantic_review",
         audit: kind,
         run: process.env.GITHUB_RUN_ID,
-        evidence_run: process.env.EVIDENCE_RUN,
+        evidence_run: fromSurvey ? surveyRun : process.env.EVIDENCE_RUN,
+        ...(fromSurvey && { evidence_origin: "catalog_survey" }),
         at: new Date(now).toISOString(),
         evidence: sourceHash,
         sample,
@@ -417,6 +455,7 @@ async function plan(root: string, history: string, budgetPath: string, out: stri
         state: "reserved",
         findings: [],
       });
+      if (origin !== out) await cp(join(origin, kind), join(out, kind), { recursive: true });
       await save(join(out, "packet.json"), {
         reservation,
         model,

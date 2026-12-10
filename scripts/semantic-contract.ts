@@ -45,6 +45,7 @@ export const reviewEvent = z.object({
   audit: reviewKind,
   run: z.string().regex(/^[1-9]\d*$/),
   at: z.iso.datetime(),
+  evidence_origin: z.literal("catalog_survey").optional(),
   evidence_run: z.string().regex(/^[1-9]\d*$/),
   evidence: hash,
   sample: hash,

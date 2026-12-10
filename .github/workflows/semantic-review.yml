@@ -54,11 +54,16 @@ jobs:
           read -r EVIDENCE_RUN attempt <<< "$run"
           export EVIDENCE_RUN
           gh run download "$EVIDENCE_RUN" -n "publication-audits-$EVIDENCE_RUN-$attempt" -D "$root"
+          survey=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/catalog-research.yml/runs?branch=main&status=success&per_page=1" | jq -r '.workflow_runs[0] | select(. != null and (now-(.created_at|fromdateiso8601)) <= 691200) | [.id,.run_attempt]|@tsv')
+          if [[ -n "$survey" ]]; then
+            read -r sid attempt <<< "$survey"
+            if gh run download "$sid" -n "catalog-survey-$sid-$attempt" -D "$RUNNER_TEMP/survey"; then
+              export REVIEW_SURVEY_ROOT="$RUNNER_TEMP/survey" REVIEW_SURVEY_RUN="$sid"
+            fi
+          fi
           vp node scripts/catalog-snapshot.ts hydrate
           env -u GH_TOKEN vp node scripts/self-heal/semantic-review.ts plan "$root" "$history" "$RUNNER_TEMP/self-heal/budget-ledger.json" "$out"
           if [[ -f "$out/reservation.json" ]]; then
-            kind=$(jq -er .audit "$out/reservation.json")
-            if [[ ! -f "$out/$kind/result.json" ]]; then mkdir -p "$out/$kind"; cp -R "$root/$kind/." "$out/$kind/"; fi
             bash scripts/self-heal/incident-journal.sh update "$out/reservation.json"
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
