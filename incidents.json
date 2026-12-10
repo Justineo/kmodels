@@ -148,8 +148,43 @@
       "blocker": "mismatch",
       "next": "Recapture official evidence and replay the published consumer check.",
       "audit": "vercel_inventory",
-      "at": "2026-12-10T05:11:38.698Z",
-      "run": "48477313562",
+      "at": "2026-12-10T05:12:39.148Z",
+      "run": "48477719111",
+      "state": "open"
+    },
+    "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906": {
+      "id": "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906",
+      "provider": "vercel",
+      "triggers": [
+        "published_consumer_audit"
+      ],
+      "findings": [
+        {
+          "subject": "vercel_inventory",
+          "message": "Published consumer mismatch: /delivery/elevenlabs/eleven-flash-v2.5/streaming, /delivery/elevenlabs/eleven-flash-v2/streaming, /delivery/elevenlabs/eleven-multilingual-v2/streaming, /delivery/elevenlabs/eleven-v3-conversational/streaming, /delivery/elevenlabs/eleven-v3/streaming, /delivery/elevenlabs/eleven-v4-turbo/streaming, /delivery/elevenlabs/eleven-v4/streaming",
+          "paths": [
+            "/delivery/elevenlabs/eleven-flash-v2.5/streaming",
+            "/delivery/elevenlabs/eleven-flash-v2/streaming",
+            "/delivery/elevenlabs/eleven-multilingual-v2/streaming",
+            "/delivery/elevenlabs/eleven-v3-conversational/streaming",
+            "/delivery/elevenlabs/eleven-v3/streaming",
+            "/delivery/elevenlabs/eleven-v4-turbo/streaming",
+            "/delivery/elevenlabs/eleven-v4/streaming"
+          ]
+        }
+      ],
+      "evidence": [
+        "e7116df1b1ef1a15d9edf04be918b7e2fe61b1a535062b4228aac939cd66483c",
+        "8f2ca8526dcbcfb92225da2b97fc13b842b8305802687b2d749ab0952118d4cb"
+      ],
+      "blocker": "selected",
+      "detail": "Run offline repair and verify the published consumer.",
+      "next": "Run offline repair and verify the published consumer.",
+      "audit": "vercel_inventory",
+      "at": "2026-12-10T04:03:45.821Z",
+      "run": "48477719111",
+      "refresh": "48469044085",
+      "refresh_attempt": 1,
       "state": "open"
     }
   },
@@ -868,8 +903,8 @@
         "/delivery/elevenlabs/eleven-v4/streaming",
         "/delivery/elevenlabs/eleven-v4-turbo/streaming"
       ],
-      "at": "2026-12-10T05:11:38.698Z",
-      "run": "48477313562",
+      "at": "2026-12-10T05:12:39.148Z",
+      "run": "48477719111",
       "generated_at": "2026-12-10T04:03:45.821Z",
       "catalog_version": "759b26b6ddbfa6372c4635a6625daa8c0a11edf6a9398cfbf41813820ca28dcc",
       "status": "mismatch",
