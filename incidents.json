@@ -252,8 +252,26 @@
       "evidence": "04a90d7b4d206374b07c4b336602b13757c98ec9bd440024d05370278a4ea641",
       "sample": "49a4f1c632f6bf58c535062067e486a1693d2686f944ac63a207f49adcfa9048",
       "reserved_usd": 0.06544,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.006326,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1",
+          "source": "published.0.description",
+          "target": "published.0.modalities.input.text",
+          "observation": "The description says the model represents “user queries as text,” but the variant exports an empty input modalities list. Clients that filter by structured modality may miss the model for text-query retrieval.",
+          "counterevidence": "An authoritative contract for this exact embeddings variant showing that it does not accept text queries, or an exported query-specific input field that clients are expected to use instead.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1",
+          "source": "published.0.description",
+          "target": "published.0.modalities.input.image",
+          "observation": "The description says the model represents “documents as images,” but the variant exports an empty input modalities list. Clients that filter by structured modality may miss the model for document-image embedding.",
+          "counterevidence": "An authoritative contract showing that image ingestion is available only through a different variant or preprocessing service, or an exported document-specific input field that clients are expected to use instead.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
