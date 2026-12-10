@@ -83,7 +83,8 @@ request selector retain dots. Match both path spellings only with the exact nati
 The registry still links `nvidia/embed-qa-4` to a retired embedding operation. If that exact
 row returns HTTP 404 or 410, collection checks the public NGC endpoint record for the same
 publisher and model, its unavailable flag and its July 30, 2025 deprecation. A successful
-check records the lifecycle document as a separate dependency. It supplies no route. A
+check records the raw response digest as a separate dependency. The parser bundle retains the
+public lifecycle fields and excludes the changing NGC request ID. It supplies no route. A
 different row, status, identity or lifecycle leaves the original failure visible. The
 publication audit also requires the official Build deprecation notice and a fresh deprecated
 model variant without a callable endpoint.

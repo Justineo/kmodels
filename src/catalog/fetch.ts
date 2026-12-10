@@ -14,7 +14,7 @@ import {
   nvidiaEndpointBase,
   qaOperation,
   qaMetadata,
-  unavailableQaEndpoint,
+  retiredQaEvidence,
 } from "./nvidia-build.ts";
 import { togetherCatalogIds, togetherPriceCardTargets } from "./together.ts";
 import { togetherLibraryPage, togetherNextLibraryPage } from "./together-metadata.ts";
@@ -1144,6 +1144,8 @@ async function fetchDashscopeDeployableModels(source: SourceManifest): Promise<F
 }
 
 interface FetchedDocument {
+  // Retain the raw dependency digest when the parser consumes a stable subset.
+  bundleBody?: string;
   key: string;
   url: string;
   payload: FetchPayload;
@@ -1193,7 +1195,7 @@ function serializeLinkedBundle(
   for (const [i, entry] of documents.entries()) {
     const discovered = !fixed.has(entry.key);
     if (i > 0) append(",", discovered && hasDiscovered);
-    document(entry.url, entry.payload.body, discovered);
+    document(entry.url, entry.bundleBody ?? entry.payload.body, discovered);
     hasDiscovered ||= discovered;
   }
   append("]}", true);
@@ -2813,9 +2815,9 @@ export async function fetchSource(
         maxResponseBytes: 1024 * 1024,
       },
     );
-    return "payload" in fallback && unavailableQaEndpoint(fallback.payload.body)
-      ? fallback
-      : result;
+    if (!("payload" in fallback)) return result;
+    const bundleBody = retiredQaEvidence(fallback.payload.body);
+    return bundleBody === undefined ? result : { ...fallback, bundleBody };
   });
   const dependencyFailures = [...discoveredDocuments, ...configuredDocuments].filter(
     (document): document is DependencyFailure => "dependency_id" in document,

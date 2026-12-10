@@ -115,20 +115,20 @@ const lifecycle = nvidiaEndpointMetadataSchema.shape.artifact.pick({
   isPublic: true,
   attributes: true,
 });
-export function unavailableQaEndpoint(body: string): boolean {
+export function retiredQaEvidence(body: string): string | undefined {
   let raw: unknown;
   try {
     raw = JSON.parse(body);
   } catch {
-    return false;
+    return;
   }
   const parsed = z.object({ artifact: lifecycle }).safeParse(raw);
-  if (!parsed.success) return false;
+  if (!parsed.success) return;
   const a = parsed.data.artifact;
   const values = (key: string) => a.attributes.filter((x) => x.key === key).map((x) => x.value);
   const availability = values("AVAILABLE"),
     dates = values("DEPRECATION");
-  return (
+  if (
     a.isPublic &&
     a.publisher === "nvidia" &&
     a.name === "embed-qa-4" &&
@@ -136,7 +136,8 @@ export function unavailableQaEndpoint(body: string): boolean {
     availability[0] === "false" &&
     dates.length === 1 &&
     dates[0] === "07/30/2025"
-  );
+  )
+    return JSON.stringify(parsed.data);
 }
 
 export const nvidiaEndpointSpecSchema = z.object({

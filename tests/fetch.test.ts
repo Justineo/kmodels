@@ -80,6 +80,7 @@ it.each([
     transport.responses.set(qaOperation + ".md", ["HTTP/1.1 " + status + " Error\r\n\r\nmissing"]);
     transport.responses.set(sibling + ".md", ["HTTP/1.1 404 Not Found\r\n\r\nmissing"]);
     const metadata = JSON.stringify({
+      requestStatus: { requestId: "volatile-request-id" },
       artifact: {
         name: "embed-qa-4",
         artifactType: "ENDPOINT",
@@ -94,6 +95,8 @@ it.each([
     });
     transport.responses.set(qaMetadata, [ok(metadata)]);
     const result = await fetchSource(source);
+    expect(result.body).not.toContain("volatile-request-id");
+    expect(result.body.includes("DEPRECATION")).toBe(accepted);
     const failures = result.dependencyFailures?.map((f) => f.dependency_id);
     expect(failures).toContain(source.id + "/other-infer");
     expect(failures?.includes(source.id + "/nvidia-embedding-2b-infer")).toBe(!accepted);
