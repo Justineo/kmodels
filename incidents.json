@@ -24,7 +24,7 @@
       "refresh": "48461382611",
       "refresh_attempt": 1,
       "state": "verified",
-      "proof": "48512706939"
+      "proof": "48514055631"
     },
     "f90ccc59198198a04fece68b41ce641068fb86c20228e99c3b1003c4abf21700": {
       "id": "f90ccc59198198a04fece68b41ce641068fb86c20228e99c3b1003c4abf21700",
@@ -51,7 +51,7 @@
       "at": "2026-12-10T03:08:44.884Z",
       "run": "48461629707",
       "state": "verified",
-      "proof": "48512706939",
+      "proof": "48514055631",
       "audited_snapshot_at": "2026-12-10T02:04:34.088Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
@@ -142,7 +142,7 @@
       "at": "2026-12-10T06:17:02.775Z",
       "run": "48486042138",
       "state": "verified",
-      "proof": "48512706939",
+      "proof": "48514055631",
       "audited_snapshot_at": "2026-12-10T06:04:51.009Z"
     },
     "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906": {
@@ -179,7 +179,7 @@
       "refresh": "48469044085",
       "refresh_attempt": 1,
       "state": "verified",
-      "proof": "48512706939",
+      "proof": "48514055631",
       "published_after": "2026-12-10T05:28:53.964Z"
     }
   },
@@ -203,15 +203,15 @@
           "observation": "The native row reports 65,536 tokens, but the public variant for the same API ID advertises 131,072. If the native limit is enforced, users relying on the export may submit requests that exceed the context window.",
           "counterevidence": "Provider documentation or an API test showing that this exact public API variant accepts a 131,072-token context, with the native 65,536-token limit applying to a different deployment or scope.",
           "decision": "refuted",
-          "followup": {
-            "run": "48514056826",
-            "at": "2026-12-10T09:24:42.586Z"
-          },
           "document": {
             "key": "cerebras-catalog/model/qwen-3.8-27b",
             "url": "https://inference-docs.cerebras.ai/models/qwen-3.8-27b.md",
             "hash": "16da0f851249b0720fd2726386cadadbdc0aef03682a4aa259a34a72f1674a5d",
             "excerpt": "Context window: 64K tokens (65,536) for Free Trial and 128K tokens (131,072) for paid tiers and trial customers."
+          },
+          "followup": {
+            "run": "48514056826",
+            "at": "2026-12-10T09:24:42.586Z"
           }
         },
         {
@@ -221,15 +221,15 @@
           "observation": "The native row reports a completion ceiling of 32,768 tokens, but the public variant advertises 40,960. Users may request an output budget above the API's supported maximum.",
           "counterevidence": "Provider documentation or an API test establishing a 40,960-token output ceiling for this exact API variant, or documentation showing that the two fields measure different token budgets.",
           "decision": "refuted",
-          "followup": {
-            "run": "48514056826",
-            "at": "2026-12-10T09:24:42.586Z"
-          },
           "document": {
             "key": "cerebras-catalog/model/qwen-3.8-27b",
             "url": "https://inference-docs.cerebras.ai/models/qwen-3.8-27b.md",
             "hash": "16da0f851249b0720fd2726386cadadbdc0aef03682a4aa259a34a72f1674a5d",
             "excerpt": "Maximum output: 32K tokens (32,768) for Free Trial and 40K tokens (40,960) for paid tiers and trial customers."
+          },
+          "followup": {
+            "run": "48514056826",
+            "at": "2026-12-10T09:24:42.586Z"
           }
         }
       ]
@@ -258,14 +258,14 @@
         "/regional_prices/qwen-audio-3.1-understanding/China (Beijing)/output_text"
       ],
       "failed_paths": [],
-      "at": "2026-12-10T09:18:08.969Z",
-      "run": "48512706939",
+      "at": "2026-12-10T09:25:42.965Z",
+      "run": "48514055631",
       "generated_at": "2026-12-10T08:04:05.941Z",
       "catalog_version": "6645caef602f083443dba1432f36b3d281f8dcaa88081039960b1ce7f3c45991",
       "pricing_data_version": "69dc917d1951501f741e1ec6e26b8b117f7f2373d8e0c727870748f68ab91ab2",
       "status": "verified",
       "evidence": [
-        "c6a50029dc093ff15782d173577b31570d2fe66d18ad726fe4e9d5a586810d94",
+        "2d4b1706f17095a1e0519ca7935179aac68697b5d95a249746659427e717a113",
         "d1c926a6de1bc090018806e3b48d8bee9caef6c9f38c3f2a10c1412118844a9c",
         "3d52b4311e8f10808cbe96f36c01f3df3a0aa50663edcbbfda557c708f2b6ebe"
       ]
@@ -279,8 +279,8 @@
         "/public_token_rates/qwen-3.8-27b/completion"
       ],
       "failed_paths": [],
-      "at": "2026-12-10T09:18:11.082Z",
-      "run": "48512706939",
+      "at": "2026-12-10T09:25:45.776Z",
+      "run": "48514055631",
       "generated_at": "2026-12-10T08:04:05.941Z",
       "catalog_version": "6645caef602f083443dba1432f36b3d281f8dcaa88081039960b1ce7f3c45991",
       "pricing_data_version": "69dc917d1951501f741e1ec6e26b8b117f7f2373d8e0c727870748f68ab91ab2",
@@ -297,13 +297,13 @@
         "/models/nvidia/embed-qa-4/lifecycle"
       ],
       "failed_paths": [],
-      "at": "2026-12-10T09:18:20.881Z",
-      "run": "48512706939",
+      "at": "2026-12-10T09:25:56.276Z",
+      "run": "48514055631",
       "generated_at": "2026-12-10T08:04:05.941Z",
       "catalog_version": "6645caef602f083443dba1432f36b3d281f8dcaa88081039960b1ce7f3c45991",
       "status": "verified",
       "evidence": [
-        "c6a55b6135a7892f2c0e2769d7dddc1e8c707d8a2dfd08651bb52dfdfc266cd2",
+        "23a55720b73ff3d9c103c7b664d110d4234647807f8d46898e5e6b8757b32fd4",
         "ae0473e7977410872dce53313216040c68f070c0375dd7f0849b7c70ce0cfd36",
         "5b9c88c27b7d8df27e9aeef28b2843adfc6b371c6fddc6b5bddea35e53c9277e",
         "ad62f8f661e89c7c734f956ee2e4045dab1b8ceed8992129a8a97a6558dde88d"
@@ -316,8 +316,9 @@
         "/inventory/qwen-3.8-27b"
       ],
       "failed_paths": [],
-      "at": "2026-12-10T09:18:22.711Z",
-      "run": "48512706939",
+      "rules": [],
+      "at": "2026-12-10T09:25:58.470Z",
+      "run": "48514055631",
       "generated_at": "2026-12-10T08:04:05.941Z",
       "catalog_version": "6645caef602f083443dba1432f36b3d281f8dcaa88081039960b1ce7f3c45991",
       "status": "verified",
@@ -365,8 +366,9 @@
         "/inventory/z-ai/glm-5.3-flash"
       ],
       "failed_paths": [],
-      "at": "2026-12-10T09:18:24.260Z",
-      "run": "48512706939",
+      "rules": [],
+      "at": "2026-12-10T09:26:00.645Z",
+      "run": "48514055631",
       "generated_at": "2026-12-10T08:04:05.941Z",
       "catalog_version": "6645caef602f083443dba1432f36b3d281f8dcaa88081039960b1ce7f3c45991",
       "status": "verified",
@@ -954,8 +956,9 @@
         "/inventory/zai/glm-5v-turbo"
       ],
       "failed_paths": [],
-      "at": "2026-12-10T09:18:25.957Z",
-      "run": "48512706939",
+      "rules": [],
+      "at": "2026-12-10T09:26:02.872Z",
+      "run": "48514055631",
       "generated_at": "2026-12-10T08:04:05.941Z",
       "catalog_version": "6645caef602f083443dba1432f36b3d281f8dcaa88081039960b1ce7f3c45991",
       "status": "verified",
