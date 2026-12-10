@@ -566,10 +566,17 @@
           "target": "published.0.limits",
           "observation": "The native row states \"64k per-request / 32k per-question\", but the public variant exposes only context_tokens: 64000. Users can see the request ceiling but not the lower ceiling for an individual question, so they may submit a question that exceeds its limit even when the request fits.",
           "counterevidence": "An equivalent 32k per-question limit exposed elsewhere in the public API contract and explicitly scoped to this variant, or authoritative evidence that the per-question limit does not apply to this deployment.",
-          "decision": "needs_evidence",
+          "decision": "refuted",
           "followup": {
-            "run": "48590376075",
-            "at": "2026-12-10T16:16:28.709Z"
+            "run": "48591230768",
+            "at": "2026-12-10T16:19:57.477Z",
+            "strategy": 1
+          },
+          "document": {
+            "key": "public-model-card-context",
+            "url": "https://kmodels.void.app/catalog/index.json",
+            "hash": "4b02473596b6e8a396b88f5a2d74376c097f995336bead97f63fbef25bdd505c",
+            "excerpt": "{\"uid\":\"typesafe/jev-1.13.0\",\"model_card\":{\"context_window\":\"64k per-request / 32k per-question\"}}"
           }
         },
         {
@@ -578,10 +585,17 @@
           "target": "published.0.limits",
           "observation": "The native row states \"64k per-request / 32k per-question\", but the public variant exposes only context_tokens: 64000. The exported limit alone does not tell users that an individual question must fit within 32k.",
           "counterevidence": "An equivalent 32k per-question limit exposed elsewhere in the public API contract and explicitly scoped to this variant, or authoritative evidence that the per-question limit does not apply to this deployment.",
-          "decision": "needs_evidence",
+          "decision": "refuted",
           "followup": {
-            "run": "48590376075",
-            "at": "2026-12-10T16:16:28.709Z"
+            "run": "48591230768",
+            "at": "2026-12-10T16:19:57.477Z",
+            "strategy": 1
+          },
+          "document": {
+            "key": "public-model-card-context",
+            "url": "https://kmodels.void.app/catalog/index.json",
+            "hash": "4b02473596b6e8a396b88f5a2d74376c097f995336bead97f63fbef25bdd505c",
+            "excerpt": "{\"uid\":\"typesafe/jev-1.14.0\",\"model_card\":{\"context_window\":\"64k per-request / 32k per-question\"}}"
           }
         },
         {
@@ -592,9 +606,18 @@
           "counterevidence": "A public per-variant question-type list, schema, or equivalent capability descriptor that identifies Box support, or authoritative evidence that Box is not available on this exact API variant.",
           "decision": "needs_evidence",
           "followup": {
-            "run": "48590376075",
-            "at": "2026-12-10T16:16:28.709Z"
-          }
+            "run": "48591230768",
+            "at": "2026-12-10T16:19:57.477Z",
+            "strategy": 1
+          },
+          "research": [
+            {
+              "key": "link-0f2378b0051f5f785d30",
+              "url": "https://docs.typesafe.ai/concepts/how-to-build-with-system-one.md",
+              "hash": "959269398d5306e69fd98271a5370a090b255b38127f597e9405a341997a6342",
+              "excerpt": "rmal software workflow and insert Jev only where AI is needed. > > * Keep control flow, deterministic rules, and side effects in code. > * Break broad judgments into narrow, typed questions with explicit instructions and criteria. > * Give each question only the context it needs. > * Use probabilities and confidence to act, ask for review, or escalate. > * Ask independent questions together, then compose their answers in code. ## Three software architectures TypeSafe is designed for building **AI-powered software**, where code owns the workflow and AI handles narrow, structured decisions. > [tab] Traditional software > > Traditional code is a complex decision tree made from simple software primitives. Because each primitive is reliable, developers can compose them into higher-level abstrac"
+            }
+          ]
         }
       ]
     },
