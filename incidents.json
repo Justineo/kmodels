@@ -433,7 +433,19 @@
           "target": "published.0.capabilities.reasoning",
           "observation": "The official excerpt says the model “keeps reasoning always on,” but the public capability is \"unknown\". The public description preserves the fact, but clients that filter on structured capabilities cannot identify this model as supporting reasoning.",
           "counterevidence": "Documentation showing that this field means client-toggleable reasoning rather than reasoning support, or that the always-on claim does not apply to the exact exported API variant.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "48555512130",
+            "at": "2026-12-10T13:23:17.589Z"
+          },
+          "research": [
+            {
+              "key": "link-d5d553c5ad5a62553256",
+              "url": "https://fireworks.ai/models/fireworks/minimax-m3p1-flash/",
+              "hash": "04b76a55b7622d9ce1b52bacd13f619c5070c0d18a8381b567879826b55805fd",
+              "excerpt": "The right model for every task. Try NexusDocsLog inNexusPlatformGet startedNexusFor work and co-workPlatformFor systems and appsMiniMax M3.1 FlashReadymodel path:accounts/fireworks/models/minimax-m3p1-flashTry in playgroundDeploy on demandMiniMax-M3.1-Flash is a native multimodal model with 1M context running ~428B parameters and ~23B activated parameters. Built for agentic reasoning, tool use, coding, and long-context tasks, it keeps reasoning always on with adjustable effort from low to max. M3.1 Flash ranks among the top performers on long-horizon agentic benchmarks, scoring 62.8 on AutomationBench-AA and 73.7% on DeepSWE v1.1.MiniMax M3.1 Flash API FeaturesServerlessDocsMiniMax M3.1 Flash is available via Fireworks' serverless API, where you pay per token. There are several ways to cal"
+            }
+          ]
         },
         {
           "model_id": "accounts/fireworks/models/minimax-m3p1-flash",
@@ -441,7 +453,19 @@
           "target": "published.0.capabilities.effort_control",
           "observation": "The official excerpt says “with adjustable eff,” and the public description supplies the full claim: “adjustable effort from low to max.” The structured effort_control field is nevertheless \"unknown\", so clients relying on that field cannot discover the advertised control.",
           "counterevidence": "Exact-variant API documentation showing that callers cannot set reasoning effort and that the advertised adjustment is available only in another deployment or interface.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "48555512130",
+            "at": "2026-12-10T13:23:17.589Z"
+          },
+          "research": [
+            {
+              "key": "link-d5d553c5ad5a62553256",
+              "url": "https://fireworks.ai/models/fireworks/minimax-m3p1-flash/",
+              "hash": "51afb536972797657f4aa6543e5b133ad86ec0c453aecca2d53b15a9e27e9408",
+              "excerpt": "The right model for every task. Try NexusDocsLog inNexusPlatformGet startedNexusFor work and co-workPlatformFor systems and appsMiniMax M3.1 FlashReadymodel path:accounts/fireworks/models/minimax-m3p1-flashTry in playgroundDeploy on demandMiniMax-M3.1-Flash is a native multimodal model with 1M context running ~428B parameters and ~23B activated parameters. Built for agentic reasoning, tool use, coding, and long-context tasks, it keeps reasoning always on with adjustable effort from low to max. M3.1 Flash ranks among the top performers on long-horizon agentic benchmarks, scoring 62.8 on AutomationBench-AA and 73.7% on DeepSWE v1.1.MiniMax M3.1 Flash API FeaturesServerlessDocsMiniMax M3.1 Flash is available via Fireworks' serverless API, where you pay per token. There are several ways to cal"
+            }
+          ]
         }
       ]
     }
