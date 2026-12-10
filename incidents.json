@@ -202,7 +202,17 @@
           "target": "limits.context_tokens",
           "observation": "The native row reports 65,536 tokens, but the public variant for the same API ID advertises 131,072. If the native limit is enforced, users relying on the export may submit requests that exceed the context window.",
           "counterevidence": "Provider documentation or an API test showing that this exact public API variant accepts a 131,072-token context, with the native 65,536-token limit applying to a different deployment or scope.",
-          "decision": "needs_evidence"
+          "decision": "refuted",
+          "followup": {
+            "run": "48514056826",
+            "at": "2026-12-10T09:24:42.586Z"
+          },
+          "document": {
+            "key": "cerebras-catalog/model/qwen-3.8-27b",
+            "url": "https://inference-docs.cerebras.ai/models/qwen-3.8-27b.md",
+            "hash": "16da0f851249b0720fd2726386cadadbdc0aef03682a4aa259a34a72f1674a5d",
+            "excerpt": "Context window: 64K tokens (65,536) for Free Trial and 128K tokens (131,072) for paid tiers and trial customers."
+          }
         },
         {
           "model_id": "qwen-3.8-27b",
@@ -210,7 +220,17 @@
           "target": "limits.max_output_tokens",
           "observation": "The native row reports a completion ceiling of 32,768 tokens, but the public variant advertises 40,960. Users may request an output budget above the API's supported maximum.",
           "counterevidence": "Provider documentation or an API test establishing a 40,960-token output ceiling for this exact API variant, or documentation showing that the two fields measure different token budgets.",
-          "decision": "needs_evidence"
+          "decision": "refuted",
+          "followup": {
+            "run": "48514056826",
+            "at": "2026-12-10T09:24:42.586Z"
+          },
+          "document": {
+            "key": "cerebras-catalog/model/qwen-3.8-27b",
+            "url": "https://inference-docs.cerebras.ai/models/qwen-3.8-27b.md",
+            "hash": "16da0f851249b0720fd2726386cadadbdc0aef03682a4aa259a34a72f1674a5d",
+            "excerpt": "Maximum output: 32K tokens (32,768) for Free Trial and 40K tokens (40,960) for paid tiers and trial customers."
+          }
         }
       ]
     }
