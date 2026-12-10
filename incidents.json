@@ -431,9 +431,18 @@
             "excerpt": "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1 POST /v1/embeddings requestBody.properties.input {\"description\":\"Input text to embed. Max length is 4096 tokens.\",\"oneOf\":[{\"type\":\"string\"},{\"items\":{\"type\":\"string\"},\"type\":\"array\"}],\"minLength\":1,\"maxLength\":4096,\"title\":\"Input\"}"
           },
           "followup": {
-            "run": "48517132090",
-            "at": "2026-12-10T09:42:26.386Z"
-          }
+            "run": "48591230768",
+            "at": "2026-12-10T16:19:43.293Z",
+            "strategy": 1
+          },
+          "research": [
+            {
+              "key": "link-bf6d355a9bd1244c91d9",
+              "url": "https://docs.api.nvidia.com/nim/reference/nvidia-llama-3_2-nemoretriever-1b-vlm-embed-v1",
+              "hash": "c8f77ca4c0e21f2bcb02e153b2103a495db419c79ba6d93b5a640e3f644a2f61",
+              "excerpt": "nvidia / llama-3.2-nemoretriever-1b-vlm-embed-v1Model Overview Description The Llama 3.2 NeMo Retriever Multimodal Embedding 1B model is optimized for multimodal question-answering retrieval. The model can embed 'documents' in the form of image, text, or image and text combined. Documents can be retrieved given a user query in text form. The model supports images containing text, tables, charts, and infographics. This model was evaluated on ViDoRe V1 and two internal multimodal retrieval benchmarks. An embedding model is a crucial component of a retrieval system, because it transforms information into dense vector representations. An embedding model is typically a transformer encoder that processes tokens of input (text or image) (for example: question, passage) to output an embedding. The"
+            }
+          ]
         }
       ]
     },
