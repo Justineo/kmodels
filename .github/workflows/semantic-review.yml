@@ -1,0 +1,131 @@
+name: Review published catalog semantics
+on:
+  workflow_call:
+    inputs:
+      revision:
+        required: true
+        type: string
+    secrets:
+      review_key:
+        required: true
+permissions: {}
+jobs:
+  reserve:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      packet: ${{ steps.packet.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.revision }}
+      - uses: ./.github/actions/setup-catalog-toolchain
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/self-heal/budget-ledger.json
+          key: self-heal-budget-v1-
+          restore-keys: self-heal-budget-v1-
+      - name: Select an unreviewed sample and reserve its maximum cost
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SELF_HEAL_MAX_RUN_USD: ${{ vars.SELF_HEAL_MAX_RUN_USD }}
+          SELF_HEAL_MAX_WINDOW_USD: ${{ vars.SELF_HEAL_MAX_WINDOW_USD }}
+          SELF_HEAL_MODEL: ${{ vars.SELF_HEAL_MODEL }}
+        run: |
+          root="$RUNNER_TEMP/review"
+          out="$RUNNER_TEMP/review-packet"
+          mkdir -p "$out"
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/void-deploy.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0] | [.id,.run_attempt]|@tsv')
+          read -r EVIDENCE_RUN attempt <<< "$run"
+          export EVIDENCE_RUN
+          gh run download "$EVIDENCE_RUN" -n "publication-audits-$EVIDENCE_RUN-$attempt" -D "$root"
+          bash scripts/self-heal/incident-journal.sh read "$out/history.json"
+          vp node scripts/catalog-snapshot.ts hydrate
+          vp node scripts/self-heal/semantic-review.ts plan "$root" "$out/history.json" "$RUNNER_TEMP/self-heal/budget-ledger.json" "$out"
+          if [[ -f "$out/reservation.json" ]]; then
+            kind=$(jq -er .audit "$out/reservation.json")
+            cp -R "$root/$kind" "$out/$kind"
+            bash scripts/self-heal/incident-journal.sh update "$out/reservation.json"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No funded new sample." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: packet
+        if: steps.plan.outputs.ready == 'true'
+        with:
+          name: semantic-review-input-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/review-packet
+          retention-days: 30
+
+  review:
+    needs: reserve
+    if: needs.reserve.outputs.packet != '' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      result: ${{ steps.result.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.revision }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup-catalog-toolchain
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.reserve.outputs.packet }}
+          path: ${{ runner.temp }}/review
+          merge-multiple: true
+      - run: vp node scripts/catalog-snapshot.ts hydrate
+      - name: Blind comparison of the two public samples
+        env:
+          SELF_HEAL_API_KEY: ${{ secrets.review_key }}
+        run: vp node scripts/self-heal/semantic-review.ts ask "$RUNNER_TEMP/review"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: result
+        if: always()
+        with:
+          name: semantic-review-output-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/review/usage.json
+            ${{ runner.temp }}/review/suggestions.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  record:
+    needs: [reserve, review]
+    if: always() && needs.reserve.outputs.packet != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.revision }}
+      - uses: ./.github/actions/setup-catalog-toolchain
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.reserve.outputs.packet }}
+          path: ${{ runner.temp }}/review
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: needs.review.outputs.result != ''
+        with:
+          artifact-ids: ${{ needs.review.outputs.result }}
+          path: ${{ runner.temp }}/review
+          merge-multiple: true
+      - name: Verify proposed facts and record their disposition
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dir="$RUNNER_TEMP/review"
+          vp node scripts/self-heal/semantic-review.ts settle "$dir" >> "$GITHUB_STEP_SUMMARY"
+          bash scripts/self-heal/incident-journal.sh update "$dir/events.json"
+          if jq -e 'any(.[].findings[]; .decision == "confirmed")' "$dir/events.json" >/dev/null; then
+            gh workflow run self-heal.yml --ref main
+          fi

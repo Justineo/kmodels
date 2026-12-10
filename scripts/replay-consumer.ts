@@ -12,7 +12,7 @@ import { auditKind, cases, priceAudit } from "./publication-audits.ts";
 export function checkAssembledConsumer(
   result: ProviderResult,
   at: string,
-  input: { kind: string; guide: string },
+  input: { kind: string; guide: string; rules?: string[] | undefined },
 ) {
   const kind = auditKind.parse(input.kind);
   if (cases[kind].provider !== result.provider.id)
@@ -41,6 +41,7 @@ export function checkAssembledConsumer(
         asset("index.json"),
         at,
         core.catalog_version,
+        input.rules,
       );
     }
     if (!result.pricing) throw Error("Missing fresh provider pricing for consumer replay");

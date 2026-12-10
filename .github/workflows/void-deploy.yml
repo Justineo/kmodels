@@ -23,6 +23,7 @@ on:
       - "scripts/audit-publication.ts"
       - "scripts/check-discovery-repairs.ts"
       - "scripts/publication-audits.ts"
+      - "scripts/semantic-contract.ts"
       - "scripts/deploy-void.sh"
       - "src/**"
       - "tests/generated-data-tests.ts"
@@ -142,12 +143,14 @@ jobs:
           mkdir -p "$root"
           node="$(vp node -p process.execPath)"
           failed=0
+          bash scripts/self-heal/incident-journal.sh read "$root/incident-history.json"
           kinds="$(vp node scripts/audit-publication.ts list)"
           for kind in $kinds; do
             dir="$root/$kind"
             mkdir -p "$dir"
             if vp node scripts/audit-publication.ts capture "$dir" "$kind"; then
-              if ! sudo unshare --net -- sudo -u "$(id -un)" -- "$node" scripts/audit-publication.ts verify "$dir" "$kind" > "$dir/result.json"; then failed=1; fi
+              rules="$(vp node scripts/self-heal/incidents.ts rules "$root/incident-history.json" "$kind")"
+              if ! sudo unshare --net -- sudo -u "$(id -un)" -- env SEMANTIC_RULES="$rules" "$node" scripts/audit-publication.ts verify "$dir" "$kind" > "$dir/result.json"; then failed=1; fi
             else
               failed=1
             fi

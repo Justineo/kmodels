@@ -208,6 +208,7 @@ no-defect conclusion for every admitted candidate.
 ## Periodic review
 
 Each deployment independently checks the registered [public consumer contracts](self-heal.md#incident-evidence-and-publication).
+Healthy refreshes can nominate new contracts through [budgeted blind comparison](self-heal.md#blind-semantic-review).
 A discrepancy can start an investigation even after a healthy refresh. Broader source-to-consumer
 reviews run on demand using the [review method](#review-method) and
 `vp node scripts/fetch-catalog-evidence.ts <source-id>`.

@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { load as loadHtml } from "cheerio";
 import { auditKind, cases, priceAudit, type AuditKind } from "./publication-audits.ts";
-import { modelIdSchema } from "../src/catalog/identity.ts";
+
 import { isDeepStrictEqual } from "node:util";
 import { linkedBundleSchema } from "../src/catalog/bundle.ts";
 import type { SourceManifest } from "../src/catalog/manifests.ts";
@@ -23,6 +23,7 @@ import { createInferencePriceLookup } from "../src/pricing/inference.ts";
 import { inferencePriceMappingSchema } from "../src/pricing/inference-schema.ts";
 import type { Selector } from "../src/pricing/schema.ts";
 
+import { nativeFacts, nativeRows, semanticChecks } from "./semantic-contract.ts";
 const site = "https://kmodels.void.app/";
 function sources(kind: AuditKind): Record<string, string> {
   const { provider, guide } = cases[kind];
@@ -174,27 +175,14 @@ const identity = z.object({
   catalog_version: hash,
   generated_at: z.iso.datetime(),
 });
-function publicInventory(kind: AuditKind, guide: string) {
-  const list = z
-    .object({
-      object: z.literal("list"),
-      data: z
-        .array(
-          z.object({
-            object: z.literal("model"),
-            id: modelIdSchema,
-            type: z.string().optional(),
-            tags: z.array(z.string()).optional(),
-          }),
-        )
-        .min(1)
-        .max(10000),
-      has_more: z.literal(false).optional(),
-      next: z.null().optional(),
-    })
-    .parse(JSON.parse(guide));
-  const inventory = new Map<string, string[]>();
-  for (const { id, type, tags = [] } of list.data) {
+function publicInventory(kind: AuditKind, guide: string, rules: readonly string[] = []) {
+  const list = nativeRows.parse(JSON.parse(guide));
+  const inventory = new Map<
+    string,
+    { modes: string[]; facts: { rule: string; values: string[] }[] }
+  >();
+  for (const row of list.data) {
+    const { id, type, tags = [] } = row;
     if (inventory.has(id)) throw Error("Repeated public inventory ID");
     const modes = [];
     if (kind === "vercel_inventory") {
@@ -202,7 +190,10 @@ function publicInventory(kind: AuditKind, guide: string) {
       if (tags.includes("websocket-realtime") || tags.includes("websocket-transcription"))
         modes.push("realtime");
     }
-    inventory.set(id, modes);
+    inventory.set(id, {
+      modes,
+      facts: rules.map((rule) => ({ rule, values: nativeFacts(kind, rule, row) })),
+    });
   }
   return inventory;
 }
@@ -211,6 +202,7 @@ export function confirmProducerGuide(
   source: SourceManifest,
   body: string,
   guide: string,
+  rules: readonly string[] = [],
 ) {
   if (kind === "nvidia_embed_qa") return; // The Build card independently corroborates the NGC lifecycle record.
   const index = source.transport
@@ -219,7 +211,7 @@ export function confirmProducerGuide(
   const facts = (text: string) => {
     if (kind === "cerebras_token_rates") return cerebrasQuotes(JSON.parse(text));
     if (kind === "regional_audio") return regionalQuotes({ url: index.url, body: text });
-    return publicInventory(kind, text);
+    return publicInventory(kind, text, rules);
   };
   if (index.url !== cases[kind].guide || !isDeepStrictEqual(facts(index.body), facts(guide)))
     throw Error("Provider facts changed between consumer and producer captures");
@@ -232,6 +224,7 @@ export function modelConsumer(
   provider: unknown,
   generatedAt: string,
   version: string,
+  rules: readonly string[] = [],
 ) {
   const index = identity
     .extend({
@@ -239,12 +232,14 @@ export function modelConsumer(
         z.object({
           model_id: z.string(),
           variants: z.array(
-            z.object({
-              status: z.string(),
-              id_kind: z.string().optional(),
-              delivery_modes: z.array(z.string()).optional(),
-              api_endpoints: z.array(z.unknown()).optional(),
-            }),
+            z
+              .object({
+                status: z.string(),
+                id_kind: z.string().optional(),
+                delivery_modes: z.array(z.string()).optional(),
+                api_endpoints: z.array(z.unknown()).optional(),
+              })
+              .catchall(z.unknown()),
           ),
         }),
       ),
@@ -262,14 +257,15 @@ export function modelConsumer(
         i.catalog_version === version,
     ) && info.provider.coverage.status === "fresh";
   if (kind !== "nvidia_embed_qa") {
-    const inventory = publicInventory(kind, guide);
+    const inventory = publicInventory(kind, guide, rules);
     const rows = new Map(index.models.map((m) => [m.model_id, m.variants]));
     return {
       complete: fresh && rows.size === index.models.length,
-      checks: [...inventory].flatMap(([id, modes]) => {
+      checks: [...inventory].flatMap(([id, { modes, facts }]) => {
         const variants = rows.get(id)?.filter((v) => v.id_kind === "api_id") ?? [];
         return [
           { path: "/inventory/" + id, ok: variants.length > 0 },
+          ...facts.flatMap((f) => semanticChecks(kind, f.rule, id, f.values, variants)),
           ...modes.map((mode) => ({
             path: "/delivery/" + id + "/" + mode,
             ok: variants.some((v) => v.delivery_modes?.includes(mode)),
@@ -326,7 +322,7 @@ const refreshSchema = z.object({
     }),
   ),
 });
-export async function verify(dir: string, kind: AuditKind) {
+export async function verify(dir: string, kind: AuditKind, rules: readonly string[] = []) {
   const meta = z
     .object({
       kind: auditKind.default("regional_audio"),
@@ -371,6 +367,7 @@ export async function verify(dir: string, kind: AuditKind) {
       JSON.parse(await load("provider")),
       snapshot.generatedAt,
       snapshot.coreCatalogVersion,
+      rules,
     );
     if (kind !== "nvidia_embed_qa")
       return {
@@ -475,7 +472,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (!dir) throw new Error("Expected capture or verify and a directory");
   if (mode === "capture") await capture(dir, kind);
   else if (mode === "verify") {
-    const r = await verify(dir, kind);
+    const rules = z.array(z.string()).parse(JSON.parse(process.env.SEMANTIC_RULES || "[]"));
+    const r = await verify(dir, kind, rules);
     console.log(JSON.stringify(r, null, 2));
     if (r.status !== "verified") process.exitCode = 1;
   } else throw new Error("Unknown audit mode");

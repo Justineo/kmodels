@@ -29,7 +29,7 @@ function reviewedRevision() {
 
 export async function captureProviderInputs(
   providerId: string,
-  consumer?: { kind: AuditKind; guide: string },
+  consumer?: { kind: AuditKind; guide: string; rules?: string[] },
 ) {
   const manifest = manifests.find(({ provider }) => provider.id === providerId);
   if (!manifest || (consumer && cases[consumer.kind].provider !== providerId))
@@ -76,7 +76,7 @@ export async function captureProviderInputs(
     bytes += Buffer.byteLength(result?.body ?? "");
     if (bytes > maxReplayInputBytes) throw new Error("Provider inputs exceed replay limit");
     if (consumer && result && source.id === cases[consumer.kind].source)
-      confirmProducerGuide(consumer.kind, source, result.body, consumer.guide);
+      confirmProducerGuide(consumer.kind, source, result.body, consumer.guide, consumer.rules);
     inputs.push({ id: source.id, url: source.url, result });
   }
   const body = JSON.stringify({

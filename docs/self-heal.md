@@ -55,6 +55,16 @@ a patch. Candidate replay must repair every failing path and preserve the passin
 To close the incident, a later deployment must verify every previously failed path against
 fresh public consumer data.
 
+## Blind semantic review
+
+A healthy self-heal triage can select an unreviewed sample from a successful main deployment's sealed NVIDIA, Cerebras or Vercel inventory audit. The reviewer receives paired official rows and public API variants. It has no tools or repository access. It may return no finding, or up to three hypotheses with an exact subject, a source and consumer field, and evidence that would refute the interpretation. Truncated sample text can nominate a discrepancy. Adjudication reads the entire original records and checks deployment identity and digests.
+
+Discovery spends at most ten percent of the configured rolling budget, preserves one full repair allowance and caps each call at USD 0.10. The publisher's current model prices bound the request before sending. A reservation is durable before a model sees the input. Unknown usage keeps the reservation charged. The normal repair admission and settlement share the remaining ceiling. An unchanged sample is not repurchased. A provider is visited at most once per budget window. Observe-only and dry runs skip paid discovery.
+
+The incident ledger stores observations, counterevidence, dispositions, expense and the source deployment. For an unresolved finding the reviewer can request a fixed catalog companion by key. Trusted collection fetches the registered URL, records its digest and a bounded excerpt, and includes that evidence when sampling the subject again. General prose remains research evidence.
+
+Automatic promotion currently covers positive same-name native Cerebras capabilities and delivery modes, and explicit Vercel modalities with the embedding exception. An explicit card conflict or ambiguous API variant withholds the claim. A witnessed discrepancy activates a declarative check for all applicable IDs, including future models. An ordinary investigation recaptures the live facts, reproduces the failed paths on sealed producer inputs, and applies the existing repair and publication gates. The reviewer cannot supply executable rules or edit its verifier.
+
 ## Discovery changes
 
 For an opted-in public index, collection can repair a same-origin directory move within the

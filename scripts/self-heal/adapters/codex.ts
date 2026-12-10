@@ -176,7 +176,7 @@ function sumTokenChargesUsd(charges: readonly { tokens: number; rate: RationalRa
 }
 
 const tokenCountSchema = z.number().int().nonnegative().max(2_147_483_647);
-const responseUsageSchema = z.object({
+export const responseUsageSchema = z.object({
   input_tokens: tokenCountSchema,
   output_tokens: tokenCountSchema,
   total_tokens: tokenCountSchema.optional(),

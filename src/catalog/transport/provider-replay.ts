@@ -23,7 +23,9 @@ export const providerReplaySchema = z.strictObject({
   version: z.literal(1),
   provider_id: z.string(),
   previous: catalogSchema.optional(),
-  consumer: z.object({ kind: z.string(), guide: z.string() }).optional(),
+  consumer: z
+    .object({ kind: z.string(), guide: z.string(), rules: z.array(z.string()).max(64).optional() })
+    .optional(),
   sources: z.array(
     z.strictObject({
       id: z.string(),

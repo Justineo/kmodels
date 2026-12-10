@@ -8,6 +8,7 @@ import { sha256 } from "../../src/catalog/io.ts";
 import { receiptBody, readRepairReceipt } from "../../src/catalog/repair-receipt.ts";
 import { providerReplayId } from "../../src/catalog/transport/provider-replay.ts";
 import { capture, verify } from "../audit-publication.ts";
+import { activeRules } from "../semantic-contract.ts";
 import { auditKind, cases, reproducedAudit, type AuditKind } from "../publication-audits.ts";
 import { captureProviderInputs } from "../review-provider-discovery.ts";
 import { assembleProviderEvidence } from "../replay-catalog-evidence.ts";
@@ -17,14 +18,20 @@ export function pendingConsumerAudits(ledger: z.infer<typeof incidentLedger>, pr
   return auditKind.options.filter(
     (kind) =>
       (!provider || cases[kind].provider === provider) &&
-      Object.values(ledger.incidents).some(
+      (Object.values(ledger.incidents).some(
         (item) => item.audit === kind && item.state !== "verified",
-      ),
+      ) ||
+        Object.values(ledger.reviews ?? {}).some(
+          (r) =>
+            r.audit === kind &&
+            r.findings.some((f) => f.decision === "confirmed") &&
+            r.at > (ledger.audits[kind]?.at ?? ""),
+        )),
   );
 }
 
-function offline(mode: string, dir: string, kind: AuditKind) {
-  const child = [process.execPath, import.meta.filename, mode, dir, kind];
+function offline(mode: string, dir: string, kind: AuditKind, rules: string[] = []) {
+  const child = [process.execPath, import.meta.filename, mode, dir, kind, JSON.stringify(rules)];
   const p =
     process.platform === "darwin"
       ? spawnSync("sandbox-exec", ["-p", "(version 1)(allow default)(deny network*)", ...child], {
@@ -47,7 +54,8 @@ async function investigate(history: string, root: string, evidence: string, outp
     const dir = join(root, kind);
     try {
       await capture(dir, kind);
-      offline("verify", dir, kind);
+      const rules = activeRules(ledger.reviews, kind);
+      offline("verify", dir, kind, rules);
       const result: unknown = JSON.parse(await readFile(join(dir, "result.json"), "utf8"));
       const event = publicationEvent(result, process.env.GITHUB_RUN_ID);
       events.push(event);
@@ -62,7 +70,7 @@ async function investigate(history: string, root: string, evidence: string, outp
       )
         throw Error("Official guide differs from the live audit");
       const { provider } = cases[kind];
-      const { body, manifest } = await captureProviderInputs(provider, { kind, guide });
+      const { body, manifest } = await captureProviderInputs(provider, { kind, guide, rules });
       const source_hash = sha256(body),
         id = providerReplayId(provider);
       const receipt = gzipSync(
@@ -110,7 +118,10 @@ if (process.argv[1] === import.meta.filename) {
   else if (dir && raw) {
     const kind = auditKind.parse(raw);
     if (mode === "verify")
-      await writeFile(join(dir, "result.json"), JSON.stringify(await verify(dir, kind)));
+      await writeFile(
+        join(dir, "result.json"),
+        JSON.stringify(await verify(dir, kind, z.array(z.string()).parse(JSON.parse(ev ?? "[]")))),
+      );
     else if (mode === "replay") {
       const { value } = await readRepairReceipt(join(dir, "producer.json.gz"));
       const { report } = await assembleProviderEvidence(

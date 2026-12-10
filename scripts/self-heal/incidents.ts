@@ -10,6 +10,7 @@ import { budgetOutcomeSchema } from "./budget.ts";
 import { continuationIdentity, repairInputs } from "./incident-identity.ts";
 import type { TriageResult } from "./triage.ts";
 
+import { activeRules, reviewEvent } from "../semantic-contract.ts";
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const iso = z.iso.datetime();
 const run = z.string().regex(/^\d+$/);
@@ -77,7 +78,7 @@ const relocation = z.object({
   acquisition: hash,
   catalog_version: hash,
 });
-const event = z.discriminatedUnion("kind", [observation, attempt, audit, relocation]);
+const event = z.discriminatedUnion("kind", [observation, attempt, audit, relocation, reviewEvent]);
 
 export function collectedRelocations(raw: unknown, runId: string, refresh?: string) {
   const report = z
@@ -144,6 +145,7 @@ const record = group.extend({
 export const incidentLedger = z
   .object({
     incidents: z.record(hash, record),
+    reviews: z.record(z.string(), reviewEvent).optional(),
     attempts: z.record(hash, attempt.extend({ used: z.array(hash) })),
     audit: audit.optional(), // Migrate the first, single-audit ledger on read.
     audits: z.partialRecord(auditKind, audit).optional(),
@@ -253,6 +255,23 @@ function applyProof(state: Ledger) {
 }
 
 export function applyEvent(state: Ledger, e: Event): Ledger {
+  if (e.kind === "semantic_review") {
+    const reviews = (state.reviews ??= {});
+    const prior = reviews[e.run];
+    if (!prior && e.state !== "reserved") throw Error("Missing review reservation");
+    if (
+      prior &&
+      (prior.sample !== e.sample ||
+        prior.audit !== e.audit ||
+        prior.evidence !== e.evidence ||
+        prior.at !== e.at ||
+        prior.reserved_usd !== e.reserved_usd ||
+        prior.evidence_run !== e.evidence_run)
+    )
+      throw Error("Different review for this run");
+    if (!prior || prior.state === "reserved") reviews[e.run] = e;
+    return state;
+  }
   if (e.kind === "index_relocation") {
     if (e.stage === "published" && !/^[1-9]\d*$/.test(e.run))
       throw Error("Missing deployment run for discovery proof");
@@ -397,7 +416,9 @@ async function main() {
   const [mode, path, input] = process.argv.slice(2);
   if (!path || !input) throw new Error("Missing incident inputs");
   const json = async (p: string): Promise<unknown> => JSON.parse(await readFile(p, "utf8"));
-  if (mode === "apply") {
+  if (mode === "rules") {
+    console.log(JSON.stringify(activeRules(incidentLedger.parse(await json(path)).reviews, input)));
+  } else if (mode === "apply") {
     const ledger = incidentLedger.parse(await json(path));
     const events = await json(input);
     for (const e of z.array(event).parse(Array.isArray(events) ? events : [events]))

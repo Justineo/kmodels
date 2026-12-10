@@ -66,6 +66,7 @@ Status: implemented
   directly to `main`. A separate trusted job writes incident metadata to the data-only
   `catalog-incidents` branch, including runs with no paid generation. The deployment's read-only
   audit compares public exports with provider evidence and records which checks passed or failed.
+- Healthy triage also runs [blind semantic review](self-heal.md#blind-semantic-review) within the repair budget.
 - See [Autonomous self-healing contract](self-heal.md) for the exact security, budget, evidence,
   and delivery boundaries.
 - The former `gh-aw` / AWF dual-engine harness, Jev manual semantic-audit experiment, and daily

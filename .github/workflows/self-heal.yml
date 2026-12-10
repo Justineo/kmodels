@@ -31,6 +31,18 @@ env:
   VITEST_MAX_WORKERS: "2"
 
 jobs:
+  semantic-review:
+    needs: triage
+    if: needs.triage.outputs.healthy == 'true' && github.ref == 'refs/heads/main' && !inputs.observe_only && !inputs.dry_run && !inputs.provider && vars.SELF_HEAL_AGENT_CMD != ''
+    permissions:
+      contents: write
+      actions: write
+    uses: ./.github/workflows/semantic-review.yml
+    with:
+      revision: ${{ needs.triage.outputs.base_sha }}
+    secrets:
+      review_key: ${{ secrets.SELF_HEAL_API_KEY }}
+
   journal:
     needs: [triage, generate, verify, publish]
     if: always() && github.ref == 'refs/heads/main' && needs.triage.outputs.triage_artifact_id != ''
@@ -84,6 +96,8 @@ jobs:
       checks: read
     outputs:
       actionable: ${{ steps.check.outputs.actionable }}
+      healthy: ${{ steps.check.outputs.healthy }}
+      window: ${{ steps.check.outputs.window }}
       provider: ${{ steps.check.outputs.provider }}
       base_sha: ${{ steps.check.outputs.base_sha }}
       triage_artifact_id: ${{ steps.upload_triage.outputs.artifact-id }}
@@ -198,6 +212,9 @@ jobs:
           mkdir -p "$PACKET/evidence"
           base_sha="$(git rev-parse HEAD)"
           bash scripts/self-heal/incident-journal.sh read "$WORK/incident-history.json"
+          window="$(vp node scripts/self-heal/semantic-review.ts window "$WORK/incident-history.json")"
+          export SELF_HEAL_MAX_WINDOW_USD="$window"
+          echo "window=$window" >> "$GITHUB_OUTPUT"
           env -u GH_TOKEN vp node scripts/self-heal/investigate-consumers.ts investigate "$WORK/incident-history.json" "$WORK/consumer-audits" "$WORK/evidence" "$PACKET/investigations.json"
           jq -r '.outcomes[] | [.kind,.status,(.reason // "")] | @tsv' "$PACKET/investigations.json" >> "$GITHUB_STEP_SUMMARY"
           args=(--data-dir "$WORK" --evidence-dir "$WORK/evidence" --budget-ledger "$RUNNER_TEMP/self-heal/budget-ledger.json" --incident-history "$WORK/incident-history.json" --investigations "$PACKET/investigations.json" --incident-report "$PACKET/incidents.json")
@@ -263,6 +280,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           jq -r '.skipped_providers[]? | select(.reason == "acquisition_limit") |
             "::warning title=Review catalog acquisition byte limit::" + (.detail | gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A"))' "$PACKET/target.json"
+          echo "healthy=$(jq -r '.idle_reason == "no_candidates"' "$PACKET/target.json")" >> "$GITHUB_OUTPUT"
           echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
           echo "actionable=$([[ "$status" == "actionable" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "provider=$provider" >> "$GITHUB_OUTPUT"
@@ -365,7 +383,7 @@ jobs:
           SELF_HEAL_MODEL: ${{ vars.SELF_HEAL_MODEL }}
           SELF_HEAL_AGENT_CMD: ${{ vars.SELF_HEAL_AGENT_CMD }}
           SELF_HEAL_MAX_RUN_USD: ${{ vars.SELF_HEAL_MAX_RUN_USD }}
-          SELF_HEAL_MAX_WINDOW_USD: ${{ vars.SELF_HEAL_MAX_WINDOW_USD }}
+          SELF_HEAL_MAX_WINDOW_USD: ${{ needs.triage.outputs.window }}
         run: |
           vp node scripts/self-heal/generate.ts \
             --triage-file "$RUNNER_TEMP/self-heal/triage-packet/target.json" \
@@ -531,7 +549,7 @@ jobs:
           GENERATE_RUN_ATTEMPT: ${{ needs.generate.outputs.generate_attempt }}
           GENERATION_SKIPPED: ${{ needs.generate.outputs.generation_skipped }}
           SELF_HEAL_MAX_RUN_USD: ${{ vars.SELF_HEAL_MAX_RUN_USD }}
-          SELF_HEAL_MAX_WINDOW_USD: ${{ vars.SELF_HEAL_MAX_WINDOW_USD }}
+          SELF_HEAL_MAX_WINDOW_USD: ${{ needs.triage.outputs.window }}
         run: |
           args=(--triage-file "$RUNNER_TEMP/self-heal/triage-packet/target.json" --budget-ledger "$RUNNER_TEMP/self-heal/budget-ledger.json")
           if [[ -d "$RUNNER_TEMP/self-heal/proposal-out" ]]; then args+=(--proposal-dir "$RUNNER_TEMP/self-heal/proposal-out"); fi

@@ -49,6 +49,12 @@ Docs are local at `node_modules/vite-plus/docs` or online at https://viteplus.de
 - Fix a rule at the layer that owns it. Keep independent commercial facts independent of arbitrary model rows, and converge provider mappings on the shared price model rather than adding provider-specific evaluator or UI policies. Validate only consumed contracts; unused SDK metadata or historical promotion pages should not become refresh dependencies.
 - Simplify the requested scope while preserving public contracts and evidence. Remove actual repetition, dead state and unnecessary dependencies; do not manufacture an abstraction or a refactor to produce a patch. A producer fix, historical-data repair and projection rebuild are distinct operations with different evidence and authorization requirements.
 
+## Autonomous maintenance
+
+- On a healthy refresh, compare a bounded sample of first-party facts with the same deployed public variants. Leave the expected defect, model IDs and proposed mapping out of the blind review instructions.
+- Preserve competing explanations, field ownership and explicit negative controls. Model output is a hypothesis. Only trusted checks over independently captured facts may enable a recurring rule or queue a repair. Close on the published consumer after repair.
+- Fund discovery inside the existing repair budget. Reserve before calling a model, charge uncertain usage conservatively and reuse evidence before paying again. See [the self-healing contract](docs/self-heal.md#blind-semantic-review).
+
 ## Toolchain
 
 - Use `vp` as the command entry point. Run Vite+ built-ins directly, `vp run <script>` for `package.json` scripts or configured tasks, and `vp exec <command>` for local package binaries.
