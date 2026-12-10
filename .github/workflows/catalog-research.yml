@@ -1,0 +1,90 @@
+name: Survey public catalog declarations
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 2 * * 3"
+permissions: {}
+concurrency:
+  group: catalog-declaration-survey
+  cancel-in-progress: false
+jobs:
+  sample:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      evidence: ${{ steps.upload.outputs.artifact-id }}
+      deployment: ${{ steps.capture.outputs.deployment }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-catalog-toolchain
+      - run: vp node scripts/catalog-snapshot.ts hydrate
+      - name: Collect registered official sources and the corresponding deployed exports
+        id: capture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/void-deploy.yml/runs?branch=main&status=success&per_page=1")
+          read -r id attempt <<< "$(jq -er '.workflow_runs[0]|[.id,.run_attempt]|@tsv' <<< "$runs")"
+          root="$RUNNER_TEMP/survey"
+          mkdir -p "$root"
+          gh run download "$id" -n "publication-audits-$id-$attempt" -D "$RUNNER_TEMP/deployed"
+          mkdir "$root/baseline"
+          for file in "$RUNNER_TEMP"/deployed/*/result.json; do
+            sub=$(basename "$(dirname "$file")")
+            mkdir "$root/baseline/$sub"
+            cp "$file" "$root/baseline/$sub/result.json"
+          done
+          env -u GH_TOKEN vp node scripts/self-heal/semantic-review.ts survey "$root/baseline" "$root" > "$root/coverage.json"
+          echo "deployment=$id" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: upload
+        with:
+          name: catalog-survey-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/survey
+          retention-days: 30
+          if-no-files-found: error
+
+  record:
+    needs: sample
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/setup-catalog-toolchain
+      - run: vp node scripts/catalog-snapshot.ts hydrate
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.sample.outputs.evidence }}
+          path: ${{ runner.temp }}/survey
+          merge-multiple: true
+      - name: Reproduce declarations offline before activating deployment checks
+        env:
+          EVIDENCE_RUN: ${{ needs.sample.outputs.deployment }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          root="$RUNNER_TEMP/survey"
+          history="$RUNNER_TEMP/history.json"
+          bash scripts/self-heal/incident-journal.sh read "$history"
+          node="$(vp node -p process.execPath)"
+          sudo unshare --net -- sudo -u "$(id -un)" -- env GITHUB_RUN_ID="$GITHUB_RUN_ID" EVIDENCE_RUN="$EVIDENCE_RUN" "$node" scripts/self-heal/semantic-review.ts attest "$root/baseline" "$root" "$history" > "$RUNNER_TEMP/report.json"
+          jq -r '.[] | [.kind,.status,(.reason // ""),((.declarations // [])|length)]|@tsv' "$RUNNER_TEMP/report.json" >> "$GITHUB_STEP_SUMMARY"
+          jq '[.[].event|select(. != null)]' "$RUNNER_TEMP/report.json" > "$RUNNER_TEMP/events.json"
+          if jq -e 'length > 0' "$RUNNER_TEMP/events.json" >/dev/null; then
+            bash scripts/self-heal/incident-journal.sh update "$RUNNER_TEMP/events.json"
+            gh workflow run void-deploy.yml --ref main
+          fi
+          jq -e 'all(.[]; .status == "sampled")' "$RUNNER_TEMP/report.json" >/dev/null
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: catalog-declarations-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/report.json
+          retention-days: 30

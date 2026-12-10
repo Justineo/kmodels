@@ -24,6 +24,8 @@ on:
       - "scripts/check-discovery-repairs.ts"
       - "scripts/publication-audits.ts"
       - "scripts/semantic-contract.ts"
+      - "scripts/catalog-review.ts"
+      - "scripts/review-registry.ts"
       - "scripts/nvidia-retrieval-contract.ts"
       - "scripts/deploy-void.sh"
       - "src/**"
@@ -145,10 +147,9 @@ jobs:
           node="$(vp node -p process.execPath)"
           failed=0
           bash scripts/self-heal/incident-journal.sh read "$RUNNER_TEMP/incident-history.json"
-          kinds="$(vp node scripts/audit-publication.ts list)"
+          kinds="$(vp node scripts/self-heal/incidents.ts list "$RUNNER_TEMP/incident-history.json" active)"
           for kind in $kinds; do
             rules="$(vp node scripts/self-heal/incidents.ts rules "$RUNNER_TEMP/incident-history.json" "$kind")"
-            if [[ "$kind" == nvidia_retrieval_inputs && "$rules" == '[]' ]]; then continue; fi
             dir="$root/$kind"
             mkdir -p "$dir"
             if SEMANTIC_RULES="$rules" vp node scripts/audit-publication.ts capture "$dir" "$kind"; then

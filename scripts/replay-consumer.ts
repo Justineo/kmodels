@@ -7,7 +7,7 @@ import { prepareCatalogPair } from "../src/catalog/pricing-publication.ts";
 import { emptyPricingCatalog } from "../src/catalog/pricing-schema.ts";
 import { createInferencePriceLookup } from "../src/pricing/inference.ts";
 import { modelConsumer, checkPrices } from "./audit-publication.ts";
-import { auditKind, cases, priceAudit } from "./publication-audits.ts";
+import { auditKind, auditCase, priceAudit } from "./publication-audits.ts";
 
 export function checkAssembledConsumer(
   result: ProviderResult,
@@ -15,7 +15,7 @@ export function checkAssembledConsumer(
   input: { kind: string; guide: string; rules?: string[] | undefined },
 ) {
   const kind = auditKind.parse(input.kind);
-  if (cases[kind].provider !== result.provider.id)
+  if (auditCase(kind).provider !== result.provider.id)
     throw Error("Consumer check belongs to another provider");
   const core = {
     catalog_version: coreCatalogVersion([result.provider]),

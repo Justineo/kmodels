@@ -1,10 +1,16 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { sha256, stableCompactJson } from "../../src/catalog/io.ts";
-import { cases } from "../publication-audits.ts";
+import { researchLinks, readLinkedEvidence, followLinkedEvidence } from "./research-links.ts";
+import { fetchSource } from "../../src/catalog/fetch.ts";
+import { reviewedPublicSource } from "../../src/catalog/public-evidence.ts";
+import { auditCase } from "../publication-audits.ts";
 import { captureOperations, inputEvidence } from "../nvidia-retrieval-contract.ts";
-import { modelConsumer } from "../audit-publication.ts";
+import { catalogKinds, isCatalogReview, type CatalogReview } from "../review-registry.ts";
+import { sampleDocument, proposalBinding, learnDeclarations } from "../catalog-review.ts";
+import { mapConcurrent } from "../../src/catalog/concurrency.ts";
+import { capture, verify, modelConsumer } from "../audit-publication.ts";
 import {
   authorizedRule,
   evidenceFollowup,
@@ -16,7 +22,7 @@ import {
   type Review,
   type ReviewKind,
 } from "../semantic-contract.ts";
-import { incidentLedger } from "./incidents.ts";
+import { incidentLedger, ledgerRules } from "./incidents.ts";
 import {
   companions,
   readCompanion,
@@ -83,10 +89,12 @@ async function evidence(root: string, kind: ReviewKind) {
       .parse(models)
       .models.map((r) => [r.model_id, r.variants.filter((v) => v.id_kind === "api_id")]),
   );
-  const rows = nativeRows
-    .parse(JSON.parse(guide))
-    .data.toSorted((a, b) => sha256(a.id).localeCompare(sha256(b.id)));
-  return { meta, check, rows, variants };
+  const rows = isCatalogReview(kind)
+    ? sampleDocument(guide, [...variants.keys()])
+    : nativeRows
+        .parse(JSON.parse(guide))
+        .data.toSorted((a, b) => sha256(a.id).localeCompare(sha256(b.id)));
+  return { meta, check, rows, variants, guide };
 }
 
 export function reviewSpend(reviews: Review[], limits: BudgetLimits, now = Date.now()) {
@@ -145,6 +153,104 @@ function preview(row: Record<string, unknown>) {
     }),
   );
 }
+async function researchSample(
+  root: string,
+  kind: CatalogReview,
+  expected: z.infer<typeof evidenceMeta>["snapshot"],
+) {
+  const dir = join(root, kind);
+  await capture(dir, kind);
+  const result = await verify(dir, kind);
+  if (
+    result.status !== "verified" ||
+    result.snapshot.generatedAt !== expected.generatedAt ||
+    result.snapshot.coreCatalogVersion !== expected.coreCatalogVersion
+  )
+    throw Error("Public sample does not match the accepted deployment");
+  await save(join(dir, "result.json"), result);
+}
+async function deployedSnapshot(root: string) {
+  for (const kind of reviewKinds.filter((k) => !isCatalogReview(k))) {
+    const meta = evidenceMeta.safeParse(
+      await json(join(root, kind, "result.json")).catch(() => null),
+    );
+    if (meta.success && meta.data.kind === kind) return meta.data.snapshot;
+  }
+  throw Error("No verified baseline in the deployment artifact");
+}
+async function survey(root: string, out: string) {
+  const snapshot = await deployedSnapshot(root);
+  return mapConcurrent(catalogKinds, 3, async (kind) => {
+    try {
+      await researchSample(out, kind, snapshot);
+      return { kind, status: "sampled" };
+    } catch (error) {
+      return {
+        kind,
+        status: "unavailable",
+        reason: error instanceof Error ? error.message : "Collection failed",
+      };
+    }
+  });
+}
+// Recompute from immutable captured bytes, the checked-out refresh and the accepted deployment.
+async function attest(root: string, out: string, history: string) {
+  const snapshot = await deployedSnapshot(root);
+  const ledger = incidentLedger.parse(await json(history));
+  const coverage = z
+    .array(
+      z.object({
+        kind: z.enum(catalogKinds),
+        status: z.enum(["sampled", "unavailable"]),
+        reason: z.string().optional(),
+      }),
+    )
+    .parse(await json(join(out, "coverage.json")));
+  if (
+    coverage.length !== catalogKinds.length ||
+    new Set(coverage.map((c) => c.kind)).size !== catalogKinds.length
+  )
+    throw Error("Incomplete provider registry");
+  return mapConcurrent(coverage, 3, async (row) => {
+    if (row.status === "unavailable") return row;
+    const kind = row.kind,
+      dir = join(out, kind);
+    const receipt = await verify(dir, kind);
+    if (
+      receipt.status !== "verified" ||
+      !receipt.snapshot ||
+      receipt.snapshot.generatedAt !== snapshot.generatedAt ||
+      receipt.snapshot.coreCatalogVersion !== snapshot.coreCatalogVersion
+    )
+      throw Error("Survey deployment changed");
+    const guide = await readFile(join(dir, "guide"), "utf8"),
+      models = publicRows.parse(await json(join(dir, "models"))).models;
+    const declarations = learnDeclarations(kind, guide, models);
+    const active = ledgerRules(ledger, kind);
+    const bindings = declarations.map((d) => d.binding).filter((b) => !active.includes(b));
+    return {
+      ...row,
+      models: models.length,
+      sampleable: sampleDocument(
+        guide,
+        models.map((m) => m.model_id),
+      ).length,
+      source_sha256: receipt.hashes.guide,
+      declarations,
+      event: bindings.length
+        ? {
+            kind: "learned_declarations",
+            audit: kind,
+            run: process.env.GITHUB_RUN_ID,
+            evidence_run: process.env.EVIDENCE_RUN,
+            at: receipt.observed_at,
+            evidence: sha256(stableCompactJson(receipt.hashes)),
+            bindings,
+          }
+        : undefined,
+    };
+  });
+}
 async function plan(root: string, history: string, budgetPath: string, out: string) {
   const ledger = incidentLedger.parse(await json(history)),
     reviews = Object.values(ledger.reviews ?? {});
@@ -159,23 +265,48 @@ async function plan(root: string, history: string, budgetPath: string, out: stri
     now,
   );
   if (!allowance || reviews.some((r) => r.run === process.env.GITHUB_RUN_ID)) return;
-  const latest = (kind: ReviewKind) =>
-    reviews.filter((r) => r.audit === kind).sort((a, b) => b.at.localeCompare(a.at))[0];
+  const byProvider = new Map<string, string>(),
+    byKind = new Map<ReviewKind, string>();
+  for (const review of reviews.toSorted((a, b) => a.at.localeCompare(b.at))) {
+    byProvider.set(auditCase(review.audit).provider, review.at);
+    byKind.set(review.audit, review.at);
+  }
+  const lastVisit = (k: ReviewKind) => byProvider.get(auditCase(k).provider) ?? "";
   const model = process.env.SELF_HEAL_MODEL || DEFAULT_CODEX_MODEL;
   const lookup = await loadOpenAIPricingLookup();
-  for (const kind of reviewKinds.toSorted((a, b) =>
-    (latest(a)?.at ?? "").localeCompare(latest(b)?.at ?? ""),
+  const snapshot = await deployedSnapshot(root);
+  for (const kind of reviewKinds.toSorted(
+    (a, b) =>
+      lastVisit(a).localeCompare(lastVisit(b)) ||
+      (byKind.get(a) ?? "").localeCompare(byKind.get(b) ?? ""),
   )) {
     if (
       Object.values(ledger.incidents).some(
-        (i) => i.provider === cases[kind].provider && i.state !== "verified",
+        (i) => i.provider === auditCase(kind).provider && i.state !== "verified",
       )
     )
       continue;
-    const previous = latest(kind);
-    if (previous && now - Date.parse(previous.at) < limits.windowHours * 3_600_000) continue;
-    const captured = await evidence(root, kind);
+    const previous = lastVisit(kind);
+    if (previous && now - Date.parse(previous) < limits.windowHours * 3_600_000) continue;
+    if (isCatalogReview(kind))
+      try {
+        await researchSample(out, kind, snapshot);
+      } catch (error) {
+        console.warn(
+          "Unavailable discovery sample",
+          kind,
+          error instanceof Error ? error.message : "Unavailable",
+        );
+        await rm(join(out, kind), { recursive: true, force: true });
+        continue;
+      }
+    const captured = await evidence(isCatalogReview(kind) ? out : root, kind);
     const sourceHash = sha256(stableCompactJson(captured.meta.hashes));
+    const priorFindings = reviews
+      .filter((r) => r.audit === kind)
+      .sort((a, b) => a.at.localeCompare(b.at))
+      .flatMap((r) => r.findings)
+      .filter((f) => f.decision === "needs_evidence");
     for (let start = 0; start < captured.rows.length;) {
       const rows = captured.rows.slice(start, start + 4);
       // Preserve both sides of each pair when one model has a large price book or route list.
@@ -185,17 +316,16 @@ async function plan(root: string, history: string, budgetPath: string, out: stri
         published: captured.variants.get(row.id)?.slice(0, 2).map(preview),
       }));
       const docs = new Map<string, NonNullable<Review["findings"][number]["document"]>>();
-      for (const past of reviews
-        .filter((r) => r.audit === kind)
-        .sort((a, b) => a.at.localeCompare(b.at)))
-        for (const f of past.findings) {
-          if (
-            f.decision === "needs_evidence" &&
-            f.document &&
-            rows.some((row) => row.id === f.model_id)
-          )
-            docs.set(f.document.key, f.document);
-        }
+      for (const f of priorFindings) {
+        if (!rows.some((r) => r.id === f.model_id)) continue;
+        if (f.document) docs.set(f.document.key, f.document);
+        for (const d of f.research ?? []) docs.set(d.key, d);
+      }
+      const links = researchLinks(
+        reviewedPublicSource(auditCase(kind).source),
+        captured.guide,
+        rows.map((r) => r.id),
+      ).links;
       const available = companions(kind)
         .map((d) => d.key)
         .slice(0, 32);
@@ -204,10 +334,11 @@ async function plan(root: string, history: string, budgetPath: string, out: stri
         sample = "";
       while (samples.length) {
         input = JSON.stringify({
-          provider: cases[kind].provider,
+          provider: auditCase(kind).provider,
           samples,
           available,
-          documents: [...docs.values()].slice(-2),
+          links: links.slice(0, 6).map(({ key, label }) => ({ key, label })),
+          documents: [...docs.values()].slice(-3),
         });
         sample = sha256(input);
         reserved = estimateRequestReservationUsd(
@@ -243,6 +374,7 @@ async function plan(root: string, history: string, budgetPath: string, out: stri
       await save(join(out, "reservation.json"), reservation);
       return;
     }
+    if (isCatalogReview(kind)) await rm(join(out, kind), { recursive: true, force: true });
   }
 }
 const maxOutput = 1500;
@@ -340,6 +472,25 @@ async function settle(packet: Packet, out: string) {
 
   if (result && usage && usage.spent_usd <= review.reserved_usd) {
     const findings = result.findings.map((f) => {
+      if (isCatalogReview(kind) && packet.ids.includes(f.model_id)) {
+        const binding = proposalBinding(f.source, f.target);
+        if (binding) {
+          const result = captured.check([binding]);
+          const member = f.target.replace(/^published\.0\./, "").split(".")[2];
+          const checks = result.complete
+            ? result.checks.filter(
+                (c) =>
+                  "id" in c && c.id === f.model_id && (!member || c.path.endsWith("/" + member)),
+              )
+            : [];
+          if (checks.length)
+            return {
+              ...f,
+              binding,
+              decision: checks.some((c) => !c.ok) ? ("confirmed" as const) : ("refuted" as const),
+            };
+        }
+      }
       if (!packet.ids.includes(f.model_id) || !authorizedRule(kind, f.source, f.target))
         return { ...f, decision: "needs_evidence" as const };
       const prefix = "/semantic/" + kind + "/" + f.model_id + "/" + f.target + "/";
@@ -357,7 +508,9 @@ async function settle(packet: Packet, out: string) {
       let document;
       if (f.decision === "needs_evidence" && f.companion && packet.ids.includes(f.model_id)) {
         try {
-          document = await readCompanion(kind, f);
+          document =
+            (await readCompanion(kind, f)) ??
+            (await readLinkedEvidence(auditCase(kind).source, captured.guide, f));
         } catch {
           /* Keep the unresolved claim when its public companion is unavailable. */
         }
@@ -379,7 +532,7 @@ type Finding = Review["findings"][number];
 function due(f: Finding, now: number) {
   return (
     f.decision === "needs_evidence" &&
-    !f.document &&
+    (f.research?.length ?? 0) < 2 &&
     (!f.followup || now - Date.parse(f.followup.at) >= 86400000)
   );
 }
@@ -387,7 +540,6 @@ export function pendingFollowup(reviews: Review[], now = Date.now()) {
   return reviews
     .filter(
       (r) =>
-        (r.audit === "cerebras_inventory" || r.audit === "nvidia_inventory") &&
         r.state === "completed" &&
         now - Date.parse(r.at) < 28 * 86400000 &&
         r.findings.some((f) => due(f, now)),
@@ -404,10 +556,12 @@ async function followup(review: Review, root: string) {
   )
     throw Error("Review evidence changed");
   const at = new Date().toISOString();
+  const indexes = new Map<string, Promise<string>>();
   const cards = new Map<string, ReturnType<typeof readModelCard>>();
   const events = [];
   const operations =
-    review.audit === "nvidia_inventory"
+    review.audit === "nvidia_inventory" &&
+    review.findings.some((f) => !f.document && due(f, Date.parse(at)))
       ? await captureOperations(
           review.findings
             .filter((f) => due(f, Date.parse(at)) && packet.ids.includes(f.model_id))
@@ -427,6 +581,28 @@ async function followup(review: Review, root: string) {
       at,
       index,
     };
+    if (
+      f.document ||
+      (review.audit !== "nvidia_inventory" && review.audit !== "cerebras_inventory")
+    ) {
+      const spec = auditCase(review.audit);
+      const extra = await followLinkedEvidence(
+        spec.provider,
+        spec.source,
+        captured.guide,
+        f,
+        [...(f.document ? [f.document] : []), ...(f.research ?? [])],
+        (source) => {
+          const cached = indexes.get(source.url);
+          if (cached) return cached;
+          const body = fetchSource(source).then((r) => r.body);
+          indexes.set(source.url, body);
+          return body;
+        },
+      ).catch(() => undefined);
+      events.push(evidenceFollowup.parse({ ...base, refuted: false, research: extra }));
+      continue;
+    }
     if (review.audit === "nvidia_inventory") {
       const fact = operations && inputEvidence(operations, row.id);
       const variant = variants.length === 1 ? variants[0] : undefined;
@@ -497,7 +673,10 @@ async function followup(review: Review, root: string) {
 if (process.argv[1] === import.meta.filename) {
   const [mode, root, history, budget, out] = process.argv.slice(2);
   if (!root) throw Error("Missing review input");
-  if (mode === "pending" || mode === "followup") {
+  if (mode === "survey" && history) console.log(JSON.stringify(await survey(root, history)));
+  else if (mode === "attest" && history && budget)
+    console.log(JSON.stringify(await attest(root, history, budget)));
+  else if (mode === "pending" || mode === "followup") {
     const ledger = incidentLedger.parse(await json(root));
     const review = pendingFollowup(Object.values(ledger.reviews ?? {}));
     if (mode === "pending") console.log(review?.run ?? "");

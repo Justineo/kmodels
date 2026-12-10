@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { z } from "zod";
 import { fetchSource } from "../src/catalog/fetch.ts";
-import { cases, type AuditKind } from "./publication-audits.ts";
+import { auditCase, type AuditKind } from "./publication-audits.ts";
 import { confirmProducerGuide } from "./audit-publication.ts";
 import { previousCardModelIds } from "../src/catalog/collector.ts";
 import { maxReplayInputBytes } from "../src/catalog/acquisition-budget.ts";
@@ -32,7 +32,7 @@ export async function captureProviderInputs(
   consumer?: { kind: AuditKind; guide: string; rules?: string[] },
 ) {
   const manifest = manifests.find(({ provider }) => provider.id === providerId);
-  if (!manifest || (consumer && cases[consumer.kind].provider !== providerId))
+  if (!manifest || (consumer && auditCase(consumer.kind).provider !== providerId))
     throw new Error("Unknown provider for this investigation");
   const sources: readonly SourceManifest[] = manifest.sources;
   for (const source of sources) {
@@ -40,12 +40,7 @@ export async function captureProviderInputs(
     if (
       source.access !== "public" ||
       source.auth ||
-      (consumer
-        ? source.transport &&
-          !["nvidia-nim-cards", "dashscope-pricing", "vercel-models"].includes(
-            source.transport.kind,
-          )
-        : source.transport || !source.linkedDocuments) ||
+      (!consumer && (source.transport || !source.linkedDocuments)) ||
       source.headers?.some(({ name }) => name.toLowerCase() !== "accept-language")
     )
       throw new Error("Unsupported public provider input: " + source.id);
@@ -75,7 +70,7 @@ export async function captureProviderInputs(
       throw new Error("Incomplete review input: " + source.id);
     bytes += Buffer.byteLength(result?.body ?? "");
     if (bytes > maxReplayInputBytes) throw new Error("Provider inputs exceed replay limit");
-    if (consumer && result && source.id === cases[consumer.kind].source)
+    if (consumer && result && source.id === auditCase(consumer.kind).source)
       confirmProducerGuide(consumer.kind, source, result.body, consumer.guide, consumer.rules);
     inputs.push({ id: source.id, url: source.url, result });
   }

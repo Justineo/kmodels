@@ -1,9 +1,15 @@
+import { catalogKinds, isCatalogReview } from "./review-registry.ts";
 import { z } from "zod";
 import { modelIdSchema } from "../src/catalog/identity.ts";
 import { modelCapabilitiesSchema } from "../src/catalog/model-capability-details.ts";
 import { deliveryModeSchema, modalitySchema } from "../src/catalog/schema.ts";
 
-export const reviewKinds = ["cerebras_inventory", "vercel_inventory", "nvidia_inventory"] as const;
+export const reviewKinds = [
+  "cerebras_inventory",
+  "vercel_inventory",
+  "nvidia_inventory",
+  ...catalogKinds,
+] as const;
 export const reviewKind = z.enum(reviewKinds);
 export type ReviewKind = z.infer<typeof reviewKind>;
 export const suggestion = z.object({
@@ -31,6 +37,7 @@ export const evidenceFollowup = z.object({
   index: z.number().int().min(0).max(2),
   document: document.optional(),
   refuted: z.boolean(),
+  research: document.optional(),
   verified_input: z.literal("text").optional(),
 });
 export const reviewEvent = z.object({
@@ -50,6 +57,8 @@ export const reviewEvent = z.object({
         decision: z.enum(["confirmed", "refuted", "needs_evidence"]),
         document: document.optional(),
         verified_input: z.literal("text").optional(),
+        binding: z.string().max(350).optional(),
+        research: z.array(document).max(2).optional(),
         followup: z.object({ run: z.string(), at: z.iso.datetime() }).optional(),
       }),
     )
@@ -57,6 +66,16 @@ export const reviewEvent = z.object({
 });
 export type Review = z.infer<typeof reviewEvent>;
 export function activeRules(reviews: Record<string, Review> = {}, kind: string) {
+  if (isCatalogReview(kind))
+    return [
+      ...new Set(
+        Object.values(reviews)
+          .filter((r) => r.audit === kind && r.state === "completed")
+          .flatMap((r) =>
+            r.findings.flatMap((f) => (f.decision === "confirmed" && f.binding ? [f.binding] : [])),
+          ),
+      ),
+    ].sort();
   if (kind === "nvidia_retrieval_inputs")
     return [
       ...new Set(

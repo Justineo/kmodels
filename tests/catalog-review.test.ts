@@ -1,0 +1,104 @@
+import { expect, it } from "vite-plus/test";
+import { manifests } from "../src/catalog/manifests.ts";
+import { reviewedPublicSource } from "../src/catalog/public-evidence.ts";
+import {
+  bindingChecks,
+  declaredFacts,
+  learnDeclarations,
+  proposalBinding,
+} from "../scripts/catalog-review.ts";
+import { catalogCase, catalogKinds } from "../scripts/review-registry.ts";
+import { researchLinks } from "../scripts/self-heal/research-links.ts";
+import { applyEvent, incidentLedger, ledgerRules } from "../scripts/self-heal/incidents.ts";
+
+const kind = "catalog_together",
+  field = "wireFeature",
+  target = "capabilities.tool_call" as const;
+const feed = {
+  inventoryV2: ["first", "second", "third"].map((id) => ({ id, [field]: true })),
+  dictionary: [{ Field: field, Meaning: "Function calling" }],
+};
+const data = JSON.stringify(feed);
+const models = feed.inventoryV2.map(({ id }, i) => ({
+  model_id: id,
+  variants: [{ id_kind: "api_id", capabilities: { tool_call: i === 2 ? undefined : true } }],
+}));
+
+it("derives discovery coverage and public source ownership from every registered manifest", () => {
+  expect(catalogKinds.map((k) => catalogCase(k).provider).sort()).toEqual(
+    manifests.map((m) => m.provider.id).sort(),
+  );
+  for (const k of catalogKinds)
+    expect(reviewedPublicSource(catalogCase(k).source).access).toBe("public");
+});
+it("learns an unseen dictionary and envelope from two controls, then detects a third model's omission", () => {
+  const learned = learnDeclarations(kind, data, models);
+  expect(learned).toHaveLength(1);
+  expect(learned[0]?.failed).toEqual(["/declarations/third/capabilities.tool_call/true"]);
+  const binding = proposalBinding("official." + field, "published.0." + target);
+  expect(learned[0]?.binding).toBe(binding);
+  expect(learnDeclarations(kind, data, models.slice(1))).toEqual([]);
+  expect(learnDeclarations(kind, data.replace("Function calling", "Reasoning"), models)).toEqual(
+    [],
+  );
+  const rules = learned.map((d) => d.binding);
+  expect(bindingChecks(kind, data, rules, [])).toEqual({ complete: false, checks: [] });
+  expect(
+    bindingChecks(
+      kind,
+      data,
+      rules,
+      models.map((m) => ({ ...m, variants: [...m.variants, ...m.variants] })),
+    ).complete,
+  ).toBe(false);
+  expect(proposalBinding(field, "prices.tokens")).toBeUndefined();
+  expect(
+    learnDeclarations(
+      kind,
+      JSON.stringify({
+        ...feed,
+        dictionary: [...feed.dictionary, { Field: field, Meaning: "Structured outputs" }],
+      }),
+      models,
+    ),
+  ).toEqual([]);
+});
+it("does not promote examples, qualified counts, duplicates, ambiguous units or a claim without an owned definition", () => {
+  const limits = { field: "Max output tokens", target: "limits.max_output_tokens" } as const;
+  const guide =
+    "| Model ID | Max output tokens |\n|---|---|\n| a | 1,024 tokens |\n| b | up to 100K |";
+  expect(declaredFacts(kind, guide, limits)).toEqual([{ id: "a", values: ["1024"] }]);
+  for (const bad of [
+    "# Examples\n## Listed models\n" + guide,
+    guide + "\n| a | 100 |",
+    "~~~md\n" + guide + "\n~~~",
+    guide.replace("Max output tokens", "Max output"),
+  ])
+    expect(declaredFacts(kind, bad, limits)).toEqual([]);
+  expect(declaredFacts(kind, JSON.stringify(feed.inventoryV2), { field, target })).toEqual([]);
+});
+it("preserves learned checks on duplicate or concurrent journal updates", () => {
+  const ledger = incidentLedger.parse({ incidents: {}, attempts: {} });
+  const event = {
+    kind: "learned_declarations" as const,
+    audit: "catalog_together" as const,
+    at: "2026-12-10T00:00:00.000Z",
+    run: "1",
+    evidence_run: "2",
+    evidence: "a".repeat(64),
+    bindings: learnDeclarations(kind, data, models).map((d) => d.binding),
+  };
+  applyEvent(ledger, event);
+  applyEvent(ledger, { ...event, run: "3" });
+  expect(ledgerRules(ledger, kind)).toEqual(event.bindings);
+  expect(Object.values(ledger.declarations ?? {}).map((d) => d.run)).toEqual(["1"]);
+  expect(ledgerRules(ledger, "catalog_other")).toEqual([]);
+});
+it("selects only published same-origin research links and gives the exact model priority", () => {
+  const source = reviewedPublicSource(catalogCase(kind).source);
+  const index =
+    "[Reference](/reference) [Model info](/models/third) [Model anywhere](https://unrelated.invalid/models) [Model action](/logout) [Model tracking](/model?q=third)";
+  expect(researchLinks(source, index, ["third"]).links.map((l) => new URL(l.url).pathname)).toEqual(
+    ["/models/third", "/reference"],
+  );
+});

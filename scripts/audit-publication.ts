@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { load as loadHtml } from "cheerio";
-import { auditKind, cases, priceAudit, type AuditKind } from "./publication-audits.ts";
+import { auditKind, auditCase, cases, priceAudit, type AuditKind } from "./publication-audits.ts";
 
 import { isDeepStrictEqual } from "node:util";
 import { linkedBundleSchema } from "../src/catalog/bundle.ts";
@@ -25,9 +25,11 @@ import type { Selector } from "../src/pricing/schema.ts";
 
 import { nativeFacts, nativeRows, semanticChecks } from "./semantic-contract.ts";
 import { captureOperations, expectedInputs } from "./nvidia-retrieval-contract.ts";
+import { isCatalogReview } from "./review-registry.ts";
+import { bindingChecks, declaredFacts, fieldBinding } from "./catalog-review.ts";
 const site = "https://kmodels.void.app/";
 function sources(kind: AuditKind): Record<string, string> {
-  const { provider, guide } = cases[kind];
+  const { provider, guide } = auditCase(kind);
   return !priceAudit(kind)
     ? {
         guide,
@@ -43,7 +45,7 @@ function sources(kind: AuditKind): Record<string, string> {
 export async function capture(dir: string, kind: AuditKind, rules: readonly string[] = []) {
   await mkdir(dir, { recursive: true });
   const urls = sources(kind);
-  const spec = cases[kind];
+  const spec = auditCase(kind);
   const official = researchPublicSource(
     kind === "nvidia_embed_qa" ? "nvidia-nim-cards" : spec.source,
     spec.guide,
@@ -55,7 +57,7 @@ export async function capture(dir: string, kind: AuditKind, rules: readonly stri
           ? {
               ...official,
               format:
-                kind === "nvidia_embed_qa" || kind === "regional_audio"
+                isCatalogReview(kind) || kind === "nvidia_embed_qa" || kind === "regional_audio"
                   ? official.format
                   : ("json" as const),
             }
@@ -208,6 +210,31 @@ export function confirmProducerGuide(
   guide: string,
   rules: readonly string[] = [],
 ) {
+  if (isCatalogReview(kind)) {
+    const bundle = linkedBundleSchema.safeParse(
+      (() => {
+        try {
+          return JSON.parse(body) as unknown;
+        } catch {
+          return null;
+        }
+      })(),
+    ).data;
+    const producer = bundle?.index ?? { url: source.url, body };
+    if (
+      source.id !== auditCase(kind).source ||
+      producer.url !== auditCase(kind).guide ||
+      !rules.length
+    )
+      throw Error("Unbound declaration source");
+    for (const raw of rules) {
+      const b = fieldBinding.parse(JSON.parse(raw)),
+        expected = declaredFacts(kind, guide, b);
+      if (!expected.length || !isDeepStrictEqual(expected, declaredFacts(kind, producer.body, b)))
+        throw Error("Source declarations changed before replay");
+    }
+    return;
+  }
   if (kind === "nvidia_retrieval_inputs") {
     const expected = expectedInputs(guide, rules);
     if (
@@ -227,7 +254,7 @@ export function confirmProducerGuide(
     if (kind === "regional_audio") return regionalQuotes({ url: index.url, body: text });
     return publicInventory(kind, text, rules);
   };
-  if (index.url !== cases[kind].guide || !isDeepStrictEqual(facts(index.body), facts(guide)))
+  if (index.url !== auditCase(kind).guide || !isDeepStrictEqual(facts(index.body), facts(guide)))
     throw Error("Provider facts changed between consumer and producer captures");
 }
 
@@ -262,7 +289,7 @@ export function modelConsumer(
   const info = identity
     .extend({ provider: z.object({ coverage: z.object({ status: z.string() }) }) })
     .parse(provider);
-  const providerId = cases[kind].provider;
+  const providerId = auditCase(kind).provider;
   const fresh =
     [index, info].every(
       (i) =>
@@ -270,6 +297,15 @@ export function modelConsumer(
         i.generated_at === generatedAt &&
         i.catalog_version === version,
     ) && info.provider.coverage.status === "fresh";
+  if (isCatalogReview(kind)) {
+    const result = bindingChecks(kind, guide, rules, index.models);
+    return {
+      complete: fresh && result.complete && index.models.length > 0,
+      checks: rules.length
+        ? result.checks
+        : [{ path: "/discovery/" + providerId, ok: fresh && index.models.length > 0 }],
+    };
+  }
   if (kind === "nvidia_retrieval_inputs") {
     const inputs = expectedInputs(guide, rules);
     return {
@@ -377,7 +413,7 @@ export async function verify(dir: string, kind: AuditKind, rules: readonly strin
     return body;
   }
   const guide = await load("guide");
-  const { provider, source } = cases[kind];
+  const { provider, source } = auditCase(kind);
   const refresh = refreshSchema.parse(
     JSON.parse(await readFile("data/refresh-summary.json", "utf8")),
   );
@@ -413,7 +449,7 @@ export async function verify(dir: string, kind: AuditKind, rules: readonly strin
       return {
         ...meta,
         rules,
-        source: cases[kind].guide,
+        source: auditCase(kind).guide,
         snapshot,
         status: status(complete, checks),
         checks,
@@ -433,7 +469,7 @@ export async function verify(dir: string, kind: AuditKind, rules: readonly strin
     return {
       ...meta,
       lifecycle_digest: receipt?.contentHash,
-      source: cases[kind].guide,
+      source: auditCase(kind).guide,
       snapshot,
       status: status(complete && adopted && !unresolved, checks),
       checks,
@@ -460,7 +496,7 @@ export async function verify(dir: string, kind: AuditKind, rules: readonly strin
     result.checks.every((c) => c.snapshot.generatedAt === snapshot.generatedAt);
   return {
     ...meta,
-    source: cases[kind].guide,
+    source: auditCase(kind).guide,
     snapshot: { ...snapshot, pricingDataVersion: published.pricing_data_version },
     status: status(fresh && result.complete, result.checks),
     checks: result.checks,

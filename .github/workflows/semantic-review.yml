@@ -48,17 +48,17 @@ jobs:
             if jq -e 'any(.[]; .verified_input != null)' "$followup/followup.json" >/dev/null; then
               gh workflow run self-heal.yml --ref main
             fi
-            if jq -e 'any(.[]; .document != null)' "$followup/followup.json" >/dev/null; then exit 0; fi
+            if jq -e 'any(.[]; .document != null or .research != null)' "$followup/followup.json" >/dev/null; then exit 0; fi
           fi
           run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/void-deploy.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0] | [.id,.run_attempt]|@tsv')
           read -r EVIDENCE_RUN attempt <<< "$run"
           export EVIDENCE_RUN
           gh run download "$EVIDENCE_RUN" -n "publication-audits-$EVIDENCE_RUN-$attempt" -D "$root"
           vp node scripts/catalog-snapshot.ts hydrate
-          vp node scripts/self-heal/semantic-review.ts plan "$root" "$history" "$RUNNER_TEMP/self-heal/budget-ledger.json" "$out"
+          env -u GH_TOKEN vp node scripts/self-heal/semantic-review.ts plan "$root" "$history" "$RUNNER_TEMP/self-heal/budget-ledger.json" "$out"
           if [[ -f "$out/reservation.json" ]]; then
             kind=$(jq -er .audit "$out/reservation.json")
-            cp -R "$root/$kind" "$out/$kind"
+            if [[ ! -d "$out/$kind" ]]; then cp -R "$root/$kind" "$out/$kind"; fi
             bash scripts/self-heal/incident-journal.sh update "$out/reservation.json"
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else

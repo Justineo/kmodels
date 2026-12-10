@@ -1,0 +1,137 @@
+import { load } from "cheerio";
+import { markdownProse } from "../../src/catalog/markdown.ts";
+import { fetchSource } from "../../src/catalog/fetch.ts";
+import {
+  reviewedPublicSource,
+  researchPublicSource,
+  linkedPublicSource,
+} from "../../src/catalog/public-evidence.ts";
+import { sha256 } from "../../src/catalog/io.ts";
+import { manifests, type SourceManifest } from "../../src/catalog/manifests.ts";
+
+// Suggestions select from these published links. They never supply a fetch URL.
+export function researchLinks(source: SourceManifest, body: string, terms: readonly string[]) {
+  const html = /^\s*</.test(body);
+  const parent = { ...source, format: html ? ("html" as const) : ("markdown" as const) };
+  const links = html
+    ? (() => {
+        const $ = load(body);
+        $("nav,footer,script,style,pre,code").remove();
+        return $("a[href]")
+          .toArray()
+          .map((a) => [$(a).text().trim(), $(a).attr("href")]);
+      })()
+    : [...markdownProse(body).matchAll(/(?<!!)\[([^\]\n]+)\]\(([^)\s]+)\)/g)].map((m) => [
+        m[1],
+        m[2],
+      ]);
+  const candidates = new Map<string, { key: string; label: string; url: string; score: number }>();
+  for (const [label, href] of links) {
+    if (!href || !label || href.startsWith("#")) continue;
+    let url: URL;
+    try {
+      url = new URL(href, source.url);
+    } catch {
+      continue;
+    }
+    if (
+      url.origin !== new URL(source.url).origin ||
+      url.username ||
+      url.password ||
+      url.hash ||
+      url.search ||
+      url.href === source.url ||
+      /(?:logout|signout|signin|login|subscribe|delete|oauth|register|checkout|billing\/|\.zip$)/i.test(
+        url.pathname,
+      )
+    )
+      continue;
+    const text = (label + " " + url.pathname).toLowerCase();
+    const score = terms.reduce(
+      (s, t) => s + (t.length > 2 && text.includes(t.toLowerCase()) ? Math.min(50, t.length) : 0),
+      0,
+    );
+    if (score || /model|reference|specification|limits|modalit|capabilit/i.test(text))
+      candidates.set(url.href, {
+        key: "link-" + sha256(url.href).slice(0, 20),
+        label: label.slice(0, 96),
+        url: url.href,
+        score,
+      });
+  }
+  return {
+    parent,
+    links: [...candidates.values()]
+      .sort((a, b) => b.score - a.score || a.url.localeCompare(b.url))
+      .slice(0, 12),
+  };
+}
+export async function readLinkedEvidence(
+  sourceId: string,
+  body: string,
+  f: { model_id: string; source: string; target: string; companion?: string | undefined },
+  seen: readonly string[] = [],
+) {
+  const source = reviewedPublicSource(sourceId);
+  const terms = [
+    f.model_id,
+    f.model_id.split("/").at(-1) ?? "",
+    ...f.target.split("."),
+    ...f.source.split("."),
+  ];
+  const { parent, links } = researchLinks(researchPublicSource(sourceId, source.url), body, terms);
+  const link =
+    links.filter((l) => !seen.includes(l.url)).find((l) => l.key === f.companion) ??
+    links.find((l) => !seen.includes(l.url) && l.score > 0);
+  if (!link) return;
+  const child = linkedPublicSource(parent, body, link.url);
+  const result = await fetchSource({
+    ...child,
+    maxResponseBytes: Math.min(child.maxResponseBytes, 1024 * 1024),
+  });
+  return researchDocument(link.key, child.url, result.body, terms);
+}
+export async function followLinkedEvidence(
+  provider: string,
+  sourceId: string,
+  guide: string,
+  f: Parameters<typeof readLinkedEvidence>[2],
+  previous: readonly { url: string; key: string }[],
+  loadIndex: (source: SourceManifest) => Promise<string>,
+) {
+  const seen = previous.map((d) => d.url);
+  const primary = await readLinkedEvidence(sourceId, guide, f, seen);
+  if (primary) return primary;
+  const sources: readonly SourceManifest[] =
+    manifests.find((m) => m.provider.id === provider)?.sources ?? [];
+  const candidates = sources
+    .filter((s) => s.id !== sourceId && s.access === "public" && !s.auth && !s.headers?.length)
+    .sort(
+      (a, b) =>
+        Number(previous.some((d) => d.key.startsWith(b.id + "/"))) -
+        Number(previous.some((d) => d.key.startsWith(a.id + "/"))),
+    );
+  for (const s of candidates.slice(0, 2)) {
+    const parent = researchPublicSource(s.id, s.url);
+    const extra = await loadIndex({
+      ...parent,
+      maxResponseBytes: Math.min(parent.maxResponseBytes, 1024 * 1024),
+    })
+      .then((body) => readLinkedEvidence(s.id, body, f, seen))
+      .catch(() => undefined);
+    if (extra) return extra;
+  }
+}
+export function researchDocument(key: string, url: string, body: string, terms: readonly string[]) {
+  let text = body;
+  if (/^\s*</.test(body)) {
+    const $ = load(body);
+    $("nav,script,style,footer").remove();
+    text = $("main").text() || $("body").text();
+  }
+  text = text.replace(/\s+/g, " ");
+  const lower = text.toLowerCase(),
+    at = terms.map((t) => lower.indexOf(t.toLowerCase())).find((p) => p >= 0) ?? 0;
+  const start = Math.max(0, at - 180);
+  return { key, url, hash: sha256(body), excerpt: text.slice(start, start + 800) };
+}

@@ -5,11 +5,12 @@ import { z } from "zod";
 import { sha256, stableCompactJson } from "../../src/catalog/io.ts";
 import { sourceErrorMessage } from "../../src/catalog/source-failure.ts";
 import { audioModel, auditRegions } from "../../src/catalog/regional-price-audit.ts";
-import { auditKind, cases, coveredAudit } from "../publication-audits.ts";
+import { auditKind, auditCase, coveredAudit } from "../publication-audits.ts";
 import { budgetOutcomeSchema } from "./budget.ts";
 import { continuationIdentity, repairInputs } from "./incident-identity.ts";
 import type { TriageResult } from "./triage.ts";
 
+import { catalogKinds, isCatalogReview } from "../review-registry.ts";
 import { activeRules, reviewEvent, evidenceFollowup } from "../semantic-contract.ts";
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const iso = z.iso.datetime();
@@ -79,6 +80,15 @@ const relocation = z.object({
   acquisition: hash,
   catalog_version: hash,
 });
+const learned = z.object({
+  kind: z.literal("learned_declarations"),
+  audit: z.enum(catalogKinds),
+  at: iso,
+  run,
+  evidence_run: run,
+  evidence: hash,
+  bindings: z.array(z.string().max(350)).min(1).max(64),
+});
 const event = z.discriminatedUnion("kind", [
   observation,
   attempt,
@@ -86,6 +96,7 @@ const event = z.discriminatedUnion("kind", [
   relocation,
   reviewEvent,
   evidenceFollowup,
+  learned,
 ]);
 
 export function collectedRelocations(raw: unknown, runId: string, refresh?: string) {
@@ -153,6 +164,7 @@ const record = group.extend({
 export const incidentLedger = z
   .object({
     incidents: z.record(hash, record),
+    declarations: z.record(z.string(), learned).optional(),
     reviews: z.record(z.string(), reviewEvent).optional(),
     attempts: z.record(hash, attempt.extend({ used: z.array(hash) })),
     audit: audit.optional(), // Migrate the first, single-audit ledger on read.
@@ -160,10 +172,23 @@ export const incidentLedger = z
   })
   .transform(({ audit: previous, audits, ...state }) => ({
     ...state,
-    audits: { ...(previous ? { [previous.kind]: previous } : {}), ...audits },
+    audits: Object.assign<Record<string, z.infer<typeof audit>>, typeof audits>(
+      previous ? { [previous.kind]: previous } : {},
+      audits,
+    ),
   }));
 type Ledger = z.infer<typeof incidentLedger>;
 type Event = z.infer<typeof event>;
+export function ledgerRules(ledger: Ledger, kind: string) {
+  return [
+    ...new Set([
+      ...activeRules(ledger.reviews, kind),
+      ...Object.values(ledger.declarations ?? {})
+        .filter((d) => d.audit === kind)
+        .flatMap((d) => d.bindings),
+    ]),
+  ].sort();
+}
 
 export const feedbackDigest = (patch: string, feedback: string) =>
   sha256(stableCompactJson([patch, feedback]));
@@ -263,6 +288,14 @@ function applyProof(state: Ledger) {
 }
 
 export function applyEvent(state: Ledger, e: Event): Ledger {
+  if (e.kind === "learned_declarations") {
+    const entries = (state.declarations ??= {});
+    for (const binding of e.bindings) {
+      const key = sha256(stableCompactJson([e.audit, binding]));
+      entries[key] ??= { ...e, bindings: [binding] };
+    }
+    return state;
+  }
   if (e.kind === "review_evidence") {
     const review = state.reviews?.[e.review],
       finding = review?.findings[e.index];
@@ -279,6 +312,12 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
       (!finding.followup || finding.followup.at < e.at)
     ) {
       finding.followup = { run: e.run, at: e.at };
+      if (
+        e.research &&
+        !(finding.research ?? []).some((d) => d.url === e.research?.url) &&
+        (finding.research?.length ?? 0) < 2
+      )
+        (finding.research ??= []).push(e.research);
       if (e.document) finding.document = e.document;
       if (e.refuted) finding.decision = "refuted";
       if (e.verified_input) {
@@ -382,7 +421,7 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
     const previous = state.audits[e.kind];
     if (previous && previous.at > e.at) return state;
     state.audits[e.kind] = e;
-    const { provider, source } = cases[e.kind],
+    const { provider, source } = auditCase(e.kind),
       auditId = sha256(source + "/" + e.kind);
     if (e.status !== "verified") {
       const prior = state.incidents[auditId];
@@ -451,8 +490,19 @@ async function main() {
   const [mode, path, input] = process.argv.slice(2);
   if (!path || !input) throw new Error("Missing incident inputs");
   const json = async (p: string): Promise<unknown> => JSON.parse(await readFile(p, "utf8"));
-  if (mode === "rules") {
-    console.log(JSON.stringify(activeRules(incidentLedger.parse(await json(path)).reviews, input)));
+  if (mode === "list") {
+    const ledger = incidentLedger.parse(await json(path));
+    console.log(
+      auditKind.options
+        .filter(
+          (k) =>
+            (k !== "nvidia_retrieval_inputs" && !isCatalogReview(k)) ||
+            ledgerRules(ledger, k).length,
+        )
+        .join("\n"),
+    );
+  } else if (mode === "rules") {
+    console.log(JSON.stringify(ledgerRules(incidentLedger.parse(await json(path)), input)));
   } else if (mode === "apply") {
     const ledger = incidentLedger.parse(await json(path));
     const events = await json(input);

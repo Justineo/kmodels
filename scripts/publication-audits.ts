@@ -1,3 +1,4 @@
+import { catalogCase, catalogKinds, isCatalogReview } from "./review-registry.ts";
 import { z } from "zod";
 import { assemblyFingerprint } from "../src/catalog/transport/provider-replay.ts";
 
@@ -16,6 +17,7 @@ export const auditKind = z.enum([
   "cerebras_inventory",
   "nvidia_inventory",
   "vercel_inventory",
+  ...catalogKinds,
 ]);
 export function priceAudit(kind: AuditKind): kind is "regional_audio" | "cerebras_token_rates" {
   return kind === "regional_audio" || kind === "cerebras_token_rates";
@@ -53,6 +55,9 @@ export const cases = {
     guide: "https://build.nvidia.com/nvidia/embed-qa-4",
   },
 } as const;
+export function auditCase(kind: AuditKind) {
+  return isCatalogReview(kind) ? catalogCase(kind) : cases[kind];
+}
 export function coveredAudit(
   provider: string,
   source: string | undefined,
@@ -62,7 +67,7 @@ export function coveredAudit(
   if (!findings.length || !triggers.length) return;
   if (triggers.every((t) => t === "published_consumer_audit"))
     return auditKind.options.find(
-      (kind) => cases[kind].provider === provider && findings.every((f) => f.subject === kind),
+      (kind) => auditCase(kind).provider === provider && findings.every((f) => f.subject === kind),
     );
   if (
     provider === "nvidia" &&
@@ -82,7 +87,7 @@ export function coveredAudit(
     const prefix =
       kind === "regional_audio" ? "/regional_prices/" + audioModel + "/" : "/public_token_rates/";
     if (
-      provider === cases[kind].provider &&
+      provider === auditCase(kind).provider &&
       source === cases[kind].source &&
       findings.every(
         (f) => f.subject === source && f.paths.length && f.paths.every((p) => p.startsWith(prefix)),

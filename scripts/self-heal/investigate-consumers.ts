@@ -8,22 +8,19 @@ import { sha256 } from "../../src/catalog/io.ts";
 import { receiptBody, readRepairReceipt } from "../../src/catalog/repair-receipt.ts";
 import { providerReplayId } from "../../src/catalog/transport/provider-replay.ts";
 import { capture, verify } from "../audit-publication.ts";
-import { activeRules } from "../semantic-contract.ts";
-import { auditKind, cases, reproducedAudit, type AuditKind } from "../publication-audits.ts";
+import { auditKind, auditCase, reproducedAudit, type AuditKind } from "../publication-audits.ts";
 import { captureProviderInputs } from "../review-provider-discovery.ts";
 import { assembleProviderEvidence } from "../replay-catalog-evidence.ts";
-import { incidentLedger, publicationEvent } from "./incidents.ts";
+import { incidentLedger, publicationEvent, ledgerRules } from "./incidents.ts";
 
 export function pendingConsumerAudits(ledger: z.infer<typeof incidentLedger>, provider?: string) {
   return auditKind.options.filter(
     (kind) =>
-      (!provider || cases[kind].provider === provider) &&
+      (!provider || auditCase(kind).provider === provider) &&
       (Object.values(ledger.incidents).some(
         (item) => item.audit === kind && item.state !== "verified",
       ) ||
-        activeRules(ledger.reviews, kind).some(
-          (rule) => !ledger.audits[kind]?.rules?.includes(rule),
-        )),
+        ledgerRules(ledger, kind).some((rule) => !ledger.audits[kind]?.rules?.includes(rule))),
   );
 }
 
@@ -50,7 +47,7 @@ async function investigate(history: string, root: string, evidence: string, outp
   for (const kind of pendingConsumerAudits(ledger, process.env.PROVIDER_FILTER)) {
     const dir = join(root, kind);
     try {
-      const rules = activeRules(ledger.reviews, kind);
+      const rules = ledgerRules(ledger, kind);
       await capture(dir, kind, rules);
       offline("verify", dir, kind, rules);
       const result: unknown = JSON.parse(await readFile(join(dir, "result.json"), "utf8"));
@@ -66,7 +63,7 @@ async function investigate(history: string, root: string, evidence: string, outp
         sha256(guide)
       )
         throw Error("Official guide differs from the live audit");
-      const { provider } = cases[kind];
+      const { provider } = auditCase(kind);
       const { body, manifest } = await captureProviderInputs(provider, { kind, guide, rules });
       const source_hash = sha256(body),
         id = providerReplayId(provider);
@@ -122,7 +119,7 @@ if (process.argv[1] === import.meta.filename) {
     else if (mode === "replay") {
       const { value } = await readRepairReceipt(join(dir, "producer.json.gz"));
       const { report } = await assembleProviderEvidence(
-        providerReplayId(cases[kind].provider),
+        providerReplayId(auditCase(kind).provider),
         value,
       );
       await writeFile(

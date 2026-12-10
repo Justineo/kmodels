@@ -35,7 +35,7 @@ import {
 } from "./budget.ts";
 import { parseCliFlag, runGit } from "./runtime.ts";
 import type { incidentLedger } from "./incidents.ts";
-import { cases, consumerFingerprint, reproducedAudit } from "../publication-audits.ts";
+import { auditCase, consumerFingerprint, reproducedAudit } from "../publication-audits.ts";
 
 /**
  * Only source-level parse/contract/pricing-structure triggers can be verified offline via
@@ -528,7 +528,7 @@ export function selectSelfHealTarget(
   candidates.forEach(addCandidate);
   for (const audit of options.reproducedAudits ?? []) {
     addCandidate({
-      provider_id: cases[audit.kind].provider,
+      provider_id: auditCase(audit.kind).provider,
       scope: "provider",
       subject_id: audit.kind,
       trigger: "published_consumer_audit",

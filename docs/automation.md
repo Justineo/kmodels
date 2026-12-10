@@ -66,6 +66,7 @@ Status: implemented
   directly to `main`. A separate trusted job writes incident metadata to the data-only
   `catalog-incidents` branch, including runs with no paid generation. The deployment's read-only
   audit compares public exports with provider evidence and records which checks passed or failed.
+- The weekly `catalog-research.yml` workflow samples every registered provider without a model call. New independently learned checks are journaled and verified on deployment. Both evidence and coverage reports are retained for 30 days.
 - Healthy triage also runs [blind semantic review](self-heal.md#blind-semantic-review) within the repair budget.
 - See [Autonomous self-healing contract](self-heal.md) for the exact security, budget, evidence,
   and delivery boundaries.
