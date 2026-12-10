@@ -66,13 +66,14 @@
         "7a9683a0771a3cfaa524c04db0e9ec6f3aa9b3bb553935d52a86be2be6d1a5df",
         "40f4449b775fcab5fd319d3fc23256728f57cd801f3a045bfbb47a8d435db486"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-10T17:03:23.862Z",
       "run": "48601636300",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "48601636300"
+      "proof": "48601636300",
+      "refresh": "48600365943"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -86,13 +87,14 @@
         "0af2be6810cca91c7495728103f7e3ea7730fd125b2ba89abe3f4944aaa91e77",
         "40f4449b775fcab5fd319d3fc23256728f57cd801f3a045bfbb47a8d435db486"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-10T17:03:23.862Z",
       "run": "48601636300",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "48601636300"
+      "proof": "48601636300",
+      "refresh": "48600365943"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -106,13 +108,14 @@
         "06f81f2b44d3bd4785fe6938940a41cf300fa5fa3b0142b97910f4824b0e45fe",
         "40f4449b775fcab5fd319d3fc23256728f57cd801f3a045bfbb47a8d435db486"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-10T17:03:23.862Z",
       "run": "48601636300",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "48601636300"
+      "proof": "48601636300",
+      "refresh": "48600365943"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -132,7 +135,6 @@
           ]
         }
       ],
-      "audited_snapshot_at": "2026-12-10T17:03:23.862Z",
       "evidence": [
         "c926d9b9dc8a9a38cd86e6b49f23ce44df87064e7829f0b3823f7961401a5ca7",
         "7f7e075a956bc26651e9ba2af84a21421e26fcc0ee0025db73f5ebc0ad5c0878",
@@ -143,7 +145,8 @@
       "audit": "vercel_inventory",
       "at": "2026-12-10T17:18:36.307Z",
       "run": "48601636300",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-10T17:03:23.862Z"
     },
     "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906": {
       "id": "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906",
@@ -336,6 +339,62 @@
           "265d8009a7a1933eab77a4ccd5156a01ea3036bb59bcbc7c63544ede466ad06d"
         ]
       }
+    },
+    "dbf814a27fa611b4ba5cce333bfabb5efa3e6bf2dede1ed5d2d22d1fc624c1e9": {
+      "id": "dbf814a27fa611b4ba5cce333bfabb5efa3e6bf2dede1ed5d2d22d1fc624c1e9",
+      "provider": "gemini",
+      "triggers": [
+        "pricing_validation",
+        "provider_validation"
+      ],
+      "findings": [
+        {
+          "subject": "pricing_validation",
+          "message": "Gemini model page omitted its labeled code",
+          "paths": []
+        },
+        {
+          "subject": "provider_quarantined",
+          "message": "Gemini model page omitted its labeled code",
+          "paths": []
+        }
+      ],
+      "evidence": [],
+      "blocker": "missing_evidence",
+      "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation), provider_validation(provider_quarantined)",
+      "next": "Capture the missing reviewed input or provider context and replay it offline.",
+      "at": "2026-12-10T17:03:23.862Z",
+      "run": "48602310812",
+      "refresh": "48600365943",
+      "refresh_attempt": 1,
+      "state": "open"
+    },
+    "6cb8f8cef824268edac033af29735c4efdbac45be6ca3de2581d8daa928fb1d0": {
+      "id": "6cb8f8cef824268edac033af29735c4efdbac45be6ca3de2581d8daa928fb1d0",
+      "provider": "gemini",
+      "source": "gemini-models",
+      "triggers": [
+        "source_parse_failure"
+      ],
+      "findings": [
+        {
+          "subject": "gemini-models",
+          "message": "Gemini model page omitted its labeled code",
+          "paths": []
+        }
+      ],
+      "evidence": [
+        "10dc59ae0010f07223c332b9d59cf2bce1bbe86b19508cc5f2ded15e932ffe29",
+        "a30d1a675ddad6b794c95fa9ff690268a24c676ea500413757e1e19c0869dd48"
+      ],
+      "blocker": "selected",
+      "detail": "Run offline repair and verify the published consumer.",
+      "next": "Run offline repair and verify the published consumer.",
+      "at": "2026-12-10T17:03:23.862Z",
+      "run": "48602310812",
+      "refresh": "48600365943",
+      "refresh_attempt": 1,
+      "state": "open"
     }
   },
   "declarations": {
