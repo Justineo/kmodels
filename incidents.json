@@ -23,21 +23,93 @@
       "refresh": "48453515635",
       "refresh_attempt": 1,
       "state": "open"
+    },
+    "f90ccc59198198a04fece68b41ce641068fb86c20228e99c3b1003c4abf21700": {
+      "id": "f90ccc59198198a04fece68b41ce641068fb86c20228e99c3b1003c4abf21700",
+      "provider": "nvidia",
+      "source": "nvidia-nim-retrieval",
+      "triggers": [
+        "published_consumer_audit"
+      ],
+      "findings": [
+        {
+          "subject": "nvidia-nim-retrieval",
+          "message": "Published consumer audit",
+          "paths": []
+        }
+      ],
+      "audited_snapshot_at": "2026-12-10T02:04:34.088Z",
+      "evidence": [
+        "dd0879a8d1a413ccbca7ffe7357ea05b1f7ec441c6165948a72d1685315c1f36",
+        "347e02da647db80bbdb30842d038f642c516839c8ef456b1c8bc9108ab873835",
+        "c494289db2f6dd059a51d28ec6d5266c157306457a9cd2b3e4e9e4c75344d0b2"
+      ],
+      "blocker": "inconclusive",
+      "next": "Recapture official evidence and replay the published consumer check.",
+      "audit": "nvidia_embed_qa",
+      "at": "2026-12-10T03:08:44.884Z",
+      "run": "48461629707",
+      "state": "open"
     }
   },
   "attempts": {},
-  "audit": {
-    "kind": "regional_audio",
-    "at": "2026-12-10T02:19:45.911Z",
-    "run": "48454983789",
-    "generated_at": "2026-12-10T02:04:34.088Z",
-    "catalog_version": "f4dc8d4661d07b5d6913bb8ae7628840543be229da075afeaff1fdb0a2443496",
-    "pricing_data_version": "df5fb0e23a6e3394ed3243177f5c63c6ecd3a8e73c42d4e89fbdf0b6d38dc8c0",
-    "status": "verified",
-    "evidence": [
-      "740477f3d863532eb941a6ebc237519c94bc6a187ba72ed21df65053418b9d1f",
-      "c9a82c9da8844db3e1b85efcd9ff2d32fb06de9cdb10a7f5b51dcc46b13cbe9b",
-      "17b65521ea57711f12703a808598d81be9273eb425be1ab2ff90a0624876667c"
-    ]
+  "audits": {
+    "regional_audio": {
+      "kind": "regional_audio",
+      "paths": [
+        "/regional_prices/qwen-audio-3.1-understanding/Singapore/input_audio",
+        "/regional_prices/qwen-audio-3.1-understanding/Singapore/output_text",
+        "/regional_prices/qwen-audio-3.1-understanding/China (Beijing)/input_audio",
+        "/regional_prices/qwen-audio-3.1-understanding/China (Beijing)/output_text"
+      ],
+      "failed_paths": [],
+      "at": "2026-12-10T03:08:30.358Z",
+      "run": "48461629707",
+      "generated_at": "2026-12-10T02:04:34.088Z",
+      "catalog_version": "f4dc8d4661d07b5d6913bb8ae7628840543be229da075afeaff1fdb0a2443496",
+      "pricing_data_version": "df5fb0e23a6e3394ed3243177f5c63c6ecd3a8e73c42d4e89fbdf0b6d38dc8c0",
+      "status": "verified",
+      "evidence": [
+        "09700b2cdde3a2e943f4eb54ad1fd6e012355c6921a6ec2875b2eda80cef70b1",
+        "17b65521ea57711f12703a808598d81be9273eb425be1ab2ff90a0624876667c",
+        "c9a82c9da8844db3e1b85efcd9ff2d32fb06de9cdb10a7f5b51dcc46b13cbe9b"
+      ]
+    },
+    "cerebras_token_rates": {
+      "kind": "cerebras_token_rates",
+      "paths": [
+        "/public_token_rates/gpt-oss-120b/prompt",
+        "/public_token_rates/gpt-oss-120b/completion",
+        "/public_token_rates/qwen-3.8-27b/prompt",
+        "/public_token_rates/qwen-3.8-27b/completion"
+      ],
+      "failed_paths": [],
+      "at": "2026-12-10T03:08:32.875Z",
+      "run": "48461629707",
+      "generated_at": "2026-12-10T02:04:34.088Z",
+      "catalog_version": "f4dc8d4661d07b5d6913bb8ae7628840543be229da075afeaff1fdb0a2443496",
+      "pricing_data_version": "df5fb0e23a6e3394ed3243177f5c63c6ecd3a8e73c42d4e89fbdf0b6d38dc8c0",
+      "status": "verified",
+      "evidence": [
+        "212f0f8c5a2ec790216a9327d1b1c44ec9a3f8b5f8fbc26418f71cde1fce3395",
+        "7af430faa6aaab3b6f9809b56e175ab329bf683cfe16293bce510a4193fd44e9",
+        "c9a82c9da8844db3e1b85efcd9ff2d32fb06de9cdb10a7f5b51dcc46b13cbe9b"
+      ]
+    },
+    "nvidia_embed_qa": {
+      "kind": "nvidia_embed_qa",
+      "paths": [],
+      "failed_paths": [],
+      "at": "2026-12-10T03:08:44.884Z",
+      "run": "48461629707",
+      "generated_at": "2026-12-10T02:04:34.088Z",
+      "catalog_version": "f4dc8d4661d07b5d6913bb8ae7628840543be229da075afeaff1fdb0a2443496",
+      "status": "inconclusive",
+      "evidence": [
+        "dd0879a8d1a413ccbca7ffe7357ea05b1f7ec441c6165948a72d1685315c1f36",
+        "347e02da647db80bbdb30842d038f642c516839c8ef456b1c8bc9108ab873835",
+        "c494289db2f6dd059a51d28ec6d5266c157306457a9cd2b3e4e9e4c75344d0b2"
+      ]
+    }
   }
 }
