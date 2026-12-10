@@ -6,8 +6,8 @@ import { composeCatalogPair, coreCatalogVersion } from "../src/catalog/pricing-p
 import { prepareCatalogPair } from "../src/catalog/pricing-publication.ts";
 import { emptyPricingCatalog } from "../src/catalog/pricing-schema.ts";
 import { createInferencePriceLookup } from "../src/pricing/inference.ts";
-import { nvidiaConsumer, checkPrices } from "./audit-publication.ts";
-import { auditKind, cases } from "./publication-audits.ts";
+import { modelConsumer, checkPrices } from "./audit-publication.ts";
+import { auditKind, cases, priceAudit } from "./publication-audits.ts";
 
 export function checkAssembledConsumer(
   result: ProviderResult,
@@ -27,11 +27,15 @@ export function checkAssembledConsumer(
     warnings: result.warnings,
   };
   function check() {
-    if (kind === "nvidia_embed_qa") {
+    if (!priceAudit(kind)) {
       const assets = catalogExportAssets(core);
       const asset = (name: string) =>
-        JSON.parse(assets.find((a) => a.fileName === "providers/nvidia/" + name)?.source ?? "null");
-      return nvidiaConsumer(
+        JSON.parse(
+          assets.find((a) => a.fileName === "providers/" + result.provider.id + "/" + name)
+            ?.source ?? "null",
+        );
+      return modelConsumer(
+        kind,
         input.guide,
         asset("models/index.json"),
         asset("index.json"),

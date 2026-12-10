@@ -142,7 +142,8 @@ jobs:
           mkdir -p "$root"
           node="$(vp node -p process.execPath)"
           failed=0
-          for kind in regional_audio cerebras_token_rates nvidia_embed_qa; do
+          kinds="$(vp node scripts/audit-publication.ts list)"
+          for kind in $kinds; do
             dir="$root/$kind"
             mkdir -p "$dir"
             if vp node scripts/audit-publication.ts capture "$dir" "$kind"; then

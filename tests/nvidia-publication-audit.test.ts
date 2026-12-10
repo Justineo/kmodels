@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { nvidiaConsumer } from "../scripts/audit-publication.ts";
+import { modelConsumer } from "../scripts/audit-publication.ts";
 import { cases } from "../scripts/publication-audits.ts";
 const at = "2026-12-09T00:00:00.000Z",
   version = "a".repeat(64);
@@ -16,7 +16,7 @@ const model = {
 it("requires the exact current NVIDIA card and deployed variant", () => {
   const index = { ...binding, models: [model] };
   const check = (guide: string, data: unknown) =>
-    nvidiaConsumer(guide, data, provider, at, version);
+    modelConsumer("nvidia_embed_qa", guide, data, provider, at, version);
   expect(check(card, index)).toMatchObject({ complete: true, checks: [{ ok: true }] });
   for (const alternate of [
     card.replace("/nvidia/embed", "/other/embed"),

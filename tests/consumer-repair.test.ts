@@ -1,8 +1,42 @@
 import { expect, it } from "vite-plus/test";
+import { modelConsumer, confirmProducerGuide } from "../scripts/audit-publication.ts";
+import { reviewedPublicSource } from "../src/catalog/public-evidence.ts";
 import { incidentLedger, applyEvent, observations } from "../scripts/self-heal/incidents.ts";
 import { pendingConsumerAudits } from "../scripts/self-heal/investigate-consumers.ts";
 import { selectSelfHealTarget } from "../scripts/self-heal/triage.ts";
 import { evaluateBeforeAfterReplay } from "../scripts/self-heal/gate.ts";
+
+it("discovers an unlisted API identity and requires an unambiguous, current publisher inventory", () => {
+  const at = "2026-12-10T00:00:00.000Z",
+    version = "b".repeat(64);
+  const meta = { provider_id: "cerebras", generated_at: at, catalog_version: version };
+  const info = { ...meta, provider: { coverage: { status: "fresh" } } };
+  const feed = (ids: string[]) =>
+    JSON.stringify({ object: "list", data: ids.map((id) => ({ id, object: "model" })) });
+  const rows = (ids: string[]) =>
+    ids.map((model_id) => ({ model_id, variants: [{ id_kind: "api_id", status: "active" }] }));
+  const subject = feed(["old", "new"]);
+  const check = (models: unknown, guide = subject) =>
+    modelConsumer("cerebras_inventory", guide, { ...meta, models }, info, at, version);
+  expect(check(rows(["old", "historical"]))).toMatchObject({
+    complete: true,
+    checks: [{ ok: true }, { path: "/inventory/new", ok: false }],
+  });
+  expect(check(rows(["old", "new"])).checks.every((c) => c.ok)).toBe(true);
+  expect(check(rows(["old", "old"])).complete).toBe(false);
+  expect(() => check([], feed(["new", "new"]))).toThrow();
+  expect(() =>
+    check(
+      [],
+      JSON.stringify({ object: "list", data: [{ id: "old", object: "model" }], has_more: true }),
+    ),
+  ).toThrow();
+  const source = reviewedPublicSource("cerebras-models");
+  confirmProducerGuide("cerebras_inventory", source, feed(["new", "old"]), subject);
+  expect(() => confirmProducerGuide("cerebras_inventory", source, feed(["old"]), subject)).toThrow(
+    "changed",
+  );
+});
 
 it("investigates a silent live mismatch on a green refresh and requires the same consumer to recover", () => {
   const at = "2026-12-09T00:00:00.000Z",

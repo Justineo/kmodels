@@ -2,7 +2,11 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { load as loadHtml } from "cheerio";
-import { auditKind, cases, type AuditKind } from "./publication-audits.ts";
+import { auditKind, cases, priceAudit, type AuditKind } from "./publication-audits.ts";
+import { modelIdSchema } from "../src/catalog/identity.ts";
+import { isDeepStrictEqual } from "node:util";
+import { linkedBundleSchema } from "../src/catalog/bundle.ts";
+import type { SourceManifest } from "../src/catalog/manifests.ts";
 import { cerebrasQuotes } from "../src/catalog/cerebras-price-audit.ts";
 import { z } from "zod";
 import { fetchSource, fetchStateSchema } from "../src/catalog/fetch.ts";
@@ -22,11 +26,11 @@ import type { Selector } from "../src/pricing/schema.ts";
 const site = "https://kmodels.void.app/";
 function sources(kind: AuditKind): Record<string, string> {
   const { provider, guide } = cases[kind];
-  return kind === "nvidia_embed_qa"
+  return !priceAudit(kind)
     ? {
         guide,
-        models: site + "providers/nvidia/models/index.json",
-        provider: site + "providers/nvidia/index.json",
+        models: site + "providers/" + provider + "/models/index.json",
+        provider: site + "providers/" + provider + "/index.json",
       }
     : {
         guide,
@@ -48,7 +52,10 @@ export async function capture(dir: string, kind: AuditKind) {
         name === "guide"
           ? {
               ...official,
-              format: kind === "cerebras_token_rates" ? ("json" as const) : official.format,
+              format:
+                kind === "nvidia_embed_qa" || kind === "regional_audio"
+                  ? official.format
+                  : ("json" as const),
             }
           : {
               ...official,
@@ -163,30 +170,64 @@ function checkedRate(
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const identity = z.object({
-  provider_id: z.literal("nvidia"),
+  provider_id: z.string(),
   catalog_version: hash,
   generated_at: z.iso.datetime(),
 });
-export function nvidiaConsumer(
+export function publicInventory(guide: string) {
+  const list = z
+    .object({
+      object: z.literal("list"),
+      data: z
+        .array(z.object({ object: z.literal("model"), id: modelIdSchema }))
+        .min(1)
+        .max(10000),
+      has_more: z.literal(false).optional(),
+      next: z.null().optional(),
+    })
+    .parse(JSON.parse(guide));
+  const ids = new Set(list.data.map((row) => row.id));
+  if (ids.size !== list.data.length) throw Error("Repeated public inventory ID");
+  return ids;
+}
+export function confirmProducerGuide(
+  kind: AuditKind,
+  source: SourceManifest,
+  body: string,
+  guide: string,
+) {
+  if (kind === "nvidia_embed_qa") return; // The Build card independently corroborates the NGC lifecycle record.
+  const index = source.transport
+    ? linkedBundleSchema.pick({ index: true }).parse(JSON.parse(body)).index
+    : { url: source.url, body };
+  const facts = (text: string) => {
+    if (kind === "cerebras_token_rates") return cerebrasQuotes(JSON.parse(text));
+    if (kind === "regional_audio") return regionalQuotes({ url: index.url, body: text });
+    return publicInventory(text);
+  };
+  if (index.url !== cases[kind].guide || !isDeepStrictEqual(facts(index.body), facts(guide)))
+    throw Error("Provider facts changed between consumer and producer captures");
+}
+
+export function modelConsumer(
+  kind: Exclude<AuditKind, "regional_audio" | "cerebras_token_rates">,
   guide: string,
   models: unknown,
   provider: unknown,
   generatedAt: string,
   version: string,
 ) {
-  const $ = loadHtml(guide);
-  $("script,style").remove();
-  const owned =
-    $('link[rel="canonical"]').attr("href") === cases.nvidia_embed_qa.guide &&
-    $("h1").text().trim() === "embed-qa-4" &&
-    $("body").text().includes("This NIM Endpoint has been deprecated");
   const index = identity
     .extend({
       models: z.array(
         z.object({
           model_id: z.string(),
           variants: z.array(
-            z.object({ status: z.string(), api_endpoints: z.array(z.unknown()).optional() }),
+            z.object({
+              status: z.string(),
+              id_kind: z.string().optional(),
+              api_endpoints: z.array(z.unknown()).optional(),
+            }),
           ),
         }),
       ),
@@ -195,10 +236,32 @@ export function nvidiaConsumer(
   const info = identity
     .extend({ provider: z.object({ coverage: z.object({ status: z.string() }) }) })
     .parse(provider);
-  const rows = index.models.filter((m) => m.model_id === "nvidia/embed-qa-4");
+  const providerId = cases[kind].provider;
   const fresh =
-    [index, info].every((i) => i.generated_at === generatedAt && i.catalog_version === version) &&
-    info.provider.coverage.status === "fresh";
+    [index, info].every(
+      (i) =>
+        i.provider_id === providerId &&
+        i.generated_at === generatedAt &&
+        i.catalog_version === version,
+    ) && info.provider.coverage.status === "fresh";
+  if (kind !== "nvidia_embed_qa") {
+    const ids = publicInventory(guide);
+    const rows = new Map(index.models.map((m) => [m.model_id, m.variants]));
+    return {
+      complete: fresh && rows.size === index.models.length,
+      checks: [...ids].map((id) => ({
+        path: "/inventory/" + id,
+        ok: rows.get(id)?.some((v) => v.id_kind === "api_id") === true,
+      })),
+    };
+  }
+  const rows = index.models.filter((m) => m.model_id === "nvidia/embed-qa-4");
+  const $ = loadHtml(guide);
+  $("script,style").remove();
+  const owned =
+    $('link[rel="canonical"]').attr("href") === cases.nvidia_embed_qa.guide &&
+    $("h1").text().trim() === "embed-qa-4" &&
+    $("body").text().includes("This NIM Endpoint has been deprecated");
   return {
     complete: owned && fresh,
     checks: [
@@ -277,14 +340,23 @@ export async function verify(dir: string, kind: AuditKind) {
       : checks.every((c) => c.ok)
         ? "verified"
         : "mismatch";
-  if (kind === "nvidia_embed_qa") {
-    const { complete, checks } = nvidiaConsumer(
+  if (!priceAudit(kind)) {
+    const { complete, checks } = modelConsumer(
+      kind,
       guide,
       JSON.parse(await load("models")),
       JSON.parse(await load("provider")),
       snapshot.generatedAt,
       snapshot.coreCatalogVersion,
     );
+    if (kind !== "nvidia_embed_qa")
+      return {
+        ...meta,
+        source: cases[kind].guide,
+        snapshot,
+        status: status(complete, checks),
+        checks,
+      };
     const unresolved = origin?.dependency_failures?.some(
       (f) => f.dependency_id === "nvidia-nim-retrieval/nvidia-embedding-2b-infer",
     );
@@ -335,7 +407,7 @@ export async function verify(dir: string, kind: AuditKind) {
 }
 
 export function checkPrices(
-  kind: Exclude<AuditKind, "nvidia_embed_qa">,
+  kind: "regional_audio" | "cerebras_token_rates",
   lookup: ReturnType<typeof createInferencePriceLookup>,
   guide: string,
 ) {
@@ -372,6 +444,10 @@ export function checkCerebras(lookup: ReturnType<typeof createInferencePriceLook
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [mode, dir, raw] = process.argv.slice(2);
+  if (mode === "list") {
+    console.log(auditKind.options.join("\n"));
+    process.exit(0);
+  }
   const kind = auditKind.parse(raw ?? "regional_audio");
   if (!dir) throw new Error("Expected capture or verify and a directory");
   if (mode === "capture") await capture(dir, kind);

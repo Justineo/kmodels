@@ -8,7 +8,17 @@ export function consumerFingerprint(check: { kind: string; failed: string[] }) {
   return assemblyFingerprint(check.kind, JSON.stringify(check.failed.toSorted()));
 }
 
-export const auditKind = z.enum(["regional_audio", "cerebras_token_rates", "nvidia_embed_qa"]);
+export const auditKind = z.enum([
+  "regional_audio",
+  "cerebras_token_rates",
+  "nvidia_embed_qa",
+  "cerebras_inventory",
+  "nvidia_inventory",
+  "vercel_inventory",
+]);
+export function priceAudit(kind: AuditKind): kind is "regional_audio" | "cerebras_token_rates" {
+  return kind === "regional_audio" || kind === "cerebras_token_rates";
+}
 export type AuditKind = z.infer<typeof auditKind>;
 
 // Only a live mismatch reproduced on captured producer inputs can fund a repair.
@@ -18,6 +28,17 @@ export const reproducedAudit = z.object({
   source_hash: z.string().regex(/^[a-f0-9]{64}$/),
 });
 export const cases = {
+  cerebras_inventory: { provider: "cerebras", source: "cerebras-models", guide: cerebrasGuide },
+  nvidia_inventory: {
+    provider: "nvidia",
+    source: "nvidia-nim-models",
+    guide: "https://integrate.api.nvidia.com/v1/models",
+  },
+  vercel_inventory: {
+    provider: "vercel",
+    source: "vercel-models",
+    guide: "https://ai-gateway.vercel.sh/v1/models",
+  },
   regional_audio: { provider: "dashscope", source: "dashscope-pricing", guide: pricingGuide },
   cerebras_token_rates: { provider: "cerebras", source: "cerebras-models", guide: cerebrasGuide },
   nvidia_embed_qa: {

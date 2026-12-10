@@ -27,6 +27,10 @@ consumer. A read-only deployment job captures official evidence and the relevant
 assets, checks their digests and replays each contract without networking. Its 30-day artifact
 holds the original inputs and the result for each check.
 
+- The NVIDIA, Cerebras and Vercel inventory checks enumerate the IDs in the provider's
+  public model API and require each one to appear as an API ID in the fresh consumer export.
+  A new ID is checked on its first observation. Absence from the current feed does not prove
+  retirement. Extra historical entries and provider-specific limits are outside this check.
 - DashScope checks the audio input and text output rates for one model in Beijing and Singapore.
 - Cerebras checks the two native per-token quotes for each exact ID in its public model feed.
   Both price checks exercise the public lookup, including currency, unit, scope and source.
