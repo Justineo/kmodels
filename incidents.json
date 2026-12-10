@@ -475,17 +475,11 @@
               "url": "https://docs.api.nvidia.com/nim/reference/nvidia-llama-3_2-nemoretriever-1b-vlm-embed-v1",
               "hash": "c8f77ca4c0e21f2bcb02e153b2103a495db419c79ba6d93b5a640e3f644a2f61",
               "excerpt": "nvidia / llama-3.2-nemoretriever-1b-vlm-embed-v1Model Overview Description The Llama 3.2 NeMo Retriever Multimodal Embedding 1B model is optimized for multimodal question-answering retrieval. The model can embed 'documents' in the form of image, text, or image and text combined. Documents can be retrieved given a user query in text form. The model supports images containing text, tables, charts, and infographics. This model was evaluated on ViDoRe V1 and two internal multimodal retrieval benchmarks. An embedding model is a crucial component of a retrieval system, because it transforms information into dense vector representations. An embedding model is typically a transformer encoder that processes tokens of input (text or image) (for example: question, passage) to output an embedding. The"
-            },
-            {
-              "key": "link-a6e4c15c602a15a462c9",
-              "url": "https://docs.api.nvidia.com/nim/reference/nvidia-nemotron-3_5-embed-1b-infer",
-              "hash": "30da6664536e5aa89a1e4ca30845a991d81996152fe3e448965d79e282b85c1e",
-              "excerpt": "Creates an embedding vector from the input text, image, or text and image.post https://integrate.api.nvidia.com/v1/embeddingsRecent RequestsLog in to see full request historyTimeStatusUser Agent Retrieving recent requests…LoadingLoading…Body ParamsinputstringarrayrequiredInput to embed. Each item is text, one image, or text followed by one image. Send an image as a base64 data URL, for example data:image/png;base64,<data>, or as an <img src=\"data:image/png;base64,<data>\"> tag. PNG and JPEG images are supported, with one image per item. Max length is 10240 tokens.modelstringrequiredDefaults to nvidia/nemotron-3.5-embed-1bID of the embedding model.input_typestringenumnvidia/nemotron-3.5-embed-1b operates in passage or query mode, and thus requires the input_type parameter. passage is used wh"
             }
           ],
           "followup": {
-            "run": "48593855325",
-            "at": "2026-12-10T16:32:12.987Z",
+            "run": "48594517705",
+            "at": "2026-12-10T16:35:18.191Z",
             "strategy": 2
           }
         }
