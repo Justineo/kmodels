@@ -70,6 +70,8 @@ it("requires the exact registered operation, provider, route, model and typed te
     ["integrate.api", "unrelated.api"],
     ["Input text to embed.", "No text declared."],
     ['"string"', '"integer"'],
+    ['"input":', '"modality":{"enum":["image"]},"input":'],
+    ['"input":', '"modality":{"description":"Undocumented selector"},"input":'],
   ] as const)
     expect(
       inputEvidence({ ...bundle, documents: [{ ...doc, body: body.replace(from, to) }] }, id)?.text,

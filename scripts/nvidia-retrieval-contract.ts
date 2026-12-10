@@ -63,6 +63,7 @@ export function inputEvidence(bundle: LinkedBundle, id: string) {
                   .optional(),
               }),
               input: obj,
+              modality: z.unknown().optional(),
             }),
           }),
         }),
@@ -80,8 +81,9 @@ export function inputEvidence(bundle: LinkedBundle, id: string) {
     })
     .safeParse(JSON.parse(contents)).data;
   if (!op) return;
-  const input =
-    op.paths["/embeddings"].post.requestBody.content["application/json"].schema.properties.input;
+  const { input, modality } =
+    op.paths["/embeddings"].post.requestBody.content["application/json"].schema.properties;
+  const choices = z.object({ enum: z.array(z.string()) }).safeParse(modality).data?.enum;
   const stringInput = z.union([
     z.object({ type: z.literal("string") }),
     z.object({ type: z.literal("array"), items: z.object({ type: z.literal("string") }) }),
@@ -91,6 +93,7 @@ export function inputEvidence(bundle: LinkedBundle, id: string) {
     z.array(stringInput).min(1).safeParse(input.oneOf).success;
   const text =
     typed &&
+    (modality === undefined || choices?.some((m) => m.toLowerCase() === "text")) &&
     typeof input.description === "string" &&
     /^input text to embed(?:[.!]|$)/i.test(input.description) &&
     !/\b(?:ignored|not supported|not implemented)\b/i.test(input.description);
