@@ -135,6 +135,7 @@
           ]
         }
       ],
+      "audited_snapshot_at": "2026-12-10T17:03:23.862Z",
       "evidence": [
         "c926d9b9dc8a9a38cd86e6b49f23ce44df87064e7829f0b3823f7961401a5ca7",
         "7f7e075a956bc26651e9ba2af84a21421e26fcc0ee0025db73f5ebc0ad5c0878",
@@ -143,10 +144,9 @@
       "blocker": "mismatch",
       "next": "Recapture official evidence and replay the published consumer check.",
       "audit": "vercel_inventory",
-      "at": "2026-12-10T17:18:36.307Z",
-      "run": "48601636300",
-      "state": "open",
-      "audited_snapshot_at": "2026-12-10T17:03:23.862Z"
+      "at": "2026-12-10T17:29:29.271Z",
+      "run": "48602478219",
+      "state": "open"
     },
     "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906": {
       "id": "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906",
@@ -364,7 +364,7 @@
       "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation), provider_validation(provider_quarantined)",
       "next": "Capture the missing reviewed input or provider context and replay it offline.",
       "at": "2026-12-10T17:03:23.862Z",
-      "run": "48602310812",
+      "run": "48602478219",
       "refresh": "48600365943",
       "refresh_attempt": 1,
       "state": "open"
@@ -387,11 +387,11 @@
         "10dc59ae0010f07223c332b9d59cf2bce1bbe86b19508cc5f2ded15e932ffe29",
         "a30d1a675ddad6b794c95fa9ff690268a24c676ea500413757e1e19c0869dd48"
       ],
-      "blocker": "selected",
-      "detail": "Run offline repair and verify the published consumer.",
-      "next": "Run offline repair and verify the published consumer.",
+      "blocker": "recent_incomplete_repair",
+      "detail": "Inspect run 48602310812 and obtain new verification feedback before repeating these inputs.",
+      "next": "Inspect run 48602310812 and obtain new verification feedback before repeating these inputs.",
       "at": "2026-12-10T17:03:23.862Z",
-      "run": "48602310812",
+      "run": "48602478219",
       "refresh": "48600365943",
       "refresh_attempt": 1,
       "state": "open"
@@ -1484,8 +1484,8 @@
         "/delivery/google/gemini-transcribe-live-1/realtime"
       ],
       "rules": [],
-      "at": "2026-12-10T17:18:36.307Z",
-      "run": "48601636300",
+      "at": "2026-12-10T17:29:29.271Z",
+      "run": "48602478219",
       "generated_at": "2026-12-10T17:03:23.862Z",
       "catalog_version": "40f4449b775fcab5fd319d3fc23256728f57cd801f3a045bfbb47a8d435db486",
       "status": "mismatch",
