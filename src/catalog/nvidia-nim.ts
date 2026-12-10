@@ -523,6 +523,25 @@ export function parseNvidiaNimCards(input: SourceParseInput): ParsedProviderMode
   return [...models, ...native.values()];
 }
 
+function retrievalRows(index: string) {
+  return markdownProse(index).matchAll(
+    /^\| \[([a-z0-9._-]+) \/ ([a-z0-9._-]+)\]\((https:\/\/docs\.api\.nvidia\.com\/nim\/reference\/[a-z0-9_-]+)\)\s+\| \[[^\]\n]+\]\((https:\/\/docs\.api\.nvidia\.com\/nim\/reference\/[a-z0-9_-]+-(?:infer|invoke))\)/gimu,
+  );
+}
+
+export function registryOwnsQaOperation(body: string, operation: string) {
+  const rows = Array.from(retrievalRows(markdownSection(body, 2, "Models") ?? "")).filter(
+    (row) => row[4] === operation,
+  );
+  const row = rows[0];
+  return (
+    rows.length === 1 &&
+    row?.[1] === "nvidia" &&
+    row[2] === "embed-qa-4" &&
+    row[3] === "https://docs.api.nvidia.com/nim/reference/nvidia-embed-qa-4"
+  );
+}
+
 export function parseNvidiaNimRetrieval(input: SourceParseInput): ParsedProviderModel[] {
   const bundle = linkedBundleSchema.parse(
     parseSourceJson(input.body, "NVIDIA Retrieval API bundle"),
@@ -535,10 +554,7 @@ export function parseNvidiaNimRetrieval(input: SourceParseInput): ParsedProvider
   );
   const documents = new Map(bundle.documents.map(({ url, body }) => [url, body]));
   const models = new Map<string, ParsedProviderModel>();
-  const rows = markdownProse(index).matchAll(
-    /^\| \[([a-z0-9._-]+) \/ ([a-z0-9._-]+)\]\(https:\/\/docs\.api\.nvidia\.com\/nim\/reference\/[a-z0-9_-]+\)\s+\| \[[^\]\n]+\]\((https:\/\/docs\.api\.nvidia\.com\/nim\/reference\/[a-z0-9_-]+-(?:infer|invoke))\)/gimu,
-  );
-  for (const [, publisher, name, url] of rows) {
+  for (const [, publisher, name, , url] of retrievalRows(index)) {
     const id = modelIdSchema.parse(`${publisher}/${name}`);
     const body = documents.get(`${url}.md`);
     const definition = body?.match(

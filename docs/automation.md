@@ -64,8 +64,8 @@ Status: implemented
   before-vs-after `.json.gz` evidence replay proof. The trusted job pushes eligible verified repairs
   directly to `main`. A separate trusted job writes incident metadata to the data-only
   `catalog-incidents` branch, including runs with no paid generation. The deployment's
-  read-only price audit and separate journal writer record evidence for the regional
-  DashScope consumer check.
+  read-only audit and separate journal writer record independent publication checks for
+  DashScope regional prices, Cerebras public token rates and the retired NVIDIA QA endpoint.
 - See [Autonomous self-healing contract](self-heal.md) for the exact security, budget, evidence,
   and delivery boundaries.
 - The former `gh-aw` / AWF dual-engine harness, Jev manual semantic-audit experiment, and daily

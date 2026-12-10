@@ -104,6 +104,41 @@ export const nvidiaEndpointMetadataSchema = z.object({
     attributes: z.array(z.object({ key: z.string(), value: z.string() })),
   }),
 });
+export const qaOperation = "https://docs.api.nvidia.com/nim/reference/nvidia-embedding-2b-infer";
+export const qaMetadata = nvidiaEndpointBase + "embed-qa-4";
+
+const lifecycle = nvidiaEndpointMetadataSchema.shape.artifact.pick({
+  artifactType: true,
+  orgName: true,
+  name: true,
+  publisher: true,
+  isPublic: true,
+  attributes: true,
+});
+export function unavailableQaEndpoint(body: string): boolean {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(body);
+  } catch {
+    return false;
+  }
+  const parsed = z.object({ artifact: lifecycle }).safeParse(raw);
+  if (!parsed.success) return false;
+  const a = parsed.data.artifact;
+  const values = (key: string) => a.attributes.filter((x) => x.key === key).map((x) => x.value);
+  const availability = values("AVAILABLE"),
+    dates = values("DEPRECATION");
+  return (
+    a.isPublic &&
+    a.publisher === "nvidia" &&
+    a.name === "embed-qa-4" &&
+    availability.length === 1 &&
+    availability[0] === "false" &&
+    dates.length === 1 &&
+    dates[0] === "07/30/2025"
+  );
+}
+
 export const nvidiaEndpointSpecSchema = z.object({
   artifactName: z.string(),
   artifactType: z.literal("ENDPOINT"),

@@ -1,0 +1,379 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { load as loadHtml } from "cheerio";
+import { auditKind, cases, type AuditKind } from "./publication-audits.ts";
+import { cerebrasQuotes } from "../src/catalog/cerebras-price-audit.ts";
+import { z } from "zod";
+import { fetchSource, fetchStateSchema } from "../src/catalog/fetch.ts";
+import { researchPublicSource } from "../src/catalog/public-evidence.ts";
+import { sha256 } from "../src/catalog/io.ts";
+import {
+  audioModel,
+  auditRegions,
+  pricingGuide,
+  regionalQuotes,
+  type RegionalQuote,
+} from "../src/catalog/regional-price-audit.ts";
+import { createInferencePriceLookup } from "../src/pricing/inference.ts";
+import { inferencePriceMappingSchema } from "../src/pricing/inference-schema.ts";
+import type { Selector } from "../src/pricing/schema.ts";
+
+const site = "https://kmodels.void.app/";
+function sources(kind: AuditKind): Record<string, string> {
+  const { provider, guide } = cases[kind];
+  return kind === "nvidia_embed_qa"
+    ? {
+        guide,
+        models: site + "providers/nvidia/models/index.json",
+        provider: site + "providers/nvidia/index.json",
+      }
+    : {
+        guide,
+        prices: site + "pricing/lookup/providers/" + provider + ".json",
+        mapping: site + "pricing/inference.json",
+      };
+}
+async function capture(dir: string, kind: AuditKind) {
+  await mkdir(dir, { recursive: true });
+  const urls = sources(kind);
+  const spec = cases[kind];
+  const official = researchPublicSource(
+    kind === "nvidia_embed_qa" ? "nvidia-nim-cards" : spec.source,
+    spec.guide,
+  );
+  const entries = await Promise.all(
+    Object.entries(urls).map(async ([name, url]) => {
+      const request =
+        name === "guide"
+          ? {
+              ...official,
+              format: kind === "cerebras_token_rates" ? ("json" as const) : official.format,
+            }
+          : {
+              ...official,
+              url,
+              allowedHosts: ["kmodels.void.app"],
+              format: "json" as const,
+              maxResponseBytes: 16 * 1024 * 1024,
+            };
+      const { body } = await fetchSource(request);
+      await writeFile(join(dir, name), body, { flag: "wx" });
+      return [name, sha256(body)];
+    }),
+  );
+  await writeFile(
+    join(dir, "capture.json"),
+    JSON.stringify({
+      kind,
+      observed_at: new Date().toISOString(),
+      hashes: Object.fromEntries(entries),
+    }),
+    { flag: "wx" },
+  );
+}
+function select(dimension: "region" | "deployment_scope", value: string): Selector {
+  return {
+    kind: "categorical",
+    dimension: { namespace: "kmodels", value: dimension },
+    value: { namespace: "provider", provider_id: "dashscope", value },
+  };
+}
+
+export function checkConsumer(
+  lookup: ReturnType<typeof createInferencePriceLookup>,
+  quote: RegionalQuote,
+) {
+  const selectors = [select("region", quote.region)];
+  if (quote.region === "Singapore") selectors.push(select("deployment_scope", "International"));
+  const result = lookup({
+    provider_id: "dashscope",
+    model_id: audioModel,
+    meter: { namespace: "kmodels", value: quote.meter },
+    selectors,
+  });
+  return {
+    ...quote,
+    ...checkedRate(result, quote.meter, quote.amount, 1_000_000n, "dashscope-pricing", selectors),
+    path: `/regional_prices/${audioModel}/${quote.region}/${quote.meter}`,
+  };
+}
+
+function checkedRate(
+  result: ReturnType<ReturnType<typeof createInferencePriceLookup>>,
+  meter: string,
+  amount: string,
+  units: bigint,
+  source: string,
+  selectors: Selector[],
+) {
+  const rates = result.candidates.flatMap(({ offer }) =>
+    offer.terms.flatMap((t) =>
+      t.kind === "rate" && t.meter.namespace === "kmodels" && t.meter.value === meter
+        ? t.variants
+        : [],
+    ),
+  );
+  const [whole, fraction = ""] = amount.split(".");
+  const ok =
+    result.status === "matched" &&
+    result.freshness?.publication === "fresh" &&
+    result.freshness.observed_at === result.snapshot.generatedAt &&
+    rates.length === 1 &&
+    rates.every(({ price, applicability, evidence }) => {
+      const [factor] = price.per.factors;
+      return (
+        price.denomination.kind === "fiat" &&
+        price.denomination.currency === "USD" &&
+        price.per.factors.length === 1 &&
+        factor?.power === 1 &&
+        factor.unit.namespace === "kmodels" &&
+        factor.unit.value === "token" &&
+        BigInt(price.value.numerator) * units * 10n ** BigInt(fraction.length) ===
+          BigInt(whole + fraction) * BigInt(price.value.denominator) &&
+        evidence.some((e) => e.source_ref === source) &&
+        applicability.any_of.length > 0 &&
+        applicability.any_of.every(
+          ({ all_of }) =>
+            all_of.length === selectors.length &&
+            selectors.every(
+              (s) =>
+                s.kind === "categorical" &&
+                all_of.some(
+                  (c) =>
+                    c.kind === "categorical" &&
+                    c.dimension.namespace === "kmodels" &&
+                    c.dimension.value === s.dimension.value &&
+                    c.values.length === 1 &&
+                    c.values[0]?.namespace === "provider" &&
+                    c.values[0].provider_id === result.query.provider_id &&
+                    c.values[0].value === s.value.value,
+                ),
+            ),
+        )
+      );
+    });
+  return {
+    ok,
+    status: result.status,
+    prices: rates.map((r) => r.price),
+    snapshot: result.snapshot,
+  };
+}
+
+const hash = z.string().regex(/^[a-f0-9]{64}$/);
+const identity = z.object({
+  provider_id: z.literal("nvidia"),
+  catalog_version: hash,
+  generated_at: z.iso.datetime(),
+});
+export function nvidiaConsumer(
+  guide: string,
+  models: unknown,
+  provider: unknown,
+  generatedAt: string,
+  version: string,
+) {
+  const $ = loadHtml(guide);
+  $("script,style").remove();
+  const owned =
+    $('link[rel="canonical"]').attr("href") === cases.nvidia_embed_qa.guide &&
+    $("h1").text().trim() === "embed-qa-4" &&
+    $("body").text().includes("This NIM Endpoint has been deprecated");
+  const index = identity
+    .extend({
+      models: z.array(
+        z.object({
+          model_id: z.string(),
+          variants: z.array(
+            z.object({ status: z.string(), api_endpoints: z.array(z.unknown()).optional() }),
+          ),
+        }),
+      ),
+    })
+    .parse(models);
+  const info = identity
+    .extend({ provider: z.object({ coverage: z.object({ status: z.string() }) }) })
+    .parse(provider);
+  const rows = index.models.filter((m) => m.model_id === "nvidia/embed-qa-4");
+  const fresh =
+    [index, info].every((i) => i.generated_at === generatedAt && i.catalog_version === version) &&
+    info.provider.coverage.status === "fresh";
+  return {
+    complete: owned && fresh,
+    checks: [
+      {
+        model_id: "nvidia/embed-qa-4",
+        expected: "deprecated without a published operation",
+        observed: rows.flatMap((m) => m.variants),
+        ok:
+          rows.length === 1 &&
+          !!rows[0]?.variants.length &&
+          rows[0].variants.every((v) => v.status === "deprecated" && !v.api_endpoints?.length),
+      },
+    ],
+  };
+}
+
+const refreshSchema = z.object({
+  generated_at: z.iso.datetime(),
+  catalog_version: hash,
+  providers: z.array(
+    z.object({
+      provider_id: z.string(),
+      publication: z.string(),
+      pricing_publication: z.string(),
+      attempt: z
+        .object({
+          outcome: z.string(),
+          pricing: z.object({ outcome: z.string() }).optional(),
+          sources: z.array(
+            z.object({
+              source_id: z.string(),
+              outcome: z.string(),
+              dependency_failures: z.array(z.object({ dependency_id: z.string() })).optional(),
+            }),
+          ),
+        })
+        .optional(),
+    }),
+  ),
+});
+async function verify(dir: string, kind: AuditKind) {
+  const meta = z
+    .object({
+      kind: auditKind.default("regional_audio"),
+      observed_at: z.iso.datetime(),
+      hashes: z.record(z.string(), hash),
+    })
+    .parse(JSON.parse(await readFile(join(dir, "capture.json"), "utf8")));
+  if (meta.kind !== kind) throw new Error("Capture belongs to another audit");
+  async function load(name: string) {
+    const body = await readFile(join(dir, name), "utf8");
+    if (sha256(body) !== meta.hashes[name]) throw new Error("Capture digest mismatch: " + name);
+    return body;
+  }
+  const guide = await load("guide");
+  const { provider, source } = cases[kind];
+  const refresh = refreshSchema.parse(
+    JSON.parse(await readFile("data/refresh-summary.json", "utf8")),
+  );
+  const current = refresh.providers.find((p) => p.provider_id === provider);
+  const attempt = current?.attempt;
+  const origin = attempt?.sources.find((s) => s.source_id === source);
+  const accepted =
+    current?.publication === "accepted" &&
+    attempt?.outcome === "accepted" &&
+    !!origin &&
+    ["changed", "unchanged"].includes(origin.outcome);
+  const snapshot = {
+    generatedAt: refresh.generated_at,
+    coreCatalogVersion: refresh.catalog_version,
+  };
+  const status = (complete: boolean, checks: readonly { ok: boolean }[]) =>
+    !accepted || !complete || !checks.length
+      ? "inconclusive"
+      : checks.every((c) => c.ok)
+        ? "verified"
+        : "mismatch";
+  if (kind === "nvidia_embed_qa") {
+    const { complete, checks } = nvidiaConsumer(
+      guide,
+      JSON.parse(await load("models")),
+      JSON.parse(await load("provider")),
+      snapshot.generatedAt,
+      snapshot.coreCatalogVersion,
+    );
+    const unresolved = origin?.dependency_failures?.some(
+      (f) => f.dependency_id === "nvidia-nim-retrieval/nvidia-embedding-2b-infer",
+    );
+    const state = fetchStateSchema.parse(
+      JSON.parse(await readFile("data/fetch-state.json", "utf8")),
+    );
+    const receipt = state.sources[source + "/embed-qa-4-lifecycle"];
+    const adopted =
+      receipt?.lastSuccessAt === snapshot.generatedAt &&
+      receipt.checkedAt === snapshot.generatedAt &&
+      receipt.consecutiveFailures === 0 &&
+      !!receipt.contentHash;
+    return {
+      ...meta,
+      lifecycle_digest: receipt?.contentHash,
+      source: cases[kind].guide,
+      snapshot,
+      status: status(complete && adopted && !unresolved, checks),
+      checks,
+    };
+  }
+  const published = inferencePriceMappingSchema.parse(JSON.parse(await load("mapping")));
+  const pinned = inferencePriceMappingSchema.parse(
+    JSON.parse(await readFile("data/inference-pricing.json", "utf8")),
+  );
+  if (
+    pinned.core_catalog_version !== published.core_catalog_version ||
+    pinned.pricing_data_version !== published.pricing_data_version
+  )
+    throw new Error("Site and checked-out snapshot differ");
+  const lookup = createInferencePriceLookup(JSON.parse(await load("prices")), {
+    ...published,
+    rules: published.rules.filter((r) => r.provider_id === provider),
+  });
+  const result =
+    kind === "regional_audio"
+      ? (() => {
+          const checks = regionalQuotes({ url: pricingGuide, body: guide }).map((q) =>
+            checkConsumer(lookup, q),
+          );
+          return {
+            checks,
+            complete: auditRegions.every((region) =>
+              ["input_audio", "output_text"].every(
+                (meter) =>
+                  checks.filter((c) => c.region === region && c.meter === meter).length === 1,
+              ),
+            ),
+          };
+        })()
+      : checkCerebras(lookup, JSON.parse(guide));
+  const fresh =
+    current?.pricing_publication === "accepted" &&
+    attempt?.pricing?.outcome === "accepted" &&
+    published.core_catalog_version === snapshot.coreCatalogVersion &&
+    result.checks.every((c) => c.snapshot.generatedAt === snapshot.generatedAt);
+  return {
+    ...meta,
+    source: cases[kind].guide,
+    snapshot: { ...snapshot, pricingDataVersion: published.pricing_data_version },
+    status: status(fresh && result.complete, result.checks),
+    checks: result.checks,
+  };
+}
+
+export function checkCerebras(lookup: ReturnType<typeof createInferencePriceLookup>, raw: unknown) {
+  const { complete, quotes } = cerebrasQuotes(raw);
+  const checks = quotes.map((q) => {
+    const result = lookup({
+      provider_id: "cerebras",
+      model_id: q.model_id,
+      meter: { namespace: "kmodels", value: q.meter },
+    });
+    return {
+      ...q,
+      ...checkedRate(result, q.meter, q.amount, 1n, "cerebras-models", []),
+      path: "/public_token_rates/" + q.model_id + "/" + q.field,
+    };
+  });
+  return { complete, checks };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [mode, dir, raw] = process.argv.slice(2);
+  const kind = auditKind.parse(raw ?? "regional_audio");
+  if (!dir) throw new Error("Expected capture or verify and a directory");
+  if (mode === "capture") await capture(dir, kind);
+  else if (mode === "verify") {
+    const r = await verify(dir, kind);
+    console.log(JSON.stringify(r, null, 2));
+    if (r.status !== "verified") process.exitCode = 1;
+  } else throw new Error("Unknown audit mode");
+}

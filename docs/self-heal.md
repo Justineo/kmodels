@@ -22,14 +22,22 @@ requires unused verifier feedback for a replay-proven patch. Triage must recover
 patch and feedback before scheduling the retry. A change elsewhere in the repository or
 expiration of the spend window cannot authorize it. Rolling spend limits still apply.
 
-A pushed repair waits for publication. The regional audio price audit can close its own
-obligations only after a newer accepted refresh and a matching public consumer query.
-Other obligations remain open until there is a check for their specific claim.
-On each successful deployment, a separate read-only job captures the reviewed Alibaba
-pricing guide, published price partition and inference mapping. It checks the capture hashes
-and replays the queries without networking. Missing source text, an old snapshot or a failed
-capture cannot establish recovery. The original guide and query inputs accompany the
-30-day audit artifact. This bounded check covers one model and two regions.
+A pushed repair waits for a newer accepted refresh and an independent check of its published
+consumer. A read-only deployment job captures official evidence and the relevant public
+assets, checks their digests and replays each contract without networking. Its 30-day artifact
+holds the original inputs and the result for each check.
+
+- DashScope checks the audio input and text output rates for one model in Beijing and Singapore.
+- Cerebras checks the two native per-token quotes for each exact ID in its public model feed.
+  Both price checks exercise the public lookup, including currency, unit, scope and source.
+- NVIDIA checks the official Build card, the fresh collection receipt for the retired
+  `nvidia/embed-qa-4` endpoint and the exact public catalog variant. It closes only the
+  corresponding missing operation incident.
+
+Missing evidence, an incomplete source or a stale publication cannot establish recovery. The
+ledger keeps the checks independent. A later deployment must cover every previously failed
+price path to close an audit incident. Other incidents remain open until there is proof for
+their specific claim.
 
 ## Discovery changes
 

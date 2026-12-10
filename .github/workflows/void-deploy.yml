@@ -20,7 +20,8 @@ on:
       - "scripts/catalog-snapshot.ts"
       - "scripts/check-price-assets.ts"
       - "scripts/deployment-receipt.ts"
-      - "scripts/audit-regional-prices.ts"
+      - "scripts/audit-publication.ts"
+      - "scripts/publication-audits.ts"
       - "scripts/deploy-void.sh"
       - "src/**"
       - "tests/generated-data-tests.ts"
@@ -133,30 +134,36 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-catalog-toolchain
       - run: vp node scripts/catalog-snapshot.ts hydrate
-      - name: Capture the official guide and public consumer inputs
-        run: vp node scripts/audit-regional-prices.ts capture "$RUNNER_TEMP/price-audit"
-      - name: Replay the published regional queries with networking disabled
+      - name: Capture and independently verify each published contract
+        id: event
         run: |
+          root="$RUNNER_TEMP/publication-audits"
+          mkdir -p "$root"
           node="$(vp node -p process.execPath)"
-          sudo unshare --net -- sudo -u "$(id -un)" -- "$node" scripts/audit-regional-prices.ts verify "$RUNNER_TEMP/price-audit" > "$RUNNER_TEMP/price-audit/result.json"
-      - name: Preserve quotes, query evidence and reproduction inputs
+          failed=0
+          for kind in regional_audio cerebras_token_rates nvidia_embed_qa; do
+            dir="$root/$kind"
+            mkdir -p "$dir"
+            if vp node scripts/audit-publication.ts capture "$dir" "$kind"; then
+              if ! sudo unshare --net -- sudo -u "$(id -un)" -- "$node" scripts/audit-publication.ts verify "$dir" "$kind" > "$dir/result.json"; then failed=1; fi
+            else
+              failed=1
+            fi
+            if [[ ! -s "$dir/result.json" ]] || ! vp node scripts/self-heal/incidents.ts audit "$dir/event.json" "$dir/result.json"; then
+              failed=1
+              jq -n --arg kind "$kind" --arg at "$(date -u +%FT%T.000Z)" --arg run "$GITHUB_RUN_ID" '{kind:$kind,at:$at,run:$run,status:"inconclusive",evidence:[]}' > "$dir/event.json"
+            fi
+          done
+          echo "event=$(jq -cs . "$root"/*/event.json)" >> "$GITHUB_OUTPUT"
+          exit "$failed"
+      - name: Preserve official sources, consumer inputs and offline results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: published-price-audit-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/price-audit/
-          if-no-files-found: warn
+          name: publication-audits-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/publication-audits/
+          if-no-files-found: error
           retention-days: 30
-      - name: Summarize the observation for the incident ledger
-        id: event
-        if: always()
-        run: |
-          if [[ -s "$RUNNER_TEMP/price-audit/result.json" ]]; then
-            vp node scripts/self-heal/incidents.ts audit "$RUNNER_TEMP/event.json" "$RUNNER_TEMP/price-audit/result.json"
-          else
-            jq -n --arg at "$(date -u +%FT%T.000Z)" --arg run "$GITHUB_RUN_ID" '{kind:"regional_audio",at:$at,run:$run,status:"inconclusive",evidence:[]}' > "$RUNNER_TEMP/event.json"
-          fi
-          echo "event=$(jq -c . "$RUNNER_TEMP/event.json")" >> "$GITHUB_OUTPUT"
     outputs:
       event: ${{ steps.event.outputs.event }}
 

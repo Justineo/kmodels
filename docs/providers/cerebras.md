@@ -82,6 +82,10 @@ Public model rates are USD per million tokens. The native per-token API values a
 decimal arithmetic. Its exact-scope quotes take precedence over conflicting model-card quotes;
 the shared resolver preserves superseded card evidence. A structured model-card rate is independent
 supporting evidence and supplies a missing API quote. Narrative duplicates are not additional rates.
+Collection checks each readable public quote against that source's exact model, meter and rate.
+After deployment the audit reads the entire public feed again and compares its native per-token
+values with fresh, unqualified USD token prices returned by the public lookup. An empty list,
+duplicate identity or unreadable quote cannot verify a deployment.
 
 Flattened Markdown cards use the labeled Model ID and title to corroborate the exact catalog row.
 The owned Pricing section publishes independent Input and Output quotes per million tokens. These

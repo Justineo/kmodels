@@ -3,8 +3,19 @@ import { fixedDocumentLimits, maxReplayInputBytes } from "./acquisition-budget.t
 import type { PublicTransfer } from "./transport/streamed-curl.ts";
 import { load } from "cheerio";
 import { fireworksConsoleTargets, fireworksModelPaths } from "./fireworks.ts";
-import { nvidiaNimCandidateSlugs, nvidiaNimCardUrls } from "./nvidia-nim.ts";
-import { nvidiaBuildPage, nvidiaBuildUrl, nvidiaEndpointBase } from "./nvidia-build.ts";
+import {
+  nvidiaNimCandidateSlugs,
+  nvidiaNimCardUrls,
+  registryOwnsQaOperation,
+} from "./nvidia-nim.ts";
+import {
+  nvidiaBuildPage,
+  nvidiaBuildUrl,
+  nvidiaEndpointBase,
+  qaOperation,
+  qaMetadata,
+  unavailableQaEndpoint,
+} from "./nvidia-build.ts";
 import { togetherCatalogIds, togetherPriceCardTargets } from "./together.ts";
 import { togetherLibraryPage, togetherNextLibraryPage } from "./together-metadata.ts";
 import { z } from "zod";
@@ -2780,9 +2791,32 @@ export async function fetchSource(
   const entries = [...discovered, ...configured];
   if (new Set(entries.map((entry) => entry.key)).size !== entries.length)
     throw new Error("Linked document keys must be unique");
-  const discoveredDocuments = await mapConcurrent(discovered, crawl.concurrency, (entry) =>
-    fetchDocumentEntry(source, entry),
-  );
+  const discoveredDocuments = await mapConcurrent(discovered, crawl.concurrency, async (entry) => {
+    const result = await fetchDocumentEntry(source, entry);
+    if (
+      source.id !== "nvidia-nim-retrieval" ||
+      entry.url.href !== qaOperation + ".md" ||
+      !("http_status" in result) ||
+      ![404, 410].includes(result.http_status ?? 0)
+    )
+      return result;
+    if (!registryOwnsQaOperation(index.body, qaOperation)) return result;
+    // A missing operation is accounted for only by its exact, unavailable public endpoint.
+    // Keep discovery restricted to the registry host; the metadata request is fixed here.
+    const fallback = await fetchDocumentEntry(
+      { ...source, allowedHosts: ["api.ngc.nvidia.com"] },
+      {
+        ...entry,
+        key: source.id + "/embed-qa-4-lifecycle",
+        url: new URL(qaMetadata),
+        format: "json",
+        maxResponseBytes: 1024 * 1024,
+      },
+    );
+    return "payload" in fallback && unavailableQaEndpoint(fallback.payload.body)
+      ? fallback
+      : result;
+  });
   const dependencyFailures = [...discoveredDocuments, ...configuredDocuments].filter(
     (document): document is DependencyFailure => "dependency_id" in document,
   );

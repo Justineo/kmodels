@@ -750,7 +750,7 @@ export const manifests = [
         format: "markdown",
         stability: "semi_structured",
         extractor: { kind: "nvidia-nim-retrieval" },
-        extractorVersion: "nvidia-nim-retrieval-v3",
+        extractorVersion: "nvidia-nim-retrieval-v4",
         fields: ["model_id", "tasks", "api_endpoints", "modalities", "limits", "status"],
         fillOnly: true,
         allowedHosts: ["docs.api.nvidia.com"],
@@ -4458,7 +4458,7 @@ export const manifests = [
         format: "json",
         stability: "documented",
         extractor: { kind: "cerebras-public", minModels: 1, maxModels: 100 },
-        extractorVersion: "cerebras-public-v7",
+        extractorVersion: "cerebras-public-v8",
         pricingEvidence: firstPartyPricing("model_catalog", "exact_id", "current_snapshot"),
         fields: [
           "model_id",

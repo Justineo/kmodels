@@ -2,7 +2,7 @@ import { gunzipSync } from "node:zlib";
 import { readFile } from "node:fs/promises";
 import * as dashscope from "../src/catalog/dashscope.ts";
 import * as audit from "../src/catalog/regional-price-audit.ts";
-import { checkConsumer } from "../scripts/audit-regional-prices.ts";
+import { checkConsumer } from "../scripts/audit-publication.ts";
 import { beforeAll, expect, it, vi } from "vite-plus/test";
 import { dashscopeInferenceFixture } from "./dashscope-inference-fixture.ts";
 import type { LinkedBundle } from "../src/catalog/bundle.ts";

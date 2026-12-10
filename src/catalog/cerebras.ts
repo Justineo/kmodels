@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { verifyCerebrasRates } from "./cerebras-price-audit.ts";
 import { readCerebrasReferences } from "./cerebras-accounting.ts";
 import { linkedBundleSchema as bundleSchema, type LinkedBundle as Bundle } from "./bundle.ts";
 import { modelIdSchema } from "./identity.ts";
@@ -225,7 +226,8 @@ export function parseCerebrasPublic(input: Input): SourceParseResult {
   const bundle = publicBundleSchema.parse(
     typeof value === "object" && value !== null && "index" in value ? value : JSON.stringify(value),
   );
-  const list = publicSchema.parse(JSON.parse(bundle.index.body));
+  const raw: unknown = JSON.parse(bundle.index.body);
+  const list = publicSchema.parse(raw);
   const items = recognizeItems({
     label: "Cerebras public model",
     items: usableRows(input, list.data, publicItemSchema, "public_model_identity_drift"),
@@ -239,6 +241,7 @@ export function parseCerebrasPublic(input: Input): SourceParseResult {
     "cerebras-public",
     items.map((item) => publicModel(input, item)),
   );
+  verifyCerebrasRates(raw, result);
   reconcileRates(input, result);
   return { models: result, inference_prices: inferencePrices(input, result) };
 }

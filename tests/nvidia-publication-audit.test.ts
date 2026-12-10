@@ -1,0 +1,41 @@
+import { expect, it } from "vite-plus/test";
+import { nvidiaConsumer } from "../scripts/audit-publication.ts";
+import { cases } from "../scripts/publication-audits.ts";
+const at = "2026-12-09T00:00:00.000Z",
+  version = "a".repeat(64);
+const binding = { provider_id: "nvidia", catalog_version: version, generated_at: at };
+const provider = { ...binding, provider: { coverage: { status: "fresh" } } };
+const card =
+  '<link rel="canonical" href="' +
+  cases.nvidia_embed_qa.guide +
+  '"><h1>embed-qa-4</h1><p>This NIM Endpoint has been deprecated</p>';
+const model = {
+  model_id: "nvidia/embed-qa-4",
+  variants: [{ status: "deprecated", api_endpoints: [] }],
+};
+it("requires the exact current NVIDIA card and deployed variant", () => {
+  const index = { ...binding, models: [model] };
+  const check = (guide: string, data: unknown) =>
+    nvidiaConsumer(guide, data, provider, at, version);
+  expect(check(card, index)).toMatchObject({ complete: true, checks: [{ ok: true }] });
+  for (const alternate of [
+    card.replace("/nvidia/embed", "/other/embed"),
+    card.replace("<h1>embed", "<h1>other"),
+    card.replace("<p>", "<script>").replace("</p>", "</script>"),
+  ])
+    expect(check(alternate, index).complete).toBe(false);
+  expect(check(card, { ...index, catalog_version: "b".repeat(64) }).complete).toBe(false);
+  for (const models of [
+    [],
+    [model, model],
+    [{ ...model, variants: [] }],
+    [{ ...model, variants: [{ status: "active" }] }],
+    [
+      {
+        ...model,
+        variants: [{ status: "deprecated", api_endpoints: [{ path: "v1/embeddings" }] }],
+      },
+    ],
+  ])
+    expect(check(card, { ...index, models }).checks[0]?.ok).toBe(false);
+});

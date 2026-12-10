@@ -1,0 +1,49 @@
+import { z } from "zod";
+import { audioModel, pricingGuide } from "../src/catalog/regional-price-audit.ts";
+import { cerebrasGuide } from "../src/catalog/cerebras-price-audit.ts";
+
+export const auditKind = z.enum(["regional_audio", "cerebras_token_rates", "nvidia_embed_qa"]);
+export type AuditKind = z.infer<typeof auditKind>;
+export const cases = {
+  regional_audio: { provider: "dashscope", source: "dashscope-pricing", guide: pricingGuide },
+  cerebras_token_rates: { provider: "cerebras", source: "cerebras-models", guide: cerebrasGuide },
+  nvidia_embed_qa: {
+    provider: "nvidia",
+    source: "nvidia-nim-retrieval",
+    guide: "https://build.nvidia.com/nvidia/embed-qa-4",
+  },
+} as const;
+export function coveredAudit(
+  provider: string,
+  source: string | undefined,
+  findings: readonly { subject: string; message: string; paths: string[] }[],
+  triggers: readonly string[],
+): AuditKind | undefined {
+  if (!findings.length || !triggers.length) return;
+  if (
+    provider === "nvidia" &&
+    source === cases.nvidia_embed_qa.source &&
+    triggers.every((t) => t === "source_location_change") &&
+    findings.every(
+      (f) =>
+        f.subject === source &&
+        f.message ===
+          "Dependency evidence requires investigation: nvidia-nim-retrieval/nvidia-embedding-2b-infer: HTTP 404" &&
+        !f.paths.length,
+    )
+  )
+    return "nvidia_embed_qa";
+  if (!triggers.every((t) => t === "source_parse_failure")) return;
+  for (const kind of ["regional_audio", "cerebras_token_rates"] as const) {
+    const prefix =
+      kind === "regional_audio" ? "/regional_prices/" + audioModel + "/" : "/public_token_rates/";
+    if (
+      provider === cases[kind].provider &&
+      source === cases[kind].source &&
+      findings.every(
+        (f) => f.subject === source && f.paths.length && f.paths.every((p) => p.startsWith(prefix)),
+      )
+    )
+      return kind;
+  }
+}

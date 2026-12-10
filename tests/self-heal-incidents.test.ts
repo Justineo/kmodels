@@ -94,6 +94,82 @@ it("preserves each issue and its evidence with no funded generation, and keeps u
   expect(items.find((i) => i.provider === "cohere")?.state).toBe("open");
 });
 
+it("migrates legacy NVIDIA findings and never closes an unrelated dependency", () => {
+  const source = "nvidia-nim-retrieval",
+    message =
+      "Dependency evidence requires investigation: " +
+      source +
+      "/nvidia-embedding-2b-infer: HTTP 404";
+  const incident = {
+    id: hash,
+    at,
+    run: "1",
+    state: "open",
+    provider: "nvidia",
+    source,
+    triggers: ["source_location_change"],
+    evidence: [],
+    blocker: "missing_evidence",
+    next: "investigate",
+    findings: [{ subject: source, message, paths: [] }],
+  };
+  const sibling = "b".repeat(64);
+  const original = { kind: "regional_audio", at, run: "1", status: "verified", evidence: [hash] };
+  const state = incidentLedger.parse({
+    incidents: {
+      [hash]: incident,
+      [sibling]: {
+        ...incident,
+        id: sibling,
+        findings: [
+          ...incident.findings,
+          { subject: source, message: "Another missing document", paths: [] },
+        ],
+      },
+    },
+    attempts: {},
+    audit: original,
+  });
+  const event = {
+    kind: "nvidia_embed_qa" as const,
+    run: "2",
+    at: later,
+    generated_at: at,
+    status: "verified" as const,
+    evidence: [hash],
+  };
+  applyEvent(state, event);
+  expect(state.incidents[hash]?.state).toBe("open");
+  applyEvent(state, { ...event, generated_at: later });
+  expect(state.incidents[hash]).toMatchObject({ state: "verified", proof: "2" });
+  expect(state.incidents[sibling]?.state).toBe("open");
+  expect(state.audits.regional_audio).toMatchObject(original);
+});
+
+it("requires the previously failed public quote even after an inconclusive recapture", () => {
+  const state = incidentLedger.parse({ incidents: {}, attempts: {} });
+  const path = "/public_token_rates/removed/completion";
+  const event = {
+    kind: "cerebras_token_rates" as const,
+    at,
+    run: "2",
+    generated_at: at,
+    evidence: [hash],
+  };
+  applyEvent(state, { ...event, status: "mismatch", failed_paths: [path] });
+  applyEvent(state, { ...event, at: later, status: "inconclusive" });
+  applyEvent(state, {
+    ...event,
+    at: latest,
+    status: "verified",
+    paths: ["/public_token_rates/other/prompt"],
+  });
+  const [issue] = Object.values(state.incidents);
+  expect(issue?.state).toBe("open");
+  applyEvent(state, { ...event, at: latest, status: "verified", paths: [path] });
+  expect(issue?.state).toBe("verified");
+});
+
 it("requires unused verified feedback to repeat paid work across refreshes and unrelated revisions", () => {
   const selected = selectSelfHealTarget(report, [], options).target;
   if (!selected) throw new Error("Expected target");

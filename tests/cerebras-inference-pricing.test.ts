@@ -28,6 +28,10 @@ import { renderComponent } from "./render-component.ts";
 import InferencePrices from "../src/components/InferencePrices.vue";
 import type { Catalog } from "../src/catalog/schema.ts";
 import { yamlBlock } from "../src/catalog/yaml.ts";
+import * as publicAudit from "../src/catalog/cerebras-price-audit.ts";
+import * as pricing from "../src/catalog/pricing.ts";
+import { checkCerebras } from "../scripts/audit-publication.ts";
+import { parseCerebrasPublic } from "../src/catalog/cerebras.ts";
 import { readCerebrasReferences } from "../src/catalog/cerebras-accounting.ts";
 
 vi.mock("../src/catalog/fetch.ts", async (importOriginal) => ({
@@ -119,6 +123,58 @@ function lookup(candidate: CatalogPairCandidate) {
     candidate.inference?.mapping,
   );
 }
+
+it("finds one mispriced public quote through collection and the published lookup", async () => {
+  const body = await fixture("inference-current-public.json");
+  const raw: unknown = JSON.parse(body);
+  const manifest = manifests.find((m) => m.provider.id === "cerebras");
+  const source = manifest?.sources.find((s) => s.id === "cerebras-models");
+  if (!manifest || !source) throw Error("Missing Cerebras public manifest");
+  const original = pricing.publishedRate;
+  const fault = vi.spyOn(pricing, "publishedRate").mockImplementation((...args) => {
+    const fact = original(...args);
+    if (
+      fact.source_ref === "cerebras-models" &&
+      fact.meter === "input_text" &&
+      fact.price === "0.35"
+    )
+      fact.price = "0.3";
+    return fact;
+  });
+  try {
+    expect(() =>
+      parseCerebrasPublic({
+        body,
+        source,
+        provider: { ...manifest.provider, source_ids: [source.id] },
+        observedAt: at,
+      }),
+    ).toThrow("Cerebras public token rate");
+    const guard = vi.spyOn(publicAudit, "verifyCerebrasRates").mockImplementationOnce(() => {});
+    try {
+      const before = checkCerebras(lookup(await collect(undefined, undefined, true)), raw);
+      expect(before.complete).toBe(true);
+      expect(before.checks.filter((c) => !c.ok).map((c) => c.path)).toEqual([
+        "/public_token_rates/gpt-oss-120b/prompt",
+      ]);
+      expect(before.checks.filter((c) => c.ok)).toHaveLength(3);
+    } finally {
+      guard.mockRestore();
+    }
+  } finally {
+    fault.mockRestore();
+  }
+  const after = checkCerebras(lookup(await collect(undefined, undefined, true)), raw);
+  expect(after.checks.map((c) => c.ok)).toEqual([true, true, true, true]);
+  const first = inventorySchema.parse(raw).data[0];
+  for (const data of [
+    [],
+    [first, first],
+    [{ ...first, pricing: { prompt: "unknown", completion: "0" } }],
+  ]) {
+    expect(publicAudit.cerebrasQuotes({ object: "list", data }).complete).toBe(false);
+  }
+});
 
 it("uses exact paid card limits and the current typed reasoning table without changing API price authority", async () => {
   const candidate = await collect(async ({ catalog }) => {

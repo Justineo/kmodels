@@ -17,7 +17,7 @@ import { manifests, type SourceManifest } from "../src/catalog/manifests.ts";
 import { linkedPublicSource, reviewedPublicSource } from "../src/catalog/public-evidence.ts";
 import { sourceFailure } from "../src/catalog/source-failure.ts";
 import { fireworksBundle } from "./fireworks-fixture.ts";
-import { nvidiaBuildUrl } from "../src/catalog/nvidia-build.ts";
+import { nvidiaBuildUrl, qaMetadata, qaOperation } from "../src/catalog/nvidia-build.ts";
 import { linkedBundleSchema } from "../src/catalog/bundle.ts";
 import { parseSource } from "../src/catalog/adapters.ts";
 import { collectProvider } from "../src/catalog/collector.ts";
@@ -55,6 +55,52 @@ it.each([
     ]);
     await expect(fetchSource(source)).rejects.toThrow("reviewed host allowlist");
     expect(transport.calls).not.toContain("https://unreviewed.test/gemma");
+  },
+);
+
+it.each([
+  ["404", "embed-qa-4", "false", true],
+  ["410", "embed-qa-4", "false", true],
+  ["403", "embed-qa-4", "false", false],
+  ["404", "other", "false", false],
+  ["404", "embed-qa-4", "true", false],
+] as const)(
+  "accounts only for the documented retired NVIDIA operation (%s, %s, %s)",
+  async (status, name, available, accepted) => {
+    const source = reviewedPublicSource("nvidia-nim-retrieval");
+    const row =
+      "| [nvidia / " +
+      name +
+      "](https://docs.api.nvidia.com/nim/reference/nvidia-embed-qa-4) | [Create embedding vector (embed-qa-4)](" +
+      qaOperation +
+      ") |";
+    const sibling = "https://docs.api.nvidia.com/nim/reference/other-infer";
+    const ok = (s: string) => "HTTP/1.1 200 OK\r\n\r\n" + s;
+    transport.responses.set(source.url, [ok("## Models\n" + row + "\n[Other](" + sibling + ")")]);
+    transport.responses.set(qaOperation + ".md", ["HTTP/1.1 " + status + " Error\r\n\r\nmissing"]);
+    transport.responses.set(sibling + ".md", ["HTTP/1.1 404 Not Found\r\n\r\nmissing"]);
+    const metadata = JSON.stringify({
+      artifact: {
+        name: "embed-qa-4",
+        artifactType: "ENDPOINT",
+        orgName: "qc69jvmznzxy",
+        publisher: "nvidia",
+        isPublic: true,
+        attributes: [
+          { key: "AVAILABLE", value: available },
+          { key: "DEPRECATION", value: "07/30/2025" },
+        ],
+      },
+    });
+    transport.responses.set(qaMetadata, [ok(metadata)]);
+    const result = await fetchSource(source);
+    const failures = result.dependencyFailures?.map((f) => f.dependency_id);
+    expect(failures).toContain(source.id + "/other-infer");
+    expect(failures?.includes(source.id + "/nvidia-embedding-2b-infer")).toBe(!accepted);
+    expect(transport.calls.includes(qaMetadata)).toBe(name === "embed-qa-4" && status !== "403");
+    expect(
+      result.dependencies.find((d) => d.key.endsWith("/embed-qa-4-lifecycle"))?.contentHash,
+    ).toBe(accepted ? sha256(metadata) : undefined);
   },
 );
 

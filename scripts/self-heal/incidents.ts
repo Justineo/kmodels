@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { sha256, stableCompactJson } from "../../src/catalog/io.ts";
 import { sourceErrorMessage } from "../../src/catalog/source-failure.ts";
-import { audioModel } from "../../src/catalog/regional-price-audit.ts";
+import { audioModel, auditRegions } from "../../src/catalog/regional-price-audit.ts";
+import { auditKind, cases, coveredAudit } from "../publication-audits.ts";
 import { budgetOutcomeSchema } from "./budget.ts";
 import { continuationIdentity, repairInputs } from "./incident-identity.ts";
 import type { TriageResult } from "./triage.ts";
@@ -25,7 +26,7 @@ const group = z.object({
   detail: z.string().optional(),
   budget: z.array(z.string()).optional(),
   next: z.string(),
-  audit: z.literal("regional_audio").optional(),
+  audit: auditKind.optional(),
 });
 const observation = z.object({
   kind: z.literal("triage"),
@@ -51,7 +52,9 @@ const attempt = z.object({
   consumed: hash.optional(),
 });
 const audit = z.object({
-  kind: z.literal("regional_audio"),
+  kind: auditKind,
+  paths: z.array(z.string()).optional(),
+  failed_paths: z.array(z.string()).optional(),
   at: iso,
   run,
   generated_at: iso.optional(),
@@ -69,15 +72,22 @@ const record = group.extend({
   state: z.enum(["open", "awaiting_publication", "verified"]),
   proof: run.optional(),
   published_after: iso.optional(),
+  audited_snapshot_at: iso.optional(),
 });
-export const incidentLedger = z.object({
-  incidents: z.record(hash, record),
-  attempts: z.record(hash, attempt.extend({ used: z.array(hash) })),
-  audit: audit.optional(),
-});
+export const incidentLedger = z
+  .object({
+    incidents: z.record(hash, record),
+    attempts: z.record(hash, attempt.extend({ used: z.array(hash) })),
+    audit: audit.optional(), // Migrate the first, single-audit ledger on read.
+    audits: z.partialRecord(auditKind, audit).optional(),
+  })
+  .transform(({ audit: previous, audits, ...state }) => ({
+    ...state,
+    audits: { ...(previous ? { [previous.kind]: previous } : {}), ...audits },
+  }));
 type Ledger = z.infer<typeof incidentLedger>;
 type Event = z.infer<typeof event>;
-const auditId = sha256("dashscope-pricing/regional_audio");
+
 export const feedbackDigest = (patch: string, feedback: string) =>
   sha256(stableCompactJson([patch, feedback]));
 
@@ -111,25 +121,19 @@ export function observations(
         ...candidates.flatMap((c) => (c.source_hash ? [c.source_hash] : [])),
       ]),
     ];
-    const covered =
-      g.source_id === "dashscope-pricing" &&
-      candidates.length > 0 &&
-      candidates.every(
-        (c) =>
-          (c.triggers ?? [c.trigger]).every((t) => t === "source_parse_failure") &&
-          c.diagnostics.length > 0 &&
-          c.diagnostics.every((d) => d.path.startsWith("/regional_prices/" + audioModel + "/")),
-      );
+    const triggers = [...new Set(candidates.flatMap((c) => c.triggers ?? [c.trigger]))];
+    const findings = candidates.map((c) => ({
+      subject: c.subject_id,
+      message: sourceErrorMessage(new Error(c.message)),
+      paths: c.diagnostics.map((d) => sourceErrorMessage(new Error(d.path))),
+    }));
+    const covered = coveredAudit(g.provider_id, g.source_id, findings, triggers);
     return {
       id: continuationIdentity({ ...g, candidates }),
       provider: g.provider_id,
       source: g.source_id,
-      triggers: [...new Set(candidates.flatMap((c) => c.triggers ?? [c.trigger]))],
-      findings: candidates.map((c) => ({
-        subject: c.subject_id,
-        message: sourceErrorMessage(new Error(c.message)),
-        paths: c.diagnostics.map((d) => sourceErrorMessage(new Error(d.path))),
-      })),
+      triggers,
+      findings,
       evidence,
       blocker: g.reason,
       detail: g.detail,
@@ -140,22 +144,40 @@ export function observations(
           : g.reason === "acquisition_limit"
             ? "Review the measured response size and recapture within the approved limit."
             : (g.detail ?? "Inspect the bound refresh evidence."),
-      ...(covered ? { audit: "regional_audio" as const } : {}),
+      ...(covered ? { audit: covered } : {}),
     };
   });
   return observation.parse({ kind: "triage", at, run, refresh, refresh_attempt, groups });
 }
 
 function applyProof(state: Ledger) {
-  const proof = state.audit;
-  if (!proof || proof.status !== "verified" || !proof.generated_at) return;
   for (const item of Object.values(state.incidents)) {
+    const kind =
+      item.audit ?? coveredAudit(item.provider, item.source, item.findings ?? [], item.triggers);
+    const proof = kind && state.audits[kind];
     if (
-      item.audit !== "regional_audio" ||
-      proof.generated_at <= item.at ||
+      !kind ||
+      !proof ||
+      proof.status !== "verified" ||
+      !proof.generated_at ||
+      (item.triggers.includes("published_consumer_audit")
+        ? proof.at <= item.at ||
+          (!!item.audited_snapshot_at && proof.generated_at < item.audited_snapshot_at)
+        : proof.generated_at <= item.at) ||
       (item.published_after && proof.generated_at <= item.published_after)
     )
       continue;
+    const paths =
+      proof.paths ??
+      (kind === "regional_audio"
+        ? auditRegions.flatMap((region) =>
+            ["input_audio", "output_text"].map(
+              (m) => "/regional_prices/" + audioModel + "/" + region + "/" + m,
+            ),
+          )
+        : []);
+    if (item.findings?.some((f) => f.paths.some((p) => !paths.includes(p)))) continue;
+    item.audit = kind;
     item.state = "verified";
     item.proof = proof.run;
     item.blocker = "none";
@@ -198,22 +220,37 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
       item.blocker = "published_consumer_unverified";
       item.next = "Verify this obligation against fresh published data and its consumer.";
     }
-  } else if (!state.audit || e.at >= state.audit.at) {
-    state.audit = e;
-    if (e.status !== "verified")
+  } else {
+    const previous = state.audits[e.kind];
+    if (previous && previous.at > e.at) return state;
+    state.audits[e.kind] = e;
+    const { provider, source } = cases[e.kind],
+      auditId = sha256(source + "/" + e.kind);
+    if (e.status !== "verified") {
+      const prior = state.incidents[auditId];
+      const outstanding =
+        prior?.state === "open" ? (prior.findings?.flatMap((f) => f.paths) ?? []) : [];
+      const paths = [...new Set([...outstanding, ...(e.failed_paths ?? [])])];
       state.incidents[auditId] = {
         id: auditId,
-        provider: "dashscope",
-        source: "dashscope-pricing",
-        triggers: ["published_price_audit"],
+        provider,
+        source,
+        triggers: ["published_consumer_audit"],
+        findings: [{ subject: source, message: "Published consumer audit", paths }],
+        audited_snapshot_at:
+          prior?.audited_snapshot_at &&
+          (!e.generated_at || prior.audited_snapshot_at > e.generated_at)
+            ? prior.audited_snapshot_at
+            : e.generated_at,
         evidence: e.evidence,
         blocker: e.status,
-        next: "Recapture the official rate table and replay the published query.",
-        audit: "regional_audio",
+        next: "Recapture official evidence and replay the published consumer check.",
+        audit: e.kind,
         at: e.at,
         run: e.run,
         state: "open",
       };
+    }
   }
   applyProof(state);
   return state;
@@ -225,36 +262,37 @@ async function main() {
   const json = async (p: string): Promise<unknown> => JSON.parse(await readFile(p, "utf8"));
   if (mode === "apply") {
     const ledger = incidentLedger.parse(await json(path));
-    await writeFile(
-      path,
-      JSON.stringify(applyEvent(ledger, event.parse(await json(input))), null, 2) + "\n",
-    );
+    const events = await json(input);
+    for (const e of z.array(event).parse(Array.isArray(events) ? events : [events]))
+      applyEvent(ledger, e);
+    await writeFile(path, JSON.stringify(ledger, null, 2) + "\n");
   } else if (mode === "audit") {
     const r = z
       .object({
         status: audit.shape.status,
         observed_at: iso,
         hashes: z.record(z.string(), hash),
-        checks: z.array(
-          z.object({
-            snapshot: z.object({
-              generatedAt: iso,
-              coreCatalogVersion: hash,
-              pricingDataVersion: hash,
-            }),
-          }),
-        ),
+        kind: auditKind,
+        snapshot: z.object({
+          generatedAt: iso,
+          coreCatalogVersion: hash,
+          pricingDataVersion: hash.optional(),
+        }),
+        checks: z.array(z.object({ path: z.string().optional(), ok: z.boolean() })),
+        lifecycle_digest: hash.optional(),
       })
       .parse(await json(input));
     const e = audit.parse({
-      kind: "regional_audio",
+      kind: r.kind,
+      paths: r.checks.flatMap((c) => (c.path ? [c.path] : [])),
+      failed_paths: r.checks.flatMap((c) => (!c.ok && c.path ? [c.path] : [])),
       at: r.observed_at,
       run: process.env.GITHUB_RUN_ID,
       status: r.status,
-      generated_at: r.checks[0]?.snapshot.generatedAt,
-      catalog_version: r.checks[0]?.snapshot.coreCatalogVersion,
-      pricing_data_version: r.checks[0]?.snapshot.pricingDataVersion,
-      evidence: Object.values(r.hashes),
+      generated_at: r.snapshot.generatedAt,
+      catalog_version: r.snapshot.coreCatalogVersion,
+      pricing_data_version: r.snapshot.pricingDataVersion,
+      evidence: [...Object.values(r.hashes), ...(r.lifecycle_digest ? [r.lifecycle_digest] : [])],
     });
     await writeFile(path, JSON.stringify(e));
   } else if (mode === "attempt") {
