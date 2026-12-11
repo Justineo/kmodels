@@ -40,8 +40,9 @@
           "paths": []
         }
       ],
+      "audited_snapshot_at": "2026-12-11T19:02:53.118Z",
       "evidence": [
-        "7636af6fdeb34fcab5b115f04e6413df11946d78bd115ee95de6cf8fe49395a1",
+        "d1f827ad691a8c6e28b9e0973ebbb14e462f6cb1f879a6b97064e6e5fd1b362e",
         "d8cf8848e538d674a341ca4269d4422ce890618e03b532bb503ec4b1413a8df5",
         "67856a6e174a26b385576af975ce9d8eb2961bf1f25d5741302affe68a66f234",
         "b11a869d999873fce0b991a7d151bed3fe0b0be9422dfa17e0a10c80f27c96cd"
@@ -49,10 +50,9 @@
       "blocker": "inconclusive",
       "next": "Recapture official evidence and replay the published consumer check.",
       "audit": "nvidia_embed_qa",
-      "at": "2026-12-11T19:18:59.938Z",
-      "run": "48856120098",
-      "state": "open",
-      "audited_snapshot_at": "2026-12-11T19:02:53.118Z"
+      "at": "2026-12-11T19:36:23.058Z",
+      "run": "48856996693",
+      "state": "open"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -134,18 +134,18 @@
           ]
         }
       ],
+      "audited_snapshot_at": "2026-12-11T19:02:53.118Z",
       "evidence": [
-        "c64905c9164b5399cc26dee8683022f85e3856fc705712e35321858fd1ad45f0",
+        "1b8b6b5c52cde2432efc7c31a5c9dcecb1370c303bd76fb2fcf91078650dadd3",
         "b8e04bb8fc0571cf002f30554c0b3ec14e67c7e8ffecdb678bbc1f4932464c8c",
         "d95035a7b4594f424e2c65935a76226ddf20cdcf4cd584cd3f9253fd8d5c48d9"
       ],
       "blocker": "mismatch",
       "next": "Recapture official evidence and replay the published consumer check.",
       "audit": "vercel_inventory",
-      "at": "2026-12-11T19:19:08.491Z",
-      "run": "48856120098",
-      "state": "open",
-      "audited_snapshot_at": "2026-12-11T19:02:53.118Z"
+      "at": "2026-12-11T19:36:24.885Z",
+      "run": "48856996693",
+      "state": "open"
     },
     "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906": {
       "id": "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906",
@@ -436,7 +436,7 @@
       "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation)",
       "next": "Capture the missing reviewed input or provider context and replay it offline.",
       "at": "2026-12-11T19:02:53.118Z",
-      "run": "48856138061",
+      "run": "48856996693",
       "refresh": "48853877487",
       "refresh_attempt": 1,
       "state": "open"
@@ -551,14 +551,14 @@
         "5df54b0914a118e93d9edf1802d1c7078a768f104404874c4ad953e939d2ebab",
         "98252003596ed53cf158ffe1a0ed602055931370afa2092ba103870df9e12ccc"
       ],
-      "blocker": "published_consumer_unverified",
+      "blocker": "selected",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "Verify this obligation against fresh published data and its consumer.",
+      "next": "Run offline repair and verify the published consumer.",
       "at": "2026-12-11T19:02:53.118Z",
-      "run": "48856138061",
+      "run": "48856996693",
       "refresh": "48853877487",
       "refresh_attempt": 1,
-      "state": "awaiting_publication",
+      "state": "open",
       "published_after": "2026-12-11T19:35:03.585Z"
     }
   },
@@ -1112,13 +1112,13 @@
         "/models/nvidia/embed-qa-4/lifecycle"
       ],
       "failed_paths": [],
-      "at": "2026-12-11T19:18:59.938Z",
-      "run": "48856120098",
+      "at": "2026-12-11T19:36:23.058Z",
+      "run": "48856996693",
       "generated_at": "2026-12-11T19:02:53.118Z",
       "catalog_version": "d971f9237594158792119c695e17a7ad849940fafa407b8785abab123e0edf74",
       "status": "inconclusive",
       "evidence": [
-        "7636af6fdeb34fcab5b115f04e6413df11946d78bd115ee95de6cf8fe49395a1",
+        "d1f827ad691a8c6e28b9e0973ebbb14e462f6cb1f879a6b97064e6e5fd1b362e",
         "d8cf8848e538d674a341ca4269d4422ce890618e03b532bb503ec4b1413a8df5",
         "67856a6e174a26b385576af975ce9d8eb2961bf1f25d5741302affe68a66f234",
         "b11a869d999873fce0b991a7d151bed3fe0b0be9422dfa17e0a10c80f27c96cd"
@@ -1772,13 +1772,13 @@
         "/inventory/openai/gpt-6.3-astra-fast"
       ],
       "rules": [],
-      "at": "2026-12-11T19:19:08.491Z",
-      "run": "48856120098",
+      "at": "2026-12-11T19:36:24.885Z",
+      "run": "48856996693",
       "generated_at": "2026-12-11T19:02:53.118Z",
       "catalog_version": "d971f9237594158792119c695e17a7ad849940fafa407b8785abab123e0edf74",
       "status": "mismatch",
       "evidence": [
-        "c64905c9164b5399cc26dee8683022f85e3856fc705712e35321858fd1ad45f0",
+        "1b8b6b5c52cde2432efc7c31a5c9dcecb1370c303bd76fb2fcf91078650dadd3",
         "b8e04bb8fc0571cf002f30554c0b3ec14e67c7e8ffecdb678bbc1f4932464c8c",
         "d95035a7b4594f424e2c65935a76226ddf20cdcf4cd584cd3f9253fd8d5c48d9"
       ]
