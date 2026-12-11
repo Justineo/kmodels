@@ -71,9 +71,9 @@
       "next": "Reopen on a newer observation.",
       "at": "2026-12-11T19:02:53.118Z",
       "run": "48856120098",
+      "refresh": "48853877487",
       "state": "verified",
-      "proof": "48856120098",
-      "refresh": "48853877487"
+      "proof": "48856120098"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -92,9 +92,9 @@
       "next": "Reopen on a newer observation.",
       "at": "2026-12-11T19:02:53.118Z",
       "run": "48856120098",
+      "refresh": "48853877487",
       "state": "verified",
-      "proof": "48856120098",
-      "refresh": "48853877487"
+      "proof": "48856120098"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -113,9 +113,9 @@
       "next": "Reopen on a newer observation.",
       "at": "2026-12-11T19:02:53.118Z",
       "run": "48856120098",
+      "refresh": "48853877487",
       "state": "verified",
-      "proof": "48856120098",
-      "refresh": "48853877487"
+      "proof": "48856120098"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -551,14 +551,15 @@
         "5df54b0914a118e93d9edf1802d1c7078a768f104404874c4ad953e939d2ebab",
         "98252003596ed53cf158ffe1a0ed602055931370afa2092ba103870df9e12ccc"
       ],
-      "blocker": "selected",
+      "blocker": "published_consumer_unverified",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "Run offline repair and verify the published consumer.",
+      "next": "Verify this obligation against fresh published data and its consumer.",
       "at": "2026-12-11T19:02:53.118Z",
       "run": "48856138061",
       "refresh": "48853877487",
       "refresh_attempt": 1,
-      "state": "open"
+      "state": "awaiting_publication",
+      "published_after": "2026-12-11T19:35:03.585Z"
     }
   },
   "declarations": {
@@ -1046,6 +1047,17 @@
       "outcome": "auto_push",
       "patch": "869076b1e8049b6af8f06a523e134ad4bf8372fa2c3afef6accc3d7f0a4a2e7c",
       "revision": "b201bb5a5d26b46aafe0c4bff07a5fa08b20464e",
+      "used": []
+    },
+    "0369075154303085a012c9fddf95f7bb1674bd16a81656d5474caff9250005f1": {
+      "kind": "attempt",
+      "at": "2026-12-11T19:35:03.585Z",
+      "run": "48856138061",
+      "id": "e78df986ae98f8a60115a6c241cf0a57ea736ff806dc262d120e9b3c0dd34f97",
+      "inputs": "0369075154303085a012c9fddf95f7bb1674bd16a81656d5474caff9250005f1",
+      "outcome": "auto_push",
+      "patch": "c4bc99d11a1de8467b6cb9f29fd9037efc97d7893b912b44cc2e43ed141476a5",
+      "revision": "5b32d7139ae8298ca577c09f5cfdb3074cd543e5",
       "used": []
     }
   },
