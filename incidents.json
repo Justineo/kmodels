@@ -793,8 +793,34 @@
       "evidence": "452ac82a2a43babbeecfa5a0d9166f50c2c76822deb80e049188a65fd88929d2",
       "sample": "e2cf5188f2fbb6965ddde912569ff0c6342100c8d690350f294b3c4dd2cb076b",
       "reserved_usd": 0.07501,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.008951,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "cohere-command-a-h100",
+          "source": "official.Supported Inference Instance Types",
+          "target": "published.0.availability",
+          "observation": "The official row lists ml.p5.48xlarge as a supported inference instance, but the public variant has an empty availability list and no instance information in limits. Users cannot identify the supported hardware from the export. This does not establish availability in any particular region.",
+          "counterevidence": "An exported deployment record or other catalog field that exposes ml.p5.48xlarge for this exact model variant.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "huggingface-llm-tinyllama-1-1b-intermediate-step-1431k-3",
+          "source": "official.Supported Inference Instance Types",
+          "target": "published.0.availability",
+          "observation": "The official row lists ml.g5.12xlarge, ml.g5.24xlarge, and ml.g5.2xlarge. The public variant lists a JumpStart endpoint in us-west-2 but does not expose any of those instance types. Users can see the deployment mechanism and region, but cannot use the export to select compatible hardware.",
+          "counterevidence": "An exported deployment record or other catalog field that exposes the three supported instance types for this exact variant; the regional endpoint record alone does not supply them.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "huggingface-zstc-cross-encoder-nli-roberta-base",
+          "source": "official.Task",
+          "target": "published.0.tasks",
+          "observation": "The source identifies the task as Zero-Shot Classification, while the structured public task list contains only classification. The description preserves the exact phrase, so it remains visible to readers, but a client using structured task filters cannot distinguish this model from other classifiers.",
+          "counterevidence": "A structured zero-shot classification facet elsewhere in the export for this exact variant, or a catalog contract that explicitly defines tasks as broad categories and designates the description as the supported representation of task subtypes.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
