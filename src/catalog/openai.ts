@@ -440,6 +440,8 @@ const openAiPricingSections = new Map([
   ["GPT-Live", "GPT-Live sessions"],
   ["Realtime & Audio", "Realtime and audio generation models"],
   ["Realtime and audio generation models", "Realtime and audio generation models"],
+  ["Speech and transcription", "Speech and transcription"],
+  ["Audio understanding", "Audio understanding"],
   ["Image generation models", "Image generation models"],
   ["Video generation models", "Video generation models"],
   ["Transcription models", "Transcription models"],
@@ -812,10 +814,20 @@ function openAiPricingTables(
       });
       continue;
     }
+    const shortAudioContext =
+      section === "Audio understanding" &&
+      lines
+        .slice(index + 1)
+        .find((next) => next.trim() !== "")
+        ?.trim()
+        .endsWith(
+          "Prices are per 1M tokens at the [Standard rate for short context](#text-tokens).",
+        );
     tables.push({
       section,
       ...(tier === undefined ? {} : { tier }),
       ...(panel !== undefined && "period" in panel ? { ultrafastPeriod: panel.period } : {}),
+      ...(shortAudioContext ? { shortAudioContext: true } : {}),
       headers,
       rows,
     });

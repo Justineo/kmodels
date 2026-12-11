@@ -240,6 +240,16 @@ write | 12h write` with the context band on the model cell (`(short context)` or
 it uses the same band, cache-write and embedding rules as the other reviewed tables. The GPT-Live
 session table is recognized under `GPT-Live` and the earlier `GPT-Live sessions` heading.
 
+The Speech and transcription table binds token rates from explicit `Text` and `Audio` details.
+A speech synthesis quote per million characters remains an output-audio character rate even
+when listed under Input. For duration-only translation and transcription rows, bind the explicit
+per-minute quote. When either native price is present, Estimated cost is not a billing basis,
+even if the native cell cannot be parsed. Transcription token quotes without an explicit
+modality stay raw: a token unit and an Input or Output column do not identify a billed modality.
+The Audio understanding table binds audio input and cached input only, scoped to Standard and
+short context by the adjacent per-million-token pricing note. It does not establish output,
+long-context, or duration rates.
+
 The pricing page's Short and Long context columns mean at most 272,000 and more than 272,000
 input tokens respectively. The native HTML tooltips establish this definition; the Markdown
 rendering retains the column names but omits those tooltips. Each column carries its own bound
@@ -304,8 +314,7 @@ conflict or scope failures recategorize the originating positions instead of add
 
 Unsupported amounts retain the native value, known meter, unit and conditions as independent raw
 terms, so a malformed long-context quote can coexist with a readable short-context rate. Unknown
-currency text never acquires an invented USD denomination. An unreadable native transcription
-token price cannot fall back to the page's estimated duration price. `Free` in an individual cell
+currency text never acquires an invented USD denomination. `Free` in an individual cell
 is a scoped zero rate and participates in ordinary numeric conflicts; only the reviewed free
 moderation schedule establishes a whole-model free state.
 

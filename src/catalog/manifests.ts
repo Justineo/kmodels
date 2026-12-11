@@ -1013,7 +1013,7 @@ export const manifests = [
         format: "markdown",
         stability: "semi_structured",
         extractor: { kind: "openai-pricing" },
-        extractorVersion: "openai-pricing-v31",
+        extractorVersion: "openai-pricing-v32",
         pricingEvidence: firstPartyPricing("price_book", "exact_or_documented_alias"),
         fields: ["model_id", "tasks", "pricing", "status"],
         allowedHosts: ["developers.openai.com"],

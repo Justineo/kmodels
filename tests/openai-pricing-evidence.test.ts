@@ -386,6 +386,149 @@ async function parseCards(change: (body: string) => string) {
   };
 }
 
+describe("OpenAI speech and audio pricing tables", () => {
+  const speechTable = (...rows: string[]) =>
+    [
+      "Speech and transcription",
+      "",
+      "### Grouped Pricing Table data",
+      "| Model | Details | Input | Output | Estimated cost |",
+      "| --- | --- | --- | --- | --- |",
+      ...rows,
+    ].join("\n");
+
+  it("binds explicit modalities and character rates without filling unquoted cells", () => {
+    const result = parse(
+      speechTable(
+        "| gpt-audio-mini | Audio | $10.00 | $20.00 | - |",
+        "| gpt-audio-mini | Text | $0.60 | $2.40 | - |",
+        "| gpt-4o-mini-tts | Audio | - | $12.00 | - |",
+        "| gpt-4o-mini-tts | Text | $0.60 | - | - |",
+        "| tts-1 | Text | $15.00 / 1M characters | - | - |",
+      ),
+    );
+    const rates = (id: string) =>
+      result.models
+        .find(({ model_id }) => model_id === id)
+        ?.price_facts.map(({ meter, price, unit }) => [meter, price, unit])
+        .sort();
+    expect(rates("gpt-audio-mini")).toEqual([
+      ["input_audio", "10.00", "million_tokens"],
+      ["input_text", "0.60", "million_tokens"],
+      ["output_audio", "20.00", "million_tokens"],
+      ["output_text", "2.40", "million_tokens"],
+    ]);
+    expect(rates("gpt-4o-mini-tts")).toEqual([
+      ["input_text", "0.60", "million_tokens"],
+      ["output_audio", "12.00", "million_tokens"],
+    ]);
+    expect(rates("tts-1")).toEqual([["output_audio", "15.00", "million_characters"]]);
+    expect(result.report.reason_counts).toEqual({
+      pricing_cell_bound: 7,
+      pricing_cell_not_quoted: 8,
+    });
+  });
+
+  it("assembles minute-only rates and retains unlabelled native token modalities as raw", () => {
+    const result = parse(
+      speechTable(
+        "| gpt-realtime-translate | Live translation | - | - | $0.034 / minute |",
+        "| gpt-live-transcribe | Live transcription | - | - | $0.017 / minute |",
+        "| gpt-4o-transcribe-diarize | Transcription + diarization | $2.50 | $10.00 | $0.006 / minute |",
+      ),
+    );
+    const partition = validatedPricing(result, result.source);
+    for (const [id, amount] of [
+      ["gpt-realtime-translate", "0.034"],
+      ["gpt-live-transcribe", "0.017"],
+    ]) {
+      expect(result.models.find(({ model_id }) => model_id === id)?.price_facts).toEqual([
+        expect.objectContaining({ meter: "input_audio", price: amount, unit: "minute" }),
+      ]);
+      const book = partition.books.find(({ scope }) => scope.model_refs.includes(`openai/${id}`));
+      expect(book?.offers.flatMap(({ terms }) => terms)).toContainEqual(
+        expect.objectContaining({ kind: "rate", term_key: "transcription" }),
+      );
+    }
+    const diarize = result.models.find(({ model_id }) => model_id === "gpt-4o-transcribe-diarize");
+    expect(diarize?.price_facts).toEqual([]);
+    expect(diarize?.raw_price_facts).toHaveLength(2);
+    for (const [direction, amount] of [
+      ["Input", "$2.50"],
+      ["Output", "$10.00"],
+    ]) {
+      expect(diarize?.raw_price_facts).toContainEqual(
+        expect.objectContaining({
+          reason: "unknown_meter",
+          raw: expect.objectContaining({
+            label: `Transcription + diarization: ${direction}`,
+            amount,
+            unit: "per 1M tokens",
+          }),
+        }),
+      );
+    }
+    expect(result.report.reason_counts).toMatchObject({
+      price_estimate_not_billing_basis: 1,
+      transcription_token_modality_not_published: 2,
+    });
+    expect(repairCandidates(result)).toEqual([]);
+  });
+
+  it("does not guess units, modalities or replacement duration prices", () => {
+    const result = parse(
+      speechTable(
+        "| gpt-4o-transcribe | Transcription | EUR 2 | $10 / minute | $0.006 / minute |",
+        "| gpt-transcribe | Transcription | - | - | $0.0045 |",
+        "| gpt-audio-mini | Unreviewed | $10.00 | - | - |",
+      ),
+    );
+    expect(result.models.flatMap(({ price_facts }) => price_facts)).toEqual([]);
+    expect(result.report.reason_counts).toMatchObject({
+      unsupported_pricing_cell_preserved: 4,
+      price_estimate_not_billing_basis: 1,
+    });
+    expect(result.report.reason_counts?.transcription_token_modality_not_published).toBeUndefined();
+    expect(repairCandidates(result)[0]?.message).toContain("unsupported_pricing_cell_preserved: 4");
+  });
+
+  it("binds only short-context Standard audio inputs when the adjacent note agrees", () => {
+    const table = [
+      "Audio understanding",
+      "### Grouped Pricing Table data",
+      "| Model | Modality | Input | Cached input |",
+      "| --- | --- | --- | --- |",
+      "| gpt-6.3-astra | Audio | $8.00 | $0.40 |",
+    ].join("\n");
+    const note = "Prices are per 1M tokens at the [Standard rate for short context](#text-tokens).";
+    const result = parse(`${table}\n\n${note}`);
+    expect(result.models[0]?.price_facts).toEqual([
+      expect.objectContaining({
+        meter: "input_audio",
+        price: "8.00",
+        unit: "million_tokens",
+        conditions: { service_tier: "standard", context_max_tokens: 272000 },
+      }),
+      expect.objectContaining({
+        meter: "cache_read_audio",
+        price: "0.40",
+        unit: "million_tokens",
+        conditions: { service_tier: "standard", context_max_tokens: 272000 },
+      }),
+    ]);
+    validatedPricing(result, result.source);
+    for (const unsupported of [
+      table,
+      `${table}\n\n${note.replace("short context", "long context")}`,
+      `${table.replace("Audio understanding", "Audio understanding\nBatch")}\n\n${note}`,
+    ]) {
+      const control = parse(`${tokenTable("$1", "$2")}\n\n${unsupported}`);
+      expect(control.models.map(({ model_id }) => model_id)).toEqual(["gpt-test"]);
+      expect(control.report.reason_counts?.unreviewed_pricing_table).toBe(1);
+    }
+  });
+});
+
 describe("OpenAI source pricing evidence", () => {
   it("rejects a service-only page whose pricing positions contain no quote", () => {
     const { provider, source } = fixtureSource();
