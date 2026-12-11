@@ -40,7 +40,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-11T19:02:53.118Z",
       "evidence": [
         "7636af6fdeb34fcab5b115f04e6413df11946d78bd115ee95de6cf8fe49395a1",
         "d8cf8848e538d674a341ca4269d4422ce890618e03b532bb503ec4b1413a8df5",
@@ -52,7 +51,8 @@
       "audit": "nvidia_embed_qa",
       "at": "2026-12-11T19:18:59.938Z",
       "run": "48856120098",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-11T19:02:53.118Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -66,13 +66,14 @@
         "d29874f598d309508fe697b9f979eeb9f8689db4595751d1e05f93f90d450c50",
         "d971f9237594158792119c695e17a7ad849940fafa407b8785abab123e0edf74"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-11T19:02:53.118Z",
       "run": "48856120098",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "48856120098"
+      "proof": "48856120098",
+      "refresh": "48853877487"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -86,13 +87,14 @@
         "10d3cb8210c167afdfd90cc2a9db713c9b54e1c141e65d7a924e4810c41241d8",
         "d971f9237594158792119c695e17a7ad849940fafa407b8785abab123e0edf74"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-11T19:02:53.118Z",
       "run": "48856120098",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "48856120098"
+      "proof": "48856120098",
+      "refresh": "48853877487"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -106,13 +108,14 @@
         "aeede7dee432b53da9fdd8254ff65bfca65629c852b2ccefc83cd71dd9286cc7",
         "d971f9237594158792119c695e17a7ad849940fafa407b8785abab123e0edf74"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-11T19:02:53.118Z",
       "run": "48856120098",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "48856120098"
+      "proof": "48856120098",
+      "refresh": "48853877487"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -131,7 +134,6 @@
           ]
         }
       ],
-      "audited_snapshot_at": "2026-12-11T19:02:53.118Z",
       "evidence": [
         "c64905c9164b5399cc26dee8683022f85e3856fc705712e35321858fd1ad45f0",
         "b8e04bb8fc0571cf002f30554c0b3ec14e67c7e8ffecdb678bbc1f4932464c8c",
@@ -142,7 +144,8 @@
       "audit": "vercel_inventory",
       "at": "2026-12-11T19:19:08.491Z",
       "run": "48856120098",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-11T19:02:53.118Z"
     },
     "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906": {
       "id": "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906",
@@ -432,9 +435,9 @@
       "blocker": "missing_evidence",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation)",
       "next": "Capture the missing reviewed input or provider context and replay it offline.",
-      "at": "2026-12-11T18:03:40.764Z",
-      "run": "48846018329",
-      "refresh": "48843047082",
+      "at": "2026-12-11T19:02:53.118Z",
+      "run": "48856138061",
+      "refresh": "48853877487",
       "refresh_attempt": 1,
       "state": "open"
     },
@@ -528,6 +531,34 @@
       "state": "verified",
       "proof": "48856120098",
       "audited_snapshot_at": "2026-12-11T16:03:42.312Z"
+    },
+    "e78df986ae98f8a60115a6c241cf0a57ea736ff806dc262d120e9b3c0dd34f97": {
+      "id": "e78df986ae98f8a60115a6c241cf0a57ea736ff806dc262d120e9b3c0dd34f97",
+      "provider": "openai",
+      "source": "openai-pricing",
+      "triggers": [
+        "source_pricing_structure"
+      ],
+      "findings": [
+        {
+          "subject": "openai-pricing",
+          "message": "Missing reviewed source contracts: public_price_shape_unsupported: 19. Model | Details | Input | Output | Estimated cost; Model | Details | Input | Output | Estimated cost; Model | Details | Input | Output | Estimated cost; Model | Details | Input | Output | Estimated cost; Model | Details | Input | Output | Estimated cost; Model | Details | Input | Output | Estimated cost; Model | Details | Input | Output | Estimated cost",
+          "paths": []
+        }
+      ],
+      "evidence": [
+        "5e03dea27c922164f343b7cfb08e00163a797d8338d5ac88d8e3bd7559c056fc",
+        "5df54b0914a118e93d9edf1802d1c7078a768f104404874c4ad953e939d2ebab",
+        "98252003596ed53cf158ffe1a0ed602055931370afa2092ba103870df9e12ccc"
+      ],
+      "blocker": "selected",
+      "detail": "Run offline repair and verify the published consumer.",
+      "next": "Run offline repair and verify the published consumer.",
+      "at": "2026-12-11T19:02:53.118Z",
+      "run": "48856138061",
+      "refresh": "48853877487",
+      "refresh_attempt": 1,
+      "state": "open"
     }
   },
   "declarations": {
