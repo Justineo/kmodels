@@ -54,8 +54,8 @@ function requiredSection(body: string, depth: number, heading: string): string {
   return section;
 }
 
-function declaration(body: string, pattern: RegExp): string {
-  const matches = [...body.matchAll(pattern)];
+function declaration(candidates: Iterable<RegExpMatchArray>): string {
+  const matches = [...candidates];
   if (matches.length !== 1 || !matches[0]) throw new Error("Expected one Gemini declaration");
   return matches[0][0];
 }
@@ -115,8 +115,9 @@ function cacheModes(
   const prose = markdownProse(body);
   const section = requiredSection(prose, 2, "Implicit caching");
   const enabled = declaration(
-    section,
-    /^Implicit caching is enabled by default (?:for|on) all Gemini \d+(?:\.\d+)? and newer models\./gm,
+    section.matchAll(
+      /^Implicit caching is enabled by default (?:for|on) all Gemini \d+(?:\.\d+)? and newer models\./gm,
+    ),
   );
   const headers = [
     ...section.matchAll(/^\|\s*Model\s*\|\s*(Min token limit|Minimum input tokens)\s*\|/gm),
@@ -141,13 +142,18 @@ function cacheModes(
   const intro = prose.slice(0, prose.indexOf("## Implicit caching"));
   const apiScope =
     api.key === "interactions"
-      ? declaration(
-          intro,
-          /The (?:\*\*Interactions API\*\* only supports implicit caching\. Explicit caching\s+\(manually creating and managing cache objects\) is not supported in the\s+Interactions API|Interactions API and all Gemini 4 models support implicit caching only\.)/g,
-        )
+      ? declaration([
+          ...intro.matchAll(
+            /The (?:\*\*Interactions API\*\* only supports implicit caching\. Explicit caching\s+\(manually creating and managing cache objects\) is not supported in the\s+Interactions API|Interactions API and all Gemini 4 models support implicit caching only\.)/g,
+          ),
+          ...(markdownSection(scopedMarkdown(prose), 2, "Limitations") ?? "").matchAll(
+            /^\* No explicit caches on Gemini 4 or the Interactions API: To create explicit cache objects with custom TTLs, use Gemini 3 or Gemini 2\.5 models on \x60generateContent\x60\.$/gm,
+          ),
+        ])
       : declaration(
-          requiredSection(prose, 2, "Explicit caching"),
-          /Explicit context caching is currently in Beta\. Endpoints and SDK methods are\s+available under \x60v1beta\x60\./g,
+          requiredSection(prose, 2, "Explicit caching").matchAll(
+            /Explicit context caching is currently in Beta\. Endpoints and SDK methods are\s+available under \x60v1beta\x60\./g,
+          ),
         );
   const explicit = new Map<string, string>();
   if (api.key === "generate_content") {
@@ -247,7 +253,7 @@ function cacheModes(
 }
 
 function generateThinkingRows(section: string): [string, string, string][] {
-  const table = declaration(section, /^\{% table %\}\r?\n[\s\S]+?^\{% \/table %\}/gm);
+  const table = declaration(section.matchAll(/^\{% table %\}\r?\n[\s\S]+?^\{% \/table %\}/gm));
   const parts = table
     .split(/^[ \t]+---[ \t]*\r?$/m)
     .map((row) => [...row.matchAll(/^[ \t]+\* (.+?)\s*$/gm)].map((match) => match[1]));

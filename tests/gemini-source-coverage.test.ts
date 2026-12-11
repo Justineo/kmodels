@@ -103,6 +103,79 @@ it("takes Interactions streaming only from agreeing typed request declarations",
     ).toBe("unknown");
 });
 
+it("takes Interactions cache scope from its Limitations section, not the Gemini 4 intro", async () => {
+  const { catalog: bundle } = await geminiInferenceFixtures();
+  const studio = "https://aistudio.google.com/docs";
+  const modelUrl = studio + "/models/gemini-3.8-flash";
+  const card = (await fixture("unified-context", "txt"))
+    .replace("Unified context probe", "Gemini 3.8 Flash")
+    .replace("limit-probe", "gemini-3.8-flash");
+  bundle.documents = bundle.documents.filter(({ url }) => !url.endsWith("/gemini-3.8-flash"));
+  bundle.documents.push(
+    { url: modelUrl, body: card },
+    {
+      url: studio + "/caching?generate-content=true",
+      body: await fixture("scoped-cache-generate-model-ids", "txt"),
+    },
+  );
+  const limitation =
+    "* No explicit caches on Gemini 4 or the Interactions API: To create explicit cache objects with custom TTLs, use Gemini 3 or Gemini 2.5 models on `generateContent`.";
+  const guide =
+    (await fixture("scoped-cache-interactions-model-ids", "txt")).replace(
+      /^  The Interactions API and all Gemini 4 models.*$/m,
+      "  All Gemini 4 models support implicit caching only. For explicit caching on older models, see [Explicit caching](/docs/caching?generate-content=true#explicit-caching).",
+    ) + `\n## Limitations  {% id="limitations" %}\n\n${limitation}\n`;
+  const guideUrl = studio + "/caching";
+  const claim = "interactions_cache_modes";
+  const parse = (body: string) => {
+    const findings: string[] = [];
+    const { models } = parseSource({
+      provider,
+      source: catalog,
+      observedAt: at,
+      body: JSON.stringify({
+        ...bundle,
+        documents: [...bundle.documents, { url: guideUrl, body }],
+      }),
+      onContractFinding: (finding) => findings.push(...finding.diagnostics.map(({ path }) => path)),
+    });
+    const groups = models.find(
+      ({ model_id }) => model_id === "gemini-3.8-flash",
+    )?.capability_details;
+    return {
+      findings,
+      interactions: groups?.find((g) => g.claim === claim),
+      generate: groups?.find((g) => g.claim === "generate_content_cache_modes"),
+    };
+  };
+  const reviewed = parse(guide);
+  expect(reviewed.findings).not.toContain("/capability_details/" + claim);
+  expect(reviewed.interactions?.statements).toEqual([
+    expect.objectContaining({
+      kind: "prompt_cache",
+      mode: "implicit",
+      applicability: { interface: "Gemini Interactions API", endpoint: "/v1beta/interactions" },
+    }),
+  ]);
+  expect(reviewed.interactions?.evidence).toContainEqual(
+    expect.objectContaining({
+      document_url: guideUrl,
+      excerpt: expect.stringContaining(limitation),
+    }),
+  );
+  expect(reviewed.generate).toBeDefined();
+  for (const changed of [
+    guide.replace(limitation, ""),
+    guide.replace("## Limitations", "## Best practices"),
+    guide.replace(limitation, limitation + "\n" + limitation),
+  ]) {
+    const unproven = parse(changed);
+    expect(unproven.findings).toContain("/capability_details/" + claim);
+    expect(unproven.interactions).toBeUndefined();
+    expect(unproven.generate).toEqual(reviewed.generate);
+  }
+});
+
 it("normalizes native Contributor line wraps and footnoted grounding prices with their owned programs", async () => {
   const body = await fixture("pricing-current-programs", "txt");
   const catalogModels = ["gemini-4-argon", "gemini-4-hydrogen", "gemini-3-flash-preview"].map(

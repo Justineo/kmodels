@@ -172,7 +172,8 @@ independent claim with the exact returned URL and body hash. Interactions statem
 For caching, a guide row must match a unique owned model name. The current `Minimum input tokens`
 table also names a literal model ID, which must match the card's native Model code; legacy
 `Min token limit` rows identify models by name only. Discount and storage cells do not establish
-prices here. The Interactions guide excludes cache objects, so it records only the implicit mode.
+prices here. The Interactions guide excludes cache objects in its Limitations section or legacy
+intro, so it records only the implicit mode. The Gemini 4-only intro does not establish API scope.
 GenerateContent records explicit mode only from its own cache creation and use workflow with
 matching literal model IDs, not shell-variable examples. An independently documented exclusion
 leaves explicit mode absent, and contradicting the workflow withholds the claim. A generic model
