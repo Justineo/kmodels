@@ -66,13 +66,13 @@
         "2956b058bee5dfb96c4b979a33948564e59c0fa85d2546a66c82240e19404a60",
         "a5682c47c8fbbb439dd740020d26b37dcadbd7644f480c9e823ff12fb730ce6a"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-11T10:03:25.973Z",
       "run": "48763268738",
       "refresh": "48759910889",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -86,13 +86,13 @@
         "93e47c92300cdace5d289d604ca5e84c553e1322ce667e04b5a6284f98d35294",
         "a5682c47c8fbbb439dd740020d26b37dcadbd7644f480c9e823ff12fb730ce6a"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-11T10:03:25.973Z",
       "run": "48763268738",
       "refresh": "48759910889",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -106,13 +106,13 @@
         "e02205c615dcc09347ebdd2362f642c7113d02ba0aecd992194daed06d381115",
         "a5682c47c8fbbb439dd740020d26b37dcadbd7644f480c9e823ff12fb730ce6a"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-11T10:03:25.973Z",
       "run": "48763268738",
       "refresh": "48759910889",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -802,7 +802,20 @@
           "target": "published.0.availability",
           "observation": "The official row lists ml.p5.48xlarge as a supported inference instance, but the public variant has an empty availability list and no instance information in limits. Users cannot identify the supported hardware from the export. This does not establish availability in any particular region.",
           "counterevidence": "An exported deployment record or other catalog field that exposes ml.p5.48xlarge for this exact model variant.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "48763268738",
+            "at": "2026-12-11T10:25:03.896Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-d0b073d406ede65cdc7c",
+              "url": "https://docs.aws.amazon.com/ec2/latest/instancetypes/instance-types.md",
+              "hash": "2cc887350b02041fabc4ec472c65d291b143f40e7e5e41e7585fef9a87d17c3c",
+              "excerpt": " # Amazon EC2 instance types **End of sale notice** The **U-9tb1**, **U-12tb1**, **U-18tb1**, and **U-24tb1** instance types are no longer available for new instance launches. If your workload requires a high-memory instance, we recommend that you use a U7i instance type instead. When you launch an EC2 instance, the *instance type* that you specify determines the hardware of the host computer used for your instance. Each instance type offers different compute, memory, and storage capabilities, and is grouped in an instance family based on these capabilities. Select an instance type based on the requirements of the application or software that you plan to run on your instance. Amazon EC2 dedicates some resources of the host computer, such as CPU, memory, and instance storage, to a particula"
+            }
+          ]
         },
         {
           "model_id": "huggingface-llm-tinyllama-1-1b-intermediate-step-1431k-3",
@@ -810,7 +823,20 @@
           "target": "published.0.availability",
           "observation": "The official row lists ml.g5.12xlarge, ml.g5.24xlarge, and ml.g5.2xlarge. The public variant lists a JumpStart endpoint in us-west-2 but does not expose any of those instance types. Users can see the deployment mechanism and region, but cannot use the export to select compatible hardware.",
           "counterevidence": "An exported deployment record or other catalog field that exposes the three supported instance types for this exact variant; the regional endpoint record alone does not supply them.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "48763268738",
+            "at": "2026-12-11T10:25:03.896Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-d0b073d406ede65cdc7c",
+              "url": "https://docs.aws.amazon.com/ec2/latest/instancetypes/instance-types.md",
+              "hash": "2cc887350b02041fabc4ec472c65d291b143f40e7e5e41e7585fef9a87d17c3c",
+              "excerpt": " # Amazon EC2 instance types **End of sale notice** The **U-9tb1**, **U-12tb1**, **U-18tb1**, and **U-24tb1** instance types are no longer available for new instance launches. If your workload requires a high-memory instance, we recommend that you use a U7i instance type instead. When you launch an EC2 instance, the *instance type* that you specify determines the hardware of the host computer used for your instance. Each instance type offers different compute, memory, and storage capabilities, and is grouped in an instance family based on these capabilities. Select an instance type based on the requirements of the application or software that you plan to run on your instance. Amazon EC2 dedicates some resources of the host computer, such as CPU, memory, and instance storage, to a particula"
+            }
+          ]
         },
         {
           "model_id": "huggingface-zstc-cross-encoder-nli-roberta-base",
@@ -818,7 +844,20 @@
           "target": "published.0.tasks",
           "observation": "The source identifies the task as Zero-Shot Classification, while the structured public task list contains only classification. The description preserves the exact phrase, so it remains visible to readers, but a client using structured task filters cannot distinguish this model from other classifiers.",
           "counterevidence": "A structured zero-shot classification facet elsewhere in the export for this exact variant, or a catalog contract that explicitly defines tasks as broad categories and designates the description as the supported representation of task subtypes.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "48763268738",
+            "at": "2026-12-11T10:25:03.896Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-fe6acff441da370912a1",
+              "url": "https://docs.aws.amazon.com/assurance/latest/APIReference/Welcome.md",
+              "hash": "36bdd4915bc71f16bdae7e0a96ee7539f84c70af7853f5b0902a28787c209689",
+              "excerpt": " compliance with security and governance frameworks by discovering in-scope resources, running assessments against framework controls, capturing evidence, and tracking remediation tasks. This document was last published on December 11, 2026. "
+            }
+          ]
         }
       ]
     }
