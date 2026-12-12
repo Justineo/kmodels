@@ -89,9 +89,12 @@ independent detail-card evidence with the matching standard playground, API ID a
 An absent detail card leaves the US quotes usable. A dedicated-only card, ambiguous name or
 unmatched label cannot bind the regional tariff.
 
-Image estimates, step-dependent megapixel rates and video examples remain raw when the
-published headline does not establish an exact tariff configuration or default-step scope. Missing
-runtime quantity acquisition alone cannot suppress a known unit price. The
+The [Serverless directory](https://docs.together.ai/docs/serverless/models.md) publishes an
+exact USD rate per step-adjusted megapixel. Preserve it only with the image section's default
+rate, above-default threshold and multiplier formula. The provider unit counts output megapixels
+multiplied by the greater of one and the requested-to-default step ratio. A missing default step
+count limits quantity calculation without changing that unit price. Keep the original quote,
+including any step count. A changed formula, unqualified image estimate or video example stays raw. The
 [Seedance 2.0 card](https://www.together.ai/models/seedance-2-0) identifies the structured
 catalog's per-video quote as an estimate. The dated per-second launch quote describes a
 specific configuration and does not supply a current tariff across supported configurations.

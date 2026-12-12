@@ -161,6 +161,7 @@ export const sourcePriceFactSchema = z
       "thousand_tokens",
       "million_tokens",
       "million_pixels",
+      "step_adjusted_megapixel",
       "request",
       "thousand_requests",
       "thousand_items",

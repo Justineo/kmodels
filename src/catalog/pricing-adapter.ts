@@ -1033,6 +1033,17 @@ function normalizedUnit(
       return one("token", "million");
     case "million_pixels":
       return one("pixel", "million");
+    case "step_adjusted_megapixel":
+      return canonicalizeSourceUnit([
+        {
+          unit: providerUnit(
+            context,
+            rate.unit,
+            "Output megapixels multiplied by the greater of one and the requested-to-default step ratio",
+          ),
+          power: 1,
+        },
+      ]);
     case "character":
       return one("character");
     case "thousand_characters":

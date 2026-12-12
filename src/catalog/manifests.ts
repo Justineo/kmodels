@@ -501,7 +501,7 @@ export const manifests = [
         format: "markdown",
         stability: "semi_structured",
         extractor: { kind: "together-serverless" },
-        extractorVersion: "together-serverless-v8",
+        extractorVersion: "together-serverless-v9",
         fields: [
           "model_id",
           "name",
@@ -1893,7 +1893,7 @@ export const manifests = [
         format: "mixed",
         stability: "semi_structured",
         extractor: { kind: "databricks-catalog", minModels: 40, maxModels: 80 },
-        extractorVersion: "databricks-catalog-v25",
+        extractorVersion: "databricks-catalog-v26",
         pricingEvidence: firstPartyPricing("price_book", "reviewed_unique_join"),
         fields: [
           "model_id",
@@ -4148,7 +4148,7 @@ export const manifests = [
         format: "html",
         stability: "semi_structured",
         extractor: { kind: "dashscope-pricing", maxModels: 500 },
-        extractorVersion: "dashscope-pricing-v39",
+        extractorVersion: "dashscope-pricing-v40",
         pricingEvidence: firstPartyPricing("price_book", "exact_id"),
         fields: [
           "model_id",

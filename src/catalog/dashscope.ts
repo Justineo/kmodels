@@ -1403,7 +1403,7 @@ function priceConditions(table: Table, row: Cell[], header: string): SourcePrice
   const region =
     table.headings.map(dashscopeRegion).find((item) => item !== undefined) ??
     deploymentRegion(deployment);
-  const tier = value(table, row, /^Input token(?:s| range) per request/i);
+  const tier = value(table, row, /^(?:Number of )?input token(?:s| range) per request/i);
   const range = tier
     ?.replace(/,/g, "")
     .match(/(?:(\d+(?:\.\d+)?[KM]?)<)?Token≤(\d+(?:\.\d+)?[KM]?)/i);
@@ -1527,6 +1527,8 @@ function segmentConditions(label: string | undefined): SourcePriceFact["conditio
     /[:：]+$/,
     "",
   );
+  if (/^off-peak$/i.test(normalized)) return { billing_period: "off_peak" };
+  if (/^peak$/i.test(normalized)) return { billing_period: "peak" };
   const operation =
     normalized === "" || /^(?:Image\/video|Text|Audio|Image|Video)(?:\s+input)?$/i.test(normalized)
       ? undefined
@@ -2662,6 +2664,10 @@ function billingItemPrices(
   };
 }
 
+function overlappingLabel(left: string | undefined, right: string | undefined): boolean {
+  return left === undefined || right === undefined || left === right;
+}
+
 export function parseDashscopePricing(input: ParseInput): SourceParseResult {
   const extractor = input.source.extractor;
   if (extractor.kind !== "dashscope-pricing") throw new Error("Wrong DashScope pricing extractor");
@@ -2911,22 +2917,28 @@ export function parseDashscopePricing(input: ParseInput): SourceParseResult {
     // regional meters and publishes exact cache tariffs before generic cache derivation.
     model.price_facts = model.price_facts.filter((rate) => {
       if (rate.meter.startsWith("cache_")) return true;
+      const scope = rate.conditions;
       const covered =
         current?.price_facts.filter(
-          (existing) =>
-            existing.meter === rate.meter &&
-            existing.currency === rate.currency &&
-            existing.conditions.region === rate.conditions.region &&
-            existing.conditions.deployment_scope === rate.conditions.deployment_scope &&
-            existing.conditions.service_tier === rate.conditions.service_tier &&
-            (rate.conditions.operation === undefined ||
-              existing.conditions.operation === rate.conditions.operation) &&
-            ((rate.meter !== "session_runtime" && !happyWan) ||
-              existing.conditions.resolution === rate.conditions.resolution) &&
-            (existing.conditions.context_max_tokens ?? Infinity) >
-              (rate.conditions.context_min_tokens ?? -1) &&
-            (rate.conditions.context_max_tokens ?? Infinity) >
-              (existing.conditions.context_min_tokens ?? -1),
+          ({ meter, currency, conditions: guide }) =>
+            meter === rate.meter &&
+            currency === rate.currency &&
+            guide.region === scope.region &&
+            guide.deployment_scope === scope.deployment_scope &&
+            guide.service_tier === scope.service_tier &&
+            overlappingLabel(guide.billing_period, scope.billing_period) &&
+            (meter !== "embedding" ||
+              overlappingLabel(guide.modality, scope.modality) ||
+              (guide.modality === "image/video" && scope.modality === "image")) &&
+            (scope.operation === undefined || guide.operation === scope.operation) &&
+            (meter === "session_runtime" || happyWan
+              ? guide.resolution === scope.resolution
+              : overlappingLabel(
+                  guide.resolution?.toUpperCase(),
+                  scope.resolution?.toUpperCase(),
+                )) &&
+            (guide.context_max_tokens ?? Infinity) >= (scope.context_min_tokens ?? 0) &&
+            (scope.context_max_tokens ?? Infinity) >= (guide.context_min_tokens ?? 0),
         ) ?? [];
       if (covered.length > 0) {
         const agrees = covered.every(

@@ -178,6 +178,26 @@ describe("Together AI Serverless", () => {
     ]);
     expect(togetherCatalogIds(body)).toEqual(ids);
     expect(new Set(models.map(({ model_id }) => model_id))).toEqual(ids);
+    const image = models.find((m) => m.tasks.includes("image_generation"));
+    expect(image?.price_facts).toMatchObject([
+      { meter: "image_generation", price: "0.08", unit: "step_adjusted_megapixel" },
+    ]);
+    expect(image?.raw_price_facts).toEqual([]);
+    const qualified = parse("together", togetherBundle(body.replace("$0.08", "$0.07 at 50 steps")));
+    expect(qualified.models.find((m) => m.uid === image?.uid)?.price_facts).toMatchObject([
+      { price: "0.07", raw_price: "\\$0.07 at 50 steps", unit: "step_adjusted_megapixel" },
+    ]);
+    for (const changed of [
+      body.replace("above the default", "below the default"),
+      body.replace("Steps ÷ Default Steps", "Default Steps ÷ Steps"),
+      body.replace("$0.08", "$0.08+"),
+    ]) {
+      const other = parse("together", togetherBundle(changed)).models.find(
+        (m) => m.uid === image?.uid,
+      );
+      expect(other?.price_facts).toEqual([]);
+      expect(other?.raw_price_facts).toHaveLength(1);
+    }
     const kimi = models.find(({ model_id }) => model_id === "moonshotai/Kimi-K3");
     expect(kimi?.price_facts).toEqual(
       expect.arrayContaining([

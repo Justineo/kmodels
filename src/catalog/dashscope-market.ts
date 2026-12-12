@@ -220,7 +220,7 @@ function tierConditions(label: string): SourcePriceFact["conditions"] {
     Number(amount ?? 0) * (suffix?.toLowerCase() === "m" ? 1_000_000 : 1000);
   // The published billing labels and pricing guide use decimal K, unlike the console's UI bounds.
   return {
-    context_min_tokens: tokens(match[1], match[2]),
+    context_min_tokens: match[1] === undefined ? 0 : tokens(match[1], match[2]) + 1,
     context_max_tokens: tokens(match[3], match[4]),
   };
 }
@@ -585,7 +585,7 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
               : {}),
             ...(price.timeBand === undefined || price.timeBand === "standard"
               ? {}
-              : { billing_period: price.timeBand }),
+              : { billing_period: price.timeBand === "offpeak" ? "off_peak" : price.timeBand }),
             ...(type.startsWith("input_token_cache_creation_") ? { cache_mode: "explicit" } : {}),
           };
           if (

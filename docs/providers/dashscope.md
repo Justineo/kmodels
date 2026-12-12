@@ -122,6 +122,13 @@ amount remains raw, scoped evidence instead of silently replacing a more specifi
 Console-only regional meters and literal IDs enter the same price and inference-ID contracts.
 Tier labels use the pricing guide's decimal K/M billing convention. The console's power-of-two
 `rangeStart`/`rangeEnd` UI metadata does not override those published billing labels.
+Both guide headings (`Input token range per request` and `Number of input tokens per request`)
+and console ranges use inclusive integer bounds after conversion. A strict lower limit starts
+at the following token. Match peak and off-peak labels as billing periods across both sources.
+Compare only overlapping tiers, periods, image resolutions and embedding modalities. The
+shared image/video meter covers the console's image quote without splitting its usage signal.
+Keep native resolution labels while matching the case of their suffixes. Unspecified labels cannot prove
+disjointness. Keep disagreements within the same scope as raw evidence.
 
 Cache creation maps the reviewed `input_token_cache_creation_5m` and
 `input_token_cache_creation_1h` meters to separate 300- and 3,600-second conditions on

@@ -42,6 +42,16 @@ it("normalizes Batch Chat suffixes and speech character tariffs without borrowin
   const result = parseDashscopeMarket(input, body);
   const chat = result.models.find(({ model_id }) => model_id === "qwen3.6-flash");
   expect(chat?.status).toBe("active");
+  const higher: unknown = JSON.parse(
+    JSON.stringify(body).replace("Input<=256k", "32k<Input<=256k"),
+  );
+  expect(
+    parseDashscopeMarket(input, higher).models.find((m) => m.model_id === "qwen3.6-flash")
+      ?.price_facts[0]?.conditions,
+  ).toMatchObject({
+    context_min_tokens: 32001,
+    context_max_tokens: 256000,
+  });
   expect(chat?.price_facts).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
@@ -724,6 +734,54 @@ it.each(["foreign scope", "private model", "duplicate", "unknown region"])(
     expect(() => parseDashscopeMarket(input, { market: [invalid] })).toThrow();
   },
 );
+
+it("compares guide and console quotes only within the same billing period", () => {
+  const index = `<main><section><h2>Text generation - DeepSeek</h2><section><h3>Germany (Frankfurt)</h3>
+    <table><tr><th>Model ID</th><th>Service Deployment Scope</th><th>Input unit price (per million tokens)</th></tr>
+    <tr><td>deepseek-v4-flash-0731</td><td>Global</td><td><p>Peak $0.424</p><p>Off-peak $0.212</p></td></tr></table></section></section></main>`;
+  for (const price of ["0.212", "0.213"]) {
+    const result = parseSource({
+      ...input,
+      body: JSON.stringify({
+        index: { url: source.url, body: index },
+        documents: [],
+        market: [
+          {
+            region: "eu-central-1",
+            scope: "global",
+            models: [
+              {
+                model: "deepseek-v4-flash-0731",
+                scope: "PUBLIC",
+                serviceSites: ["global"],
+                supports: { inference: true },
+                prices: [
+                  {
+                    type: "input_token",
+                    priceName: "Input",
+                    price,
+                    priceUnit: "Per 1M tokens",
+                    timeBand: "offpeak",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    });
+    const model = result.models[0];
+    expect(
+      model?.price_facts
+        .map((r) => [r.price, r.conditions.billing_period, r.conditions.operation])
+        .sort(),
+    ).toEqual([
+      ["0.212", "off_peak", undefined],
+      ["0.424", "peak", undefined],
+    ]);
+    expect(model?.raw_price_facts).toHaveLength(price === "0.212" ? 0 : 1);
+  }
+});
 
 it("keeps Batch File, thinking, time bands and contradictory media labels separate", () => {
   const parsed = parseDashscopeMarket(input, {

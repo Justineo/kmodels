@@ -5116,7 +5116,7 @@ describe("Databricks adapters", () => {
 
   it("classifies fixed companions by claim and pricing dependency", () => {
     const source = manifest("databricks").sources.find(({ id }) => id === "databricks-models");
-    expect(source?.extractorVersion).toBe("databricks-catalog-v25");
+    expect(source?.extractorVersion).toBe("databricks-catalog-v26");
     expect(source?.fields).toEqual(expect.arrayContaining(["pricing", "pricing_inputs"]));
     const companions = new Map(
       source?.linkedDocuments?.documents?.map((document) => [document.id, document]),
@@ -6020,6 +6020,42 @@ describe("Databricks adapters", () => {
     expect(spanned.map(({ price_facts }) => price_facts)).toEqual(
       models.map(({ price_facts }) => price_facts),
     );
+  });
+
+  it("dates only a cache-write cell named by its unique effective-date note", async () => {
+    const partner = (await fixture("databricks/pricing-partner-tiered.html")).replace(
+      "53.571",
+      "53.571***",
+    );
+    const note =
+      "<p>*** Cache write pricing for Gemini 4 Neon and Claude Sonnet 4 is effective as of January 12, 2027</p>";
+    for (const text of [
+      note,
+      note + note,
+      note.replace("Sonnet 4", "Sonnet 4.5"),
+      note.replace("***", "**"),
+    ]) {
+      const models = await databricksCatalog({
+        "pricing-partner.html": partner.replace("</main>", text + "</main>"),
+      });
+      const claude = models.find((m) => m.model_id === "databricks-claude-sonnet-4");
+      const dated = claude?.price_facts.filter((f) => f.conditions.effective_from);
+      if (text === note) {
+        expect(dated).toMatchObject([
+          {
+            meter: "cache_write_text",
+            price: "53.571",
+            raw_price: "53.571***",
+            conditions: { effective_from: "2027-01-12" },
+          },
+        ]);
+      } else {
+        expect(dated).toEqual([]);
+        expect(claude?.raw_price_facts).toContainEqual(
+          expect.objectContaining({ raw: expect.objectContaining({ amount: "53.571***" }) }),
+        );
+      }
+    }
   });
 
   it("accepts the unqualified standard token table heading", async () => {
@@ -12342,7 +12378,7 @@ describe("DashScope adapters", () => {
       retainOmittedFacts: true,
     });
     const pricing = source("dashscope-pricing");
-    expect(pricing.extractorVersion).toBe("dashscope-pricing-v39");
+    expect(pricing.extractorVersion).toBe("dashscope-pricing-v40");
     expect(pricing).toMatchObject({
       url: "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
       format: "html",

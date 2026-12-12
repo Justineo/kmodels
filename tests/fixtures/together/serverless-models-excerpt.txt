@@ -30,6 +30,13 @@
 | :- | :- | :- | :- | :- | :- |
 | Black Forest Labs | Flux.1 Kontext \[max] | black-forest-labs/FLUX.1-kontext-max | `megapixel` | \$0.08 | 12 megapixels |
 
+### Per-megapixel cost formula
+
+* **Default pricing:** The listed price is the rate for one megapixel at the default number of steps.
+* **Using more or fewer steps:** Costs are adjusted based on the number of steps used **only if you go above the default steps**. If you use more steps, the cost increases proportionally using the formula below. If you use fewer steps, the cost *does not* decrease and is based on the default rate.
+
+Cost = MP × Price per MP × (Steps ÷ Default Steps)
+
 ## Vision models
 
 | Organization | Model name | API model string | Context length | Input pricing (per 1M tokens) | Output pricing (per 1M tokens) |

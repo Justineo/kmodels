@@ -368,9 +368,13 @@ describe("DashScope cache scope", () => {
     ).toBe(false);
   });
   it("uses numeric context bounds without a duplicate tier selector and preserves unknown labels", () => {
-    for (const tier of ["0<Token≤128K", "Provider-defined tier"]) {
+    for (const [header, tier] of [
+      ["Number of input tokens per request", "0<Token≤128K"],
+      ["Input tokens per request", "0<Token≤128K"],
+      ["Input tokens per request", "Provider-defined tier"],
+    ] as const) {
       const index = prices()
-        .replace("<th>Deployment scope", "<th>Input tokens per request</th><th>Deployment scope")
+        .replace("<th>Deployment scope", `<th>${header}</th><th>Deployment scope`)
         .replaceAll(
           "<td>qwen3.7-plus</td>",
           `<td>qwen3.7-plus</td><td>${tier.replaceAll("<", "&lt;")}</td>`,

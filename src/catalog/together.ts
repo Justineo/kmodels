@@ -341,25 +341,34 @@ function tokenRates(
   });
 }
 
+function hasStepPricing(body: string): boolean {
+  const formula = markdownSection(section(body, "Image models"), 3, "Per-megapixel cost formula");
+  return (
+    formula !== undefined &&
+    formula.includes(
+      "The listed price is the rate for one megapixel at the default number of steps.",
+    ) &&
+    formula.includes("**only if you go above the default steps**") &&
+    /^Cost = MP × Price per MP × \(Steps ÷ Default Steps\)$/mu.test(formula)
+  );
+}
+
 function mediaPrice(
   model: ParsedProviderModel,
   row: Row,
   sourceId: string,
   task: "image_generation" | "video_generation",
+  stepPricing: boolean,
 ): void {
   const unit = task === "image_generation" ? cell(row, "Unit").replaceAll("\x60", "") : "video";
   const price = cell(row, task === "image_generation" ? "Price" : "Price per video");
-  const amount = usdAmount(price);
-  if (unit === "megapixel" && amount !== undefined) {
-    // The headline amount is subject to Together's step-count formula.
-    model.raw_price_facts.push(
-      rawPricingFact(sourceId, task, "base_price", "requires_usage_aggregation", {
-        amount: price,
-        unit,
-        formula:
-          "Output megapixels multiplied by the requested-to-default step ratio when above the default step count",
-      }),
-    );
+  const amount = usdAmount(price.replace(/ at [1-9]\d* steps$/u, ""));
+  if (unit === "megapixel" && stepPricing && amount !== undefined) {
+    model.price_facts.push({
+      ...publishedRate(task, amount, "step_adjusted_megapixel", sourceId, unit),
+      raw_price: price,
+      source_locator: { kind: "table", value: `Image models/${model.model_id}/Price` },
+    });
     return;
   }
   model.raw_price_facts.push(
@@ -507,6 +516,7 @@ export function parseTogetherServerless(input: SourceParseInput): SourceParseRes
   const { cards, prices: cardPrices } = togetherPricingCards(bundle.documents);
   const models = new Map<string, ParsedProviderModel>();
   const usPrices = usPriceRows(body);
+  const stepPricing = hasStepPricing(body);
   const boundUs = new Set<string>();
   for (const [heading, task, endpoint, path, inputs, outputs] of sectionRoutes) {
     const isText = task === "text_generation";
@@ -623,7 +633,7 @@ export function parseTogetherServerless(input: SourceParseInput): SourceParseRes
           model.price_facts.push(...usTokenRates(input, id, us));
         }
       } else if (isMedia) {
-        mediaPrice(model, row, input.source.id, task);
+        mediaPrice(model, row, input.source.id, task, stepPricing);
       }
       assertSourceConstraint(
         "Together catalog assigned one ID to multiple product tables",

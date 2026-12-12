@@ -620,6 +620,17 @@ function add(
   rates.set(id, modelRates);
 }
 
+function cacheWriteStart(marker: string, label: string, notes: string[]): string | undefined {
+  const matching = notes.filter((note) => note.match(/^\*+/)?.[0] === marker);
+  if (matching.length !== 1) return;
+  const note = matching[0]?.match(
+    /^\*+ Cache write pricing for (.+) is effective as of ([A-Z][a-z]+ \d{1,2}, \d{4})\.?$/,
+  );
+  const name = label.replace(/⌖/g, "").trim();
+  if (!note?.[1]?.split(" and ").includes(name)) return;
+  return date(note[2] ?? "");
+}
+
 /** Named tiers remain selectors when the pricing page does not publish a token threshold. */
 function tieredVariants(
   value: SourcePriceFact,
@@ -758,7 +769,7 @@ function tieredPrices(
     .filter((_index, element) => $(element).closest("table").length === 0)
     .map((_index, element) => text($(element).text()))
     .get()
-    .filter((value) => /⌖|promotion|discount|token modalities/i.test(value));
+    .filter((value) => /⌖|promotion|discount|token modalities|cache write pricing/i.test(value));
   const exactPriority = new Set<string>();
   let tokenTables = 0;
   tables.each((_index, element) => {
@@ -843,14 +854,17 @@ function tieredPrices(
                 : column === "Cache read"
                   ? "cache_read_text"
                   : "cache_write_text";
+          const marker = column === "Cache write" ? amount.match(/\*+$/)?.[0] : undefined;
+          const start = marker && cacheWriteStart(marker, label, notes);
           const value = rate(
             meter,
-            amount,
+            start && marker ? amount.slice(0, -marker.length) : amount,
             "million_tokens",
             sourceId,
             `DBU / 1M ${column} tokens`,
-            conditions,
+            start ? { ...conditions, effective_from: start } : conditions,
           );
+          if (value && start) value.raw_price = amount;
           const variants =
             value === undefined
               ? undefined

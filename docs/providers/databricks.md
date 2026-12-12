@@ -164,6 +164,9 @@ pricing joins remain required.
   `***`, so the uniquely naming note stays authoritative instead of being dropped as unmatched.
   A longer marker never overrides an applicable exact-marker note, and a note only applies when it
   names the row's model within that table section.
+  A marker on a cache-write amount applies only to that cell. A unique matching note must name
+  the row and specify a valid start date. Preserve the marked amount and start date so an
+  upcoming charge cannot displace current rates. Unresolved markers stay raw.
 - Short/long context rows retain the provider's named tier when the page gives no numeric threshold.
   The legacy combined layout's numeric split is admitted only where the same model has an explicit
   `Long (>200k tokens)` row; a named tier alone cannot establish that threshold.
