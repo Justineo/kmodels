@@ -17,6 +17,7 @@ import {
 import { compileInferencePriceMapping } from "../src/catalog/inference-pricing-compilation.ts";
 import { emptyPricingCatalog } from "../src/catalog/pricing-schema.ts";
 import { priceDataExport } from "../src/catalog/pricing-lookup-export.ts";
+import type { PricingReconciliationItem } from "../src/catalog/pricing-reconciliation.ts";
 import { createInferencePriceLookup } from "../src/pricing/inference.ts";
 import type { Selector } from "../src/pricing/schema.ts";
 import type { Catalog } from "../src/catalog/schema.ts";
@@ -241,6 +242,35 @@ it("publishes exact endpoint IDs and preserves DBU prices, including the input-o
     selectors: [standard],
   });
   expect(prices(jev, "output_text")).toEqual([]);
+});
+it("excludes per-model-unit Batch compute without changing either page's token prices", async () => {
+  const bundle = await databricksInferenceFixture();
+  const items: PricingReconciliationItem[] = [];
+  const parse = () =>
+    parseSource({
+      provider: { ...manifest.provider, source_ids: [source.id] },
+      source,
+      observedAt: at,
+      body: JSON.stringify(bundle),
+      onPricingReconciliation: (item) => items.push(item),
+    });
+  const legacy = parse();
+  items.length = 0;
+  const heading = "Batch Inference (DBU Per Hour Per 50 Model Units)";
+  for (const page of ["foundation-model-serving", "proprietary-foundation-model-serving"]) {
+    const doc = bundle.documents.find(({ url }) => url.endsWith(`/${page}`));
+    if (!doc) throw new Error(`Missing pricing page: ${page}`);
+    doc.body = doc.body.replaceAll("Batch Inference (DBU Per Hour)", heading);
+  }
+  const current = parse();
+  expect(items.filter(({ sample }) => sample === heading)).toEqual(
+    Array.from({ length: 5 }, () => ({
+      disposition: "excluded",
+      reason_code: "account_compute_pricing",
+      sample: heading,
+    })),
+  );
+  expect(current.models).toEqual(legacy.models);
 });
 it("keeps geography and served tier as price conditions rather than deriving them from the ID", () => {
   const args = { provider_id: "databricks", model_id: "databricks-claude-sonnet-5-5" };

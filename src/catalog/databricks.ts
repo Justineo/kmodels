@@ -783,7 +783,7 @@ function tieredPrices(
     const headingIndex = separateQualifier ? 2 : 1;
     const heading = headers[headingIndex] ?? "";
     if (
-      /^(?:Provisioned Throughput \(DBU Per Hour(?: Per \d+ Model Units)?\)|Batch Inference \(DBU Per Hour\))$/.test(
+      /^(?:Provisioned Throughput|Batch Inference) \(DBU Per Hour(?: Per \d+ Model Units)?\)$/.test(
         heading,
       )
     ) {
