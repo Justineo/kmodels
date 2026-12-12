@@ -2348,9 +2348,12 @@ export function parseAzureRetailPrices(input: Input): SourceParseResult {
   const currentSpellings = [...currentIds];
   const currentFolded = new Set(currentSpellings.map((id) => id.toLowerCase()));
   const priorFamilies = new Map<string, Pick<ProviderModel, "uid" | "model_id">>();
+  const stableVersions = new Map<string, typeof currentCatalog>();
   for (const id of stableFamilies) {
     const folded = id.toLowerCase();
     if (currentSpellings.some((other) => other !== id && other.toLowerCase() === folded)) continue;
+    const versions = currentCatalog.filter((m) => m.model_id === id && isRetailPricedModel(m));
+    if (versions.length > 1) stableVersions.set(id, versions);
     const owners = previousCatalog.filter(
       (m) => m.version === undefined && m.model_id.toLowerCase() === folded,
     );
@@ -2432,15 +2435,21 @@ export function parseAzureRetailPrices(input: Input): SourceParseResult {
       });
       continue;
     }
+    const accepted = ({ uid }: { uid: string }) =>
+      input.previousRetailMeters?.has(azureRetailMeterKey(uid, price.meterId, price.armRegionName));
     const family =
       parsedIdentity.version === undefined ? priorFamilies.get(parsedIdentity.id) : undefined;
-    const identity =
-      family &&
-      input.previousRetailMeters?.has(
-        azureRetailMeterKey(family.uid, price.meterId, price.armRegionName),
-      )
+    let identity =
+      family && accepted(family)
         ? { id: family.model_id }
         : bindRetailModelIdentity(parsedIdentity, catalogModels);
+    // Returning portal versions can make an unchanged, unqualified SKU ambiguous.
+    // A receipt names one version only for this exact native meter and region.
+    if (!identity && parsedIdentity.version === undefined) {
+      const [owner, other] = stableVersions.get(parsedIdentity.id)?.filter(accepted) ?? [];
+      if (owner?.version && !other && !azureRetailModelRetired(owner, input.observedAt))
+        identity = { id: owner.model_id, version: owner.version };
+    }
     if (
       identity === undefined ||
       (parsedIdentity.version === undefined &&

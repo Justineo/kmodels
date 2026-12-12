@@ -323,6 +323,13 @@ omits that tuple but still lists the same known versions. This requires the acce
 source to establish the same native meter, Region and exact model ID. A new version, alias,
 retirement or competing ID prevents this fallback. Independently versioned SKUs retain their
 explicit binding.
+If several already known versions make an unqualified SKU ambiguous, keep its
+unique previously verified version only when the same native meter and region
+still occur and that exact version remains in the current non-retired catalog.
+This covers portal versions reappearing beside Learn versions. A new version,
+competing spelling, conflicting receipt or different region blocks the fallback.
+Read the rate and validity from the current row. The publication check still
+rejects a lost meter, changed scope or unsupported validity transition.
 Learn lists the Cohere Embed V5 families as `Cohere-embed-v5-Fast` and `Cohere-embed-v5-Pro`;
 the registry capitalizes `Embed-V5` and identifies version 1. Retail matches a unique casing
 variation of an established family when all current versions were already observed. An unversioned

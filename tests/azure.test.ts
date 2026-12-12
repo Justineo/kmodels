@@ -3,7 +3,10 @@ import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 import { parseSource } from "../src/catalog/adapters.ts";
 import { applySupplementGroups } from "../src/catalog/collector.ts";
-import { azureRetailMeterKey } from "../src/catalog/azure-retail-publication.ts";
+import {
+  acceptedAzureRetailMeters,
+  azureRetailMeterKey,
+} from "../src/catalog/azure-retail-publication.ts";
 import { manifests, type ProviderManifest, type SourceManifest } from "../src/catalog/manifests.ts";
 import { baseModel } from "../src/catalog/model.ts";
 import { publishedRate } from "../src/catalog/pricing.ts";
@@ -2406,10 +2409,34 @@ describe("Azure adapters", () => {
     expect(parse([unrelated], [{ ...old, status: "retired" }])).toEqual([]);
     expect(parse([unrelated], [{ ...old, retired_at: "2026-02-01" }])).toEqual([]);
     expect(parse([unrelated, newVersion], [old])).toEqual([]);
+    const versions = [old, newVersion];
+    const meter = "10000000-0000-0000-0000-000000000007";
+    const source = azureRetailSource(0, 2);
+    const record = {
+      id: source.id,
+      content_hash: "a".repeat(64),
+      extractor_version: source.extractorVersion,
+    };
+    const prior = { ...record, source_id: source.id, models: parse([old], []) };
+    const accepted = acceptedAzureRetailMeters(prior, record);
+    expect(acceptedAzureRetailMeters(prior, { ...record, content_hash: "b".repeat(64) }).size).toBe(
+      0,
+    );
+    expect(parse(versions, versions, accepted).map((m) => m.uid)).toEqual([old.uid]);
+    expect(parse(versions, [old], accepted)).toEqual([]);
+    expect(
+      parse(versions, versions, new Set([azureRetailMeterKey(old.uid, meter, "eastus")])),
+    ).toEqual([]);
+    expect(
+      parse(
+        versions,
+        versions,
+        new Set([...accepted, azureRetailMeterKey(newVersion.uid, meter, "")]),
+      ),
+    ).toEqual([]);
+    expect(parse([{ ...old, status: "retired" }, newVersion], versions, accepted)).toEqual([]);
     const family = { ...azurePricingModel("sora-2"), tasks: old.tasks };
-    const receipt = new Set([
-      azureRetailMeterKey(family.uid, "10000000-0000-0000-0000-000000000007", ""),
-    ]);
+    const receipt = new Set([azureRetailMeterKey(family.uid, meter, "")]);
     expect(parse([newVersion], [family, newVersion], receipt).map((m) => m.uid)).toEqual([
       family.uid,
     ]);

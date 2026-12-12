@@ -18,7 +18,7 @@ export function azureRetailMeterKey(modelRef: string, meterId: string, region?: 
 
 export function acceptedAzureRetailMeters(
   prior: PricingReplaySource | undefined,
-  record: SourceRecord | undefined,
+  record: Pick<SourceRecord, "id" | "content_hash" | "extractor_version"> | undefined,
 ) {
   const keys = new Set<string>();
   if (
@@ -30,7 +30,6 @@ export function acceptedAzureRetailMeters(
   )
     return keys;
   for (const model of prior.models) {
-    if (model.version !== undefined) continue;
     for (const fact of model.price_facts) {
       if (fact.source_locator?.kind === "meter")
         keys.add(azureRetailMeterKey(model.uid, fact.source_locator.value, fact.conditions.region));
