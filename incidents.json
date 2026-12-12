@@ -67,13 +67,13 @@
         "ea9a84265d1d0c40ea6b45879cda6f353533333259c9eb914ab7cffdfaf482f8",
         "65d69eec68e42196b8e339f3b9599113f91362dc7e495c828a9dcba379a65fe3"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-12T01:07:57.507Z",
       "run": "48911872245",
       "refresh": "48910685332",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "48911872245"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
@@ -88,13 +88,13 @@
         "61472261b77da9ac52b7c8a2595caa04e1e94f64041375b5893dc2956d306909",
         "65d69eec68e42196b8e339f3b9599113f91362dc7e495c828a9dcba379a65fe3"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-12T01:07:57.507Z",
       "run": "48911872245",
       "refresh": "48910685332",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "48911872245"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
@@ -109,13 +109,13 @@
         "9b643e3fa47f0590c4e4c30ed927e87fe1ede5000ce9bd4a2c710f27a1b130df",
         "65d69eec68e42196b8e339f3b9599113f91362dc7e495c828a9dcba379a65fe3"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-12T01:07:57.507Z",
       "run": "48911872245",
       "refresh": "48910685332",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "48911872245"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
@@ -902,11 +902,17 @@
               "url": "https://docs.typesafe.ai/primitives/box.md",
               "hash": "1e7205e4c0a5fdac0d6aee67cce5b849448c55a8a5a17bf4a4ad14c4a1653fe6",
               "excerpt": "ading-images). A request can mix Box questions with the other types, and every question is evaluated against the same state. ## Response structure ```json theme={null} { \"model\": \"jev-1.14.0\", \"answers\": { \"mug\": { \"type\": \"box\", \"box\": { \"top\": 0.25, \"bottom\": 0.82, \"left\": 0.44, \"right\": 0.84 }, \"confidence\": 0.92 } }, \"usage\": {\"input_tokens\": 290, \"output_tokens\": 21} } ``` Each Box answer has these values: * `type`: The type of System One question. * `box`: The four edges, `top`, `bottom`, `left`, and `right`, each from 0 to 1. `left` is less than `right`, and `top` is less than `bottom`. * `confidence`: A number from 0 to 1. Higher means the model is more sure of its answer. See [Using confidence](#using-confidence). ## Reading a Box To draw the box or crop to it, multiply each edge "
+            },
+            {
+              "key": "link-122ec7f70f9237055f85",
+              "url": "https://docs.typesafe.ai/cookbooks/feeder_watch.md",
+              "hash": "ebd925f8517501a139b200aaa1ecee868ffe357435a06ce2c98f78a6fd483391",
+              "excerpt": "I key; to run live, set `DOWNLOAD_CACHE = False` and delete that file. To change a request, set `TYPESAFE_API_KEY`; in Colab, add it in the Secrets panel. Numbers below came from `jev-1.14.0` on 2026-10-15. ```python expandable theme={null} import io import json import os import statistics import urllib.request import zipfile from concurrent.futures import ThreadPoolExecutor from pathlib import Path from time import perf_counter import matplotlib.pyplot as plt from IPython.display import display from PIL import Image as PILImage from PIL import ImageDraw, ImageFont from cooksafe import JsonCache from typesafe_sdk import Box, Choice, Image, Noul, SystemOneResponse, TypeSafeClient # Box questions need Jev 1.14 or later. TYPESAFE_MODEL = \"jev-1.14.0\" # the page's model; \"jev-latest\" runs the "
             }
           ],
           "followup": {
-            "run": "48592940588",
-            "at": "2026-12-10T16:28:11.551Z",
+            "run": "48918370946",
+            "at": "2026-12-12T02:19:30.388Z",
             "strategy": 2
           }
         }
