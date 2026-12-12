@@ -1045,8 +1045,26 @@
       "evidence": "29c667a836c5d10fe15277d78d55042a544ccc23f90102ca1cfa6fd35ed892f5",
       "sample": "7330cf92f693dc789bfa5f51968cf96fd496fc7100ddec07811b8a6ddb8a3658",
       "reserved_usd": 0.079565,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.007721,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "cohere-transcribe-2.0-nano",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.limits",
+          "observation": "The official row lists a 25MB limit alongside the Audio Transcriptions endpoint. The exported API variant lists that endpoint but has an empty limits object, so catalog users cannot determine the upload ceiling from the variant.",
+          "counterevidence": "An exported, user-visible limit of 25MB that applies to this exact variant, including an inherited endpoint limit, would refute the omission.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "cohere-transcribe-arabic-07-2026",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.limits",
+          "observation": "The official Arabic model row lists a 25MB limit alongside the Audio Transcriptions endpoint. The exported API variant has an empty limits object, leaving catalog users without the upload ceiling for this model.",
+          "counterevidence": "An exported, user-visible limit of 25MB that applies to this exact variant, including an inherited endpoint limit, would refute the omission.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
