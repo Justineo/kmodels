@@ -137,7 +137,6 @@
           ]
         }
       ],
-      "audited_snapshot_at": "2026-12-12T23:02:10.118Z",
       "evidence": [
         "9cf68bf4ed6b9430f2d856b41d6284dbfe949bb8c6689daf58751e5a2d9e1655",
         "02ebf7970c711d52cba1d5903231bb4afbe42b4aa1ccdc6b8abebf6a12cf10e7",
@@ -148,7 +147,8 @@
       "audit": "vercel_inventory",
       "at": "2026-12-12T23:19:32.543Z",
       "run": "49039413524",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-12T23:02:10.118Z"
     },
     "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906": {
       "id": "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906",
@@ -2742,7 +2742,20 @@
           "target": "published.0.pricing",
           "observation": "The Grok 4.7 model card lists \"Input $2.00 / 1M tokens\" and \"Output $6.00 / 1M tokens\" before the separate Voice API section. The exported variant includes neither rate, so catalog users cannot estimate token costs from the variant.",
           "counterevidence": "A pricing record exposed to catalog users and linked to this exact API variant with the same input and output rates would show that pricing is represented elsewhere. Official model-specific documentation showing that these rates apply to a different API variant would refute their attribution.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49039413524",
+            "at": "2026-12-12T23:20:49.792Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-d14fea02562634a5f47b",
+              "url": "https://docs.x.ai/developers/models/grok-4.7",
+              "hash": "c807459dfe51a3df83276f6073462595caeb728d5fa7bd3f3c2e33ae6a06d0a2",
+              "excerpt": "ModelsGrok 4.7grok-4.7SpaceXSI's frontier model for coding, agentic tasks, and knowledge work.Copy for LLM·View as MarkdownTry in playgroundRead announcementModalitiesText, Image → TextContext window500,000 tokensInput$2.00 / 1M tokensOutput$6.00 / 1M tokensCapabilitiesFunction callingConnect the SpaceXSI model to external tools and systems.Structured outputsReturn responses in specific, organized formats.ReasoningThe model can think before responding.PricingStandard contextLong contextReal-timeBatch APIInput tokens$2.00 / 1M tokensCached input tokens$0.50 / 1M tokensOutput tokens$6.00 / 1M tokensYou are charged for each token used when making calls to our API.Using cached input tokens can significantly reduce your costs.We charge different rates for requests which exceed the 200K context "
+            }
+          ]
         }
       ]
     }
