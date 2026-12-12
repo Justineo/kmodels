@@ -102,6 +102,7 @@ const fullMonths = new Map(
 
 interface LibraryItem {
   id: string;
+  localOnly: boolean;
   description?: string;
   badges: z.infer<typeof badgeSchema>[];
   updated?: string;
@@ -210,16 +211,27 @@ function libraryItems(body: string, input: ParseInput): LibraryItem[] {
     if (description === "") diagnostic(input, `/library/cards/${index}/description`);
     if (updateTitles.length > 0 && updated === undefined)
       diagnostic(input, `/library/cards/${index}/updated`);
+    const labels = anchor
+      .find("span")
+      .map((_i, node) => $(node).text().trim())
+      .get();
     const item: LibraryItem = {
       id,
+      localOnly:
+        title === id &&
+        badges.length === badgeValues.length &&
+        !labels.some((label) => /^cloud$/i.test(label)) &&
+        labels.some((label) => /^[1-9]\d*\s+Tags?$/u.test(label)),
       badges: [...new Set(badges)],
       ...(description === "" ? {} : { description }),
       ...(updated === undefined ? {} : { updated }),
     };
     const previous = items.get(id);
     if (previous === undefined) items.set(id, item);
-    else if (JSON.stringify(previous) !== JSON.stringify(item))
+    else if (JSON.stringify(previous) !== JSON.stringify(item)) {
+      previous.localOnly = false;
       diagnostic(input, `/library/cards/${index}/duplicate`);
+    }
   });
   return [...items.values()].sort((left, right) => left.id.localeCompare(right.id));
 }
@@ -277,7 +289,7 @@ function libraryModel(input: ParseInput, item: LibraryItem): ProviderModel {
       observedAt: input.observedAt,
     }),
     ...facts(item),
-    pricing_state: "unknown",
+    pricing_state: item.localOnly ? "not_applicable" : "unknown",
     status: "active",
   };
 }

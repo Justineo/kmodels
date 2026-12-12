@@ -41,6 +41,11 @@ export function applyOllamaCommercialTopology(
   const inputIndex = indexPricingInputs(pricingInputs);
   return {
     ...input,
+    // A Cloud inventory match overrides the Library card even when it has no rate.
+    dispositions: input.dispositions.filter(({ model_ref }) => {
+      const families = published.get(model_ref)?.service_families;
+      return families?.length === 1 && families[0] === "Ollama Library";
+    }),
     books: input.books.flatMap((book) => {
       if (book.scope.kind !== "models") return [];
       const model = published.get(book.scope.model_refs[0] ?? "");

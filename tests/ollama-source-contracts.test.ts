@@ -17,6 +17,41 @@ function source(kind: "ollama-library" | "ollama-cloud") {
   return { ...configured, extractor: { kind, minModels: 1, maxModels: 30 } };
 }
 
+it("limits local dispositions to verified Library cards without a Cloud identity", () => {
+  const library = source("ollama-library");
+  const card = (id: string, badges = "<span>2 Tags</span>") =>
+    `<a href="/library/${id}"><div><h2>${id}</h2><p>Model</p></div>${badges}</a>`;
+  const result = parseSource({
+    provider,
+    source: library,
+    observedAt,
+    body: [
+      card("local"),
+      card("both"),
+      card("cloud", '<span class="bg-cyan">cloud</span><span>2 Tags</span>'),
+      card("partial", ""),
+      card("unknown", '<span class="bg-indigo">hosted</span><span>1 Tag</span>'),
+      card("ambiguous"),
+      card("ambiguous", "<span>Cloud</span><span>2 Tags</span>"),
+    ].join(""),
+  });
+  const published = result.models.map((model) =>
+    model.model_id === "both"
+      ? { ...model, service_families: ["Ollama Cloud", "Ollama Library"] }
+      : model,
+  );
+  const partition = assembleParsedProviderPricing(
+    "ollama",
+    observedAt,
+    [{ source: library, ...result }],
+    published,
+  );
+  expect(partition?.model_dispositions).toMatchObject([
+    { model_ref: "ollama/local", state: "not_applicable" },
+  ]);
+  expect(partition?.books).toEqual([]);
+});
+
 it("reads the current first-party speech assertion without treating any audio mention as speech output", async () => {
   const card = await fixture("phonon-current.txt");
   for (const owned of [true, false]) {

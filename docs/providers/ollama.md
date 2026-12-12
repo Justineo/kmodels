@@ -18,7 +18,14 @@ Ollama has two distinct catalog channels: a curated Library for models runnable 
 Ollama Cloud for provider-hosted inference. Both belong in the model catalog. Only public Ollama
 Cloud invocation rates belong in the price book.
 
-Local execution has no Ollama-billed inference rate. The operator's hardware, electricity, hosting,
+The [local channel](https://ollama.com/pricing) has no Ollama-billed inference rate. A Library
+card must have a matching title, a positive tag count, recognized capability badges and no Cloud
+badge to establish local execution. Conflicting duplicates and incomplete cards cannot establish
+this disposition. Publish `not_applicable` only when the merged identity remains Library-only.
+An exact Cloud inventory match overrides the local disposition even without a Cloud price.
+The two sources form one pricing replay contract. Advance the Cloud extractor revision when
+its required inputs change so a Cloud-only capture retains its accepted partition until refresh.
+The operator's hardware, electricity, hosting,
 and deployment costs are neither Ollama public prices nor reconstructable from an upstream request,
 so the collector does not publish a local-execution commercial book. Cloud subscriptions, plan
 allowances, ordinal usage levels, seats, extra-usage balances, credits, taxes, invoices, and
@@ -196,7 +203,7 @@ input tariff. System One has no streaming acquisition method.
 
 The Pro/Max access gate and extra-usage-credit settlement do not qualify list rates and are not price
 dimensions. An ordinal Low/Medium/High usage class is an allowance-consumption label, not a currency
-rate or proof that pricing is explicitly unpublished. Models without admitted rates remain
+rate or proof that pricing is explicitly unpublished. Cloud models without admitted rates remain
 `pricing_state: unknown` and do not create empty price books.
 
 The canonical Ollama topology therefore contains only model books with public request rates. It has
