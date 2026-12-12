@@ -1254,6 +1254,8 @@ altering canonical price books or strict public lookup:
 4. **Additional comparisons**. Only refine a valid projection with unresolved columns.
    Adopt a scenario when it resolves a column and retains existing numeric columns.
    Bind a condition on a single meter alongside flat siblings when needed for coverage.
+   This includes a single bounded token range alongside a flat cache rate. Reuse the
+   one-token test on the remaining clauses and preserve an existing context selection.
    Use actual compatible quotes and name the selections in the tooltip. These conventions
    do not establish API defaults, actual traffic shares or the cheapest combination.
    - For remaining regional differences use stable comparison markets. Prefer US East

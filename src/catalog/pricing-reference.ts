@@ -306,12 +306,16 @@ function referenceContext(
     );
   }
 
+  function selected(key: string) {
+    return context.some((s) => dimensionId(s.dimension) === key);
+  }
+
   function prefer(
     { dimension: key, value, label, provider }: Preference,
     source?: PricingReferenceSource,
   ) {
     if (provider !== undefined && provider !== model.provider_id) return;
-    if (context.some((s) => dimensionId(s.dimension) === key)) return;
+    if (selected(key)) return;
     for (const condition of conditions(key)) {
       const { dimension } = condition;
       if (condition.kind === "boolean" && condition.value === value) {
@@ -339,39 +343,41 @@ function referenceContext(
 
   if (comparison) {
     applyComparison(offer, model, prefer, values);
-    return { context, conditions: [...labels.values()] };
+  } else {
+    // Z-Image documents omission of prompt_extend. Other DashScope models may use
+    // the same parameter with a different default.
+    if (
+      model.uid === "dashscope/z-image-turbo" &&
+      conditions("operation").some(
+        (c) => c.kind === "categorical" && c.values.some((v) => v.value === "prompt_extend=true"),
+      )
+    ) {
+      prefer(
+        {
+          dimension: "operation",
+          provider: "dashscope",
+          value: "prompt_extend=false",
+          label: "Prompt expansion off",
+        },
+        "provider_default",
+      );
+    }
+    for (const rule of preferences) prefer(rule);
   }
-
-  // Z-Image documents omission of prompt_extend. Other DashScope models may use
-  // the same parameter with a different default.
-  if (
-    model.uid === "dashscope/z-image-turbo" &&
-    conditions("operation").some(
-      (c) => c.kind === "categorical" && c.values.some((v) => v.value === "prompt_extend=true"),
-    )
-  ) {
-    prefer(
-      {
-        dimension: "operation",
-        provider: "dashscope",
-        value: "prompt_extend=false",
-        label: "Prompt expansion off",
-      },
-      "provider_default",
-    );
-  }
-  for (const rule of preferences) prefer(rule);
-  for (const range of conditions("context_tokens")) {
-    if (range.kind !== "decimal_range") continue;
-    const probe: PricingSelection = {
-      dimension: range.dimension,
-      kind: "decimal",
-      value: "1",
-      unit: range.unit,
-    };
-    if (evaluatePricingCondition(range, probe) !== "true") continue;
-    narrow(probe, "Short context");
-    break;
+  // A single bounded token rate can still need a selection alongside a flat cache rate.
+  if (!selected("context_tokens")) {
+    for (const range of conditions("context_tokens")) {
+      if (range.kind !== "decimal_range") continue;
+      const probe: PricingSelection = {
+        dimension: range.dimension,
+        kind: "decimal",
+        value: "1",
+        unit: range.unit,
+      };
+      if (evaluatePricingCondition(range, probe) !== "true") continue;
+      narrow(probe, "Short context");
+      break;
+    }
   }
   return { context, conditions: [...labels.values()] };
 }

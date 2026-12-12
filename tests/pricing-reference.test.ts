@@ -578,6 +578,27 @@ describe("projectPricingTableSummary", () => {
     });
   });
 
+  it("binds a single short context range alongside a flat cache rate", () => {
+    const bucket = {
+      kind: "decimal_range",
+      dimension: { namespace: "kmodels", value: "context_tokens" },
+      lower: { value: "1", inclusive: true },
+      upper: { value: "1000000", inclusive: true },
+      unit: tokenUnit,
+    } as const;
+    const offer = makeOffer("public", [
+      rateTerm("in", "input_text", [{ price: usdPerMillion("2"), applicability: app([bucket]) }]),
+      rateTerm("cache", "cache_read_text", [{ price: usdPerMillion("1") }]),
+    ]);
+    const result = projectOffer(offer);
+    expect(result.input).toMatchObject({
+      kind: "reference",
+      cell: { amount: "$2" },
+      basis: "Reference price (Short context)",
+    });
+    expect(result.cache).toMatchObject({ kind: "exact", cell: { amount: "$1" } });
+  });
+
   it("does not eliminate the only priced context bucket using an unrelated flat rate", () => {
     const offer = makeOffer("public", [
       rateTerm("in", "input_text", [{ price: usdPerMillion("1") }]),
