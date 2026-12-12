@@ -4,6 +4,12 @@ type VersionedModel = Pick<ProviderModel, "model_id" | "provider_id" | "uid" | "
 type StatusModel = Pick<ProviderModel, "release_stage" | "status">;
 type TaskModel = Pick<ProviderModel, "tasks">;
 
+export const priceColumns = [
+  { key: "input", className: "input-col", label: "Input" },
+  { key: "cache", className: "cached-col", label: "Cache" },
+  { key: "output", className: "output-col", label: "Output" },
+] as const;
+
 const compactNumber = new Intl.NumberFormat("en", {
   notation: "compact",
   maximumFractionDigits: 1,

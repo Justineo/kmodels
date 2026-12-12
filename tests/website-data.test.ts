@@ -153,7 +153,7 @@ describe("website data", () => {
     }
     const amounts = runtimeCatalog.models.flatMap(({ pricing }) =>
       [pricing.input, pricing.cache, pricing.output].flatMap((cell) =>
-        cell === undefined ? [] : [cell.amount],
+        cell === undefined || "varies" in cell ? [] : [cell.amount],
       ),
     );
     expect(amounts).not.toEqual(expect.arrayContaining([expect.stringMatching(/\d\/\d/)]));

@@ -59,6 +59,9 @@ try {
   await page.goto(origin, { waitUntil: "domcontentloaded" });
   const rows = page.locator("tbody tr.model-row, tbody tr.model-group-row");
   await rows.first().waitFor({ state: "visible", timeout: 15_000 });
+  const headings = page.locator("thead .table-header-tooltip-trigger");
+  assert.deepEqual(await headings.allInnerTexts(), ["Status", "Input", "Cache", "Output"]);
+  assert.equal(await headings.and(page.locator('.tooltip-text-trigger[tabindex="0"]')).count(), 4);
 
   // 1. Verify search updates query string via replaceState without pushing history entries.
   const searchInput = page.locator('input[type="search"]');

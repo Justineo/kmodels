@@ -144,7 +144,9 @@ describe("Cerebras standard input pricing", () => {
       const summary = parseWebsiteCatalog(website.catalog, website.pricing).models.find(
         ({ uid }) => uid === "cerebras/gemma-4-31b",
       )?.pricing;
-      expect(summary?.input?.amount).toBe(publicPrices ? "$0.99" : "$2.15");
+      expect(summary?.input && "amount" in summary.input ? summary.input.amount : undefined).toBe(
+        publicPrices ? "$0.99" : "$2.15",
+      );
       expect(summary?.cache).toBeUndefined();
       if (publicPrices)
         expect(input?.kind === "rate" ? input.raw_variants : undefined).toEqual([

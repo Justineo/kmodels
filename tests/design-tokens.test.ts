@@ -192,7 +192,9 @@ describe("design token contract", () => {
       /<th class="status-col"[^>]*>[\s\S]*?<UiTooltip[\s\S]*?>[\s\S]*?Status[\s\S]*?<template #content>[\s\S]*?Lifecycle[\s\S]*?Maturity[\s\S]*?<\/template>[\s\S]*?<\/UiTooltip>/,
     );
     expect(matches(/class="status-badge" data-status="[^"]+"/, app)).toHaveLength(9);
-    expect(matches(/class="[^"]*\btable-header-tooltip-trigger\b[^"]*"/, app)).toHaveLength(4);
+    expect(app).toMatch(
+      /<th class="status-col"[^>]*>\s*<UiTooltip[^>]*table-header-tooltip-trigger/,
+    );
   });
 
   it("keeps explanatory tooltip hit areas on their visible content", () => {
@@ -212,9 +214,9 @@ describe("design token contract", () => {
     );
     expect(relativeTime).toMatch(/<UiTooltip[^>]*class="tooltip-text-trigger"/s);
     expect(relativeTime).not.toMatch(/<style/);
-    expect(matches(/class="tooltip-text-trigger table-header-tooltip-trigger"/, app)).toHaveLength(
-      4,
-    );
+    // The browser check verifies all four rendered headings, including repeated price columns.
+    const headings = matches(/class="[^"]*\btable-header-tooltip-trigger\b[^"]*"/, app);
+    expect(headings.every((heading) => heading.includes("tooltip-text-trigger"))).toBe(true);
     expect(
       matches(
         /class="[^"]*\btooltip-text-trigger\b[^"]*\btable-status-trigger\b[^"]*"/,

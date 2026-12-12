@@ -174,10 +174,24 @@ does not resolve conflicts, alter canonical evidence, or merge the quotes into a
   fractions are never exposed. Do not repeat `/ 1M tokens` in every cell. Exact numeric cells do
   not add a tooltip when their value and unit are already visible; accessible labels retain the
   namespace-qualified exact copy for provider-owned meters, units, or credits.
-- Representative columns are derived only from canonical price books. A cell
-  shows a number when one normalized rate is proven invariant across the
-  complete applicable offer context;
-  otherwise one dotted-underlined text status, framed by fine, evenly spaced,
+- Representative columns are derived only from canonical price books. A plain
+  numeric cell shows an exact rate proven invariant across the complete applicable
+  offer context. When an offer varies by usage conditions or Free/Paid account
+  plan, the overview may show a dotted-underlined **reference price** resolved
+  under a single jointly feasible ordinary-usage context (provider-scoped
+  documented defaults, online request, paid tier, standard tier/speed, short
+  context, global/non-regional routing, and USD), with its tooltip naming the
+  applied conditions. Activating a reference price or a conditional cell opens
+  pricing details on a model row and toggles versions on a group row. The projection never guesses
+  billing-period base direction (`peak` vs `off_peak`), collector-synthesized
+  `default` placeholders, cloud regions, or gateway upstream routes. Within a row
+  that has at least one resolved column rate, a sibling column whose meter exists
+  under that shared context but still varies renders a `Varies` trigger rather
+  than `—`, keeping genuinely absent meters (`—`) distinct from conditional ones.
+  In collapsed model-version groups, versions that agree on exact amount, unit,
+  and meter display their shared rate even when their reference basis differs,
+  explaining the per-version basis differences in the tooltip.
+  Otherwise one dotted-underlined text status, framed by fine, evenly spaced,
   light-neutral 45-degree hatch marks across the three pricing columns, explains
   the model-level outcome in a tooltip. Use `Varies` for a
   context-dependent price, an offer count for
@@ -356,19 +370,23 @@ does not resolve conflicts, alter canonical evidence, or merge the quotes into a
   matches. Small lists omit search and paging controls. Offers already available through the model
   are excluded from the independent list by exact ID. A failed offer shows its alert in its
   own card so loaded siblings remain readable. Canonical books retain their original scopes and evidence.
-- A representative preview requires one validity-free normalized fiat value
-  whose combined applicability covers the complete numeric offer-state scope
+- An **exact** representative preview cell requires one validity-free normalized
+  value whose combined applicability covers the complete numeric offer-state scope
   after model binding and any categorical value required by every offer-state
   clause. An unresolved selector is allowed only when it cannot change the
   exact denomination, amount, unit, or first applicable meter. Conditions needed to resolve a rate
-  stay visible as controls; the table collapses only their invariant result. An offer-wide singleton
+  stay visible as controls in details; the table collapses only their invariant result. An offer-wide singleton
   is resolved internally rather than presented as a user choice; this lets a single fixed Batch
   offer expose its exact table rates. Reviewed provider-qualified
   units are eligible and retain their native label; the UI never converts or
-  compares them with standard units. Qualified validity, partial scope
-  coverage, ambiguous offers, applicable raw base-price facts, or bounded
-  display-arithmetic failure remain detail-only or show a model-level status.
-  The UI never chooses a provider default.
+  compares them with standard units. When exact invariance does not cover all
+  applicable columns, **reference** table cells may narrow a jointly feasible
+  ordinary-usage comparison scenario (and open-ended past effective start dates
+  with no expiry) while disclosing the applied conditions in the cell tooltip.
+  Expiring or unresolved validity, partial scope coverage, ambiguous offers,
+  overlapping raw base-price facts, or bounded display-arithmetic failure remain
+  detail-only or show a model-level status. The detail inspector never pre-selects
+  a provider default on the user's behalf.
 - Exact rates calculated by a reviewed provider adapter display their numeric
   result normally. Calculation provenance remains in the canonical audit asset;
   it does not demote an otherwise exact rate to raw.

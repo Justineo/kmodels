@@ -24,6 +24,7 @@ import {
   formatCount,
   formatLocalDateTime,
   formatRelativeTime,
+  priceColumns,
   versionBadgeModelUids,
 } from "./catalog/presentation.ts";
 import type { WebsiteCatalog, WebsiteModel } from "./catalog/website-schema.ts";
@@ -753,31 +754,20 @@ onUnmounted(() => {
                     @sort="setSort('context')"
                   />
                 </th>
-                <th class="input-col numeric" scope="col" aria-label="Representative input rate">
+                <th
+                  v-for="column in priceColumns"
+                  :key="column.key"
+                  class="numeric"
+                  :class="column.className"
+                  scope="col"
+                  :aria-label="`Representative ${column.key} rate`"
+                >
                   <UiTooltip
                     class="tooltip-text-trigger table-header-tooltip-trigger"
                     tabindex="0"
-                    content="Representative input price. Token rates use 1M tokens; other meters show their native unit in the cell."
+                    :content="`Published ${column.key} rate per 1M tokens unless a different unit is shown. Plain rates apply across the offer. Hover or focus an underlined rate to see its reference conditions.`"
                   >
-                    Input
-                  </UiTooltip>
-                </th>
-                <th class="cached-col numeric" scope="col" aria-label="Representative cache rate">
-                  <UiTooltip
-                    class="tooltip-text-trigger table-header-tooltip-trigger"
-                    tabindex="0"
-                    content="Representative cache price. Token rates use 1M tokens; other meters show their native unit in the cell."
-                  >
-                    Cache
-                  </UiTooltip>
-                </th>
-                <th class="output-col numeric" scope="col" aria-label="Representative output rate">
-                  <UiTooltip
-                    class="tooltip-text-trigger table-header-tooltip-trigger"
-                    tabindex="0"
-                    content="Representative output price. Token rates use 1M tokens; other meters show their native unit in the cell."
-                  >
-                    Output
+                    {{ column.label }}
                   </UiTooltip>
                 </th>
                 <th class="released-col numeric" scope="col" :aria-sort="ariaSort('released')">

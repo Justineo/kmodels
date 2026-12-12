@@ -806,6 +806,25 @@ kbd {
   font-size: var(--font-size-meta);
 }
 
+.price-reference-trigger {
+  display: inline-flex;
+  max-width: 100%;
+  flex-direction: column;
+  align-items: flex-end;
+  color: inherit;
+  cursor: pointer;
+  text-align: right;
+}
+
+.price-reference-value {
+  border-bottom: var(--stroke-hairline) dotted var(--color-border-interactive);
+}
+
+.price-reference-trigger:hover .price-reference-value,
+.price-reference-trigger:focus-visible .price-reference-value {
+  border-bottom-color: currentColor;
+}
+
 .price-status-cell {
   text-align: center;
 }

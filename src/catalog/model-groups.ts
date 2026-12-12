@@ -1,3 +1,5 @@
+import type { WebsitePricingSummary } from "./website-schema.ts";
+
 interface GroupableModel {
   readonly provider_id: string;
   readonly model_id: string;
@@ -85,4 +87,72 @@ export function modelTableRows<T extends GroupableModel>(
       })),
     ];
   });
+}
+
+type GroupPricingCell = WebsitePricingSummary["input"];
+
+type MergedGroupPricingCell =
+  | { kind: "shared"; value: GroupPricingCell }
+  | { kind: "varies"; description: string };
+
+interface VersionedPricingCell {
+  readonly version?: string | undefined;
+  readonly cell: GroupPricingCell;
+}
+
+// Compare the quote before combining the explanations for equal-priced versions.
+function sharedRate(entries: readonly VersionedPricingCell[]) {
+  const first = entries[0]?.cell;
+  if (!first || "varies" in first) return;
+  const byBasis = new Map<string, string[]>();
+  for (const { version, cell } of entries) {
+    if (
+      !cell ||
+      "varies" in cell ||
+      cell.amount !== first.amount ||
+      cell.displayUnit !== first.displayUnit ||
+      cell.accessibleText !== first.accessibleText
+    )
+      return;
+    const label = cell.basis ?? "Invariant across offer";
+    const versions = byBasis.get(label) ?? [];
+    versions.push(version === undefined ? "unversioned" : `@${version}`);
+    byBasis.set(label, versions);
+  }
+  if (byBasis.size === 1) return first;
+  const basis = [...byBasis]
+    .map(([label, versions]) => `${versions.join(", ")} — ${label}`)
+    .join(". ");
+  return { ...first, basis };
+}
+
+export function mergeGroupPricingCells(
+  entries: readonly VersionedPricingCell[],
+  variesLabel: string,
+): MergedGroupPricingCell {
+  if (entries.length === 0) {
+    return { kind: "varies", description: `${variesLabel} by version.` };
+  }
+  if (entries.every(({ cell }) => cell === undefined)) {
+    return { kind: "shared", value: undefined };
+  }
+  if (entries.every(({ cell }) => cell && "varies" in cell)) {
+    return {
+      kind: "varies",
+      description: `${variesLabel} with usage conditions in every version.`,
+    };
+  }
+
+  const rate = sharedRate(entries);
+  if (rate) return { kind: "shared", value: rate };
+
+  const values = new Set<string>();
+  for (const { cell } of entries) {
+    if (!cell) values.add("Not published");
+    else values.add("varies" in cell ? "Varies" : cell.accessibleText);
+  }
+  return {
+    kind: "varies",
+    description: `${variesLabel} by version: ${[...values].join("; ")}.`,
+  };
 }

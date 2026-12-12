@@ -4,6 +4,7 @@ import {
   formatModelTask,
   formatTableTask,
   formatTokenCount,
+  priceColumns,
   primaryStatus,
 } from "../catalog/presentation.ts";
 import type { WebsiteModel } from "../catalog/website-schema.ts";
@@ -36,11 +37,8 @@ const emit = defineEmits<{
 }>();
 
 const pricingStatus = computed(() => props.model.pricing.status);
-const hasRepresentativeRate = computed(
-  () =>
-    props.model.pricing.input !== undefined ||
-    props.model.pricing.cache !== undefined ||
-    props.model.pricing.output !== undefined,
+const hasRepresentativeRate = computed(() =>
+  priceColumns.some(({ key }) => props.model.pricing[key] !== undefined),
 );
 const status = computed(() => primaryStatus(props.model));
 
@@ -138,9 +136,13 @@ function filterStatus(): void {
     </td>
     <td class="context-col numeric">{{ formatTokenCount(model.context_tokens) }}</td>
     <template v-if="hasRepresentativeRate">
-      <ModelPriceCell class="input-col" :price="model.pricing.input" />
-      <ModelPriceCell class="cached-col" :price="model.pricing.cache" />
-      <ModelPriceCell class="output-col" :price="model.pricing.output" />
+      <ModelPriceCell
+        v-for="column in priceColumns"
+        :key="column.key"
+        :class="column.className"
+        :price="model.pricing[column.key]"
+        @select-pricing="emit('selectPricing', model)"
+      />
     </template>
     <td v-else-if="pricingStatus" class="price-status-cell" colspan="3">
       <span class="price-status-band">

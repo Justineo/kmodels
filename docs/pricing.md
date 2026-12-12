@@ -1194,7 +1194,7 @@ books. It binds the model UID, gathers matching model-scoped books, and
 considers model offers that can still apply. Provider-service offers never
 compete for the representative model-token cells.
 
-A numeric cell requires:
+An **exact (offer-wide invariant)** numeric cell (`projectPricingTableCell`) requires:
 
 - exactly one applicable model offer;
 - exactly one possibly applicable, validity-free `numeric` state after binding
@@ -1207,16 +1207,56 @@ A numeric cell requires:
 - a non-empty canonical unit expression.
 
 Unresolved selectors do not by themselves make a price variable. The table may
-project one context-qualified rate when every possible context in the numeric
+project one context-qualified exact rate when every possible context in the numeric
 offer state is covered by that exact denomination, amount, and unit. Conditions
 remain in canonical pricing and model details; only the representative cell is
 collapsed. Partial coverage, unequal values, or a selector that changes the
-first applicable meter remains detail-only.
+first applicable meter remains detail-only for exact cells.
 
 If a higher-priority meter is present but ineligible, the slot fails closed
 rather than silently switching commercial meaning. Lower-priority meters remain
 detail-only. The projection never adds terms, compares currencies, converts
 provider credits, or chooses a minimum/maximum.
+
+When strict offer-wide invariance does not yield all applicable table columns, the
+overview table evaluates a **reference price** (`projectPricingTableSummary`) through
+the same shared slot-projection core (`evaluateOfferTableProjection`) without
+altering canonical price books or strict public lookup:
+
+1. **Integrity and validity guard**: preserves `Incomplete` (any raw `base_price`
+   variant still overlapping the narrowed context), non-numeric states (`Free`, `Quote`,
+   `Unpublished`), and any expiring or unresolved validity window (`until !== undefined`
+   or not `"current"` at `snapshot.observed_at`). Open-ended past effective start dates
+   (`until === undefined` and `"current"` at observation) are monotonically active and
+   eligible.
+2. **Provider-scoped defaults**: narrows only provider-scoped dimensions backed by an
+   explicit first-party omission contract. The [Z-Image API](https://www.alibabacloud.com/help/en/model-studio/z-image-api-reference)
+   documents `prompt_extend=false` for DashScope `z-image-turbo`. Apply this only to that
+   model when both settings are quoted. Collector-synthesized placeholder labels (such as
+   `resolution=default`, `quality=default`, `style=default`) are never treated as
+   provider defaults.
+3. **Reference comparison scenario**: narrows remaining varying dimensions on a single
+   jointly feasible commercial context using explicit ordinary-usage rules — online
+   `request` (excluding `batch`, including provider-native `sync`/`usage`/`on-demand`
+   non-batch modes), paid public usage (`paid_tier`, excluding free/contributor tiers;
+   for multi-offer Free/Paid models, requires every competing offer to have complete,
+   statically valid `account_plan` claims that resolve to one canonical plan for the
+   entire model-bound offer, with exactly one ordinary paid offer across the set).
+   Preserve unresolved plans when a claim or alternative still depends on a region or
+   other choice. Further preferences include `standard` service tier and speed, short context (`1` token /
+   `short`), global/unconstrained routing (no regional data-residency surcharge), `USD`
+   currency, and ordinary active sessions. A preference must match a remaining rate clause
+   and remove an alternative clause. Test the short context against a published token
+   range, even when several ranges share the same price variant. Apply native aliases
+   such as Vercel’s unpinned `default` region only for their reviewed owner.
+   The projection never guesses a billing-period base
+   direction (`peak` vs `off_peak`), an arbitrary cloud region, a gateway upstream route,
+   or a majority price plateau.
+4. **Shared-context per-slot evaluation**: evaluates `Input`, `Cache`, and `Output`
+   independently on that single shared context. Exact offer-wide rates remain plain;
+   reference-narrowed rates carry an explicit tooltip basis naming the applied
+   conditions; a sibling slot that still varies under the shared context renders `Varies`
+   rather than `—` (which is reserved for genuinely absent meters).
 
 Representative token rates are displayed per million tokens when bounded exact
 arithmetic succeeds. Non-token rates prefer one source-native amount and reviewed

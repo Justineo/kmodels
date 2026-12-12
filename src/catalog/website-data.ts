@@ -21,10 +21,14 @@ import {
   offerConditions,
   offerRawVariants,
   pricingViewIndex,
-  projectPricingTableCellFromView,
   rateMeterRank,
   type ModelPricingView,
 } from "./pricing-presentation.ts";
+import {
+  projectPricingTableSummaryFromView,
+  type PricingTableSlot,
+  type PricingTableSummary,
+} from "./pricing-reference.ts";
 import { evaluateApplicability, evaluateModelApplicability } from "./pricing-applicability.ts";
 import type {
   AllowanceReset,
@@ -216,15 +220,18 @@ function compactPricingSummaries(
     intern(summary.cache, cells, cellIndexes),
     intern(summary.output, cells, cellIndexes),
   ]);
+  const encodedCells = cells.map((cell) => {
+    if ("varies" in cell) return ["Varies", cell.description] as const;
+    return cell.basis === undefined
+      ? ([cell.amount, cell.displayUnit, cell.accessibleText] as const)
+      : ([cell.amount, cell.displayUnit, cell.accessibleText, cell.basis] as const);
+  });
+  const requiresV4 = encodedCells.some((cell) => cell.length !== 3);
   return websitePricingSummariesSchema.parse({
-    schema_version: 3,
+    schema_version: requiresV4 ? 4 : 3,
     data_version: dataVersion,
     statuses: statuses.map(({ label, description }) => [label, description]),
-    cells: cells.map(({ amount, displayUnit, accessibleText }) => [
-      amount,
-      displayUnit,
-      accessibleText,
-    ]),
+    cells: encodedCells,
     pricing,
   });
 }
@@ -508,42 +515,33 @@ function pricingSummary(
   model: ProviderModel,
   labels: CategoricalMetadataIndex,
 ) {
-  const input = websitePricingCell(view, model, "input");
-  const cache = websitePricingCell(view, model, "cache");
-  const output = websitePricingCell(view, model, "output");
-  const hasColumnRate = input !== undefined || cache !== undefined || output !== undefined;
-  const singleRate = hasColumnRate
-    ? undefined
-    : projectPricingTableCellFromView(view, model, "single");
+  const summary = projectPricingTableSummaryFromView(view, model);
+  const input = websitePricingCell(summary.input);
+  const cache = websitePricingCell(summary.cache);
+  const output = websitePricingCell(summary.output);
   return {
-    representative: hasColumnRate || singleRate !== undefined,
+    representative: summary.representative,
     outcome: view.outcome,
-    ...(hasColumnRate ? {} : { status: pricingStatus(view, model.uid, labels, singleRate) }),
-    ...(input === undefined ? {} : { input }),
-    ...(cache === undefined ? {} : { cache }),
-    ...(output === undefined ? {} : { output }),
+    ...(input || cache || output
+      ? {}
+      : { status: pricingStatus(view, model.uid, labels, summary.single) }),
+    ...(input && { input }),
+    ...(cache && { cache }),
+    ...(output && { output }),
   };
 }
 
-function websitePricingCell(
-  view: ModelPricingView,
-  model: ProviderModel,
-  meter: "input" | "cache" | "output",
-): WebsitePricingSummary["input"] {
-  const cell = projectPricingTableCellFromView(view, model, meter);
-  if (cell === undefined) return undefined;
-  return {
-    amount: cell.amount,
-    displayUnit: cell.displayUnit,
-    accessibleText: cell.accessibleText,
-  };
+function websitePricingCell(slot: PricingTableSlot | undefined): WebsitePricingSummary["input"] {
+  if (slot === undefined) return undefined;
+  if (slot.kind === "varies") return { varies: true, description: slot.description };
+  return slot.kind === "reference" ? { ...slot.cell, basis: slot.basis } : slot.cell;
 }
 
 function pricingStatus(
   view: ModelPricingView,
   modelRef: string,
   labels: CategoricalMetadataIndex,
-  singleRate: ReturnType<typeof projectPricingTableCellFromView>,
+  singleRate: PricingTableSummary["single"],
 ) {
   if (view.outcome === "not_applicable")
     return {
@@ -594,6 +592,18 @@ function pricingStatus(
         "Separate service prices relate to this model, but no model inference or hosting rate is established.",
     };
   }
+  if (singleRate !== undefined) {
+    const offerName = view.modelMechanisms.length === 1 ? view.modelMechanisms[0]!.name : undefined;
+    const capacity = view.capacity.length > 0 ? " Capacity charges are separate." : "";
+    const suffix =
+      singleRate.kind === "reference"
+        ? ` ${singleRate.basis}.${capacity}`
+        : `${capacity} Open model details for applicable services and pricing notes.`;
+    return {
+      label: `${singleRate.cell.amount} / ${singleRate.cell.displayUnit}`,
+      description: `${offerName ?? "Model rate"}: ${singleRate.cell.accessibleText}.${suffix}`,
+    };
+  }
   if (view.modelMechanisms.length > 1)
     return {
       label: `${view.modelMechanisms.length} offers`,
@@ -601,11 +611,6 @@ function pricingStatus(
     };
 
   const offer = view.modelMechanisms[0]!;
-  if (singleRate !== undefined)
-    return {
-      label: `${singleRate.amount} / ${singleRate.displayUnit}`,
-      description: `${offer.name ?? "Model rate"}: ${singleRate.accessibleText}.${view.capacity.length > 0 ? " Capacity charges are separate." : ""} Open model details for applicable services and pricing notes.`,
-    };
   const summary = offerStateSummary(offer, modelRef);
   if (summary === "Free")
     return {

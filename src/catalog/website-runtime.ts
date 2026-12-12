@@ -237,7 +237,9 @@ function parseWebsitePricing(value: unknown): {
 } {
   const pricing = record(value, "pricing");
   exactKeys(pricing, pricingKeys, "pricing");
-  if (pricing.schema_version !== 3) throw new Error("Unsupported website pricing schema");
+  if (pricing.schema_version !== 3 && pricing.schema_version !== 4)
+    throw new Error("Unsupported website pricing schema");
+  const schemaVersion = pricing.schema_version;
   const dataVersion = nonEmptyString(pricing.data_version, "pricing.data_version");
   if (!hashPattern.test(dataVersion)) throw new Error("pricing.data_version must be a hash");
   if (!Array.isArray(pricing.statuses)) throw new Error("pricing.statuses must be an array");
@@ -251,13 +253,23 @@ function parseWebsitePricing(value: unknown): {
       description: nonEmptyString(item[1], `pricing.statuses[${index}][1]`),
     };
   });
-  const cells = pricing.cells.map((value, index) => {
+  const cells = pricing.cells.map((value, index): NonNullable<WebsitePricingSummary["input"]> => {
     const label = `pricing.cells[${index}]`;
-    const item = tuple(value, 3, label);
+    if (!Array.isArray(value)) throw new Error(`${label} must be an array`);
+    if (schemaVersion === 4 && value.length === 2) {
+      if (value[0] !== "Varies") throw new Error(`${label}[0] must be "Varies"`);
+      return {
+        varies: true,
+        description: nonEmptyString(value[1], `${label}[1]`),
+      };
+    }
+    const hasBasis = schemaVersion === 4 && value.length === 4;
+    const item = tuple(value, hasBasis ? 4 : 3, label);
     return {
       amount: nonEmptyString(item[0], `${label}[0]`),
       displayUnit: nonEmptyString(item[1], `${label}[1]`),
       accessibleText: nonEmptyString(item[2], `${label}[2]`),
+      ...(hasBasis && { basis: nonEmptyString(item[3], `${label}[3]`) }),
     };
   });
   const summaries = pricing.pricing.map((value, index): WebsitePricingSummary => {

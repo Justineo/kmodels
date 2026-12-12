@@ -144,11 +144,18 @@ const publishedValiditySchema = z.union([
   }),
 ]);
 
-const websitePricingCellSchema = z.strictObject({
-  amount: z.string().min(1),
-  displayUnit: z.string().min(1),
-  accessibleText: z.string().min(1),
-});
+const websitePricingCellSchema = z.union([
+  z.strictObject({
+    amount: nonEmpty,
+    displayUnit: nonEmpty,
+    accessibleText: nonEmpty,
+    basis: nonEmpty.optional(),
+  }),
+  z.strictObject({
+    varies: z.literal(true),
+    description: nonEmpty,
+  }),
+]);
 
 const websitePricingSnapshotSchema = z.discriminatedUnion("publication", [
   z.strictObject({
@@ -225,7 +232,7 @@ export const websiteCatalogIndexSchema = z
   });
 
 const websitePricingStatusRowSchema = z.tuple([nonEmpty, nonEmpty]);
-const websitePricingCellRowSchema = z.tuple([nonEmpty, nonEmpty, nonEmpty]);
+const exactPriceRow = z.tuple([nonEmpty, nonEmpty, nonEmpty]);
 const websitePricingSummaryRowSchema = z.tuple([
   z.union([z.literal(0), z.literal(1), z.literal(2)]),
   z.number().int().nonnegative().nullable(),
@@ -234,29 +241,38 @@ const websitePricingSummaryRowSchema = z.tuple([
   z.number().int().nonnegative().nullable(),
 ]);
 
+const pricingSummariesV3 = z.strictObject({
+  schema_version: z.literal(3),
+  data_version: hash,
+  statuses: z.array(websitePricingStatusRowSchema),
+  cells: z.array(exactPriceRow),
+  pricing: z.array(websitePricingSummaryRowSchema),
+});
+
+const pricingSummariesV4 = pricingSummariesV3.extend({
+  schema_version: z.literal(4),
+  cells: z.array(
+    z.union([
+      z.tuple([z.literal("Varies"), nonEmpty]),
+      exactPriceRow,
+      z.tuple([nonEmpty, nonEmpty, nonEmpty, nonEmpty]),
+    ]),
+  ),
+});
+
 export const websitePricingSummariesSchema = z
-  .strictObject({
-    schema_version: z.literal(3),
-    data_version: hash,
-    statuses: z.array(websitePricingStatusRowSchema),
-    cells: z.array(websitePricingCellRowSchema),
-    pricing: z.array(websitePricingSummaryRowSchema),
-  })
+  .discriminatedUnion("schema_version", [pricingSummariesV3, pricingSummariesV4])
   .superRefine(({ statuses, cells, pricing }, context) => {
     for (const [rowIndex, row] of pricing.entries()) {
-      const indexes = [
-        [row[1], statuses.length],
-        [row[2], cells.length],
-        [row[3], cells.length],
-        [row[4], cells.length],
-      ] as const;
-      for (const [columnIndex, [index, length]] of indexes.entries()) {
-        if (index === null || index < length) continue;
-        context.addIssue({
-          code: "custom",
-          message: `Pricing dictionary index ${index} does not exist`,
-          path: ["pricing", rowIndex, columnIndex + 1],
-        });
+      for (const [column, index] of row.entries()) {
+        if (column === 0 || index === null) continue;
+        const dictionary = column === 1 ? statuses : cells;
+        if (index >= dictionary.length)
+          context.addIssue({
+            code: "custom",
+            message: `Pricing dictionary index ${index} does not exist`,
+            path: ["pricing", rowIndex, column],
+          });
       }
     }
   });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { parseWebsiteCatalog } from "../src/catalog/website-runtime.ts";
+import { websitePricingSummariesSchema } from "../src/catalog/website-schema.ts";
 
 const catalog = {
   schema_version: 4,
@@ -93,5 +94,60 @@ describe("website runtime catalog parser", () => {
         cells: [["$1", "/ 1M tokens", "$1 per 1 million input tokens", 0]],
       }),
     ).toThrow("3-item array");
+  });
+
+  it.each([3, 4])(
+    "validates v%i cell lengths and dictionary references in both readers",
+    (version) => {
+      const invalid = [
+        { cells: [["Varies", "Conditional", "Details", ""]] },
+        { pricing: [[2, null, null, null, 1]] },
+        { pricing: [[2, 0, null, null, null]] },
+      ];
+      if (version === 3) invalid.push({ cells: [["Varies", "Conditional"]] });
+      for (const change of invalid) {
+        const data = { ...pricing, schema_version: version, ...change };
+        expect(websitePricingSummariesSchema.safeParse(data).success).toBe(false);
+        expect(() => parseWebsiteCatalog(catalog, data)).toThrow();
+      }
+    },
+  );
+
+  it("parses schema v4 reference and slot-level Varies cells and rejects malformed v4 cells", () => {
+    const v4 = {
+      ...pricing,
+      schema_version: 4,
+      cells: [
+        ["$1", "1M tokens", "input_text: USD 1 per 1M tokens", "Reference price (Request)."],
+        ["Varies", "Cache price varies by route."],
+        ["$4", "1M tokens", "output_text: USD 4 per 1M tokens"],
+      ],
+      pricing: [[2, null, 0, 1, 2]],
+    };
+    expect(parseWebsiteCatalog(catalog, v4).models[0]?.pricing).toEqual({
+      outcome: "offers",
+      input: {
+        amount: "$1",
+        displayUnit: "1M tokens",
+        accessibleText: "input_text: USD 1 per 1M tokens",
+        basis: "Reference price (Request).",
+      },
+      cache: {
+        varies: true,
+        description: "Cache price varies by route.",
+      },
+      output: {
+        amount: "$4",
+        displayUnit: "1M tokens",
+        accessibleText: "output_text: USD 4 per 1M tokens",
+      },
+    });
+    expect(() =>
+      parseWebsiteCatalog(catalog, {
+        ...v4,
+        cells: [["Other", "bad"]],
+        pricing: [[2, null, 0, null, null]],
+      }),
+    ).toThrow('must be "Varies"');
   });
 });

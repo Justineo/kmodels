@@ -1,15 +1,20 @@
 import {
   evaluateApplicability,
   evaluateModelApplicability,
+  evaluatePricingCondition,
   withModelSelection,
   type PricingSelection,
 } from "./pricing-applicability.ts";
-import { canonicalJsonKey, compareUtf8 } from "./canonical-value.ts";
-import { formatDecimal, formatSentenceCase } from "./presentation.ts";
+import { canonicalJsonKey, canonicalValuesEqual, compareUtf8 } from "./canonical-value.ts";
+import { formatDecimal, formatSentenceCase, priceColumns } from "./presentation.ts";
 import { commercialValueLabel } from "../pricing/commercial-labels.ts";
 import { conditionWording } from "../pricing/condition-presentation.ts";
 import { scaleDecimal } from "./pricing.ts";
-import { applicabilityContainedIn, unionApplicabilities } from "./pricing-canonical.ts";
+import {
+  applicabilityContainedIn,
+  canonicalizeApplicability,
+  unionApplicabilities,
+} from "./pricing-canonical.ts";
 import {
   compareRationals,
   divideRationals,
@@ -33,6 +38,7 @@ import type {
   PricingOffer,
   NormalizedPriceObservation,
   ProviderPricingSnapshot,
+  PublishedValidity,
   Rational,
   RawPricingVariant,
   StandardPriceMeter,
@@ -43,7 +49,7 @@ import { recurringWeekdays } from "./pricing-vocabulary.ts";
 import type { RecurringTimeSchedule } from "./pricing-temporal.ts";
 import type { ProviderModel } from "./schema.ts";
 
-type PricingModel = Pick<ProviderModel, "provider_id" | "tasks" | "uid">;
+export type PricingModel = Pick<ProviderModel, "provider_id" | "tasks" | "uid">;
 
 export interface ModelPricingView {
   outcome: "not_applicable" | "unknown" | "offers";
@@ -66,7 +72,7 @@ interface PricingViewIndex {
   mechanismScopedOffers: ReadonlySet<string>;
 }
 
-interface PricingTableCell {
+export interface PricingTableCell {
   amount: string;
   displayUnit: string;
   accessibleText: string;
@@ -303,38 +309,88 @@ export function projectPricingTableCell(
   return projectPricingTableCellFromView(modelPricingView(data, model), model, slot);
 }
 
-export function projectPricingTableCellFromView(
-  view: ModelPricingView,
-  model: PricingModel,
-  slot: "input" | "cache" | "output" | "single",
-): PricingTableCell | undefined {
-  if (view.outcome !== "offers" || view.modelMechanisms.length !== 1) return undefined;
-  const offer = view.modelMechanisms[0]!;
-  if (slot === "single" && applicableRateCount(offer, model.uid) !== 1) return undefined;
-  const context = withModelSelection(fixedOfferStateSelections(offer, model.uid), model.uid);
-  const states = offer.states.filter(
-    ({ applicability }) => evaluateApplicability(applicability, context).state !== "false",
-  );
-  if (states.some(({ state, validity }) => state !== "numeric" || validity !== undefined))
-    return undefined;
-  const rateTerms = offer.terms.filter(isRateTerm);
-  const activeRateVariants = rateTerms.flatMap((term) =>
-    term.variants.filter(
-      ({ applicability }) => evaluateApplicability(applicability, context).state !== "false",
-    ),
-  );
-  if (activeRateVariants.length === 0) return undefined;
-  const numericScopes = [
-    ...states.filter(({ state }) => state === "numeric").map(({ applicability }) => applicability),
-    ...activeRateVariants.map(({ applicability }) => applicability),
-  ];
-  let numericScope: PriceApplicability;
+type OfferSlotEvaluation = { kind: "rate"; cell: PricingTableCell } | { kind: "varies" };
+
+export interface OfferTableProjection {
+  input?: OfferSlotEvaluation;
+  cache?: OfferSlotEvaluation;
+  output?: OfferSlotEvaluation;
+  single?: PricingTableCell;
+}
+
+interface OfferTableProjectionOptions {
+  allowValidity?: (validity: PublishedValidity | undefined) => boolean;
+  restrictScopeToContext?: boolean;
+}
+
+export function offerTableContext(offer: PricingOffer, modelRef: string): PricingSelection[] {
+  return withModelSelection(fixedOfferStateSelections(offer, modelRef), modelRef);
+}
+
+// Compare the residual scopes under the same concrete selections. Discard
+// incompatible clauses before unioning, so unrelated branches use no scope budget.
+function projectionScope(
+  scopes: PriceApplicability[],
+  selected: ReadonlyMap<string, PricingSelection> | undefined,
+): PriceApplicability | undefined {
   try {
-    numericScope = unionApplicabilities(numericScopes);
+    if (!selected) return unionApplicabilities(scopes);
+    const any_of: PriceApplicability["any_of"] = [];
+    for (const scope of scopes) {
+      for (const clause of scope.any_of) {
+        const remaining: PriceCondition[] = [];
+        let matches = true;
+        for (const condition of clause.all_of) {
+          const result = evaluatePricingCondition(
+            condition,
+            selected.get(canonicalJsonKey(condition.dimension)),
+          );
+          if (result === "false") {
+            matches = false;
+            break;
+          }
+          if (result === "missing") remaining.push(condition);
+        }
+        if (matches) any_of.push({ all_of: remaining });
+      }
+    }
+    return canonicalizeApplicability({ any_of });
   } catch {
     return undefined;
   }
-  if (evaluateApplicability(numericScope, context).state === "false") return undefined;
+}
+
+export function evaluateOfferTableProjection(
+  offer: PricingOffer,
+  model: PricingModel,
+  context: readonly PricingSelection[],
+  options: OfferTableProjectionOptions = {},
+): OfferTableProjection | undefined {
+  const allowValidity = options.allowValidity ?? ((validity) => validity === undefined);
+  const scopeContext = options.restrictScopeToContext
+    ? new Map(context.map((s) => [canonicalJsonKey(s.dimension), s]))
+    : undefined;
+  const applies = ({ applicability }: { applicability: PriceApplicability }) =>
+    evaluateApplicability(applicability, context).state !== "false";
+  const states = offer.states.filter(applies);
+  if (states.some(({ state, validity }) => state !== "numeric" || !allowValidity(validity)))
+    return undefined;
+
+  const rateTerms = offer.terms.filter(isRateTerm);
+  const activeTerms = rateTerms.flatMap((term) => {
+    const variants = term.variants.filter(applies);
+    return variants.length ? [{ meter: term.meter, variants }] : [];
+  });
+  if (!activeTerms.length) return undefined;
+  const numericScope = projectionScope(
+    [
+      ...states.map((state) => state.applicability),
+      ...activeTerms.flatMap(({ variants }) => variants.map((v) => v.applicability)),
+    ],
+    scopeContext,
+  );
+  if (!numericScope) return undefined;
+
   if (
     offerRawVariants(offer).some(
       (variant) =>
@@ -345,57 +401,74 @@ export function projectPricingTableCellFromView(
   )
     return undefined;
 
-  const meters: PriceMeter[] =
-    slot === "single"
-      ? rateTerms.map(({ meter }) => meter)
-      : [
-          ...slotMeters(model, slot).map((value) => ({ namespace: "kmodels" as const, value })),
-          ...rateTerms.filter((term) => providerTokenSlot(term) === slot).map(({ meter }) => meter),
-        ];
-  for (const meter of meters) {
-    const selectedTerms = rateTerms
-      .filter(
-        (term) =>
-          canonicalJsonKey(term.meter) === canonicalJsonKey(meter) &&
-          term.variants.some(
-            ({ applicability }) => evaluateApplicability(applicability, context).state !== "false",
-          ),
+  const evaluateMeters = (meters: readonly PriceMeter[]): OfferSlotEvaluation | undefined => {
+    for (const meter of meters) {
+      const [term, other] = activeTerms.filter((t) => canonicalValuesEqual(t.meter, meter));
+      if (!term) continue;
+      // Never fall back to a lower-priority meter when the first one is ambiguous.
+      const { variants } = term;
+      const price = variants[0]?.price;
+      if (
+        other ||
+        !price ||
+        price.per.factors.length === 0 ||
+        variants.some((v) => !allowValidity(v.validity) || !canonicalValuesEqual(v.price, price))
       )
-      .map((term) => ({
-        term,
-        variants: term.variants.filter(
-          ({ applicability }) => evaluateApplicability(applicability, context).state !== "false",
+        return { kind: "varies" };
+      const covered = projectionScope(
+        variants.map((v) => v.applicability),
+        scopeContext,
+      );
+      if (!covered || !applicabilityContainedIn(numericScope, covered)) return { kind: "varies" };
+      return {
+        kind: "rate",
+        cell: tableCell(
+          meter,
+          price,
+          variants.flatMap(({ observations }) => observations),
         ),
-      }));
-    if (selectedTerms.length === 0) continue;
-    if (selectedTerms.length !== 1) return undefined;
-    const selected = selectedTerms[0]!.variants;
-    if (
-      selected.length === 0 ||
-      selected.some(
-        (variant) => variant.validity !== undefined || variant.price.per.factors.length === 0,
-      )
-    )
-      return undefined;
-    const prices = new Map(selected.map(({ price }) => [canonicalJsonKey(price), price]));
-    if (prices.size !== 1) return undefined;
-    try {
-      const coveredScope = unionApplicabilities(selected.map(({ applicability }) => applicability));
-      if (!applicabilityContainedIn(numericScope, coveredScope)) return undefined;
-    } catch {
-      return undefined;
+      };
     }
-    return tableCell(
-      meter,
-      [...prices.values()][0]!,
-      selected.flatMap(({ observations }) => observations),
-    );
+    return undefined;
+  };
+
+  const projection: OfferTableProjection = {};
+  for (const { key: slot } of priceColumns) {
+    const result = evaluateMeters([
+      ...slotMeters(model, slot).map((value) => ({ namespace: "kmodels" as const, value })),
+      ...rateTerms.filter((term) => providerTokenSlot(term) === slot).map(({ meter }) => meter),
+    ]);
+    if (result) projection[slot] = result;
   }
-  return undefined;
+  const [only, other] = activeTerms;
+  if (only && !other) {
+    const result =
+      projection.input ?? projection.cache ?? projection.output ?? evaluateMeters([only.meter]);
+    if (result?.kind === "rate") projection.single = result.cell;
+  }
+  return projection;
+}
+
+export function projectPricingTableCellFromView(
+  view: ModelPricingView,
+  model: PricingModel,
+  slot: "input" | "cache" | "output" | "single",
+): PricingTableCell | undefined {
+  if (view.outcome !== "offers" || view.modelMechanisms.length !== 1) return undefined;
+  const offer = view.modelMechanisms[0]!;
+  const projection = evaluateOfferTableProjection(
+    offer,
+    model,
+    offerTableContext(offer, model.uid),
+  );
+  if (projection === undefined) return undefined;
+  if (slot === "single") return projection.single;
+  const outcome = projection[slot];
+  return outcome?.kind === "rate" ? outcome.cell : undefined;
 }
 
 export function applicableRateCount(offer: PricingOffer, modelRef: string): number {
-  const context = withModelSelection(fixedOfferStateSelections(offer, modelRef), modelRef);
+  const context = offerTableContext(offer, modelRef);
   return offer.terms.filter(
     (term) =>
       isRateTerm(term) &&
@@ -845,7 +918,7 @@ export function offerRawVariants(offer: PricingOffer): RawPricingVariant[] {
   return offer.terms.flatMap((term) => (term.kind === "raw" ? term.variants : term.raw_variants));
 }
 
-function isRateTerm(term: PricingOffer["terms"][number]): term is PriceRateTerm {
+export function isRateTerm(term: PricingOffer["terms"][number]): term is PriceRateTerm {
   return term.kind === "rate";
 }
 

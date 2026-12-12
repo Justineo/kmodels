@@ -1,12 +1,13 @@
 <script setup lang="ts" vapor>
 import { computed } from "vue";
-import type { ModelGroup } from "../catalog/model-groups.ts";
+import { mergeGroupPricingCells, type ModelGroup } from "../catalog/model-groups.ts";
 import {
   formatModelTask,
   formatSentenceCase,
   formatTableTask,
   formatTokenCount,
   modelTaskList,
+  priceColumns,
   primaryStatus,
 } from "../catalog/presentation.ts";
 import type { WebsiteModel } from "../catalog/website-schema.ts";
@@ -19,15 +20,8 @@ import UiTooltip from "./UiTooltip.vue";
 type ModelTask = WebsiteModel["tasks"][number];
 type ModelLifecycle = WebsiteModel["status"];
 type ModelReleaseStage = WebsiteModel["release_stage"];
-type PricingCell = WebsiteModel["pricing"]["input"];
 type PricingStatus = WebsiteModel["pricing"]["status"];
 type Shared<T> = { kind: "shared"; value: T } | { kind: "varies" };
-
-const priceColumnDefinitions = [
-  ["input", "input-col", "Input price varies"],
-  ["cache", "cached-col", "Cache price varies"],
-  ["output", "output-col", "Output price varies"],
-] as const;
 
 const props = defineProps<{
   group: ModelGroup<WebsiteModel>;
@@ -85,10 +79,6 @@ function formatOptionalTokenCount(value: number | undefined): string {
   return value === undefined ? "Not published" : formatTokenCount(value);
 }
 
-function formatPrice(price: PricingCell): string {
-  return price === undefined ? "Not published" : price.accessibleText;
-}
-
 function formatPricingStatus(status: PricingStatus): string {
   return status === undefined ? "Not published" : `${status.label} — ${status.description}`;
 }
@@ -126,18 +116,18 @@ const variedPricingStatusDescription = computed(() =>
     formatPricingStatus,
   ),
 );
-const priceColumns = computed(() =>
-  priceColumnDefinitions.map(([key, className, label]) => ({
+const groupPrices = computed(() =>
+  priceColumns.map(({ key, className, label }) => ({
     key,
     className,
-    value: sharedBy((model) => model.pricing[key]),
-    description: variationDescription(label, (model) => model.pricing[key], formatPrice),
+    ...mergeGroupPricingCells(
+      props.group.models.map(({ version, pricing }) => ({ version, cell: pricing[key] })),
+      `${label} price varies`,
+    ),
   })),
 );
 const hasRepresentativeRate = computed(() =>
-  props.group.models.some((model) =>
-    priceColumnDefinitions.some(([key]) => model.pricing[key] !== undefined),
-  ),
+  groupPrices.value.some((column) => column.kind === "varies" || column.value !== undefined),
 );
 const toggleLabel = computed(
   () =>
@@ -251,11 +241,13 @@ function filterStatus(): void {
       />
     </td>
     <template v-if="hasRepresentativeRate">
-      <template v-for="column in priceColumns" :key="column.key">
+      <template v-for="column in groupPrices" :key="column.key">
         <ModelPriceCell
-          v-if="column.value.kind === 'shared'"
+          v-if="column.kind === 'shared'"
           :class="column.className"
-          :price="column.value.value"
+          :price="column.value"
+          :group="{ expanded, toggleLabel }"
+          @select-pricing="emit('toggle')"
         />
         <td v-else class="price-cell numeric" :class="column.className">
           <ModelGroupVariation
