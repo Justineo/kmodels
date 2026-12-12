@@ -24,7 +24,7 @@
       "refresh": "48461382611",
       "refresh_attempt": 1,
       "state": "verified",
-      "proof": "49004232884"
+      "proof": "49008639339"
     },
     "f90ccc59198198a04fece68b41ce641068fb86c20228e99c3b1003c4abf21700": {
       "id": "f90ccc59198198a04fece68b41ce641068fb86c20228e99c3b1003c4abf21700",
@@ -52,7 +52,7 @@
       "at": "2026-12-11T23:13:01.576Z",
       "run": "48895817247",
       "state": "verified",
-      "proof": "49004232884",
+      "proof": "49008639339",
       "audited_snapshot_at": "2026-12-11T23:02:42.726Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
@@ -146,7 +146,7 @@
       "at": "2026-12-11T19:36:24.885Z",
       "run": "48856996693",
       "state": "verified",
-      "proof": "49004232884",
+      "proof": "49008639339",
       "audited_snapshot_at": "2026-12-11T19:02:53.118Z"
     },
     "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906": {
@@ -183,7 +183,7 @@
       "refresh": "48469044085",
       "refresh_attempt": 1,
       "state": "verified",
-      "proof": "49004232884",
+      "proof": "49008639339",
       "published_after": "2026-12-10T05:28:53.964Z"
     },
     "53fed912cf0ffd277b10f60a2f5630d786ba66b37a592f0ba690ae90bd510f7f": {
@@ -213,7 +213,7 @@
       "at": "2026-12-10T09:58:57.583Z",
       "run": "48517651447",
       "state": "verified",
-      "proof": "49004232884",
+      "proof": "49008639339",
       "audited_snapshot_at": "2026-12-10T08:04:05.941Z"
     },
     "26a63e85b7668d12e42909d51ad937ed01ed96381095daa86a0f075d9857965f": {
@@ -244,7 +244,7 @@
       "refresh": "48510618911",
       "refresh_attempt": 1,
       "state": "verified",
-      "proof": "49004232884",
+      "proof": "49008639339",
       "published_after": "2026-12-10T09:57:49.046Z"
     },
     "952368438112b55ba0740ebeeffde700990e5f587ec29f07faa1fd281d01cc5b": {
@@ -523,7 +523,7 @@
       "at": "2026-12-11T17:13:46.190Z",
       "run": "48833766051",
       "state": "verified",
-      "proof": "49004232884",
+      "proof": "49008639339",
       "audited_snapshot_at": "2026-12-11T17:02:55.573Z"
     },
     "34a523840d6f87f9aaaa077cbcacddb31f5bbd797f1efc820bb6fcf680662b7a": {
@@ -554,7 +554,7 @@
       "at": "2026-12-11T16:34:08.942Z",
       "run": "48826289819",
       "state": "verified",
-      "proof": "49004232884",
+      "proof": "49008639339",
       "audited_snapshot_at": "2026-12-11T16:03:42.312Z"
     },
     "e78df986ae98f8a60115a6c241cf0a57ea736ff806dc262d120e9b3c0dd34f97": {
@@ -1273,27 +1273,21 @@
         {
           "subject": "dashscope-pricing",
           "message": "Published consumer audit",
-          "paths": [
-            "/regional_prices/qwen-audio-3.1-understanding/Singapore/input_audio",
-            "/regional_prices/qwen-audio-3.1-understanding/Singapore/output_text",
-            "/regional_prices/qwen-audio-3.1-understanding/China (Beijing)/input_audio",
-            "/regional_prices/qwen-audio-3.1-understanding/China (Beijing)/output_text"
-          ]
+          "paths": []
         }
       ],
+      "audited_snapshot_at": "2026-12-12T17:02:00.591Z",
       "evidence": [
-        "954edb9efccc6d99f71bac8330ecdbed2b7b8d61d7e231f73abc44e4f80a59ff",
-        "6f2a4cbbf22a4b6f80f75b1008bcafdff367d6cbf846ec4795f40a20bb0e44f4",
-        "cb92405ff056ea1d4851bfab63821c1b4f4f1188eca702c7e38052a0073503b1"
+        "47bcee782777cfb100d04e208aa40edabbc8fe01259f09296fdbab86717f5166",
+        "393bd642ff2ddd0b227a279d8e665f2fcf34e616dcc5ad1d628712482f347d75",
+        "00416b8a8066c26b509564e138a36e04911e0a13c4d7fd93a3dc32423c7e37cd"
       ],
-      "blocker": "none",
-      "next": "Reopen if the source or published query regresses.",
+      "blocker": "inconclusive",
+      "next": "Recapture official evidence and replay the published consumer check.",
       "audit": "regional_audio",
-      "at": "2026-12-12T09:48:34.997Z",
-      "run": "48959356859",
-      "state": "verified",
-      "proof": "49004232884",
-      "audited_snapshot_at": "2026-12-12T09:03:38.475Z"
+      "at": "2026-12-12T18:16:31.037Z",
+      "run": "49008639339",
+      "state": "open"
     }
   },
   "budget": {
@@ -2683,21 +2677,16 @@
   "audits": {
     "regional_audio": {
       "kind": "regional_audio",
-      "paths": [
-        "/regional_prices/qwen-audio-3.1-understanding/Singapore/input_audio",
-        "/regional_prices/qwen-audio-3.1-understanding/Singapore/output_text",
-        "/regional_prices/qwen-audio-3.1-understanding/China (Beijing)/input_audio",
-        "/regional_prices/qwen-audio-3.1-understanding/China (Beijing)/output_text"
-      ],
+      "paths": [],
       "failed_paths": [],
-      "at": "2026-12-12T17:34:38.274Z",
-      "run": "49004232884",
+      "at": "2026-12-12T18:16:31.037Z",
+      "run": "49008639339",
       "generated_at": "2026-12-12T17:02:00.591Z",
       "catalog_version": "7d7a0c0d6a2cda81f14db721efaf9fbea6b8b6d9496da35ff7c9d4c415ae47dd",
       "pricing_data_version": "d13fd0fdb9cedf832aff657b011153960de63db93019545634052eb1c312dfe3",
-      "status": "verified",
+      "status": "inconclusive",
       "evidence": [
-        "8c37c6b48f520b320679b19e6ba5deaf42371c59f642d09efb02ae81409014af",
+        "47bcee782777cfb100d04e208aa40edabbc8fe01259f09296fdbab86717f5166",
         "393bd642ff2ddd0b227a279d8e665f2fcf34e616dcc5ad1d628712482f347d75",
         "00416b8a8066c26b509564e138a36e04911e0a13c4d7fd93a3dc32423c7e37cd"
       ]
@@ -2713,8 +2702,8 @@
         "/public_token_rates/qwen-3.8-27b/completion"
       ],
       "failed_paths": [],
-      "at": "2026-12-12T17:34:41.451Z",
-      "run": "49004232884",
+      "at": "2026-12-12T18:16:33.101Z",
+      "run": "49008639339",
       "generated_at": "2026-12-12T17:02:00.591Z",
       "catalog_version": "7d7a0c0d6a2cda81f14db721efaf9fbea6b8b6d9496da35ff7c9d4c415ae47dd",
       "pricing_data_version": "d13fd0fdb9cedf832aff657b011153960de63db93019545634052eb1c312dfe3",
@@ -2731,13 +2720,13 @@
         "/models/nvidia/embed-qa-4/lifecycle"
       ],
       "failed_paths": [],
-      "at": "2026-12-12T17:34:53.844Z",
-      "run": "49004232884",
+      "at": "2026-12-12T18:16:43.917Z",
+      "run": "49008639339",
       "generated_at": "2026-12-12T17:02:00.591Z",
       "catalog_version": "7d7a0c0d6a2cda81f14db721efaf9fbea6b8b6d9496da35ff7c9d4c415ae47dd",
       "status": "verified",
       "evidence": [
-        "9f8b65cdbd235d27b0e275647fc671bc5959cebda88e288fddb380d3e1993b08",
+        "f806b18d96707c32cc02da5a63a27ae87f09d72f885963b3416a1d7a6f2c62c9",
         "572417b6318f7326895098dd6b9355c5d7c85aa196d5fbcc2f7a36dbb6cc68ed",
         "a194519e2489d258c23cae938acfd76240ff411318dae091ab7d8b18ccb9305f",
         "be50d6a28dd9ef461174d0d18fb8b50135e333ee1ccca40691904cf999289aea"
@@ -2752,8 +2741,8 @@
       ],
       "failed_paths": [],
       "rules": [],
-      "at": "2026-12-12T17:35:00.107Z",
-      "run": "49004232884",
+      "at": "2026-12-12T18:16:49.320Z",
+      "run": "49008639339",
       "generated_at": "2026-12-12T17:02:00.591Z",
       "catalog_version": "7d7a0c0d6a2cda81f14db721efaf9fbea6b8b6d9496da35ff7c9d4c415ae47dd",
       "status": "verified",
@@ -2802,8 +2791,8 @@
       ],
       "failed_paths": [],
       "rules": [],
-      "at": "2026-12-12T17:35:02.360Z",
-      "run": "49004232884",
+      "at": "2026-12-12T18:16:50.772Z",
+      "run": "49008639339",
       "generated_at": "2026-12-12T17:02:00.591Z",
       "catalog_version": "7d7a0c0d6a2cda81f14db721efaf9fbea6b8b6d9496da35ff7c9d4c415ae47dd",
       "status": "verified",
@@ -3388,8 +3377,8 @@
       ],
       "failed_paths": [],
       "rules": [],
-      "at": "2026-12-12T17:35:04.881Z",
-      "run": "49004232884",
+      "at": "2026-12-12T18:16:52.521Z",
+      "run": "49008639339",
       "generated_at": "2026-12-12T17:02:00.591Z",
       "catalog_version": "7d7a0c0d6a2cda81f14db721efaf9fbea6b8b6d9496da35ff7c9d4c415ae47dd",
       "status": "verified",
@@ -3408,8 +3397,8 @@
       "rules": [
         "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1"
       ],
-      "at": "2026-12-12T17:34:57.666Z",
-      "run": "49004232884",
+      "at": "2026-12-12T18:16:47.542Z",
+      "run": "49008639339",
       "generated_at": "2026-12-12T17:02:00.591Z",
       "catalog_version": "7d7a0c0d6a2cda81f14db721efaf9fbea6b8b6d9496da35ff7c9d4c415ae47dd",
       "status": "verified",
@@ -3454,8 +3443,8 @@
         "{\"field\":\"Function calling\",\"target\":\"capabilities.tool_call\"}",
         "{\"field\":\"Structured outputs\",\"target\":\"capabilities.structured_output\"}"
       ],
-      "at": "2026-12-12T17:35:07.607Z",
-      "run": "49004232884",
+      "at": "2026-12-12T18:16:54.287Z",
+      "run": "49008639339",
       "generated_at": "2026-12-12T17:02:00.591Z",
       "catalog_version": "7d7a0c0d6a2cda81f14db721efaf9fbea6b8b6d9496da35ff7c9d4c415ae47dd",
       "status": "verified",
