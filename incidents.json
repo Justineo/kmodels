@@ -67,13 +67,13 @@
         "958ecc27003d015111a604ac3fed78c8ce227202564118170899357a216c2315",
         "a0a582ddd2145fef152b2c463c99582ae119d6dad3d9efa84690695157f17618"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-12T22:02:09.401Z",
       "run": "49032912339",
       "refresh": "49031824779",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "1fe1478d9c1e9f4e4dda87f712d5a72ae7b9ff38282b735ac2e84b2033b486a5",
         "a0a582ddd2145fef152b2c463c99582ae119d6dad3d9efa84690695157f17618"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-12T22:02:09.401Z",
       "run": "49032912339",
       "refresh": "49031824779",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "bd10d9728d6161e2a72a12780135d15886ad438a17129e0689fb7ece8b5ae34c",
         "a0a582ddd2145fef152b2c463c99582ae119d6dad3d9efa84690695157f17618"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-12T22:02:09.401Z",
       "run": "49032912339",
       "refresh": "49031824779",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -2702,7 +2702,20 @@
           "target": "published.0.modalities.output",
           "observation": "The native row lists \"Boxes and masks\", but the public variant exports an empty output list. The segmentation task and Responses endpoint indicate what the model does and how to call it, but neither identifies the returned artifacts. Catalog users cannot tell from the variant that the model returns both boxes and masks.",
           "counterevidence": "A public field or linked response schema scoped to sam-3.1 that explicitly exposes both boxes and masks would show that the facts are preserved outside the modality list.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49032912339",
+            "at": "2026-12-12T22:13:54.211Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-ac3bc927581c3ee48942",
+              "url": "https://dev.meta.ai/docs/cookbook/alert-fatigue-copilot.md",
+              "hash": "826907be9b4830ad3eaa6313a1787b60759f294a35cbb98e04ba3adcec4de802",
+              "excerpt": "ents to itself. The core rule of the loop: each turn the model reads context, reasons, emits strict JSON, writes state files, and decides whether the task is done. `validate_alert_output.py` is the oracle for whether that JSON matches the schema. *Screenshots and captured output throughout are from an actual run; because the model is non-deterministic, your results may differ.* ## When does the CLI use alert triage? - Completing triage takes more than one turn — the model probes, then chats, then self-assesses. - It has to read structured data, extract patterns, and then decide what to propose. - An objective JSON schema defines \"done\" for each step, so the harness can tell when a turn succeeded. ## The alert triage contract ``` ┌────────────────────────────────────────────────────────┐ │ "
+            }
+          ]
         }
       ]
     }
