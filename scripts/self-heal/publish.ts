@@ -11,6 +11,7 @@ import {
   readBudgetLedger,
   writeBudgetLedger,
   type BudgetOutcome,
+  type BudgetUsageEntry,
   type RunUsageInput,
 } from "./budget.ts";
 import {
@@ -27,7 +28,7 @@ import {
   parsePositiveInt,
   SELF_HEAL_MAX_BUFFER,
 } from "./runtime.ts";
-import { continuationIdentity } from "./incident-identity.ts";
+import { continuationIdentity, targetDigest } from "./incident-identity.ts";
 import { readActionableTriage } from "./triage.ts";
 import { verificationReceiptSchema, type VerificationReceipt } from "./verify.ts";
 
@@ -55,7 +56,7 @@ function runCommand(command: string, args: readonly string[], cwd: string): stri
   return result.stdout.trim();
 }
 
-async function emitGithubOutputs(outcome: PublishOutcome): Promise<void> {
+async function emitGithubOutputs(outcome: PublishOutcome, entry?: BudgetUsageEntry): Promise<void> {
   const outputPath = process.env.GITHUB_OUTPUT;
   if (!outputPath) return;
   const lines = [
@@ -64,6 +65,7 @@ async function emitGithubOutputs(outcome: PublishOutcome): Promise<void> {
     `provider=${outcome.provider_id}`,
     `patch_sha256=${outcome.patch_sha256 ?? ""}`,
     `published_sha=${outcome.published_sha ?? ""}`,
+    ...(entry ? [`settlement=${JSON.stringify({ kind: "settle_repair", entry })}`] : []),
   ];
   await appendFile(outputPath, `${lines.join("\n")}\n`, "utf8");
 }
@@ -82,6 +84,8 @@ export async function runPublish(options: {
   verifyDir?: string;
   verifyJobResult?: string;
   generationSkipped?: boolean;
+  reuseProposal?: boolean;
+  requireReservation?: boolean;
   runId?: string;
   runAttempt?: number;
   generateAttempt?: number;
@@ -120,64 +124,73 @@ export async function runPublish(options: {
     parsedUsage = undefined;
   }
 
-  const runUsage: RunUsageInput = parsedUsage ?? {
-    usage_known: false,
-    input_tokens: null,
-    output_tokens: null,
-    estimated_usd: null,
-  };
-
   const resolvedRunId = options.runId ?? process.env.GITHUB_RUN_ID ?? `local-${Date.now()}`;
   // Key settlement by `generate`'s attempt (from usage.json or upstream generate job output)
   // rather than publish's attempt, so re-running verify/publish alone never double-bills one generation.
   const resolvedRunAttempt =
-    parsedUsage?.generate_run_attempt ??
     options.generateAttempt ??
+    parsedUsage?.generate_run_attempt ??
     options.runAttempt ??
     parsePositiveInt(process.env.GITHUB_RUN_ATTEMPT);
 
-  let ledgerSettled = false;
-  const settleLedger = async (outcome: BudgetOutcome): Promise<void> => {
-    if (ledgerSettled) return;
-    ledgerSettled = true;
-    if (options.budgetLedgerPath === undefined || ledger === undefined) return;
-    const entry = buildSettledBudgetEntry({
-      run_id: resolvedRunId,
-      ...(resolvedRunAttempt === undefined ? {} : { run_attempt: resolvedRunAttempt }),
-      provider_id: target.provider_id,
-      continuation_identity: continuationIdentity(target),
-      ...(target.incident_fingerprint === undefined
-        ? {}
-        : { incident_fingerprint: target.incident_fingerprint }),
-      usage: runUsage,
-      outcome,
-      limits,
-    });
-    const updated = appendBudgetEntry(ledger, entry);
-    await writeBudgetLedger(resolve(options.budgetLedgerPath), updated);
-  };
+  const identity = continuationIdentity(target);
+  const prior = ledger?.entries.find(
+    (e) => e.run_id === resolvedRunId && (e.run_attempt ?? 1) === (resolvedRunAttempt ?? 1),
+  );
+  if (
+    options.requireReservation &&
+    !options.reuseProposal &&
+    (!prior ||
+      prior.provider_id !== target.provider_id ||
+      prior.continuation_identity !== identity ||
+      prior.incident_fingerprint !== target.incident_fingerprint)
+  ) {
+    throw Error("No matching repair reservation for this generation attempt");
+  }
+  const zeroUsage = { usage_known: true, input_tokens: 0, output_tokens: 0, estimated_usd: 0 };
+  const runUsage: RunUsageInput = options.reuseProposal
+    ? zeroUsage
+    : {
+        ...(parsedUsage ?? {
+          usage_known: false,
+          input_tokens: null,
+          output_tokens: null,
+          estimated_usd: null,
+        }),
+        ...(prior?.outcome === "reserved" && { reserved_usd: prior.estimated_usd }),
+      };
 
   const finish = async (
     outcome: BudgetOutcome,
     details: Omit<PublishOutcome, "outcome" | "provider_id">,
-    settle = true,
   ): Promise<PublishOutcome> => {
-    if (settle) await settleLedger(outcome);
+    const entry = buildSettledBudgetEntry({
+      run_id: resolvedRunId,
+      ...(resolvedRunAttempt === undefined ? {} : { run_attempt: resolvedRunAttempt }),
+      provider_id: target.provider_id,
+      continuation_identity: identity,
+      ...(target.incident_fingerprint === undefined
+        ? {}
+        : { incident_fingerprint: target.incident_fingerprint }),
+      usage: outcome === "deferred" ? zeroUsage : runUsage,
+      outcome,
+      limits,
+    });
+    if (options.budgetLedgerPath && ledger && outcome !== "deferred" && !options.requireReservation)
+      await writeBudgetLedger(resolve(options.budgetLedgerPath), appendBudgetEntry(ledger, entry));
     const result: PublishOutcome = {
       outcome,
       provider_id: target.provider_id,
       ...details,
     };
-    await emitGithubOutputs(result);
+    await emitGithubOutputs(result, entry);
     return result;
   };
 
   if (options.generationSkipped === true) {
-    return finish(
-      "deferred",
-      { violations: ["Pre-generation checks did not complete successfully; no paid step ran"] },
-      false,
-    );
+    return finish("deferred", {
+      violations: ["Pre-generation checks did not complete successfully; no paid step ran"],
+    });
   }
 
   // Settle usage from attempts that produced no eligible patch.
@@ -201,26 +214,25 @@ export async function runPublish(options: {
   }
 
   if (rawProposal === undefined) {
+    if (options.reuseProposal) {
+      return finish("deferred", {
+        violations: ["Saved proposal was not delivered. No generation ran."],
+      });
+    }
     if (
       parsedUsage !== undefined &&
-      parsedUsage.attempts === 0 &&
       parsedUsage.usage_known &&
       parsedUsage.input_tokens === 0 &&
       parsedUsage.output_tokens === 0 &&
       parsedUsage.estimated_usd === 0 &&
-      (parsedUsage.status === "deferred" || parsedUsage.status === "no_patch")
+      (parsedUsage.status === "generate_failed" ||
+        (parsedUsage.attempts === 0 &&
+          (parsedUsage.status === "deferred" || parsedUsage.status === "no_patch")))
     ) {
-      // A pre-call refusal never invoked the paid agent and leaves the spend ledger untouched.
-      const outcome: BudgetOutcome = parsedUsage.status === "deferred" ? "deferred" : "no_patch";
-      return finish(
-        outcome,
-        {
-          violations: [
-            parsedUsage.error ?? `Generation deferred before any paid call (${outcome})`,
-          ],
-        },
-        false,
-      );
+      // A confirmed zero-usage failure must not consume a paid retry or its feedback.
+      return finish("deferred", {
+        violations: [parsedUsage.error ?? "Generation deferred before any paid call"],
+      });
     }
     const outcome: BudgetOutcome =
       parsedUsage?.status === "budget_exceeded"
@@ -252,6 +264,23 @@ export async function runPublish(options: {
 
   // Trusted invariant verification (zero candidate code execution).
   const violations: string[] = [];
+  if (
+    receipt &&
+    (options.requireReservation || receipt.target_sha256) &&
+    receipt.target_sha256 !== targetDigest(target)
+  ) {
+    violations.push("Verification receipt belongs to different triage inputs");
+  }
+  if (
+    receipt?.ok &&
+    options.requireReservation &&
+    (!target.evidence_files.length ||
+      receipt.partial_replay ||
+      JSON.stringify(receipt.replayed_sources.toSorted()) !==
+        JSON.stringify(target.evidence_files.map((e) => e.source_id).sort()))
+  ) {
+    violations.push("Missing complete replay of the selected evidence");
+  }
   if (
     proposal.trigger_run_id !== target.trigger_run_id ||
     proposal.trigger_run_attempt !== target.trigger_run_attempt ||
@@ -317,15 +346,21 @@ export async function runPublish(options: {
       violations.push("Verification receipt did not authorize direct publication");
     }
   }
-  if (options.verifyJobResult !== undefined && options.verifyJobResult !== "success") {
+  if (
+    (options.requireReservation || options.verifyJobResult !== undefined) &&
+    options.verifyJobResult !== "success"
+  ) {
     violations.push(
       `Isolated verification job did not succeed (result: ${options.verifyJobResult})`,
     );
   }
 
-  if (ledger !== undefined) {
+  if (ledger !== undefined && !options.reuseProposal) {
     const budgetCheck = evaluateBudget(ledger, {
-      limits,
+      limits:
+        prior?.outcome === "reserved"
+          ? { ...limits, maxRunUsd: Math.min(prior.estimated_usd, limits.maxRunUsd) }
+          : limits,
       runUsage,
       existingRunKey: {
         run_id: resolvedRunId,
@@ -466,6 +501,8 @@ async function main(): Promise<void> {
   );
   const budgetLedgerPath = parseCliFlag(args, "--budget-ledger");
   const outcome = await runPublish({
+    requireReservation: args.includes("--require-reservation"),
+    reuseProposal: args.includes("--reuse-proposal"),
     triageFile,
     ...(proposalDir === undefined ? {} : { proposalDir }),
     ...(verifyDir === undefined ? {} : { verifyDir }),

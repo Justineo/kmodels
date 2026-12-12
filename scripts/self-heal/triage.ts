@@ -17,6 +17,7 @@ import {
   repairInputs,
   mayBeRedactedOrTruncatedMessage,
   primaryCandidateMessage,
+  supersededObservation,
 } from "./incident-identity.ts";
 export { mayBeRedactedOrTruncatedMessage, primaryCandidateMessage } from "./incident-identity.ts";
 import {
@@ -30,6 +31,7 @@ import {
   evaluateBudget,
   findRecentIncompleteRepairRun,
   interruptedProposal,
+  pendingReservation,
   parseBudgetLimitsFromEnv,
   readBudgetLedger,
   type BudgetLedger,
@@ -446,6 +448,7 @@ export interface SkippedProvider {
   reason:
     | "budget_exhausted"
     | "queued"
+    | "superseded"
     | "recent_incomplete_repair"
     | "missing_evidence"
     | "acquisition_limit"
@@ -503,12 +506,14 @@ export function selectSelfHealTarget(
     repairRevision?: string;
     unavailableRetries?: ReadonlySet<string>;
     history?: z.infer<typeof incidentLedger>["attempts"];
+    incidents?: z.infer<typeof incidentLedger>["incidents"];
     reproducedAudits?: readonly z.infer<typeof reproducedAudit>[];
     triggerRunId?: string;
     triggerRunAttempt?: number;
   } = {},
 ): TriageResult {
   const nowMs = options.nowMs ?? Date.now();
+  const { generated_at } = z.object({ generated_at: z.string() }).parse(refreshTelemetry);
 
   const candidates = catalogRepairCandidates(normalizeRefreshTelemetry(refreshTelemetry));
   const quarantined = new Map(
@@ -636,6 +641,18 @@ export function selectSelfHealTarget(
       candidates: targetCandidates,
       evidence_files: evidenceFiles,
     };
+    const identity = continuationIdentity(scope);
+    const prior = options.incidents?.[identity];
+    // A queued refresh may predate a repair on the checkout, even when an extractor
+    // version bump gives it a new paid-attempt key. Live consumer checks have their own clock.
+    if (sourceId && prior && supersededObservation(prior, generated_at)) {
+      skipped.push({
+        ...scope,
+        reason: "superseded",
+        detail: "A newer observation, publication or recovery supersedes this report.",
+      });
+      continue;
+    }
     if (options.requireSourceEvidence === true || options.probePublicEvidence === true) {
       const readiness = inspectTargetReplayReadiness(targetCandidates, evidenceFiles);
       if (readiness.hasUnboundProviderCandidate || readiness.unsupportedTriggers.length > 0) {
@@ -703,11 +720,20 @@ export function selectSelfHealTarget(
           );
     const inputs = repairInputs(scope);
     const last = options.history?.[inputs];
-    const saved = interruptedProposal(
+    const reservation = pendingReservation(
       options.budgetLedger,
-      incidentFingerprint,
-      continuationIdentity(scope),
+      identity,
+      nowMs - (options.budgetLimits ?? defaultBudgetLimits).windowHours * 3600000,
     );
+    if (reservation) {
+      skipped.push({
+        ...scope,
+        reason: "recent_incomplete_repair",
+        detail: `Run ${reservation.run_id} still has unsettled usage. Check its receipts before retrying.`,
+      });
+      continue;
+    }
+    const saved = interruptedProposal(options.budgetLedger, incidentFingerprint, identity);
     const interrupted =
       saved &&
       options.budgetLimits?.maxRunUsd !== 0 &&
@@ -962,8 +988,22 @@ export async function writeReplayContextFromCatalog(
   return models.length;
 }
 
+// Consumer investigations supply their own captures. Unbound quarantine rows cannot
+// use source shards either. Use the same admission rules as final target selection.
+export function needsRefreshEvidence(report: unknown, provider?: string) {
+  return catalogRepairCandidates(normalizeRefreshTelemetry(report)).some(
+    (candidate) =>
+      (!provider || candidate.provider_id === provider) &&
+      repairEvidenceId(candidate) !== undefined,
+  );
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  if (args[0] === "--needs-refresh-evidence" && args[1]) {
+    console.log(needsRefreshEvidence(JSON.parse(await readFile(args[1], "utf8")), args[2]));
+    return;
+  }
   if (args[0] === "--select-upstream-artifacts") {
     const [, runId, maxAttemptRaw, manifestPath] = args;
     if (!runId || !maxAttemptRaw || !Number.isInteger(Number(maxAttemptRaw))) {
@@ -1051,9 +1091,9 @@ async function main(): Promise<void> {
     collectedRelocations,
   } = await import("./incidents.ts");
   const historyPath = flag("--incident-history");
-  const history = historyPath
-    ? ledgerSchema.parse(JSON.parse(await readFile(historyPath, "utf8"))).attempts
-    : {};
+  const { attempts: history, incidents } = historyPath
+    ? ledgerSchema.parse(JSON.parse(await readFile(historyPath, "utf8")))
+    : ledgerSchema.parse({ attempts: {}, incidents: {} });
   const investigated = flag("--investigations");
   const investigations = investigated
     ? z
@@ -1067,6 +1107,7 @@ async function main(): Promise<void> {
     selectSelfHealTarget(refreshTelemetry, quarantine, {
       reproducedAudits: investigations?.reproduced ?? [],
       history,
+      incidents,
       unavailableRetries,
       ...(providerFilter === undefined ? {} : { providerFilter }),
       evidenceFiles,

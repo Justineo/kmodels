@@ -1,5 +1,6 @@
 import { expect, it } from "vite-plus/test";
-import { selectSelfHealTarget } from "../scripts/self-heal/triage.ts";
+import { publishedSource } from "../scripts/check-discovery-repairs.ts";
+import { needsRefreshEvidence, selectSelfHealTarget } from "../scripts/self-heal/triage.ts";
 import {
   applyEvent,
   incidentLedger,
@@ -7,7 +8,12 @@ import {
   collectedRelocations,
 } from "../scripts/self-heal/incidents.ts";
 import { continuationIdentity, repairInputs } from "../scripts/self-heal/incident-identity.ts";
-import { parseBudgetLimitsFromEnv, emptyBudgetLedger } from "../scripts/self-heal/budget.ts";
+import {
+  parseBudgetLimitsFromEnv,
+  emptyBudgetLedger,
+  evaluateBudget,
+  buildSettledBudgetEntry,
+} from "../scripts/self-heal/budget.ts";
 import { audioModel } from "../src/catalog/regional-price-audit.ts";
 import { recoveryTargets } from "../scripts/self-heal/incidents.ts";
 
@@ -108,6 +114,216 @@ const options = {
     { source_id: source, source_hash: hash, sha256: "b".repeat(64), relative_path: "source.json" },
   ],
 };
+
+it("reserves once, blocks a lost runner and reconciles actual usage without resetting the window", () => {
+  const target = selectSelfHealTarget(report, [], options).target;
+  if (!target) throw Error("Missing target");
+  const state = incidentLedger.parse({ incidents: {}, attempts: {} });
+  const limits = parseBudgetLimitsFromEnv({ SELF_HEAL_MAX_WINDOW_USD: "3" });
+  const entry = buildSettledBudgetEntry({
+    run_id: "7",
+    run_attempt: 1,
+    recorded_at: at,
+    provider_id: target.provider_id,
+    continuation_identity: continuationIdentity(target),
+    outcome: "reserved",
+    usage: { usage_known: false, input_tokens: null, output_tokens: null, estimated_usd: null },
+  });
+  const reserve = {
+    kind: "reserve_repair" as const,
+    inputs: repairInputs(target),
+    limits,
+    entry,
+  };
+  expect(() => applyEvent(state, reserve)).toThrow("Missing repair budget");
+  applyEvent(state, { kind: "initialize_budget", initial: emptyBudgetLedger() });
+  applyEvent(state, reserve);
+  const nowMs = Date.parse(at) + 1;
+  const ledger = incidentLedger.parse(JSON.parse(JSON.stringify(state))).budget;
+  if (!ledger) throw Error("Missing durable reservation");
+  expect(evaluateBudget(ledger, { limits, nowMs })).toMatchObject({
+    allowed: false,
+    window_usd: 2,
+  });
+  expect(
+    selectSelfHealTarget(report, [], { ...options, nowMs, budgetLedger: ledger }).target,
+  ).toBeUndefined();
+  expect(() => applyEvent(state, reserve)).toThrow("already recorded");
+  expect(() => applyEvent(state, { ...reserve, entry: { ...entry, run_id: "8" } })).toThrow(
+    "no longer available",
+  );
+  const settlement = {
+    kind: "settle_repair" as const,
+    entry: {
+      ...entry,
+      recorded_at: later,
+      outcome: "verification_blocked" as const,
+      usage_known: true,
+      input_tokens: 20,
+      output_tokens: 3,
+      estimated_usd: 0.25,
+      observed_usd: 0.25,
+    },
+  };
+  expect(() =>
+    applyEvent(state, { ...settlement, entry: { ...settlement.entry, run_attempt: 2 } }),
+  ).toThrow("authorized");
+  applyEvent(state, settlement);
+  applyEvent(state, settlement);
+  expect(state.budget?.entries).toMatchObject([
+    { recorded_at: at, estimated_usd: 0.25, usage_known: true },
+  ]);
+  applyEvent(state, {
+    ...reserve,
+    entry: { ...entry, recorded_at: later, run_id: "9", continuation_identity: hash },
+  });
+  applyEvent(state, {
+    kind: "settle_repair",
+    entry: {
+      ...settlement.entry,
+      run_id: "9",
+      continuation_identity: hash,
+      outcome: "deferred",
+      estimated_usd: 0,
+      observed_usd: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+    },
+  });
+  expect(state.budget?.entries).toHaveLength(1);
+  expect(() => parseBudgetLimitsFromEnv({ SELF_HEAL_MAX_RUN_USD: "-1" })).toThrow("ceiling");
+});
+
+it("requires the exact repair, rejects stale reports and reopens a fresh regression", () => {
+  const issue = {
+    ...report,
+    providers: [
+      {
+        provider_id: "databricks",
+        signals: [],
+        attempt: {
+          outcome: "accepted",
+          sources: [
+            {
+              source_id: "databricks-models",
+              outcome: "unchanged",
+              content_hash: hash,
+              pricing_reconciliation: { reason_counts: { open_model_pricing_rejected: 1 } },
+            },
+          ],
+        },
+      },
+    ],
+  };
+  const result = selectSelfHealTarget(issue, [], options);
+  if (!result.target) throw Error("Missing target");
+  const state = incidentLedger.parse({ incidents: {}, attempts: {} });
+  const id = continuationIdentity(result.target);
+  const repair = { run: "5", patch: hash, revision: "a".repeat(40) };
+  applyEvent(state, observations(result, at, "5", "4", 1));
+  applyEvent(state, {
+    kind: "attempt",
+    id,
+    inputs: repairInputs(result.target),
+    at: later,
+    outcome: "auto_push",
+    ...repair,
+  });
+  applyEvent(state, observations(result, at, "6", "4", 1));
+  expect(
+    selectSelfHealTarget(issue, [], { ...options, incidents: state.incidents }).skipped_providers[0]
+      ?.reason,
+  ).toBe("superseded");
+  const receipt = {
+    kind: "source_recovery" as const,
+    id,
+    provider: "databricks",
+    source: "databricks-models",
+    run: "7",
+    observation: "5",
+    at: latest,
+    catalog_version: hash,
+    source_hash: hash,
+    assets: Array<string>(4).fill(hash),
+    repair,
+  };
+  applyEvent(state, { ...receipt, at: later });
+  applyEvent(state, { ...receipt, repair: { ...repair, patch: "c".repeat(64) } });
+  expect(state.incidents[id]).toMatchObject({ state: "awaiting_publication", run: "5" });
+  applyEvent(state, receipt);
+  applyEvent(state, observations(result, later, "8", "4", 1));
+  expect(state.incidents[id]).toMatchObject({ state: "verified", proof: "7" });
+  applyEvent(state, observations(result, "2026-12-11T00:00:00.000Z", "9", "8", 1));
+  applyEvent(state, receipt);
+  expect(state.incidents[id]).toMatchObject({ state: "open", run: "9" });
+  expect(state.incidents[id]?.published_after).toBeUndefined();
+});
+
+it("checks the repaired source in the actual consumer partition, including every owned variant", () => {
+  const snapshot = {
+    provider: "gemini",
+    source: "gemini-models",
+    source_hash: hash,
+    at,
+    catalog_version: hash,
+  };
+  const evidence = {
+    id: snapshot.source,
+    provider_id: snapshot.provider,
+    content_hash: hash,
+    observed_at: at,
+  };
+  const catalog = {
+    generated_at: at,
+    catalog_version: hash,
+    sources: [evidence],
+    models: ["a", "b"].map((uid) => ({
+      uid,
+      provider_id: snapshot.provider,
+      source_refs: [evidence.id],
+    })),
+  };
+  const models = {
+    generated_at: at,
+    catalog_version: hash,
+    models: [{ variants: [{ uid: "a" }, { uid: "b" }] }],
+  };
+  expect(publishedSource(snapshot, false, catalog, models, {})).toBe(true);
+  expect(
+    publishedSource(
+      snapshot,
+      false,
+      catalog,
+      { ...models, models: [{ variants: [{ uid: "b" }] }] },
+      {},
+    ),
+  ).toBe(false);
+  const price = {
+    denomination: { kind: "fiat", currency: "USD" },
+    per: { factors: [{ power: 1, unit: { namespace: "kmodels", value: "token" } }] },
+    value: { numerator: "1", denominator: "125000" },
+  };
+  const books = (source_ref: string) => [
+    { offers: [{ terms: [{ kind: "rate", variants: [{ price, evidence: [{ source_ref }] }] }] }] },
+  ];
+  const partition = {
+    snapshot: { provider_id: snapshot.provider, observed_at: at, publication: "fresh" },
+    sources: [evidence],
+    books: books(evidence.id),
+  };
+  const matches = (p: typeof partition) =>
+    publishedSource(snapshot, true, catalog, models, { providers: [p] });
+  expect(matches(partition)).toBe(true);
+  expect(matches({ ...partition, sources: [{ ...evidence, observed_at: later }] })).toBe(false);
+  expect(matches({ ...partition, books: books("other") })).toBe(false);
+});
+
+it("requests archived responses only when a matching replay can consume them", () => {
+  expect(needsRefreshEvidence(report)).toBe(true);
+  expect(needsRefreshEvidence(report, "gemini")).toBe(false);
+  expect(needsRefreshEvidence({ ...report, providers: [] })).toBe(false);
+  expect(() => needsRefreshEvidence({})).toThrow();
+});
 
 it("preserves each issue and its evidence with no funded generation, and keeps unrelated issues open", () => {
   const result = selectSelfHealTarget(

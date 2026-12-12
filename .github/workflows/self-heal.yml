@@ -32,59 +32,11 @@ env:
   VITEST_MAX_WORKERS: "2"
 
 jobs:
-  semantic-review:
-    needs: triage
-    if: needs.triage.outputs.healthy == 'true' && github.ref == 'refs/heads/main' && !inputs.observe_only && !inputs.dry_run && !inputs.provider && vars.SELF_HEAL_AGENT_CMD != ''
-    permissions:
-      contents: write
-      actions: write
-    uses: ./.github/workflows/semantic-review.yml
-    with:
-      revision: ${{ needs.triage.outputs.base_sha }}
-    secrets:
-      review_key: ${{ secrets.SELF_HEAL_API_KEY }}
-
-  journal:
-    needs: [triage, generate, verify, publish]
-    if: always() && github.ref == 'refs/heads/main' && needs.triage.outputs.triage_artifact_id != ''
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.triage.outputs.base_sha }}
-      - uses: ./.github/actions/setup-catalog-toolchain
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ needs.triage.outputs.triage_artifact_id }}
-          path: ${{ runner.temp }}/incident/triage-packet
-          merge-multiple: true
-      - name: Preserve every observation including idle runs
-        run: bash scripts/self-heal/incident-journal.sh update "$RUNNER_TEMP/incident/triage-packet/incidents.json"
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.verify.outputs.verify_artifact_id != ''
-        with:
-          artifact-ids: ${{ needs.verify.outputs.verify_artifact_id }}
-          path: ${{ runner.temp }}/incident/verify-out
-          merge-multiple: true
-      - name: Record repair outcome and consumed verifier feedback
-        if: needs.publish.outputs.outcome != ''
-        env:
-          REPAIR_OUTCOME: ${{ needs.publish.outputs.outcome }}
-          REPAIR_COMPLETED_AT: ${{ needs.publish.outputs.completed_at }}
-          REPAIR_PATCH: ${{ needs.publish.outputs.patch }}
-          REPAIR_REVISION: ${{ needs.publish.outputs.revision }}
-        run: |
-          out="$RUNNER_TEMP/incident/attempt.json"
-          vp node scripts/self-heal/incidents.ts attempt "$out" "$RUNNER_TEMP/incident"
-          if [[ -f "$out" ]]; then bash scripts/self-heal/incident-journal.sh update "$out"; fi
-
-  # Job 1 (Read-only): download exact-attempt refresh-report.json & .json.gz public evidence
+  # Read-only: download exact-attempt refresh-report.json & .json.gz public evidence
   # into $RUNNER_TEMP (outside checkout), check spend, and emit target.json.
   triage:
     if: >-
+      github.ref == 'refs/heads/main' &&
       github.repository == 'Justineo/kmodels' &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event.workflow_run.head_branch == 'main' &&
@@ -97,7 +49,7 @@ jobs:
       checks: read
     outputs:
       actionable: ${{ steps.check.outputs.actionable }}
-      healthy: ${{ steps.check.outputs.healthy }}
+      discovery: ${{ steps.check.outputs.discovery }}
       window: ${{ steps.check.outputs.window }}
       provider: ${{ steps.check.outputs.provider }}
       base_sha: ${{ steps.check.outputs.base_sha }}
@@ -113,7 +65,20 @@ jobs:
       - name: Set up catalog toolchain
         uses: ./.github/actions/setup-catalog-toolchain
 
-      - name: Restore rolling self-heal budget ledger (outside checkout)
+      - name: Read durable incident history and repair budget
+        id: history
+        run: |
+          root="$RUNNER_TEMP/self-heal"
+          mkdir -p "$root/triage-input"
+          history="$root/triage-input/incident-history.json"
+          bash scripts/self-heal/incident-journal.sh read "$history"
+          if jq -e '.budget != null' "$history" >/dev/null; then
+            jq '.budget' "$history" > "$root/budget-ledger.json"
+            echo "durable=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Import legacy repair spending before the first journal update
+        if: steps.history.outputs.durable != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/self-heal/budget-ledger.json
@@ -128,6 +93,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           TRIGGER_RUN_ID: ${{ github.event.workflow_run.id }}
           TRIGGER_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          PROVIDER_FILTER: ${{ inputs.provider }}
         run: |
           WORK="$RUNNER_TEMP/self-heal/triage-input"
           mkdir -p "$WORK/evidence"
@@ -170,6 +136,11 @@ jobs:
                 cp "$report_file" "$WORK/refresh-report.json"
                 echo "run_id=$TRIGGER_RUN_ID" >> "$GITHUB_OUTPUT"
                 echo "run_attempt=$candidate_attempt" >> "$GITHUB_OUTPUT"
+                required="$(vp node scripts/self-heal/triage.ts --needs-refresh-evidence "$WORK/refresh-report.json" "$PROVIDER_FILTER")"
+                if [[ "$required" == false ]]; then
+                  echo "No source or assembly replay requires archived response bodies." >> "$GITHUB_STEP_SUMMARY"
+                  break
+                fi
                 manifest_file="$(find "$WORK/raw-report" -name 'refresh-evidence-manifest.json' -print -quit)"
                 if [[ -n "$manifest_file" ]]; then
                   selected_shards_plan="$(vp node scripts/self-heal/triage.ts --select-upstream-artifacts "$TRIGGER_RUN_ID" "$candidate_attempt" "$manifest_file" < "$WORK/artifacts-pages.json")"
@@ -213,7 +184,15 @@ jobs:
           PACKET="$RUNNER_TEMP/self-heal/triage-packet"
           mkdir -p "$PACKET/evidence"
           base_sha="$(git rev-parse HEAD)"
-          bash scripts/self-heal/incident-journal.sh read "$WORK/incident-history.json"
+          ledger="$RUNNER_TEMP/self-heal/budget-ledger.json"
+          if [[ -f "$ledger" ]]; then
+            cp "$ledger" "$PACKET/budget-ledger.json"
+          elif jq -e 'any(.attempts[]; (.at | split(".")[0] | rtrimstr("Z") + "Z" | fromdateiso8601) >= now - 86400)' "$WORK/incident-history.json" >/dev/null; then
+            echo "::warning::Recent repairs have no legacy spend ledger. Observing until the 24-hour window clears."
+            export SELF_HEAL_MAX_RUN_USD=0
+          else
+            echo '{"version":1,"entries":[]}' > "$PACKET/budget-ledger.json"
+          fi
           window="$(vp node scripts/self-heal/semantic-review.ts window "$WORK/incident-history.json")"
           export SELF_HEAL_MAX_WINDOW_USD="$window"
           echo "window=$window" >> "$GITHUB_OUTPUT"
@@ -284,7 +263,16 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           jq -r '.skipped_providers[]? | select(.reason == "acquisition_limit") |
             "::warning title=Review catalog acquisition byte limit::" + (.detail | gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A"))' "$PACKET/target.json"
-          echo "healthy=$(jq -r '.idle_reason == "no_candidates"' "$PACKET/target.json")" >> "$GITHUB_OUTPUT"
+          jq -r '
+            [.incidents[] | select(.state != "verified")] as $pending |
+            "### Outstanding incidents before this run",
+            "- Open: " + ([$pending[] | select(.state == "open")] | length | tostring),
+            "- Awaiting publication proof: " + ([$pending[] | select(.state == "awaiting_publication")] | length | tostring),
+            ($pending[] | "- " + .provider + "/" + (.source // "provider") + " — " + .blocker + " (run " + .run + ")")
+          ' "$WORK/incident-history.json" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -f "$PACKET/budget-ledger.json" ]]; then
+            echo "discovery=$(jq -r '.idle_reason == "no_candidates"' "$PACKET/target.json")" >> "$GITHUB_OUTPUT"
+          fi
           echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
           echo "actionable=$([[ "$status" == "actionable" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "provider=$provider" >> "$GITHUB_OUTPUT"
@@ -335,11 +323,59 @@ jobs:
           path: ${{ runner.temp }}/self-heal/triage-packet/
           retention-days: 14
 
-  # Job 2 (Untrusted generation, ZERO write credentials, ZERO provider secrets):
+  admit:
+    needs: triage
+    outputs:
+      attempt: ${{ steps.admission.outputs.attempt }}
+      allowance: ${{ steps.admission.outputs.allowance }}
+    if: always() && github.ref == 'refs/heads/main' && needs.triage.outputs.triage_artifact_id != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.triage.outputs.base_sha }}
+      - uses: ./.github/actions/setup-catalog-toolchain
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.triage.outputs.triage_artifact_id }}
+          path: ${{ runner.temp }}/incident/triage-packet
+          merge-multiple: true
+      - name: Preserve every observation including idle runs
+        run: |
+          packet="$RUNNER_TEMP/incident/triage-packet"
+          if [[ -f "$packet/budget-ledger.json" ]]; then
+            jq -s '[{kind:"initialize_budget", initial:.[0]}, .[1]] | flatten(1)' "$packet/budget-ledger.json" "$packet/incidents.json" > "$packet/events.json"
+            bash scripts/self-heal/incident-journal.sh update "$packet/events.json"
+          else
+            bash scripts/self-heal/incident-journal.sh update "$packet/incidents.json"
+          fi
+      - name: Commit the repair allowance before exposing the model key
+        id: admission
+        if: needs.triage.result == 'success' && needs.triage.outputs.actionable == 'true' && (needs.triage.outputs.retry_proposal == 'true' || vars.SELF_HEAL_AGENT_CMD != '')
+        env:
+          REUSE: ${{ needs.triage.outputs.retry_proposal }}
+          SELF_HEAL_MAX_RUN_USD: ${{ vars.SELF_HEAL_MAX_RUN_USD }}
+          SELF_HEAL_MAX_WINDOW_USD: ${{ needs.triage.outputs.window }}
+        run: |
+          packet="$RUNNER_TEMP/incident/triage-packet"
+          event="$RUNNER_TEMP/incident/reservation.json"
+          if [[ "$REUSE" == true ]]; then
+            echo "allowance=0" >> "$GITHUB_OUTPUT"
+          else
+            vp node scripts/self-heal/incidents.ts reserve "$event" "$packet"
+            bash scripts/self-heal/incident-journal.sh update "$event"
+            echo "allowance=$(jq -er '.entry.estimated_usd' "$event")" >> "$GITHUB_OUTPUT"
+          fi
+          echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+  # Generation has no write credentials or provider secrets. It
   # runs the single LLM agent against a read-only checkout; all artifacts live in $RUNNER_TEMP.
   generate:
-    needs: triage
-    if: needs.triage.outputs.actionable == 'true' && (needs.triage.outputs.retry_proposal == 'true' || vars.SELF_HEAL_AGENT_CMD != '')
+    needs: [triage, admit]
+    if: needs.admit.outputs.attempt == github.run_attempt && (needs.triage.outputs.retry_proposal == 'true' || needs.admit.outputs.allowance > 0)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -371,15 +407,6 @@ jobs:
           TARGET_PROVIDER: ${{ needs.triage.outputs.provider }}
         run: vp node scripts/self-heal/baseline.ts "$TARGET_PROVIDER"
 
-      - name: Restore rolling self-heal budget ledger (read-only re-check before paid generation)
-        if: needs.triage.outputs.retry_proposal != 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/self-heal/budget-ledger.json
-          key: self-heal-budget-v1-
-          restore-keys: |
-            self-heal-budget-v1-
-
       - name: Download triage packet (outside checkout)
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -401,14 +428,14 @@ jobs:
           SELF_HEAL_API_KEY: ${{ secrets.SELF_HEAL_API_KEY }}
           SELF_HEAL_MODEL: ${{ vars.SELF_HEAL_MODEL }}
           SELF_HEAL_AGENT_CMD: ${{ vars.SELF_HEAL_AGENT_CMD }}
-          SELF_HEAL_MAX_RUN_USD: ${{ vars.SELF_HEAL_MAX_RUN_USD }}
+          SELF_HEAL_MAX_RUN_USD: ${{ needs.admit.outputs.allowance }}
           SELF_HEAL_MAX_WINDOW_USD: ${{ needs.triage.outputs.window }}
         run: |
           vp node scripts/self-heal/generate.ts \
             --triage-file "$RUNNER_TEMP/self-heal/triage-packet/target.json" \
             --evidence-root "$RUNNER_TEMP/self-heal/triage-packet/evidence" \
             --output-dir "$RUNNER_TEMP/self-heal/proposal-out" \
-            --budget-ledger "$RUNNER_TEMP/self-heal/budget-ledger.json"
+            --budget-ledger "$RUNNER_TEMP/self-heal/triage-packet/budget-ledger.json"
           if [[ -f "$RUNNER_TEMP/self-heal/proposal-out/candidate.patch" && -f "$RUNNER_TEMP/self-heal/proposal-out/proposal.json" ]]; then
             echo "has_patch=true" >> "$GITHUB_OUTPUT"
           else
@@ -425,7 +452,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Job 3 (Isolated candidate verification, ZERO write credentials, ZERO LLM secrets):
+  # Verification has no write credentials or model secrets. It
   # executes untrusted candidate code, before/after replay, and full validate-changes on a clean checkout.
   verify:
     needs: [triage, generate]
@@ -497,21 +524,22 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Job 4 (Trusted publish & budget settlement, ZERO LLM secrets, NEVER executes candidate code):
+  # Trusted publishing never runs candidate code. It
   # always settles spend even when generate or verify failed; publishes ONLY exact verified patches.
   publish:
     outputs:
+      settlement: ${{ steps.publish.outputs.settlement }}
       outcome: ${{ steps.publish.outputs.outcome }}
       completed_at: ${{ steps.publish.outputs.completed_at }}
       patch: ${{ steps.publish.outputs.patch_sha256 }}
       revision: ${{ steps.publish.outputs.published_sha }}
-    needs: [triage, generate, verify]
-    if: always() && needs.triage.result == 'success' && needs.triage.outputs.actionable == 'true' && (needs.triage.outputs.retry_proposal == 'true' || vars.SELF_HEAL_AGENT_CMD != '')
+    needs: [triage, admit, generate, verify]
+    if: always() && needs.admit.result == 'success' && needs.admit.outputs.attempt != '' && needs.generate.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
-      actions: write
+      actions: read
     steps:
       - name: Checkout pinned base SHA
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -521,13 +549,12 @@ jobs:
       - name: Set up catalog toolchain
         uses: ./.github/actions/setup-catalog-toolchain
 
-      - name: Restore rolling self-heal budget ledger (outside checkout)
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/self-heal/budget-ledger.json
-          key: self-heal-budget-v1-
-          restore-keys: |
-            self-heal-budget-v1-
+      - name: Require the durable budget before settlement
+        run: |
+          root="$RUNNER_TEMP/self-heal"
+          mkdir -p "$root"
+          bash scripts/self-heal/incident-journal.sh read "$root/history.json"
+          jq -e '.budget' "$root/history.json" > "$root/budget-ledger.json"
 
       - name: Download triage packet (outside checkout)
         if: needs.triage.outputs.triage_artifact_id != ''
@@ -563,6 +590,7 @@ jobs:
       - name: Settle budget ledger and publish verified patch (no candidate execution)
         id: publish
         env:
+          REUSE: ${{ needs.triage.outputs.retry_proposal }}
           DRY_RUN: ${{ inputs.dry_run }}
           VERIFY_JOB_RESULT: ${{ needs.verify.result }}
           GENERATE_RUN_ATTEMPT: ${{ needs.generate.outputs.generate_attempt }}
@@ -570,23 +598,76 @@ jobs:
           SELF_HEAL_MAX_RUN_USD: ${{ vars.SELF_HEAL_MAX_RUN_USD }}
           SELF_HEAL_MAX_WINDOW_USD: ${{ needs.triage.outputs.window }}
         run: |
-          args=(--triage-file "$RUNNER_TEMP/self-heal/triage-packet/target.json" --budget-ledger "$RUNNER_TEMP/self-heal/budget-ledger.json")
+          args=(--require-reservation --triage-file "$RUNNER_TEMP/self-heal/triage-packet/target.json" --budget-ledger "$RUNNER_TEMP/self-heal/budget-ledger.json")
           if [[ -d "$RUNNER_TEMP/self-heal/proposal-out" ]]; then args+=(--proposal-dir "$RUNNER_TEMP/self-heal/proposal-out"); fi
           if [[ -d "$RUNNER_TEMP/self-heal/verify-out" ]]; then args+=(--verify-dir "$RUNNER_TEMP/self-heal/verify-out"); fi
           if [[ -n "$VERIFY_JOB_RESULT" ]]; then args+=(--verify-job-result "$VERIFY_JOB_RESULT"); fi
           if [[ -n "$GENERATE_RUN_ATTEMPT" ]]; then args+=(--generate-attempt "$GENERATE_RUN_ATTEMPT"); fi
+          if [[ "$REUSE" == true ]]; then args+=(--reuse-proposal); fi
           if [[ "$DRY_RUN" == "true" ]]; then args+=(--dry-run); fi
           vp node scripts/self-heal/publish.ts "${args[@]}"
 
-      - name: Save updated budget ledger
-        if: always()
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+  journal:
+    needs: [triage, generate, verify, publish]
+    if: always() && github.ref == 'refs/heads/main' && needs.publish.outputs.settlement != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: ${{ runner.temp }}/self-heal/budget-ledger.json
-          key: self-heal-budget-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          ref: ${{ needs.triage.outputs.base_sha }}
+      - uses: ./.github/actions/setup-catalog-toolchain
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.triage.outputs.triage_artifact_id }}
+          path: ${{ runner.temp }}/incident/triage-packet
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.verify.outputs.verify_artifact_id != ''
+        continue-on-error: true
+        with:
+          artifact-ids: ${{ needs.verify.outputs.verify_artifact_id }}
+          path: ${{ runner.temp }}/incident/verify-out
+          merge-multiple: true
+      - name: Record repair outcome and consumed verifier feedback
+        if: needs.publish.outputs.outcome != ''
+        env:
+          SETTLEMENT: ${{ needs.publish.outputs.settlement }}
+          REPAIR_OUTCOME: ${{ needs.publish.outputs.outcome }}
+          REPAIR_COMPLETED_AT: ${{ needs.publish.outputs.completed_at }}
+          REPAIR_PATCH: ${{ needs.publish.outputs.patch }}
+          REPAIR_REVISION: ${{ needs.publish.outputs.revision }}
+        run: |
+          out="$RUNNER_TEMP/incident/attempt.json"
+          vp node scripts/self-heal/incidents.ts attempt "$out" "$RUNNER_TEMP/incident"
+          events="$RUNNER_TEMP/incident/events.json"
+          if [[ -f "$out" ]]; then
+            jq -s '.' <(printf '%s' "$SETTLEMENT") "$out" > "$events"
+          else
+            printf '%s' "$SETTLEMENT" > "$events"
+          fi
+          bash scripts/self-heal/incident-journal.sh update "$events"
+          jq -r '"### Repair delivery", "- Outcome: " + .entry.outcome,
+            "- Cost (USD): " + (.entry.estimated_usd|tostring) + (if .entry.usage_known then " measured" else " reserved" end)' <<< "$SETTLEMENT" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Trigger catalog refresh only after verified auto-push to main
-        if: inputs.dry_run != true && steps.publish.outputs.outcome == 'auto_push' && steps.publish.outputs.published_sha != ''
+        if: inputs.dry_run != true && needs.publish.outputs.outcome == 'auto_push' && needs.publish.outputs.revision != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run catalog.yml --ref main
+        run: |
+          gh workflow run catalog.yml --ref main
+          echo "Refresh requested. The repair awaits consumer verification." >> "$GITHUB_STEP_SUMMARY"
+
+  semantic-review:
+    needs: [triage, admit]
+    if: needs.triage.outputs.discovery == 'true' && github.ref == 'refs/heads/main' && !inputs.observe_only && !inputs.dry_run && !inputs.provider && vars.SELF_HEAL_AGENT_CMD != ''
+    permissions:
+      contents: write
+      actions: write
+    uses: ./.github/workflows/semantic-review.yml
+    with:
+      revision: ${{ needs.triage.outputs.base_sha }}
+    secrets:
+      review_key: ${{ secrets.SELF_HEAL_API_KEY }}

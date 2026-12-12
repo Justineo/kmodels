@@ -5,7 +5,7 @@ import { sha256 } from "../../src/catalog/io.ts";
 import { auditDiffSafety, classifyChangedPaths, parsePatchPaths } from "./gate.ts";
 import { runGit } from "./runtime.ts";
 import type { SelfHealTarget } from "./triage.ts";
-import { continuationIdentity } from "./incident-identity.ts";
+import { continuationIdentity, feedbackDigest } from "./incident-identity.ts";
 export { continuationIdentity } from "./incident-identity.ts";
 
 export const continuationSchema = z.strictObject({
@@ -31,6 +31,11 @@ export async function resumeCandidate(
   );
   if (metadata === undefined) return undefined;
   const previous = continuationSchema.parse(JSON.parse(metadata));
+  if (
+    target.required_feedback &&
+    feedbackDigest(previous.patch_sha256, previous.feedback) !== target.required_feedback
+  )
+    return undefined;
   const path = join(directory, "candidate.patch");
   const bytes = await readFile(path);
   if (previous.incident !== continuationIdentity(target) || sha256(bytes) !== previous.patch_sha256)

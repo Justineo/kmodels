@@ -2,9 +2,11 @@
 
 Status: current
 
-Kmodels keeps catalog maintenance automated through **physical credential isolation**, **4-job
-repair stages**, **trusted budget reservation & settlement**, and a **deterministic
-verification gate**.
+A repair is complete when a fresh published consumer satisfies the failed obligation.
+Triage records the evidence. Admission decides whether to spend, reuse a proposal or wait.
+Generation and verification operate on isolated checkouts. Publication adopts the exact
+verified patch. The journal records settlement before requesting a refresh. Deployment
+independently proves recovery. An idle refresh can still have outstanding incidents.
 
 ## Incident evidence and publication
 
@@ -14,14 +16,24 @@ runs. Raw public receipts remain in the upstream artifacts for their configured 
 The journal writer checks out trusted code separately from generation and retries concurrent
 updates without forcing the branch. An absent incident in a later report leaves its state intact.
 
+The same journal holds repair spend and semantic review reservations. Before migration, triage
+imports the legacy Actions cache once. A missing cache with attempts in the last 24 hours
+keeps the run in observation mode until the ledger is available or the window clears.
+The trusted admission job records a full generation allowance against the current journal
+before the generation job can use the key. Rerunning generation alone cannot reuse a prior
+attempt's allowance. An interrupted workflow retains its reservation in the rolling window
+and suppresses duplicate work on the incident. Missing usage keeps the reserve. Confirmed
+zero-use preflight and generation failures release it without consuming verifier feedback.
+Replaying saved bytes requires no model allowance. A completed no-patch session still
+counts as a repair attempt.
+
 A zero per-run or window ceiling disables paid generation. A manual `observe_only` run
 applies a zero ceiling without changing repository configuration. Triage still records every
 source or provider group, its evidence or missing input, the budget decision, and its next
 step. For recorded attempts, a paid retry of the same diagnostic and extractor version
 requires unused verifier feedback for a replay-proven patch. Triage must recover that exact
 patch and feedback before scheduling the retry. A change elsewhere in the repository or
-expiration of the spend window cannot authorize it. A completed Codex session that leaves no
-candidate ends generation for that input. Rolling spend limits still apply.
+expiration of the spend window cannot authorize it. Rolling spend limits still apply.
 
 An upstream inventory can recover without a patch. For a root inventory-count rejection,
 deployment verifies a newer, changed source digest, a positive parsed inventory, fresh
@@ -30,13 +42,22 @@ Only the matching source incident and quarantine findings repeating the same fai
 the same run receive this recovery receipt. It proves current availability and makes no
 claim about the cause of the historical failure.
 
-The publisher timestamps its confirmed outcome before requesting a refresh. The journal uses
+The publisher timestamps its confirmed outcome. The journal uses
 that time to require a newer accepted snapshot, even when the refresh starts before the journal
 runs. A read-only deployment job captures official evidence and the relevant public
 assets, checks their digests and replays each contract without networking. Its 30-day artifact
 holds the original inputs and the result for each check. The journal reads events from the
 artifact. Only its ID and the discrepancy flag pass through workflow outputs.
 
+- For a published source parse, contract or pricing repair, the audit binds the observation,
+  publishing run, patch digest and revision. It checks a later accepted refresh, successful
+  fetch state, positive extraction, no remaining repair candidate on that source and the
+  four exact deployed assets. A pricing repair needs a normalized rate carrying that source's
+  evidence in the fresh public lookup. A catalog repair needs every source-owned model UID
+  in the public partition. The same bytes may succeed under a corrected extractor. This
+  receipt verifies publication and resolution of the source diagnostic. Dedicated semantic
+  checks still own individual field and price correctness. Older reports cannot reopen
+  or repurchase a published repair. A later recurrence is a new observation.
 - The NVIDIA, Cerebras and Vercel inventory checks enumerate the IDs in the provider's
   public model API and require each one to appear as an API ID in the fresh consumer export.
   A new ID is checked on its first observation. Absence from the current feed does not prove
@@ -137,14 +158,15 @@ their own scope. Normal code review, validation and scheduled catalog publicatio
    - Protected by `.github/CODEOWNERS` and hard-forbidden by `scripts/self-heal/gate.ts`.
 2. **Zero provider secrets in self-heal**:
    - None of the 22 cloud/provider credentials exist in `.github/workflows/self-heal.yml`.
-3. **4-job privilege separation in `.github/workflows/self-heal.yml`** (all workflow artifacts stay
-   in `${{ runner.temp }}/self-heal/`, strictly outside the git checkout):
+3. **Privilege separation in `.github/workflows/self-heal.yml`** (all workflow artifacts stay
+   in `${{ runner.temp }}`, strictly outside the git checkout):
    - **`triage`** (`contents: read`, `actions: read`, `checks: read`): Queries all artifact
      pages via `gh api --paginate --slurp`, searches non-expired `Refresh catalog` report bundles
      in descending attempt order (`catalog.yml` only uploads `catalog-refresh-*` when
      `refresh-report.json` actually exists; transient report or required shard download failures
-     retry 3 times and fail explicitly rather than silently falling back or ignoring missing
-     shards), and validates `refresh-evidence-manifest.json` (`report_attempt`, shard identity,
+     retry 3 times and fail explicitly). Triage evaluates the report before fetching bodies.
+     When no matching source or provider assembly can consume an archive, it skips the
+     shard downloads. Consumer investigations own their separate captures. For replay it validates `refresh-evidence-manifest.json` (`report_attempt`, shard identity,
      `shard.attempt <= report_attempt`, and exact GitHub `artifact_id` + `artifact_name` match,
      allowing legal reuse of earlier successful shards). A catch-up refresh triggered by
      `repository_dispatch` uses a separate concurrency group and skips self-heal triage,
@@ -218,6 +240,9 @@ their own scope. Normal code review, validation and scheduled catalog publicatio
      For older receipts triage reads annotations from that verify attempt, falling back to
      the job log for validators without check annotations. Expired artifacts and unrelated
      incidents are skipped. A failed artifact read stops before generation can incur a charge.
+   - **`admit`** (`contents: write`, no model key) persists all observations, including idle
+     runs. It rechecks funds and feedback on each concurrent journal write and passes the
+     approved amount and run attempt to generation only after the write succeeds.
    - **`generate`** (`contents: read`, `persist-credentials: false`, **no write `GH_TOKEN`**):
      Runs the target provider's existing, owned unit test files on the pinned, unpatched base
      before exposing `SELF_HEAL_API_KEY` to the generator step. An unknown provider or an empty
@@ -287,7 +312,7 @@ their own scope. Normal code review, validation and scheduled catalog publicatio
      misclassified), and `vp node scripts/validate-changes.ts <base_sha> --with-browser` in CI.
      The validator installs Playwright Chromium when the selected plan includes `test:e2e` or
      `test:pricing-performance`, then runs that plan. Emits an
-     exact-patch `verification-receipt.json` (exporting `verify_artifact_id`). A replay process
+     exact-patch `verification-receipt.json` bound to the full selected target, including capture and context digests (exporting `verify_artifact_id`). A replay process
      failure, interrupted validator, explicit test/hook timeout or failed browser installation
      retries once on a fresh checkout of the same base using the same proposal and evidence,
      with no generator invocation. Persistent interruptions or a missing receipt block
@@ -297,23 +322,17 @@ their own scope. Normal code review, validation and scheduled catalog publicatio
      Re-running verification uses the original proposal, base SHA and triage artifact. Equal
      provider response bodies can have different capture times that affect parsing. The complete
      capture and paired context digests bind that evidence.
-   - **`publish`** (`if: always()`, `contents: write`, `actions: write`,
-     **no `SELF_HEAL_API_KEY`**, **never executes candidate code**): Downloads upstream artifacts by
-     immutable `artifact-id`. Checks out only the pinned commit so settlement can proceed without
-     a repository history fetch. Leaves the budget ledger untouched on verified zero-call pre-flight
-     refusals (the paid step was skipped, or usage records `deferred` / pre-call `no_patch` with
-     `attempts: 0` and `$0`), and settles the
-     trusted budget ledger keyed by `(run_id, generate_attempt)` — comparing USD sums
-     and caps at 6-decimal precision (`roundUsd`) and looking up existing runs across the full
-     retained ledger (not just the last 24h) so >24h re-runs keep their original timestamp outside
-     the current rolling window while still enforcing merged per-run observed spend and keeping
-     `observed_usd` separate from conservative per-attempt reserves. Persists the incident
-     fingerprint from trusted triage for subsequent scheduled runs. Requires both
-     `needs.verify.result == 'success'` (`VERIFY_JOB_RESULT`) and a successful direct-publication
-     receipt, checks the exact patch SHA-256 and reverse-dependency ownership, applies
-     `candidate.patch` via `git apply`, stages only `receipt.changed_files`, pushes `HEAD:main`
-     (confirming remote `main` contains the commit SHA), and triggers
-     `catalog.yml` only on verified `auto_push`.
+   - **`publish`** (`contents: write`, `actions: read`, no model key) reads the trusted
+     budget and immutable artifacts on the pinned base. It requires successful independent
+     verification, matching target and patch digests, complete replay and provider ownership.
+     It applies the exact bytes, stages the verified files, confirms remote main contains
+     the commit and emits a settlement even for unsuccessful generation or verification.
+     This job never runs candidate code.
+   - **`journal`** (`contents: write`, `actions: write`, no model key) writes the settlement
+     and retry outcome together on a separate trusted checkout. The generation run and
+     attempt identify one charge. A verification rerun keeps the original timestamp and
+     spend floor. Observed amounts and conservative reserves remain distinct at six-decimal
+     USD precision. Only a confirmed auto-push with a recorded outcome dispatches a refresh.
 
 ## Production cutover prerequisites
 

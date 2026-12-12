@@ -24,11 +24,6 @@ jobs:
         with:
           ref: ${{ inputs.revision }}
       - uses: ./.github/actions/setup-catalog-toolchain
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ runner.temp }}/self-heal/budget-ledger.json
-          key: self-heal-budget-v1-
-          restore-keys: self-heal-budget-v1-
       - name: Select an unreviewed sample and reserve its maximum cost
         id: plan
         env:
@@ -75,7 +70,7 @@ jobs:
             fi
           fi
           vp node scripts/catalog-snapshot.ts hydrate
-          env -u GH_TOKEN vp node scripts/self-heal/semantic-review.ts plan "$root" "$history" "$RUNNER_TEMP/self-heal/budget-ledger.json" "$out"
+          env -u GH_TOKEN vp node scripts/self-heal/semantic-review.ts plan "$root" "$history" "$out"
           if [[ -f "$out/reservation.json" ]]; then
             bash scripts/self-heal/incident-journal.sh update "$out/reservation.json"
             echo "ready=true" >> "$GITHUB_OUTPUT"

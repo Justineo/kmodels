@@ -11,10 +11,9 @@ import { continuationSchema } from "./continuation.ts";
 import { proposalSchema, usageReportSchema } from "./generate.ts";
 import { auditDiffSafety, classifyChangedPaths, parsePatchPaths } from "./gate.ts";
 import { runGit, SELF_HEAL_MAX_BUFFER } from "./runtime.ts";
-import { continuationIdentity } from "./incident-identity.ts";
+import { continuationIdentity, feedbackDigest, targetDigest } from "./incident-identity.ts";
 import { readActionableTriage, type SelfHealTarget } from "./triage.ts";
 import { verificationReceiptSchema } from "./verify.ts";
-import { feedbackDigest } from "./incidents.ts";
 
 const artifactSchema = z.object({
   id: z.number().int().positive(),
@@ -238,6 +237,7 @@ export async function restorePriorProposal(
     .filter(
       (entry) =>
         (entry.outcome === "rejected" || entry.outcome === "budget_rejected") &&
+        (!entry.continuation_identity || entry.continuation_identity === identity) &&
         entry.provider_id === target.provider_id &&
         /^\d+$/.test(entry.run_id),
     )
@@ -294,6 +294,7 @@ export async function restorePriorProposal(
         );
         if (
           receipt.patch_sha256 !== proposal.patch_sha256 ||
+          (receipt.target_sha256 !== undefined && receipt.target_sha256 !== targetDigest(prior)) ||
           receipt.base_sha !== proposal.base_sha ||
           receipt.provider_id !== proposal.provider_id ||
           receipt.trigger_run_id !== proposal.trigger_run_id ||
@@ -344,17 +345,17 @@ export async function restorePriorProposal(
             ? receipt.violations.join("\n")
             : (receipt.validation_feedback ?? verificationFeedback(run, verification.attempt)),
         });
+        if (
+          target.required_feedback &&
+          feedbackDigest(metadata.patch_sha256, metadata.feedback) !== target.required_feedback
+        )
+          continue;
         retained = { metadata, bytes };
         if (!receipt.partial_replay) break history;
         break;
       }
     }
-    if (
-      target.required_feedback &&
-      (!retained ||
-        feedbackDigest(retained.metadata.patch_sha256, retained.metadata.feedback) !==
-          target.required_feedback)
-    ) {
+    if (target.required_feedback && !retained) {
       throw new MissingVerifiedFeedback(
         "The exact verified continuation is unavailable. No paid retry is permitted.",
       );

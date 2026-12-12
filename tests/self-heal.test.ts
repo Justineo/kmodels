@@ -51,6 +51,8 @@ import { runVerify } from "../scripts/self-heal/verify.ts";
 import { continuationIdentity, resumeCandidate } from "../scripts/self-heal/continuation.ts";
 import { restorePriorProposal } from "../scripts/self-heal/restore-proposal.ts";
 import { runPublish } from "../scripts/self-heal/publish.ts";
+import { feedbackDigest } from "../scripts/self-heal/incident-identity.ts";
+import { incidentLedger } from "../scripts/self-heal/incidents.ts";
 
 const tempDirs: string[] = [];
 
@@ -3228,6 +3230,68 @@ describe("self-heal zero-cost end-to-end 4-job pipeline", () => {
     return { root, bareRemote, baseSha, artifactsDir, evidenceDir, triagePath, cloneCheckout };
   }
 
+  it("commits an allowance before generation and settles the original attempt from publisher outputs", async ({
+    onTestFinished,
+  }) => {
+    const { artifactsDir, triagePath, cloneCheckout } = await createTestFixtureRepos(
+      "a".repeat(64),
+    );
+    const ledger = join(artifactsDir, "ledger.json");
+    const history = join(artifactsDir, "history.json");
+    const event = join(artifactsDir, "event.json");
+    const output = join(artifactsDir, "outputs");
+    const packet = join(artifactsDir, "triage-packet");
+    const cwd = cloneCheckout("publisher");
+    await writeFile(
+      history,
+      JSON.stringify({ incidents: {}, attempts: {}, budget: emptyBudgetLedger() }),
+    );
+    await writeFile(join(packet, "budget-ledger.json"), JSON.stringify(emptyBudgetLedger()));
+    const run = (...args: string[]) => {
+      const result = spawnSync(process.execPath, ["scripts/self-heal/incidents.ts", ...args], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          GITHUB_RUN_ID: "11",
+          GITHUB_RUN_ATTEMPT: "2",
+          SELF_HEAL_MAX_RUN_USD: "2",
+          SELF_HEAL_MAX_WINDOW_USD: "0.6",
+        },
+      });
+      expect(result.status, result.stderr).toBe(0);
+    };
+    run("reserve", event, packet);
+    run("apply", history, event);
+    const read = async () =>
+      incidentLedger.parse(JSON.parse(await readFile(history, "utf8"))).budget;
+    const pending = await read();
+    expect(pending?.entries).toMatchObject([
+      { outcome: "reserved", estimated_usd: 0.6, run_attempt: 2 },
+    ]);
+    await writeFile(ledger, JSON.stringify(pending));
+    const options = {
+      runId: "11",
+      triageFile: triagePath,
+      cwd,
+      budgetLedgerPath: ledger,
+      requireReservation: true,
+    };
+    await expect(runPublish({ ...options, generateAttempt: 3 })).rejects.toThrow("reservation");
+    vi.stubEnv("GITHUB_OUTPUT", output);
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const outcome = await runPublish({ ...options, generateAttempt: 2, runAttempt: 3 });
+    expect(outcome.outcome).toBe("generate_failed");
+    const settlement = /^settlement=(.+)$/m.exec(await readFile(output, "utf8"))?.[1];
+    if (!settlement) throw Error("Missing settlement");
+    await writeFile(event, settlement);
+    run("apply", history, event);
+    expect((await read())?.entries).toMatchObject([
+      { outcome: "generate_failed", usage_known: false, estimated_usd: 0.6, run_attempt: 2 },
+    ]);
+  }, 15_000);
+
   it("resumes verified bytes on the next base, keeps conflicting edits for porting and rejects misbound bytes", async () => {
     const { artifactsDir, triagePath, cloneCheckout, evidenceDir } = await createTestFixtureRepos();
     const old = cloneCheckout("prior");
@@ -3236,6 +3300,19 @@ describe("self-heal zero-cost end-to-end 4-job pipeline", () => {
     await writeFile(join(old, path), "export const v = 2;\n");
     const patch = git(["diff", "--binary"], old) + "\n";
     const target = await readActionableTriage(triagePath);
+    const fingerprint = "b".repeat(64);
+    const ledgerPath = join(artifactsDir, "budget.json");
+    const paid = buildSettledBudgetEntry({
+      run_id: "120",
+      provider_id: target.provider_id,
+      incident_fingerprint: fingerprint,
+      outcome: "rejected",
+      usage: { usage_known: true, input_tokens: 1, output_tokens: 1, estimated_usd: 0.1 },
+    });
+    await writeFile(ledgerPath, JSON.stringify(appendBudgetEntry(emptyBudgetLedger(), paid)));
+    target.incident_fingerprint = fingerprint;
+    target.required_feedback = feedbackDigest(sha256(patch), "Expected 1 <= tokens, received 0.");
+    await writeFile(triagePath, JSON.stringify({ status: "actionable", target }));
     const packet = join(artifactsDir, "triage-packet/continuation");
     await mkdir(packet);
     await writeFile(join(packet, "candidate.patch"), patch);
@@ -3250,9 +3327,14 @@ describe("self-heal zero-cost end-to-end 4-job pipeline", () => {
         feedback: "Expected 1 <= tokens, received 0.",
       }),
     );
+    expect(
+      await resumeCandidate(cwd, packet, { ...target, required_feedback: "c".repeat(64) }),
+    ).toBeUndefined();
+    expect(git(["status", "--porcelain"], cwd)).toBe("");
     const generated = await runGenerate({
       cwd,
       triageFile: triagePath,
+      budgetLedgerPath: ledgerPath,
       evidenceRoot: evidenceDir,
       outputDir: join(artifactsDir, "proposal"),
       allowZeroEvidenceForTest: true,
@@ -3620,6 +3702,31 @@ describe("self-heal zero-cost end-to-end 4-job pipeline", () => {
     });
     expect(receipt.ok).toBe(true);
     expect(receipt.mode).toBe("auto_push");
+
+    const otherTriage = join(artifactsDir, "other-target.json");
+    await writeFile(
+      otherTriage,
+      JSON.stringify({
+        status: "actionable",
+        target: {
+          ...(await readActionableTriage(triagePath)),
+          quarantine_reason: "Different obligation",
+        },
+      }),
+    );
+    const mismatch = await runPublish({
+      cwd: publishRepo,
+      triageFile: otherTriage,
+      proposalDir,
+      verifyDir,
+      verifyJobResult: "success",
+      dryRun: true,
+    });
+    expect(mismatch.outcome).toBe("rejected");
+    expect(mismatch.violations).toContain(
+      "Verification receipt belongs to different triage inputs",
+    );
+    expect(git(["status", "--porcelain"], publishRepo)).toBe("");
 
     const output = join(artifactsDir, "publish-output");
     vi.stubEnv("GITHUB_OUTPUT", output);
@@ -4418,7 +4525,7 @@ describe("self-heal zero-cost end-to-end 4-job pipeline", () => {
   }, 15_000);
 });
 
-describe("self-heal 4-job workflow security boundary", () => {
+describe("self-heal workflow security boundary", () => {
   it("isolates generate and verify from write credentials, keeps artifacts in runner.temp, and never executes candidate code in publish", async () => {
     const workflow = await readFile(
       new URL("../.github/workflows/self-heal.yml", import.meta.url),
@@ -4437,18 +4544,41 @@ describe("self-heal 4-job workflow security boundary", () => {
     }
 
     const triageStart = workflow.indexOf("  triage:");
+    const admitStart = workflow.indexOf("  admit:");
     const generateStart = workflow.indexOf("  generate:");
     const verifyStart = workflow.indexOf("  verify:");
     const publishStart = workflow.indexOf("  publish:");
+    const journalStart = workflow.indexOf("  journal:");
     expect(triageStart).toBeGreaterThan(0);
     expect(generateStart).toBeGreaterThan(triageStart);
     expect(verifyStart).toBeGreaterThan(generateStart);
     expect(publishStart).toBeGreaterThan(verifyStart);
 
-    const triageBlock = workflow.slice(triageStart, generateStart);
+    const triageBlock = workflow.slice(triageStart, admitStart);
+    const admitBlock = workflow.slice(admitStart, generateStart);
     const generateBlock = workflow.slice(generateStart, verifyStart);
     const verifyBlock = workflow.slice(verifyStart, publishStart);
-    const publishBlock = workflow.slice(publishStart);
+    const publishBlock = workflow.slice(publishStart, journalStart);
+    const journalBlock = workflow.slice(journalStart, workflow.indexOf("  semantic-review:"));
+    expect(triageBlock).toContain("github.ref == 'refs/heads/main'");
+    expect(triageBlock).toContain("contents: read");
+    expect(admitBlock).toContain("incidents.ts reserve");
+    expect(admitBlock).not.toContain("SELF_HEAL_API_KEY");
+    expect(admitBlock.indexOf('incident-journal.sh update "$event"')).toBeGreaterThan(0);
+    expect(admitBlock.indexOf("attempt=$GITHUB_RUN_ATTEMPT")).toBeGreaterThan(
+      admitBlock.indexOf('incident-journal.sh update "$event"'),
+    );
+    expect(generateBlock).toContain("needs.admit.outputs.attempt == github.run_attempt");
+    expect(generateBlock).toContain("needs.admit.outputs.allowance");
+    expect(workflow).not.toContain("actions/cache/save");
+    expect(publishBlock).toContain("--require-reservation");
+    expect(publishBlock).not.toContain("actions: write");
+    expect(journalBlock).not.toContain("SELF_HEAL_API_KEY");
+    expect(journalBlock).toContain("needs.publish.outputs.settlement");
+    expect(journalBlock.indexOf('incident-journal.sh update "$events"')).toBeGreaterThan(0);
+    expect(journalBlock.indexOf("gh workflow run catalog.yml")).toBeGreaterThan(
+      journalBlock.indexOf('incident-journal.sh update "$events"'),
+    );
     expect(workflow).not.toMatch(/pull-requests:|gh pr\b|--open-pr-sources/);
 
     expect(triageBlock.split("    steps:")[0]?.replace(/\s+/g, " ")).toContain(
@@ -4536,7 +4666,7 @@ describe("self-heal 4-job workflow security boundary", () => {
     expect(publishBlock).not.toContain("SELF_HEAL_API_KEY");
     expect(publishBlock).not.toContain("validate-changes");
     expect(publishBlock).not.toContain("replay-catalog-evidence");
-    expect(publishBlock).toContain("steps.publish.outputs.outcome == 'auto_push'");
-    expect(publishBlock).toContain("steps.publish.outputs.published_sha != ''");
+    expect(journalBlock).toContain("needs.publish.outputs.outcome == 'auto_push'");
+    expect(journalBlock).toContain("needs.publish.outputs.revision != ''");
   });
 });

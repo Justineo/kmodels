@@ -7,6 +7,7 @@ import { parsePatchPaths, runSelfHealGate } from "./gate.ts";
 import { proposalSchema } from "./generate.ts";
 import { assertOutsideRepo, parseCliFlag, runGit } from "./runtime.ts";
 import { readActionableTriage } from "./triage.ts";
+import { targetDigest } from "./incident-identity.ts";
 
 export const verificationReceiptSchema = z.strictObject({
   version: z.literal(1),
@@ -18,6 +19,10 @@ export const verificationReceiptSchema = z.strictObject({
   trigger_run_id: z.string().min(1).optional(),
   trigger_run_attempt: z.number().int().positive().optional(),
   patch_sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  target_sha256: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
   changed_files: z.array(z.string().min(1)),
   protected_files: z.array(z.string().min(1)),
   replayed_sources: z.array(z.string().min(1)),
@@ -151,6 +156,7 @@ export async function runVerify(options: {
       ? {}
       : { trigger_run_attempt: proposal.trigger_run_attempt }),
     patch_sha256: proposal.patch_sha256,
+    target_sha256: targetDigest(target),
     changed_files: expectedPaths,
     protected_files: protectedFiles,
     replayed_sources: replayedSources,

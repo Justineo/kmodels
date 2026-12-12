@@ -311,14 +311,13 @@ export async function runGenerate(options: {
       : await readBudgetLedger(resolve(options.budgetLedgerPath));
   const nowMs = Date.now();
   const budgetCheck = evaluateBudget(ledger, { nowMs, limits });
-  const previousRun = findRecentIncompleteRepairRun(
-    ledger,
-    target.incident_fingerprint,
-    nowMs,
-    limits.windowHours,
-  );
-  if (!budgetCheck.allowed || previousRun !== undefined) {
+  // Only an exact continuation (checked again before the loop) overrides legacy cooldown.
+  const previousRun = target.required_feedback
+    ? undefined
+    : findRecentIncompleteRepairRun(ledger, target.incident_fingerprint, nowMs, limits.windowHours);
+  if (target.retry_only || !budgetCheck.allowed || previousRun !== undefined) {
     const reasons = [
+      ...(target.retry_only ? ["Delivery retries cannot invoke a paid generator"] : []),
       ...budgetCheck.reasons,
       ...(previousRun === undefined
         ? []

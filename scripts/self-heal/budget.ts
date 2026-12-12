@@ -5,6 +5,7 @@ import { z } from "zod";
 import { atomicWrite, readJson } from "../../src/catalog/io.ts";
 
 export const budgetOutcomeSchema = z.enum([
+  "reserved",
   "auto_push",
   "draft_pr",
   "rejected",
@@ -31,7 +32,7 @@ export const budgetUsageEntrySchema = z.strictObject({
     .string()
     .regex(/^[0-9a-f]{64}$/)
     .optional(),
-  recorded_at: z.string().min(1),
+  recorded_at: z.iso.datetime({ offset: true }),
   usage_known: z.boolean(),
   input_tokens: z.number().int().nonnegative().nullable(),
   output_tokens: z.number().int().nonnegative().nullable(),
@@ -100,8 +101,12 @@ export function parsePositiveNumber(raw: string | undefined, fallback: number): 
 }
 
 export function parseBudgetLimitsFromEnv(env: NodeJS.ProcessEnv = process.env): BudgetLimits {
-  const ceiling = (raw: string | undefined, fallback: number) =>
-    raw?.trim() && Number(raw) === 0 ? 0 : parsePositiveNumber(raw, fallback);
+  const ceiling = (raw: string | undefined, fallback: number) => {
+    if (!raw?.trim()) return fallback;
+    const amount = Number(raw);
+    if (!isValidUsd(amount)) throw Error("Invalid self-heal USD ceiling");
+    return amount;
+  };
   return {
     maxRunUsd: ceiling(env.SELF_HEAL_MAX_RUN_USD, defaultBudgetLimits.maxRunUsd),
     maxWindowUsd: ceiling(env.SELF_HEAL_MAX_WINDOW_USD, defaultBudgetLimits.maxWindowUsd),
@@ -287,6 +292,71 @@ export function interruptedProposal(
   return latest?.outcome === "verification_blocked" || latest?.outcome === "publish_failed"
     ? latest
     : undefined;
+}
+
+export function pendingReservation(
+  ledger: BudgetLedger | undefined,
+  identity: string,
+  since: number,
+) {
+  return ledger?.entries.find(
+    (e) =>
+      e.outcome === "reserved" &&
+      e.continuation_identity === identity &&
+      Date.parse(e.recorded_at) >= since,
+  );
+}
+
+/** Recheck the allowance against the current journal on every Git write retry. */
+export function updateRepairBudget(
+  ledger: BudgetLedger,
+  entry: BudgetUsageEntry,
+  limits?: BudgetLimits,
+): BudgetLedger {
+  const existing = ledger.entries.find(
+    (a) => a.run_id === entry.run_id && (a.run_attempt ?? 1) === (entry.run_attempt ?? 1),
+  );
+  const nowMs = Date.parse(entry.recorded_at);
+  if (limits) {
+    if (existing) throw Error("Generation attempt already recorded");
+    const check = evaluateBudget(ledger, { limits, nowMs });
+    if (
+      entry.outcome !== "reserved" ||
+      entry.usage_known ||
+      !entry.continuation_identity ||
+      pendingReservation(
+        ledger,
+        entry.continuation_identity,
+        nowMs - limits.windowHours * 3600000,
+      ) ||
+      !check.allowed ||
+      entry.estimated_usd !== check.available_run_usd
+    )
+      throw Error("Repair reservation no longer available");
+  } else {
+    if (
+      entry.outcome === "reserved" ||
+      (existing &&
+        (existing.provider_id !== entry.provider_id ||
+          existing.incident_fingerprint !== entry.incident_fingerprint ||
+          existing.continuation_identity !== entry.continuation_identity)) ||
+      (!existing && (!entry.usage_known || entry.estimated_usd !== 0))
+    )
+      throw Error("Settlement does not match an authorized generation");
+    if (entry.outcome === "deferred") {
+      if (
+        !entry.usage_known ||
+        entry.estimated_usd !== 0 ||
+        entry.input_tokens !== 0 ||
+        entry.output_tokens !== 0
+      )
+        throw Error("Cannot release a potentially billed repair");
+      return existing?.outcome === "reserved"
+        ? { version: 1, entries: ledger.entries.filter((a) => a !== existing) }
+        : ledger;
+    }
+  }
+  return appendBudgetEntry(ledger, entry, { nowMs });
 }
 
 export function findRecentIncompleteRepairRun(

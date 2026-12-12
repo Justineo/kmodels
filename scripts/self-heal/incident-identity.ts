@@ -2,8 +2,27 @@ import { sha256, stableCompactJson } from "../../src/catalog/io.ts";
 import { sourceErrorMessage } from "../../src/catalog/source-failure.ts";
 import { manifests } from "../../src/catalog/manifests.ts";
 import type { SelfHealTarget } from "./triage.ts";
+import type { incidentLedger } from "./incidents.ts";
+import type { z } from "zod";
+
+export function supersededObservation(
+  previous: z.infer<typeof incidentLedger>["incidents"][string],
+  at: string,
+): boolean {
+  return (
+    previous.at > at ||
+    (previous.published_after !== undefined && previous.published_after >= at) ||
+    (previous.recovery !== undefined && previous.recovery.at >= at) ||
+    (previous.state === "verified" && previous.at === at)
+  );
+}
 
 const REDACTION_PLACEHOLDER_PATTERN = /\[(?:source|resource|account|identity|credential)\]/;
+export const feedbackDigest = (patch: string, feedback: string) =>
+  sha256(stableCompactJson([patch, feedback]));
+
+// A retry may keep the same diagnostic while the exact evidence or context changes.
+export const targetDigest = (target: SelfHealTarget) => sha256(stableCompactJson(target));
 /**
  * Inspect raw (pre-whitespace-collapse) message text so 1,024-char truncation by `sourceErrorMessage`
  * or redaction placeholders (`[source]`, etc.) are detected identically across triage, generate, and verify.

@@ -62,13 +62,14 @@ Status: implemented
 - Catalog collection and validation can overlap repair. The refresh publication job shares
   a queued writer lock with self-heal from its checkout of current main through delivery.
   A refresh collected on a superseded revision follows the stale-snapshot policy above.
-- Uses a 4-job privilege-separated pipeline (`triage` → `generate` → `verify` → `publish`) with
+- Uses isolated jobs (`triage` → `admit` → `generate` → `verify` → `publish` → `journal`) with
   zero access to the 22 cloud/provider API credentials, reverse-dependency provider ownership
   enforcement, trusted budget reservation and failure settlement, anti-starvation scheduling, and
   before-vs-after `.json.gz` evidence replay proof. The trusted job pushes eligible verified repairs
-  directly to `main`. A separate trusted job writes incident metadata to the data-only
-  `catalog-incidents` branch, including runs with no paid generation. The deployment's read-only
-  audit compares public exports with provider evidence and records which checks passed or failed.
+  directly to `main`. The data-only `catalog-incidents` branch holds observations, budget
+  reservations, actual charges, feedback and deployment receipts. A confirmed push waits
+  for journal settlement before dispatching a refresh. The deployment audit verifies
+  the affected source and fresh public consumer before closing a repair.
 - The weekly `catalog-research.yml` workflow samples every registered provider without a model call. New independently learned checks are journaled and verified on deployment. Both evidence and coverage reports are retained for 30 days.
 - Healthy triage also runs [blind semantic review](self-heal.md#blind-semantic-review) within the repair budget.
 - See [Autonomous self-healing contract](self-heal.md) for the exact security, budget, evidence,

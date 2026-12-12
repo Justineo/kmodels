@@ -5,6 +5,8 @@ import { z } from "zod";
 import { readCollectionShard } from "../src/catalog/collection-shards.ts";
 import { readBoundedJson, replayRepairEvidence } from "./replay-catalog-evidence.ts";
 import { manifests } from "../src/catalog/manifests.ts";
+import { catalogRepairCandidates } from "../src/catalog/catalog-repair.ts";
+import { unitPriceSchema } from "../src/catalog/pricing-schema.ts";
 import { fetchStateSchema } from "../src/catalog/fetch.ts";
 import { sourceRefreshAttemptSchema } from "../src/catalog/refresh-attempt.ts";
 import { assetPackManifestSchema } from "../src/catalog/asset-pack.ts";
@@ -75,6 +77,100 @@ const summary = z.object({
     }),
   ),
 });
+const sourceProof = z.object({ id: z.string(), content_hash: z.string(), observed_at: z.string() });
+const termProof = z.object({
+  kind: z.string(),
+  variants: z
+    .array(
+      z.object({
+        evidence: z.array(z.object({ source_ref: z.string() })).optional(),
+        price: unitPriceSchema.optional(),
+      }),
+    )
+    .optional(),
+});
+const catalogProof = z.object({
+  generated_at: z.string(),
+  catalog_version: z.string(),
+  sources: z.array(sourceProof.extend({ provider_id: z.string() })),
+  models: z.array(
+    z.object({ provider_id: z.string(), uid: z.string(), source_refs: z.array(z.string()) }),
+  ),
+});
+
+// Verify the source's actual output in the deployed partition. A clean parser on
+// an empty inventory or a price book owned by another source proves nothing.
+export function publishedSource(
+  snapshot: {
+    provider: string;
+    at: string;
+    catalog_version: string;
+    source: string;
+    source_hash: string;
+  },
+  pricing: boolean,
+  catalog: z.infer<typeof catalogProof>,
+  models: unknown,
+  lookup: unknown,
+) {
+  const { provider, at, source, source_hash, catalog_version } = snapshot;
+  const matches = (s: { id: string; content_hash: string; observed_at: string }) =>
+    s.id === source && s.content_hash === source_hash && s.observed_at === at;
+  if (pricing) {
+    const partition = z
+      .object({
+        providers: z.array(
+          z.object({
+            snapshot: z.object({
+              provider_id: z.string(),
+              observed_at: z.string(),
+              publication: z.string(),
+            }),
+            sources: z.array(sourceProof),
+            books: z.array(z.object({ offers: z.array(z.object({ terms: z.array(termProof) })) })),
+          }),
+        ),
+      })
+      .parse(lookup);
+    return partition.providers.some(
+      (p) =>
+        p.snapshot.provider_id === provider &&
+        p.snapshot.observed_at === at &&
+        p.snapshot.publication === "fresh" &&
+        p.sources.some(matches) &&
+        p.books.some((book) =>
+          book.offers.some((offer) =>
+            offer.terms.some(
+              (term) =>
+                term.kind === "rate" &&
+                term.variants?.some(
+                  (v) => v.price && v.evidence?.some((e) => e.source_ref === source),
+                ),
+            ),
+          ),
+        ),
+    );
+  }
+  if (
+    catalog.generated_at !== at ||
+    catalog.catalog_version !== catalog_version ||
+    !catalog.sources.some((s) => s.provider_id === provider && matches(s))
+  )
+    return false;
+  const exported = z
+    .object({
+      generated_at: z.literal(at),
+      catalog_version: z.literal(catalog_version),
+      models: z.array(z.object({ variants: z.array(z.object({ uid: z.string() })) })),
+    })
+    .parse(models);
+  const variants = new Set(exported.models.flatMap((m) => m.variants.map((v) => v.uid)));
+  const owned = catalog.models.filter(
+    (m) => m.provider_id === provider && m.source_refs.includes(source),
+  );
+  return owned.length > 0 && owned.every((m) => variants.has(m.uid));
+}
+
 async function publication(
   dir: string,
   capture: boolean,
@@ -83,7 +179,10 @@ async function publication(
 ) {
   if (deploymentRun !== undefined && !/^[1-9]\d*$/.test(deploymentRun))
     throw Error("Invalid deployment run ID");
-  const report = summary.parse(await json("data/refresh-summary.json"));
+  const input = await json("data/refresh-summary.json");
+  const report = summary.parse(input);
+  const unresolved = new Set(catalogRepairCandidates(input).map((c) => c.source_id));
+  let catalog: z.infer<typeof catalogProof> | undefined;
   const pack = assetPackManifestSchema.parse(await json("data/export-assets.json"));
   const state = fetchStateSchema.parse(await json("data/fetch-state.json"));
   const ledger = history ? incidentLedger.parse(await json(history)) : undefined;
@@ -98,14 +197,19 @@ async function publication(
       p.attempt?.outcome === "accepted" &&
       p.pricing_publication === "accepted" &&
       p.attempt.pricing?.outcome === "accepted"
-        ? recoveryTargets(ledger, p.provider_id).flatMap(({ item, source, original }) => {
+        ? recoveryTargets(ledger, p.provider_id).flatMap(({ item, source, original, repair }) => {
             const s = p.attempt?.sources.find((s) => s.source_id === source);
             const current = state.sources[source];
-            return item.at < report.generated_at &&
+            const pricing = item.triggers.includes("source_pricing_structure");
+            return (item.published_after ?? item.at) < report.generated_at &&
               s?.parsed_models &&
+              !unresolved.has(source) &&
+              !s.dependency_failures?.length &&
+              !s.dependency_failures_omitted &&
+              (!pricing || (s.pricing_reconciliation && s.pricing_extraction?.normalized_facts)) &&
               ["changed", "unchanged"].includes(s.outcome) &&
               current?.contentHash &&
-              !original.includes(current.contentHash) &&
+              (repair || !original.includes(current.contentHash)) &&
               current.checkedAt === report.generated_at &&
               current.lastSuccessAt === report.generated_at &&
               current.consecutiveFailures === 0
@@ -114,6 +218,7 @@ async function publication(
                     kind: "source_recovery",
                     id: item.id,
                     observation: item.run,
+                    repair,
                     source,
                     provider: p.provider_id,
                     source_hash: current.contentHash,
@@ -195,7 +300,26 @@ async function publication(
         catalog_version: z.literal(report.catalog_version),
         provider: z.object({ coverage: z.object({ status: z.literal("fresh") }) }),
       }).parse(await json(join(dir, "providers_" + p.provider_id + "_index.json")));
-      recoveries.push(...recovered.map((e) => ({ ...e, assets: hashes })));
+      for (const e of recovered) {
+        if (e.repair && ledger) {
+          catalog ??= catalogProof.parse(await json("data/catalog.json"));
+          const pricing =
+            ledger.incidents[e.id]?.triggers.includes("source_pricing_structure") === true;
+          if (
+            !publishedSource(
+              e,
+              pricing,
+              catalog,
+              await json(join(dir, "providers_" + p.provider_id + "_models_index.json")),
+              await json(join(dir, "pricing_lookup_providers_" + p.provider_id + ".json")),
+            )
+          ) {
+            console.warn("Missing published source output for " + e.source);
+            continue;
+          }
+        }
+        recoveries.push({ ...e, assets: hashes });
+      }
     }
     if (!capture)
       console.log(

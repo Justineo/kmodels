@@ -47,13 +47,7 @@ import {
   readModelCard,
   tierCounterexample,
 } from "./review-documents.ts";
-import {
-  evaluateBudget,
-  parseBudgetLimitsFromEnv,
-  readBudgetLedger,
-  roundUsd,
-  type BudgetLimits,
-} from "./budget.ts";
+import { evaluateBudget, parseBudgetLimitsFromEnv, roundUsd, type BudgetLimits } from "./budget.ts";
 import {
   DEFAULT_CODEX_MODEL,
   OPENAI_RESPONSES_URL,
@@ -308,20 +302,26 @@ export function reusableSurvey(
   const age = now - Date.parse(meta.observed_at);
   return meta.kind === kind && age >= 0 && age <= 8 * 86400000;
 }
-async function plan(root: string, history: string, budgetPath: string, out: string) {
+async function plan(root: string, history: string, out: string) {
   const ledger = incidentLedger.parse(await json(history)),
     reviews = Object.values(ledger.reviews ?? {});
   const limits = parseBudgetLimitsFromEnv(),
     now = Date.now();
   // Triage already gave actionable repairs priority. A deferred unrelated incident must
   // not starve every healthy provider of its discovery allocation.
+  if (!ledger.budget) throw Error("Missing repair budget for blind review");
   const allowance = reviewAllowance(
     reviews,
-    evaluateBudget(await readBudgetLedger(budgetPath), { limits }).window_usd,
+    evaluateBudget(ledger.budget, { limits }).window_usd,
     limits,
     now,
   );
-  if (!allowance || reviews.some((r) => r.run === process.env.GITHUB_RUN_ID)) return;
+  if (
+    process.env.GITHUB_RUN_ATTEMPT !== "1" ||
+    !allowance ||
+    reviews.some((r) => r.run === process.env.GITHUB_RUN_ID)
+  )
+    return;
   const byProvider = new Map<string, string>(),
     byKind = new Map<ReviewKind, string>();
   for (const review of reviews.toSorted((a, b) => a.at.localeCompare(b.at))) {
@@ -882,11 +882,11 @@ async function followup(review: Review, root: string) {
   );
 }
 if (process.argv[1] === import.meta.filename) {
-  const [mode, root, history, budget, out] = process.argv.slice(2);
+  const [mode, root, history, output] = process.argv.slice(2);
   if (!root) throw Error("Missing review input");
   if (mode === "survey" && history) console.log(JSON.stringify(await survey(root, history)));
-  else if (mode === "attest" && history && budget)
-    console.log(JSON.stringify(await attest(root, history, budget)));
+  else if (mode === "attest" && history && output)
+    console.log(JSON.stringify(await attest(root, history, output)));
   else if (mode === "pending" || mode === "followup") {
     const ledger = incidentLedger.parse(await json(root));
     const review = pendingFollowup(Object.values(ledger.reviews ?? {}));
@@ -901,7 +901,7 @@ if (process.argv[1] === import.meta.filename) {
         Math.max(0, limits.maxWindowUsd - reviewSpend(Object.values(ledger.reviews ?? {}), limits)),
       ),
     );
-  } else if (mode === "plan" && history && budget && out) await plan(root, history, budget, out);
+  } else if (mode === "plan" && history && output) await plan(root, history, output);
   else if (mode === "ask")
     await ask(packetSchema.parse(await json(join(root, "packet.json"))), root);
   else if (mode === "settle")

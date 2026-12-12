@@ -6,8 +6,23 @@ import { sha256, stableCompactJson } from "../../src/catalog/io.ts";
 import { sourceErrorMessage } from "../../src/catalog/source-failure.ts";
 import { audioModel, auditRegions } from "../../src/catalog/regional-price-audit.ts";
 import { auditKind, auditCase, coveredAudit } from "../publication-audits.ts";
-import { budgetOutcomeSchema } from "./budget.ts";
-import { continuationIdentity, repairInputs } from "./incident-identity.ts";
+import {
+  updateRepairBudget,
+  budgetLedgerSchema,
+  budgetOutcomeSchema,
+  budgetUsageEntrySchema,
+  buildSettledBudgetEntry,
+  evaluateBudget,
+  parseBudgetLimitsFromEnv,
+  readBudgetLedger,
+} from "./budget.ts";
+import {
+  continuationIdentity,
+  feedbackDigest,
+  repairInputs,
+  supersededObservation,
+  targetDigest,
+} from "./incident-identity.ts";
 import type { TriageResult } from "./triage.ts";
 
 import { catalogKinds, isCatalogReview } from "../review-registry.ts";
@@ -90,6 +105,8 @@ const sourceRecovery = z.object({
   provider: z.string(),
   catalog_version: hash,
   source_hash: hash,
+  // A verified repair may reparse unchanged bytes. Bind it to the exact published attempt.
+  repair: z.object({ run, revision: z.string().regex(/^[0-9a-f]{40}$/), patch: hash }).optional(),
   assets: z.array(hash).min(4).max(4),
 });
 const learned = z.object({
@@ -101,7 +118,22 @@ const learned = z.object({
   evidence: hash,
   bindings: z.array(z.string().max(350)).min(1).max(64),
 });
+const reservation = z.object({
+  kind: z.literal("reserve_repair"),
+  inputs: hash,
+  feedback: hash.optional(),
+  entry: budgetUsageEntrySchema,
+  limits: z.object({
+    maxRunUsd: z.number().positive(),
+    maxWindowUsd: z.number().positive(),
+    windowHours: z.number().positive(),
+  }),
+});
+const settlement = z.object({ kind: z.literal("settle_repair"), entry: budgetUsageEntrySchema });
 const event = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("initialize_budget"), initial: budgetLedgerSchema }),
+  reservation,
+  settlement,
   observation,
   attempt,
   audit,
@@ -178,6 +210,7 @@ const record = group.extend({
 export const incidentLedger = z
   .object({
     incidents: z.record(hash, record),
+    budget: budgetLedgerSchema.optional(),
     declarations: z.record(z.string(), learned).optional(),
     reviews: z.record(z.string(), reviewEvent).optional(),
     attempts: z.record(hash, attempt.extend({ used: z.array(hash) })),
@@ -197,21 +230,45 @@ type Event = z.infer<typeof event>;
 // A quarantine can repeat the same failed source assertion under provider and pricing validation.
 export function recoveryTargets(ledger: Ledger, provider: string) {
   const open = Object.values(ledger.incidents).filter(
-    (i) =>
-      i.provider === provider && i.state === "open" && !i.audit && !i.published_after && i.refresh,
+    (i) => i.provider === provider && i.state !== "verified" && !i.audit && i.refresh,
   );
-  return open.flatMap((i) => {
-    if (
-      !i.source ||
-      i.triggers.length !== 1 ||
-      i.triggers[0] !== "source_parse_failure" ||
-      i.findings?.length !== 1 ||
-      !i.findings[0]?.message.includes("count_outside_bounds at / (") ||
-      !i.evidence.length
-    )
-      return [];
+  return open.flatMap<{
+    item: Ledger["incidents"][string];
+    source: string;
+    original: string[];
+    repair: z.infer<typeof sourceRecovery>["repair"];
+  }>((i) => {
+    if (!i.source || i.findings?.length !== 1 || !i.findings[0] || !i.evidence.length) return [];
     const source = i.source,
       message = i.findings[0].message;
+    const published = Object.values(ledger.attempts).find(
+      (a) => a.id === i.id && a.outcome === "auto_push" && a.at === i.published_after,
+    );
+    const repair =
+      published?.revision && published.patch
+        ? { run: published.run, revision: published.revision, patch: published.patch }
+        : undefined;
+    if (i.published_after) {
+      if (
+        !repair ||
+        i.at >= i.published_after ||
+        i.findings[0].subject !== source ||
+        !i.triggers.length ||
+        !i.triggers.every((t) =>
+          ["source_parse_failure", "source_contract_change", "source_pricing_structure"].includes(
+            t,
+          ),
+        )
+      )
+        return [];
+      return [{ item: i, source, original: i.evidence, repair }];
+    }
+    if (
+      i.triggers.length !== 1 ||
+      i.triggers[0] !== "source_parse_failure" ||
+      !message.includes("count_outside_bounds at / (")
+    )
+      return [];
     // An aggregate message shared by multiple source failures has no unique owner.
     const ambiguous = open.some(
       (other) =>
@@ -226,6 +283,7 @@ export function recoveryTargets(ledger: Ledger, provider: string) {
       : open.filter(
           (p) =>
             !p.source &&
+            !p.published_after &&
             p.refresh === i.refresh &&
             p.run === i.run &&
             p.triggers.length &&
@@ -233,7 +291,12 @@ export function recoveryTargets(ledger: Ledger, provider: string) {
             p.findings?.length &&
             p.findings.every((f) => f.message === message),
         );
-    return [i, ...related].map((item) => ({ item, source, original: i.evidence }));
+    return [i, ...related].map((item) => ({
+      item,
+      source,
+      original: i.evidence,
+      repair: undefined,
+    }));
   });
 }
 export function ledgerRules(ledger: Ledger, kind: string) {
@@ -246,9 +309,6 @@ export function ledgerRules(ledger: Ledger, kind: string) {
     ]),
   ].sort();
 }
-
-export const feedbackDigest = (patch: string, feedback: string) =>
-  sha256(stableCompactJson([patch, feedback]));
 
 export function observations(
   result: TriageResult,
@@ -345,6 +405,28 @@ function applyProof(state: Ledger) {
 }
 
 export function applyEvent(state: Ledger, e: Event): Ledger {
+  if (e.kind === "initialize_budget") {
+    state.budget ??= e.initial;
+    return state;
+  }
+  if (e.kind === "reserve_repair" || e.kind === "settle_repair") {
+    if (!state.budget) throw Error("Missing repair budget");
+    if (e.kind === "reserve_repair") {
+      const last = state.attempts[e.inputs];
+      if (
+        last
+          ? !e.feedback || e.feedback !== last.feedback || last.used.includes(e.feedback)
+          : e.feedback
+      )
+        throw Error("Repair inputs no longer have unused verifier feedback");
+    }
+    state.budget = updateRepairBudget(
+      state.budget,
+      e.entry,
+      e.kind === "reserve_repair" ? e.limits : undefined,
+    );
+    return state;
+  }
   if (e.kind === "learned_declarations") {
     const entries = (state.declarations ??= {});
     for (const binding of e.bindings) {
@@ -411,11 +493,23 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
   if (e.kind === "source_recovery") {
     const item = state.incidents[e.id];
     if (
-      item?.state === "open" &&
+      item &&
+      item.state !== "verified" &&
       item.run === e.observation &&
       item.at < e.at &&
       item.provider === e.provider &&
-      !item.published_after
+      (!item.published_after || item.published_after < e.at) &&
+      (item.published_after
+        ? recoveryTargets(state, e.provider).some(
+            (t) =>
+              t.item.id === e.id &&
+              t.source === e.source &&
+              t.repair &&
+              e.repair?.run === t.repair.run &&
+              e.repair.patch === t.repair.patch &&
+              e.repair.revision === t.repair.revision,
+          )
+        : !e.repair && (!item.source || item.source === e.source))
     ) {
       item.state = "verified";
       item.proof = e.run;
@@ -469,7 +563,8 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
       const previous = state.incidents[g.id];
       if (
         previous &&
-        (previous.at > e.at || (previous.at === e.at && BigInt(previous.run) >= BigInt(e.run)))
+        (supersededObservation(previous, e.at) ||
+          (previous.at === e.at && BigInt(previous.run) >= BigInt(e.run)))
       )
         continue;
       state.incidents[g.id] = {
@@ -479,7 +574,6 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
         refresh: e.refresh,
         refresh_attempt: e.refresh_attempt,
         state: "open",
-        ...(previous?.published_after ? { published_after: previous.published_after } : {}),
       };
     }
   } else if (e.kind === "attempt") {
@@ -488,13 +582,30 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
     state.attempts[e.inputs] = prev && prev.at > e.at ? { ...prev, used } : { ...e, used };
     const item = state.incidents[e.id];
     if (
+      item?.state === "open" &&
+      item.run === e.run &&
+      item.blocker === "selected" &&
+      e.at >= item.at
+    ) {
+      item.blocker = e.outcome;
+      item.next =
+        e.outcome === "verification_blocked" || e.outcome === "publish_failed"
+          ? "Reverify the saved proposal without another model call."
+          : e.feedback && !used.includes(e.feedback)
+            ? "Resume from the verified patch and unused feedback."
+            : "Inspect the recorded outcome before attempting the same repair.";
+    }
+    if (
       item &&
       e.outcome === "auto_push" &&
+      item.at < e.at &&
+      (!item.recovery || item.recovery.at < e.at) &&
       (!item.published_after || e.at > item.published_after)
     ) {
       item.state = "awaiting_publication";
       item.published_after = e.at;
       delete item.proof;
+      delete item.recovery;
       item.blocker = "published_consumer_unverified";
       item.next = "Verify this obligation against fresh published data and its consumer.";
     }
@@ -593,6 +704,40 @@ async function main() {
   } else if (mode === "audit") {
     const e = publicationEvent(await json(input), process.env.GITHUB_RUN_ID);
     await writeFile(path, JSON.stringify(e));
+  } else if (mode === "reserve") {
+    const { readActionableTriage } = await import("./triage.ts");
+    const target = await readActionableTriage(input + "/target.json");
+    const initial = await readBudgetLedger(input + "/budget-ledger.json");
+    const limits = parseBudgetLimitsFromEnv();
+    const check = evaluateBudget(initial, { limits });
+    if (!check.allowed || target.retry_only) throw Error("Paid generation is not authorized");
+    const entry = buildSettledBudgetEntry({
+      run_id: run.parse(process.env.GITHUB_RUN_ID),
+      run_attempt: z.coerce.number().int().positive().parse(process.env.GITHUB_RUN_ATTEMPT),
+      provider_id: target.provider_id,
+      continuation_identity: continuationIdentity(target),
+      ...(target.incident_fingerprint && { incident_fingerprint: target.incident_fingerprint }),
+      usage: {
+        usage_known: false,
+        input_tokens: null,
+        output_tokens: null,
+        estimated_usd: null,
+        reserved_usd: check.available_run_usd,
+      },
+      outcome: "reserved",
+    });
+    await writeFile(
+      path,
+      JSON.stringify(
+        reservation.parse({
+          kind: "reserve_repair",
+          inputs: repairInputs(target),
+          feedback: target.required_feedback,
+          entry,
+          limits,
+        }),
+      ),
+    );
   } else if (mode === "attempt") {
     const { verificationReceiptSchema } = await import("./verify.ts");
     const { continuationSchema } = await import("./continuation.ts");
@@ -608,15 +753,20 @@ async function main() {
         throw error;
       }
     }
-    const receipt = verificationReceiptSchema
-      .optional()
-      .parse(await optional("/verify-out/verification-receipt.json"));
+    const receipt = verificationReceiptSchema.safeParse(
+      await optional("/verify-out/verification-receipt.json").catch((error: unknown) => {
+        if (error instanceof SyntaxError) return undefined;
+        throw error;
+      }),
+    ).data;
     const prior = continuationSchema
       .optional()
       .parse(await optional("/triage-packet/continuation/continuation.json"));
     const patch = process.env.REPAIR_PATCH || undefined;
     const feedback =
       receipt &&
+      receipt.target_sha256 === targetDigest(target) &&
+      (outcome === "rejected" || outcome === "budget_rejected") &&
       receipt.patch_sha256 === patch &&
       !receipt.ok &&
       !receipt.verification_blocked &&
