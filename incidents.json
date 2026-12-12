@@ -2693,8 +2693,18 @@
       "evidence": "b525815651e6a4c5ba80c7c13b1d99f23211e9dd82a93c8f950c6fedf9f6e48a",
       "sample": "b8429a1fb862757fdc734dacfab14872a6cb54de5b6432f32c35592752bc2099",
       "reserved_usd": 0.0696,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.005111,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "sam-3.1",
+          "source": "official.Output",
+          "target": "published.0.modalities.output",
+          "observation": "The native row lists \"Boxes and masks\", but the public variant exports an empty output list. The segmentation task and Responses endpoint indicate what the model does and how to call it, but neither identifies the returned artifacts. Catalog users cannot tell from the variant that the model returns both boxes and masks.",
+          "counterevidence": "A public field or linked response schema scoped to sam-3.1 that explicitly exposes both boxes and masks would show that the facts are preserved outside the modality list.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
