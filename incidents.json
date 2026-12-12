@@ -2729,8 +2729,18 @@
       "evidence": "1bf030cdf78d4e1bf94cf77cca9e1f0b0ffa3c727d435c1190ad6d70bf4f5f95",
       "sample": "4fa9ea16529e30e8432ac370296ef2c2421baccce490e96e09832b1894c966b8",
       "reserved_usd": 0.051435,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.003286,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "grok-4.7",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.pricing",
+          "observation": "The Grok 4.7 model card lists \"Input $2.00 / 1M tokens\" and \"Output $6.00 / 1M tokens\" before the separate Voice API section. The exported variant includes neither rate, so catalog users cannot estimate token costs from the variant.",
+          "counterevidence": "A pricing record exposed to catalog users and linked to this exact API variant with the same input and output rates would show that pricing is represented elsewhere. Official model-specific documentation showing that these rates apply to a different API variant would refute their attribution.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
