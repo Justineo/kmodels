@@ -2358,7 +2358,7 @@ export const manifests = [
           minModels: 20,
           maxModels: 200,
         },
-        extractorVersion: "azure-retail-prices-v15",
+        extractorVersion: "azure-retail-prices-v16",
         pricingEvidence: firstPartyPricing(
           "billing_catalog",
           "reviewed_unique_join",
@@ -2381,7 +2381,7 @@ export const manifests = [
         format: "html",
         stability: "semi_structured",
         extractor: { kind: "azure-public-pricing", minModels: 1, maxModels: 300 },
-        extractorVersion: "azure-public-pricing-v11",
+        extractorVersion: "azure-public-pricing-v12",
         pricingEvidence: firstPartyPricing("price_book", "base_model_id"),
         fields: ["pricing"],
         allowedHosts: ["azure.microsoft.com"],

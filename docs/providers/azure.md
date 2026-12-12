@@ -314,6 +314,15 @@ identifies the billed duration as the voice session, including silence. These ra
 is billed separately. WebRTC has a 15-second minimum. This mapping publishes the unit price and
 makes no transport-independent claim about billed quantity or unrelated hourly meters.
 
+In the [Azure OpenAI price table](https://azure.microsoft.com/en-us/pricing/details/azure-openai/),
+the explicit `/hour` or `/1 Unit Hour` on Audio Models cells overrides the generic token header.
+Retail corroborates the hour for Azure OpenAI Media consumption with an exact `<SKU> Unit` meter.
+Use input audio duration for offline `gpt-transcribe` and billable inference duration for
+`gpt-realtime-translate`, `gpt-realtime-whisper` and `gpt-live-transcribe`. No session clock or
+response counter is implied. Unknown hourly audio rows stay unsupported. When replacing Retail
+v14 or v15 capacity labels, compare the corrected units only for the affected model versions,
+preserving the native meter, region, other conditions and validity checks.
+
 Unmatched version markers cannot qualify an older version or a versionless model. Use last
 verified, non-retired public identities when the nonexhaustive catalog omits an entire model ID.
 The prior identity must have provenance from a current, unchanged public catalog or supplement

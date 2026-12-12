@@ -1209,9 +1209,82 @@ describe("Azure adapters", () => {
     });
     expect(models.some(({ model_id }) => model_id === "gpt-5")).toBe(false);
   });
+  it("keeps audio duration prices in usage even under the public token header", () => {
+    const value = manifest("azure");
+    const source = azureRetailSource(3, 3);
+    const examples = [
+      ["gpt-realtime-whisper", "Opt Gl", 1.02],
+      ["gpt-realtime-translate", "Opt Gl", 2.04],
+      ["gpt-transcribe", "Dz", 0.297],
+    ] as const;
+    const catalogModels = examples.map(([id]) => azurePricingModel(id));
+    const prices = examples.map(([id, suffix, retailPrice], i) => {
+      const skuName = `${id} ${suffix}`;
+      return {
+        skuName,
+        retailPrice,
+        meterName: skuName + " Unit",
+        productName: "Azure OpenAI Media",
+        type: "Consumption",
+        serviceName: "Foundry Models",
+        armRegionName: "eastus",
+        currencyCode: "USD",
+        unitOfMeasure: "1 Hour",
+        meterId: `aaaaaaaa-0000-0000-0000-00000000000${i}`,
+      };
+    });
+    const parsed = parseSource({
+      provider: provider(value),
+      source,
+      catalogModels,
+      observedAt,
+      body: JSON.stringify({ prices }),
+    });
+    const partition = assembleParsedProviderPricing(
+      "azure",
+      observedAt,
+      [{ source, ...parsed }],
+      catalogModels,
+    );
+    expect(partition?.books).toHaveLength(3);
+    for (const book of partition?.books ?? []) {
+      expect(book.offers[0]?.billing_mode.value).toBe("usage");
+      const term = book.offers[0]?.terms[0];
+      if (term?.kind !== "rate") throw new Error("Missing hourly audio rate");
+      expect(term.variants[0]?.price.per.factors).toMatchObject([{ unit: { value: "second" } }]);
+    }
+    const ids = [...examples.map(([id]) => id), "gpt-live-transcribe", "gpt-4o"];
+    const rows = ids.map((id) => {
+      const price = '<span data-amount=\'{"regional":{"us-east":1.02}}\'>$-</span>';
+      const cell = id.startsWith("gpt-realtime")
+        ? `Output: ${price} /hour`
+        : `${price} /1 Unit Hour`;
+      return `<tr><td>${id} Global</td><td>${cell}</td></tr>`;
+    });
+    const page = parseSource({
+      provider: provider(value),
+      source: azurePublicPricingSource(4, 4),
+      observedAt,
+      catalogModels: ids.map((id) => azurePricingModel(id)),
+      body: JSON.stringify({
+        index: {
+          url: "https://azure.microsoft.com/en-us/pricing/details/azure-openai/",
+          body: `<table aria-label="Audio Models"><thead><tr><th>Model</th><th>Pricing (1M Tokens)</th></tr></thead><tbody>${rows.join("")}</tbody></table>`,
+        },
+        documents: [],
+      }),
+    });
+    expect(page.models.some((model) => model.model_id === "gpt-4o")).toBe(false);
+    for (const model of [...page.models, ...parsed.models]) {
+      expect(model.price_facts).toMatchObject([
+        { unit: "hour", meter: model.model_id === "gpt-transcribe" ? "input_audio" : "inference" },
+      ]);
+    }
+  });
+
   it("prices GPT-Live session hours as runtime duration instead of generic capacity", async () => {
     const value = manifest("azure");
-    const source = azureRetailSource(2, 2);
+    const source = azureRetailSource(3, 3);
     const reconciliation: PricingReconciliationItem[] = [];
     const parsed = parseSource({
       provider: provider(value),
@@ -1260,10 +1333,13 @@ describe("Azure adapters", () => {
       }),
     ]);
     expect(
+      parsed.models.find((model) => model.model_id === "gpt-live-transcribe")?.price_facts,
+    ).toMatchObject([{ unit: "hour", meter: "inference", price: "1.02" }]);
+    expect(
       reconciliation
         .filter(({ disposition }) => disposition === "unsupported")
         .map(({ sample }) => sample),
-    ).toEqual(["Azure OpenAI Media / gpt-live-transcribe Gl / gpt-live-transcribe Gl Unit"]);
+    ).toEqual([]);
     const partition = assembleParsedProviderPricing(
       "azure",
       observedAt,

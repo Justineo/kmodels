@@ -2219,6 +2219,28 @@ function retailValidity(price: RetailPrice): string | undefined {
   );
 }
 
+// Offline transcription charges for the supplied audio. The realtime rows establish
+// duration but do not say which session clock or response field to use.
+function azureAudioDurationMeter(id: string) {
+  if (id === "gpt-transcribe") return "input_audio";
+  if (["gpt-realtime-whisper", "gpt-realtime-translate", "gpt-live-transcribe"].includes(id))
+    return "inference";
+}
+
+function retailDurationMeter(price: RetailPrice) {
+  if (
+    price.productName !== "Azure OpenAI Media" ||
+    price.meterName !== price.skuName + " Unit" ||
+    price.unitOfMeasure !== "1 Hour"
+  )
+    return;
+  if (/^Live 1 (?:Gl|DZ)$/.test(price.skuName)) return "session_runtime";
+  const id =
+    /^(gpt-realtime-(?:whisper|translate)) Opt Gl$/.exec(price.skuName)?.[1] ??
+    /^(gpt-(?:live-)?transcribe) (?:Gl|Dz)$/.exec(price.skuName)?.[1];
+  if (id) return azureAudioDurationMeter(id);
+}
+
 function retailPriceFact(
   price: RetailPrice,
   label: string,
@@ -2226,12 +2248,8 @@ function retailPriceFact(
   sourceRef: string,
   defaultMeter?: SourcePriceFact["meter"],
 ): SourcePriceFact | undefined {
-  const session =
-    price.productName === "Azure OpenAI Media" &&
-    /^Live 1 (?:Gl|DZ)$/.test(price.skuName) &&
-    price.meterName === price.skuName + " Unit" &&
-    price.unitOfMeasure === "1 Hour";
-  const unit = session ? "hour" : retailUnit(price.unitOfMeasure, label);
+  const duration = retailDurationMeter(price);
+  const unit = duration ? "hour" : retailUnit(price.unitOfMeasure, label);
   if (unit === undefined) return;
   // Embedding SKUs distinguish the modality of the billed input tokens.
   const embeddingSku =
@@ -2250,9 +2268,7 @@ function retailPriceFact(
     price.unitOfMeasure === "1M";
   const meter = modality
     ? "embedding"
-    : session
-      ? "session_runtime"
-      : (retailMeter(label, unit) ?? (decisionInput ? "input_text" : defaultMeter));
+    : (duration ?? retailMeter(label, unit) ?? (decisionInput ? "input_text" : defaultMeter));
   if (meter === undefined) return;
   const rawValidity = retailValidity(price);
   return {
@@ -2838,9 +2854,16 @@ export function parseAzurePublicPricing(input: Input): SourceParseResult {
               continue;
             }
             const rawUnit = `${header} ${priceLabel}`.trim();
-            const normalizedUnit = azurePublicUnit(rawUnit);
-            const meter =
-              normalizedUnit === undefined
+            const audioHour =
+              page.name === "Azure OpenAI" &&
+              tableLabel === "Audio Models" &&
+              /\/(?:1 Unit )?Hour$/i.test(priceLabel);
+            const normalizedUnit: ReturnType<typeof azurePublicUnit> = audioHour
+              ? { unit: "hour" }
+              : azurePublicUnit(rawUnit);
+            const meter = audioHour
+              ? azureAudioDurationMeter(identity.id)
+              : normalizedUnit === undefined
                 ? undefined
                 : (retailMeter(`${qualifiedLabel} ${header} ${priceLabel}`, normalizedUnit.unit) ??
                   retailDefaultMeter(identity, catalogModels));

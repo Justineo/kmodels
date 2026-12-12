@@ -117,12 +117,36 @@ export function azureRetailPricingLoss(
   // v9 observed the native validity and did not always express the Standard processing tier.
   const legacyTier = prior.extractor_version === "azure-retail-prices-v9";
   const legacyEmbedding = /^azure-retail-prices-v(?:9|10|11|12)$/.test(prior.extractor_version);
+  const legacyAudio = /^azure-retail-prices-v1[45]$/.test(prior.extractor_version);
   const models = new Map(result.models.map((model) => [model.uid, model]));
   const comparable = new Map<string, SourcePriceFact[]>();
   for (const { uid, price_facts } of current.models) {
     if (!models.has(uid)) continue;
     for (const fact of price_facts) {
       const keys = [comparablePriceKey(uid, fact, legacyTier)];
+      // The native hour was previously classified as capacity. Keep the same
+      // owner, meter ID, scope and validity checks during this unit correction.
+      if (
+        legacyAudio &&
+        fact.source_locator?.kind === "meter" &&
+        fact.raw_unit === "1 Hour" &&
+        fact.unit === "hour" &&
+        ((uid === "azure/gpt-transcribe@2026-07-28" && fact.meter === "input_audio") ||
+          (/^azure\/gpt-realtime-(?:whisper|translate)@2026-05-06$/.test(uid) &&
+            fact.meter === "inference"))
+      ) {
+        keys.push(
+          comparablePriceKey(
+            uid,
+            {
+              ...fact,
+              unit: "unit_hour",
+              meter: fact.meter === "inference" ? "output_text" : "input_audio",
+            },
+            legacyTier,
+          ),
+        );
+      }
       const { modality, ...conditions } = fact.conditions;
       if (
         legacyEmbedding &&
