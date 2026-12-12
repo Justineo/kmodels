@@ -67,13 +67,14 @@
         "57d71c0556c53fa821d9e21753272d2c8dc727c4fa6aaffa9a5ab59c19c7cecf",
         "94da7dc258ebfe279bdd033d57e2dea0e461a3feec7141f5dff725692cce8d9b"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-12T00:07:09.702Z",
       "run": "48906910265",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "48906910265"
+      "proof": "48906910265",
+      "refresh": "48903274891"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +88,14 @@
         "5adee946e5b96fa560c062ddd16bde8656e483ec844482de81ffedf397e591cb",
         "94da7dc258ebfe279bdd033d57e2dea0e461a3feec7141f5dff725692cce8d9b"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-12T00:07:09.702Z",
       "run": "48906910265",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "48906910265"
+      "proof": "48906910265",
+      "refresh": "48903274891"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +109,14 @@
         "667a9c0d8b79f3925aee71d8776abfbca5cacad60fd42f72f60d2bcbba429654",
         "94da7dc258ebfe279bdd033d57e2dea0e461a3feec7141f5dff725692cce8d9b"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-12T00:07:09.702Z",
       "run": "48906910265",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "48906910265"
+      "proof": "48906910265",
+      "refresh": "48903274891"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -434,9 +437,9 @@
       "blocker": "missing_evidence",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation)",
       "next": "Capture the missing reviewed input or provider context and replay it offline.",
-      "at": "2026-12-11T23:02:42.726Z",
-      "run": "48895817247",
-      "refresh": "48894379245",
+      "at": "2026-12-12T00:07:09.702Z",
+      "run": "48906920703",
+      "refresh": "48903274891",
       "refresh_attempt": 1,
       "state": "open"
     },
@@ -559,6 +562,33 @@
       "refresh_attempt": 1,
       "state": "open",
       "published_after": "2026-12-11T19:35:03.585Z"
+    },
+    "e47558f0fd122cd7eeb3c450b173e9bc093fb20f20fac4d307893b98c1b31225": {
+      "id": "e47558f0fd122cd7eeb3c450b173e9bc093fb20f20fac4d307893b98c1b31225",
+      "provider": "databricks",
+      "source": "databricks-models",
+      "triggers": [
+        "source_pricing_structure"
+      ],
+      "findings": [
+        {
+          "subject": "databricks-models",
+          "message": "Missing reviewed source contracts: open_model_pricing_rejected: 1, partner_model_pricing_rejected: 1. Databricks tiered token pricing columns changed; Databricks tiered token pricing columns changed",
+          "paths": []
+        }
+      ],
+      "evidence": [
+        "599cf939debf76abd1716de5d5aa92787cee74535bb3fb52a992945fba1db840",
+        "765daaa219cf5020c5367f52bf188f96875720aa389075fc70f5dbfd0959f3e7"
+      ],
+      "blocker": "selected",
+      "detail": "Run offline repair and verify the published consumer.",
+      "next": "Run offline repair and verify the published consumer.",
+      "at": "2026-12-12T00:07:09.702Z",
+      "run": "48906920703",
+      "refresh": "48903274891",
+      "refresh_attempt": 1,
+      "state": "open"
     }
   },
   "declarations": {
