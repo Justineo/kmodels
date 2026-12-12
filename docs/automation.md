@@ -59,6 +59,9 @@ Status: implemented
 
 - Runs after `Refresh catalog` completes on `main`, when a deployment records a confirmed public
   consumer mismatch, or on manual dispatch.
+- Catalog collection and validation can overlap repair. The refresh publication job shares
+  a queued writer lock with self-heal from its checkout of current main through delivery.
+  A refresh collected on a superseded revision follows the stale-snapshot policy above.
 - Uses a 4-job privilege-separated pipeline (`triage` → `generate` → `verify` → `publish`) with
   zero access to the 22 cloud/provider API credentials, reverse-dependency provider ownership
   enforcement, trusted budget reservation and failure settlement, anti-starvation scheduling, and

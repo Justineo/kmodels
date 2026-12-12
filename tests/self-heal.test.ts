@@ -22,6 +22,7 @@ import {
   emptyBudgetLedger,
   evaluateBudget,
   findRecentIncompleteRepairRun,
+  interruptedProposal,
   readBudgetLedger,
   type BudgetLedger,
   type BudgetLimits,
@@ -311,6 +312,19 @@ describe("self-heal triage, compressed evidence discovery & anti-starvation", ()
       outcome: "budget_rejected",
     });
     const budgetLedger = appendBudgetEntry(emptyBudgetLedger(), paidFailure, { nowMs });
+    for (const outcome of ["verification_blocked", "publish_failed"] as const) {
+      const interrupted = { entries: [{ ...paidFailure, outcome }], version: 1 as const };
+      expect(
+        selectSelfHealTarget(report, [], {
+          ...options,
+          budgetLedger: interrupted,
+          budgetLimits: { ...defaultBudgetLimits, maxWindowUsd: 0.2 },
+        }),
+      ).toMatchObject({
+        status: "actionable",
+        target: { provider_id: "anthropic" },
+      });
+    }
     const recapturedEvidence = evidenceFiles.map((file) => ({
       ...file,
       relative_path: "next/anthropic-models.json.gz",
@@ -3260,9 +3274,10 @@ describe("self-heal zero-cost end-to-end 4-job pipeline", () => {
     await expect(resumeCandidate(conflict, packet, target)).rejects.toThrow("digest");
   });
 
-  it("recovers the matching receipt across verify reruns and drops an independently disproven candidate", async () => {
-    const { artifactsDir, baseSha, root, triagePath, cloneCheckout } =
-      await createTestFixtureRepos();
+  it("restores interrupted delivery on a newer base and retains partial repairs only with independent evidence", async () => {
+    const { artifactsDir, baseSha, root, triagePath, cloneCheckout } = await createTestFixtureRepos(
+      "a".repeat(64),
+    );
     const packet = join(artifactsDir, "triage-packet");
     const target = { ...(await readActionableTriage(triagePath)), source_id: "fireworks-models" };
     const targetJson = JSON.stringify({ status: "actionable", target });
@@ -3366,10 +3381,114 @@ describe("self-heal zero-cost end-to-end 4-job pipeline", () => {
       await expect(readFile(join(packet, "continuation/candidate.patch"))).rejects.toMatchObject({
         code: "ENOENT",
       });
+
+      const next = cloneCheckout("next-main");
+      await writeFile(join(next, "snapshot"), "refreshed");
+      git(["add", "snapshot"], next);
+      git(["commit", "-m", "refresh catalog"], next);
+      git(["push", "origin", "HEAD:main"], next);
+      const oldVerify = cloneCheckout("old-verify");
+      git(["checkout", "--detach", baseSha], oldVerify);
+      const original = join(artifactsDir, "original");
+      await mkdir(original);
+      await writeFile(
+        join(original, "proposal.json"),
+        JSON.stringify({ ...binding, generated_at: recorded }),
+      );
+      await writeFile(join(original, "candidate.patch"), patch);
+      await writeFile(
+        join(original, "usage.json"),
+        JSON.stringify({
+          status: "patch_ready",
+          attempts: 1,
+          estimated_usd: 0.5,
+          usage_known: true,
+          input_tokens: 1,
+          output_tokens: 1,
+        }),
+      );
+      const verifyDir = join(artifactsDir, "verify");
+      const verify = {
+        triageFile: triagePath,
+        evidenceRoot: join(packet, "evidence"),
+        outputDir: verifyDir,
+        requireEvidenceReplay: false,
+        skipValidation: true,
+      };
+      expect((await runVerify({ ...verify, cwd: oldVerify, proposalDir: original })).ok).toBe(true);
+      const oldPublish = cloneCheckout("old-publish");
+      git(["checkout", "--detach", baseSha], oldPublish);
+      const publish = {
+        triageFile: triagePath,
+        verifyDir,
+        verifyJobResult: "success",
+        budgetLedgerPath: ledger,
+      };
+      expect(
+        (await runPublish({ ...publish, cwd: oldPublish, proposalDir: original, runId: "120" }))
+          .outcome,
+      ).toBe("publish_failed");
+      const nextTarget = {
+        ...target,
+        incident_fingerprint: "b".repeat(64),
+        trigger_run_id: "new-refresh",
+        trigger_run_attempt: 2,
+      };
+      await writeFile(triagePath, JSON.stringify({ status: "actionable", target: nextTarget }));
+      await restorePriorProposal(packet, ledger, next);
+      const retry = join(packet, "retry-proposal");
+      const diverged = cloneCheckout("conflicting-main");
+      await writeFile(join(diverged, path), "export const v = 3;\n");
+      git(["commit", "-am", "change the same parser independently"], diverged);
+      await restorePriorProposal(packet, ledger, diverged);
+      await expect(readFile(join(retry, "proposal.json"))).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+      expect(await resumeCandidate(diverged, join(packet, "continuation"), nextTarget)).toContain(
+        "needs porting",
+      );
+      await restorePriorProposal(packet, ledger, next);
+      expect(
+        (
+          await runPublish({
+            triageFile: triagePath,
+            verifyDir,
+            verifyJobResult: "success",
+            cwd: next,
+            proposalDir: retry,
+            dryRun: true,
+          })
+        ).violations,
+      ).toContain(
+        "Proposal or verification receipt does not match the current refresh run and attempt",
+      );
+      expect(await readFile(join(retry, "candidate.patch"), "utf8")).toBe(patch);
+      expect(JSON.parse(await readFile(join(retry, "usage.json"), "utf8"))).toMatchObject({
+        attempts: 0,
+        estimated_usd: 0,
+      });
+      expect(
+        await runVerify({ ...verify, cwd: cloneCheckout("new-verify"), proposalDir: retry }),
+      ).toMatchObject({
+        ok: true,
+        base_sha: git(["rev-parse", "HEAD"], next),
+        trigger_run_id: "new-refresh",
+        patch_sha256: binding.patch_sha256,
+      });
+      expect(
+        (await runPublish({ ...publish, cwd: next, proposalDir: retry, runId: "121" })).outcome,
+      ).toBe("auto_push");
+      expect(
+        (await readBudgetLedger(ledger)).entries.map(({ estimated_usd }) => estimated_usd),
+      ).toEqual([0.5, 0]);
+      await restorePriorProposal(packet, ledger, next);
+      await expect(readFile(join(retry, "candidate.patch"))).rejects.toMatchObject({
+        code: "ENOENT",
+      });
     } finally {
       vi.unstubAllEnvs();
     }
-  });
+  }, 15_000);
 
   it("does not charge blocked preflight or pay again while blocked verification can reuse a proposal", async () => {
     const fingerprint = "c".repeat(64);
@@ -3445,7 +3564,8 @@ describe("self-heal zero-cost end-to-end 4-job pipeline", () => {
     expect(ledger.entries).toHaveLength(1);
     expect(ledger.entries[0]?.estimated_usd).toBe(0.25);
     const afterTwoDays = Date.now() + 2 * 24 * 3_600_000;
-    expect(findRecentIncompleteRepairRun(ledger, fingerprint, afterTwoDays, 24)).toBe("paid-run");
+    expect(findRecentIncompleteRepairRun(ledger, fingerprint, afterTwoDays, 24)).toBeUndefined();
+    expect(interruptedProposal(ledger, fingerprint)?.run_id).toBe("paid-run");
     expect(findRecentIncompleteRepairRun(ledger, "d".repeat(64), afterTwoDays, 24)).toBeUndefined();
 
     // Independent successful verification can resume delivery without calling the agent again.
@@ -4335,8 +4455,17 @@ describe("self-heal 4-job workflow security boundary", () => {
       "(github.event_name == 'workflow_dispatch' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event != 'repository_dispatch'))",
     );
     expect(workflow.slice(0, triageStart)).toContain(
-      "group: kmodels-self-heal${{ github.event.workflow_run.event == 'repository_dispatch' && '-catch-up' || '' }}",
+      "'kmodels-self-heal-catch-up' || 'catalog-main-writer'",
     );
+    const refresh = await readFile(
+      new URL("../.github/workflows/catalog.yml", import.meta.url),
+      "utf8",
+    );
+    expect(refresh.split("  publish:")[1]).toMatch(
+      /concurrency:\s+group: catalog-main-writer\s+queue: max/,
+    );
+    expect(workflow.slice(0, triageStart)).toContain("queue: max");
+    expect(generateBlock).toMatch(/id: gen\s+if: needs.triage.outputs.retry_proposal != 'true'/);
 
     // Triage queries all artifact pages via --paginate --slurp, traces exact shards via refresh-evidence-manifest.json,
     // fetches public evidence on manual dispatch (excluding azure-retail-prices from plain array context), requires source evidence, and surfaces missing config.

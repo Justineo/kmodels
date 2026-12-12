@@ -352,6 +352,10 @@ jobs:
 
   publish:
     needs: [prepare, assemble, check]
+    concurrency:
+      group: catalog-main-writer
+      queue: max
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

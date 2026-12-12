@@ -6,12 +6,13 @@ import { fileURLToPath } from "node:url";
 import { stripVTControlCharacters } from "node:util";
 import { z } from "zod";
 import { sha256 } from "../../src/catalog/io.ts";
-import { readBudgetLedger } from "./budget.ts";
-import { continuationIdentity, continuationSchema } from "./continuation.ts";
-import { proposalSchema } from "./generate.ts";
-import { auditDiffSafety, classifyChangedPaths } from "./gate.ts";
-import { SELF_HEAL_MAX_BUFFER } from "./runtime.ts";
-import { readActionableTriage } from "./triage.ts";
+import { interruptedProposal, readBudgetLedger, type BudgetUsageEntry } from "./budget.ts";
+import { continuationSchema } from "./continuation.ts";
+import { proposalSchema, usageReportSchema } from "./generate.ts";
+import { auditDiffSafety, classifyChangedPaths, parsePatchPaths } from "./gate.ts";
+import { runGit, SELF_HEAL_MAX_BUFFER } from "./runtime.ts";
+import { continuationIdentity } from "./incident-identity.ts";
+import { readActionableTriage, type SelfHealTarget } from "./triage.ts";
 import { verificationReceiptSchema } from "./verify.ts";
 import { feedbackDigest } from "./incidents.ts";
 
@@ -47,6 +48,119 @@ function artifactsFor(artifacts: z.infer<typeof artifactSchema>[], kind: string,
       return !expired && match ? [{ id, attempt: Number(match[1]) }] : [];
     })
     .sort((a, b) => b.attempt - a.attempt);
+}
+
+function listArtifacts(run: string) {
+  return z
+    .array(z.object({ artifacts: z.array(artifactSchema) }))
+    .parse(
+      JSON.parse(
+        github([
+          "--paginate",
+          "--slurp",
+          `repos/{owner}/{repo}/actions/runs/${run}/artifacts?per_page=100`,
+        ]).toString(),
+      ),
+    )
+    .flatMap((page) => page.artifacts);
+}
+
+// Prepare inputs for a new isolated verification. The old receipt never authorizes publication
+// on the new base, even if the only intervening change was a catalog snapshot.
+async function restoreInterruptedProposal(
+  entry: BudgetUsageEntry,
+  target: SelfHealTarget,
+  packet: string,
+  temp: string,
+  cwd: string,
+): Promise<boolean> {
+  const run = entry.run_id;
+  if (!/^\d+$/.test(run)) return false;
+  const attempt = entry.run_attempt ?? 1;
+  const artifacts = listArtifacts(run);
+  const original = artifactsFor(artifacts, "proposal", run).find((a) => a.attempt === attempt);
+  const triage = artifactsFor(artifacts, "triage", run).find((a) => a.attempt <= attempt);
+  if (!original || !triage) return false;
+  const priorFile = join(temp, "prior-target.json");
+  await writeFile(priorFile, (await archive(triage.id, temp)).read("target.json"));
+  const prior = await readActionableTriage(priorFile);
+  if (
+    prior.incident_fingerprint !== entry.incident_fingerprint ||
+    prior.provider_id !== target.provider_id ||
+    continuationIdentity(prior) !== continuationIdentity(target)
+  )
+    return false;
+  const member = await archive(original.id, temp);
+  const proposal = proposalSchema.parse(JSON.parse(member.read("proposal.json").toString()));
+  const bytes = member.read("candidate.patch");
+  const patch = bytes.toString("utf8");
+  if (
+    proposal.provider_id !== prior.provider_id ||
+    proposal.trigger_run_id !== prior.trigger_run_id ||
+    proposal.trigger_run_attempt !== prior.trigger_run_attempt ||
+    sha256(bytes) !== proposal.patch_sha256 ||
+    JSON.stringify(parsePatchPaths(patch)) !== JSON.stringify([...proposal.changed_files].sort())
+  )
+    throw new Error(`Misbound interrupted proposal for run ${run}`);
+  if (
+    classifyChangedPaths(proposal.changed_files, target.provider_id, { repoRoot: cwd }).mode ===
+      "rejected" ||
+    auditDiffSafety(patch).length
+  )
+    return false;
+  const path = join(temp, "candidate.patch");
+  await writeFile(path, bytes);
+  try {
+    runGit(["apply", "--check", path], cwd);
+  } catch (error) {
+    const feedback = error instanceof Error ? error.message : String(error);
+    if (
+      !/patch does not apply|patch failed|already exists|does not exist|No such file/i.test(
+        feedback,
+      )
+    )
+      throw error;
+    if (target.retry_only) return false;
+    const dir = join(packet, "continuation");
+    await mkdir(dir, { recursive: true });
+    const metadata = continuationSchema.parse({
+      run_id: run,
+      attempt,
+      incident: continuationIdentity(target),
+      patch_sha256: proposal.patch_sha256,
+      changed_files: proposal.changed_files,
+      feedback,
+    });
+    await writeFile(join(dir, "continuation.json"), JSON.stringify(metadata));
+    await writeFile(join(dir, "candidate.patch"), bytes);
+    console.error(`Retained interrupted proposal ${run} for porting onto current main`);
+    return true;
+  }
+  const dest = join(packet, "retry-proposal");
+  await mkdir(dest);
+  const rebound = proposalSchema.parse({
+    ...proposal,
+    base_sha: runGit(["rev-parse", "HEAD"], cwd).trim(),
+    trigger_run_id: target.trigger_run_id,
+    trigger_run_attempt: target.trigger_run_attempt,
+  });
+  const usage = usageReportSchema.parse({
+    status: "patch_ready",
+    attempts: 0,
+    usage_known: true,
+    input_tokens: 0,
+    output_tokens: 0,
+    estimated_usd: 0,
+  });
+  await Promise.all([
+    writeFile(join(dest, "candidate.patch"), bytes),
+    writeFile(join(dest, "proposal.json"), JSON.stringify(rebound)),
+    writeFile(join(dest, "usage.json"), JSON.stringify(usage)),
+  ]);
+  console.error(
+    `Reusing candidate from run ${run}, attempt ${attempt} for verification on ${rebound.base_sha}`,
+  );
+  return true;
 }
 
 function verificationFeedback(run: string, attempt: number) {
@@ -112,10 +226,15 @@ function verificationFeedback(run: string, attempt: number) {
 
 export class MissingVerifiedFeedback extends Error {}
 
-export async function restorePriorProposal(packet: string, ledgerPath: string): Promise<void> {
+export async function restorePriorProposal(
+  packet: string,
+  ledgerPath: string,
+  cwd = process.cwd(),
+): Promise<void> {
   const target = await readActionableTriage(join(packet, "target.json"));
   const identity = continuationIdentity(target);
-  const entries = (await readBudgetLedger(ledgerPath)).entries
+  const ledger = await readBudgetLedger(ledgerPath);
+  const entries = ledger.entries
     .filter(
       (entry) =>
         (entry.outcome === "rejected" || entry.outcome === "budget_rejected") &&
@@ -128,21 +247,22 @@ export async function restorePriorProposal(packet: string, ledgerPath: string): 
   const excluded = new Set<string>();
   let retained: { metadata: z.infer<typeof continuationSchema>; bytes: Buffer } | undefined;
   try {
+    await rm(join(packet, "retry-proposal"), { recursive: true, force: true });
+    const interrupted = interruptedProposal(ledger, target.incident_fingerprint, identity);
+    if (
+      !target.required_feedback &&
+      interrupted &&
+      (await restoreInterruptedProposal(interrupted, target, packet, temp, cwd))
+    )
+      return;
+    if (target.retry_only)
+      throw new MissingVerifiedFeedback(
+        "Interrupted proposal is unavailable for independent verification.",
+      );
     history: for (const entry of entries) {
       const run = entry.run_id;
       const generation = entry.run_attempt ?? 1;
-      const pages = z
-        .array(z.object({ artifacts: z.array(artifactSchema) }))
-        .parse(
-          JSON.parse(
-            github([
-              "--paginate",
-              "--slurp",
-              `repos/{owner}/{repo}/actions/runs/${run}/artifacts?per_page=100`,
-            ]).toString(),
-          ),
-        );
-      const artifacts = pages.flatMap((p) => p.artifacts);
+      const artifacts = listArtifacts(run);
       const proposalArtifact = artifactsFor(artifacts, "proposal", run).find(
         (a) => a.attempt === generation,
       );

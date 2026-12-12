@@ -23,6 +23,10 @@ export const budgetUsageEntrySchema = z.strictObject({
   run_id: z.string().min(1),
   run_attempt: z.number().int().positive().optional(),
   provider_id: z.string().min(1),
+  continuation_identity: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
   incident_fingerprint: z
     .string()
     .regex(/^[0-9a-f]{64}$/)
@@ -116,6 +120,7 @@ export function buildSettledBudgetEntry(params: {
   run_attempt?: number;
   provider_id: string;
   incident_fingerprint?: string;
+  continuation_identity?: string;
   recorded_at?: string;
   usage: RunUsageInput;
   outcome: BudgetOutcome;
@@ -139,6 +144,9 @@ export function buildSettledBudgetEntry(params: {
     run_id: params.run_id,
     ...(params.run_attempt === undefined ? {} : { run_attempt: params.run_attempt }),
     provider_id: params.provider_id,
+    ...(params.continuation_identity === undefined
+      ? {}
+      : { continuation_identity: params.continuation_identity }),
     ...(params.incident_fingerprint === undefined
       ? {}
       : { incident_fingerprint: params.incident_fingerprint }),
@@ -266,6 +274,21 @@ export function evaluateBudget(
   };
 }
 
+export function interruptedProposal(
+  ledger: BudgetLedger | undefined,
+  fingerprint: string | undefined,
+  identity?: string,
+): BudgetUsageEntry | undefined {
+  const latest = ledger?.entries.findLast(
+    (entry) =>
+      (identity !== undefined && entry.continuation_identity === identity) ||
+      (fingerprint !== undefined && entry.incident_fingerprint === fingerprint),
+  );
+  return latest?.outcome === "verification_blocked" || latest?.outcome === "publish_failed"
+    ? latest
+    : undefined;
+}
+
 export function findRecentIncompleteRepairRun(
   ledger: BudgetLedger | undefined,
   fingerprint: string | undefined,
@@ -274,22 +297,16 @@ export function findRecentIncompleteRepairRun(
 ): string | undefined {
   if (ledger === undefined || fingerprint === undefined) return undefined;
   const cutoff = nowMs - windowHours * 3_600_000;
-  // Prefer reusing the saved proposal while its seven-day artifact is retained, even if usage is unknown.
-  const proposalCutoff = Math.min(cutoff, nowMs - 7 * 24 * 3_600_000);
-  return ledger.entries.findLast((entry) => {
-    if (entry.incident_fingerprint !== fingerprint) return false;
-    const recordedAt = Date.parse(entry.recorded_at);
-    if (entry.outcome === "verification_blocked") return recordedAt >= proposalCutoff;
-    return (
-      recordedAt >= cutoff &&
-      (entry.outcome === "budget_rejected" ||
-        entry.outcome === "no_patch" ||
-        entry.outcome === "generate_failed" ||
-        entry.outcome === "publish_failed" ||
-        entry.outcome === "rejected") &&
-      (entry.observed_usd ?? (entry.usage_known ? entry.estimated_usd : 0)) > 0
-    );
-  })?.run_id;
+  const entry = ledger.entries.findLast((item) => item.incident_fingerprint === fingerprint);
+  return entry !== undefined &&
+    Date.parse(entry.recorded_at) >= cutoff &&
+    (entry.outcome === "budget_rejected" ||
+      entry.outcome === "no_patch" ||
+      entry.outcome === "generate_failed" ||
+      entry.outcome === "rejected") &&
+    (entry.observed_usd ?? (entry.usage_known ? entry.estimated_usd : 0)) > 0
+    ? entry.run_id
+    : undefined;
 }
 
 function maxOptionalInt(a: number | null, b: number | null): number | null {

@@ -6,7 +6,7 @@ import {
   observations,
   collectedRelocations,
 } from "../scripts/self-heal/incidents.ts";
-import { repairInputs } from "../scripts/self-heal/incident-identity.ts";
+import { continuationIdentity, repairInputs } from "../scripts/self-heal/incident-identity.ts";
 import { parseBudgetLimitsFromEnv, emptyBudgetLedger } from "../scripts/self-heal/budget.ts";
 import { audioModel } from "../src/catalog/regional-price-audit.ts";
 import { recoveryTargets } from "../scripts/self-heal/incidents.ts";
@@ -279,6 +279,48 @@ it("records a directory move until its verified snapshot reaches consumers", () 
   applyEvent(s, { ...event, at: later, run: "10" });
   applyEvent(s, { ...event, stage: "published", run: "11" });
   expect(Object.values(s.incidents)[0]).toMatchObject({ state: "awaiting_publication", at: later });
+});
+
+it("only retries a journaled interruption with its matching saved proposal", () => {
+  const target = selectSelfHealTarget(report, [], options).target;
+  if (!target) throw new Error("Expected target");
+  const inputs = repairInputs(target);
+  const id = continuationIdentity(target);
+  const state = incidentLedger.parse({ incidents: {}, attempts: {} });
+  const attempt = {
+    kind: "attempt" as const,
+    at,
+    run: "1",
+    id,
+    inputs,
+    outcome: "publish_failed" as const,
+  };
+  applyEvent(state, attempt);
+  const budgetLedger = emptyBudgetLedger();
+  budgetLedger.entries.push({
+    run_id: attempt.run,
+    provider_id: target.provider_id,
+    continuation_identity: id,
+    recorded_at: at,
+    usage_known: true,
+    input_tokens: 1,
+    output_tokens: 1,
+    estimated_usd: 0.1,
+    outcome: attempt.outcome,
+  });
+  const retry = { ...options, repairRevision: "next", budgetLedger, history: state.attempts };
+  expect(selectSelfHealTarget(report, [], retry).target?.retry_only).toBe(true);
+  expect(
+    selectSelfHealTarget(report, [], { ...retry, unavailableRetries: new Set([inputs]) }).target,
+  ).toBeUndefined();
+  expect(
+    selectSelfHealTarget(report, [], {
+      ...retry,
+      budgetLimits: parseBudgetLimitsFromEnv({ SELF_HEAL_MAX_RUN_USD: "0" }),
+    }).target,
+  ).toBeUndefined();
+  applyEvent(state, { ...attempt, run: "2", at: later, outcome: "rejected" });
+  expect(selectSelfHealTarget(report, [], retry).target).toBeUndefined();
 });
 
 it("requires unused verified feedback to repeat paid work across refreshes and unrelated revisions", () => {

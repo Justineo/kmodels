@@ -24,7 +24,8 @@ on:
         type: boolean
 
 concurrency:
-  group: kmodels-self-heal${{ github.event.workflow_run.event == 'repository_dispatch' && '-catch-up' || '' }}
+  group: ${{ github.event.workflow_run.event == 'repository_dispatch' && 'kmodels-self-heal-catch-up' || 'catalog-main-writer' }}
+  queue: max
   cancel-in-progress: false
 
 env:
@@ -100,6 +101,7 @@ jobs:
       window: ${{ steps.check.outputs.window }}
       provider: ${{ steps.check.outputs.provider }}
       base_sha: ${{ steps.check.outputs.base_sha }}
+      retry_proposal: ${{ steps.restore.outputs.retry_proposal }}
       triage_artifact_id: ${{ steps.upload_triage.outputs.artifact-id }}
     steps:
       - name: Checkout main (read-only)
@@ -227,6 +229,8 @@ jobs:
           if [[ -n "$TRIGGER_RUN_ID" ]]; then args+=(--trigger-run-id "$TRIGGER_RUN_ID"); fi
           if [[ -n "$TRIGGER_RUN_ATTEMPT" ]]; then args+=(--trigger-run-attempt "$TRIGGER_RUN_ATTEMPT"); fi
           triage() {
+            # A manual evidence probe can select a different target on its second pass.
+            rm -rf "$PACKET/retry-proposal" "$PACKET/continuation"
             vp node scripts/self-heal/triage.ts "${args[@]}" "$@" > "$WORK/selection.json"
             cp "$WORK/selection.json" "$PACKET/target.json"
           }
@@ -285,8 +289,20 @@ jobs:
           echo "actionable=$([[ "$status" == "actionable" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "provider=$provider" >> "$GITHUB_OUTPUT"
 
+      - name: Recover interrupted delivery or partial repair
+        id: restore
+        if: steps.check.outputs.actionable == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          packet="$RUNNER_TEMP/self-heal/triage-packet"
+          if [[ ! -s "$packet/continuation/continuation.json" && ! -d "$packet/retry-proposal" ]]; then
+            vp node scripts/self-heal/restore-proposal.ts "$packet" "$RUNNER_TEMP/self-heal/budget-ledger.json"
+          fi
+          if [[ -d "$packet/retry-proposal" ]]; then echo "retry_proposal=true" >> "$GITHUB_OUTPUT"; fi
+
       - name: Surface missing self-heal generator configuration
-        if: steps.check.outputs.actionable == 'true' && vars.SELF_HEAL_AGENT_CMD == ''
+        if: steps.check.outputs.actionable == 'true' && steps.restore.outputs.retry_proposal != 'true' && vars.SELF_HEAL_AGENT_CMD == ''
         run: |
           echo "::warning title=Self-heal generator not configured::Actionable drift detected for '${{ steps.check.outputs.provider }}', but repository variable SELF_HEAL_AGENT_CMD is unset. Configure vars.SELF_HEAL_AGENT_CMD and secrets.SELF_HEAL_API_KEY to enable automated patch generation."
           {
@@ -298,16 +314,6 @@ jobs:
             echo "- Repository variable \`SELF_HEAL_AGENT_CMD\`"
             echo "- Repository secret \`SELF_HEAL_API_KEY\`"
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Recover a replay-proven candidate and its failed verification checks
-        if: steps.check.outputs.actionable == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          packet="$RUNNER_TEMP/self-heal/triage-packet"
-          if [[ ! -s "$packet/continuation/continuation.json" ]]; then
-            vp node scripts/self-heal/restore-proposal.ts "$packet" "$RUNNER_TEMP/self-heal/budget-ledger.json"
-          fi
 
       - name: Preserve independent consumer investigation inputs and results
         if: always()
@@ -333,35 +339,40 @@ jobs:
   # runs the single LLM agent against a read-only checkout; all artifacts live in $RUNNER_TEMP.
   generate:
     needs: triage
-    if: needs.triage.outputs.actionable == 'true' && vars.SELF_HEAL_AGENT_CMD != ''
+    if: needs.triage.outputs.actionable == 'true' && (needs.triage.outputs.retry_proposal == 'true' || vars.SELF_HEAL_AGENT_CMD != '')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
       contents: read
     outputs:
-      has_patch: ${{ steps.gen.outputs.has_patch }}
+      has_patch: ${{ steps.reuse.outputs.has_patch || steps.gen.outputs.has_patch }}
       proposal_artifact_id: ${{ steps.upload_proposal.outputs.artifact-id }}
       generate_attempt: ${{ github.run_attempt }}
-      generation_skipped: ${{ steps.gen.outcome == 'skipped' }}
+      generation_skipped: ${{ steps.gen.outcome == 'skipped' && steps.reuse.outcome != 'success' }}
     steps:
       - name: Checkout pinned base SHA (no write credentials)
+        if: needs.triage.outputs.retry_proposal != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.triage.outputs.base_sha }}
           persist-credentials: false
 
       - name: Set up catalog toolchain
+        if: needs.triage.outputs.retry_proposal != 'true'
         uses: ./.github/actions/setup-catalog-toolchain
 
       - name: Hydrate accepted catalog for pricing lookup
+        if: needs.triage.outputs.retry_proposal != 'true'
         run: vp node scripts/catalog-snapshot.ts hydrate
 
       - name: Check the target provider on the pinned baseline before paying for generation
+        if: needs.triage.outputs.retry_proposal != 'true'
         env:
           TARGET_PROVIDER: ${{ needs.triage.outputs.provider }}
         run: vp node scripts/self-heal/baseline.ts "$TARGET_PROVIDER"
 
       - name: Restore rolling self-heal budget ledger (read-only re-check before paid generation)
+        if: needs.triage.outputs.retry_proposal != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/self-heal/budget-ledger.json
@@ -376,8 +387,16 @@ jobs:
           path: ${{ runner.temp }}/self-heal/triage-packet/
           merge-multiple: true
 
+      - name: Forward the saved proposal for independent verification
+        id: reuse
+        if: needs.triage.outputs.retry_proposal == 'true'
+        run: |
+          mv "$RUNNER_TEMP/self-heal/triage-packet/retry-proposal" "$RUNNER_TEMP/self-heal/proposal-out"
+          echo "has_patch=true" >> "$GITHUB_OUTPUT"
+
       - name: Generate candidate patch without write credentials
         id: gen
+        if: needs.triage.outputs.retry_proposal != 'true'
         env:
           SELF_HEAL_API_KEY: ${{ secrets.SELF_HEAL_API_KEY }}
           SELF_HEAL_MODEL: ${{ vars.SELF_HEAL_MODEL }}
@@ -487,7 +506,7 @@ jobs:
       patch: ${{ steps.publish.outputs.patch_sha256 }}
       revision: ${{ steps.publish.outputs.published_sha }}
     needs: [triage, generate, verify]
-    if: always() && needs.triage.outputs.actionable == 'true' && vars.SELF_HEAL_AGENT_CMD != ''
+    if: always() && needs.triage.result == 'success' && needs.triage.outputs.actionable == 'true' && (needs.triage.outputs.retry_proposal == 'true' || vars.SELF_HEAL_AGENT_CMD != '')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -27,6 +27,7 @@ import {
   parsePositiveInt,
   SELF_HEAL_MAX_BUFFER,
 } from "./runtime.ts";
+import { continuationIdentity } from "./incident-identity.ts";
 import { readActionableTriage } from "./triage.ts";
 import { verificationReceiptSchema, type VerificationReceipt } from "./verify.ts";
 
@@ -144,6 +145,7 @@ export async function runPublish(options: {
       run_id: resolvedRunId,
       ...(resolvedRunAttempt === undefined ? {} : { run_attempt: resolvedRunAttempt }),
       provider_id: target.provider_id,
+      continuation_identity: continuationIdentity(target),
       ...(target.incident_fingerprint === undefined
         ? {}
         : { incident_fingerprint: target.incident_fingerprint }),
@@ -250,6 +252,16 @@ export async function runPublish(options: {
 
   // Trusted invariant verification (zero candidate code execution).
   const violations: string[] = [];
+  if (
+    proposal.trigger_run_id !== target.trigger_run_id ||
+    proposal.trigger_run_attempt !== target.trigger_run_attempt ||
+    (receipt &&
+      (receipt.trigger_run_id !== target.trigger_run_id ||
+        receipt.trigger_run_attempt !== target.trigger_run_attempt))
+  )
+    violations.push(
+      "Proposal or verification receipt does not match the current refresh run and attempt",
+    );
   if (
     proposal.provider_id !== target.provider_id ||
     (receipt !== undefined && receipt.provider_id !== target.provider_id)
@@ -401,14 +413,25 @@ export async function runPublish(options: {
     const commitSha = runCommand("git", ["rev-parse", "HEAD"], cwd);
 
     if (options.skipRemotePush !== true) {
-      runCommand("git", ["push", "origin", "HEAD:main"], cwd);
+      let pushError: unknown;
+      try {
+        runCommand("git", ["push", "origin", "HEAD:main"], cwd);
+      } catch (error) {
+        pushError = error;
+      }
       const remoteMain = runCommand("git", ["ls-remote", "origin", "refs/heads/main"], cwd).split(
         /\s+/,
       )[0];
       if (remoteMain !== commitSha) {
-        throw new Error(
-          `Remote main (${remoteMain ?? "unknown"}) did not adopt pushed commit (${commitSha})`,
-        );
+        runCommand("git", ["fetch", "--no-tags", "origin", "refs/heads/main"], cwd);
+        try {
+          runCommand("git", ["merge-base", "--is-ancestor", commitSha, "FETCH_HEAD"], cwd);
+        } catch {
+          throw (
+            pushError ??
+            new Error(`Remote main (${remoteMain}) did not adopt pushed commit (${commitSha})`)
+          );
+        }
       }
     }
     return finish("auto_push", {

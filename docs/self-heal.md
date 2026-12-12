@@ -191,9 +191,17 @@ their own scope. Normal code review, validation and scheduled catalog publicatio
      Records each decision and deferral reason in the job summary and preserves the decision even
      when generation is skipped. Uploads replay bytes for the selected target and for discovery
      review. For attempts predating the durable journal, triage defers an identical incident for the rolling budget
-     window after an incomplete attempt with observed spend. If verification was blocked, it
-     defers that incident for at least seven days while the existing proposal is retained, even
-     if usage is unknown. The retry identity uses the source,
+     window after a paid generation or semantic rejection. A blocked verifier or failed
+     publication is eligible again at the next matching refresh, even when the remaining
+     balance cannot fund a new generation. Triage binds the saved proposal to its original
+     run and generation attempt, checks its digest, paths, applicability and incident, and
+     forwards the bytes for independent verification on the current base and evidence.
+     This attempt records zero model usage. A newer semantic rejection supersedes the delivery
+     retry. Repeated zero-cost interruptions yield to other eligible incidents and resume in
+     least recently attempted order. The saved candidate's identity follows its diagnostic
+     obligations across code revisions. Conflicting edits remain available for porting.
+     Porting or replacing a proposal remains subject to the journal and paid budget checks.
+     The paid retry identity uses the source,
      failure diagnostics and the checked-out collection, replay and toolchain inputs. Recaptured
      HTML, replay context and generated data can change independently of that identity. Exact
      evidence and context hashes still bind every replay. A sibling source, changed diagnostic or
@@ -283,9 +291,9 @@ their own scope. Normal code review, validation and scheduled catalog publicatio
      failure, interrupted validator, explicit test/hook timeout or failed browser installation
      retries once on a fresh checkout of the same base using the same proposal and evidence,
      with no generator invocation. Persistent interruptions or a missing receipt block
-     verification without treating the proposal as a proven regression. Use the failed verify
-     job's re-run option on the original workflow run, not a new generation, to reuse its
-     artifacts while retained. Policy, digest and ordinary assertion failures still reject.
+     verification without treating the proposal as a proven regression. A later matching refresh
+     retries from the retained proposal automatically. The original workflow's failed jobs can
+     also be rerun while its artifacts are retained. Policy, digest and ordinary assertion failures still reject.
      Re-running verification uses the original proposal, base SHA and triage artifact. Equal
      provider response bodies can have different capture times that affect parsing. The complete
      capture and paired context digests bind that evidence.
@@ -304,7 +312,7 @@ their own scope. Normal code review, validation and scheduled catalog publicatio
      `needs.verify.result == 'success'` (`VERIFY_JOB_RESULT`) and a successful direct-publication
      receipt, checks the exact patch SHA-256 and reverse-dependency ownership, applies
      `candidate.patch` via `git apply`, stages only `receipt.changed_files`, pushes `HEAD:main`
-     (confirming remote `main` adopted the commit SHA), and triggers
+     (confirming remote `main` contains the commit SHA), and triggers
      `catalog.yml` only on verified `auto_push`.
 
 ## Production cutover prerequisites

@@ -13,6 +13,7 @@ import { manifests } from "../../src/catalog/manifests.ts";
 import { sha256, stableCompactJson } from "../../src/catalog/io.ts";
 import { providerModelSchema } from "../../src/catalog/schema.ts";
 import {
+  continuationIdentity,
   repairInputs,
   mayBeRedactedOrTruncatedMessage,
   primaryCandidateMessage,
@@ -28,6 +29,7 @@ import {
   defaultBudgetLimits,
   evaluateBudget,
   findRecentIncompleteRepairRun,
+  interruptedProposal,
   parseBudgetLimitsFromEnv,
   readBudgetLedger,
   type BudgetLedger,
@@ -426,6 +428,7 @@ export type BoundEvidenceFile = z.infer<typeof boundEvidenceFileSchema>;
 
 export interface SelfHealTarget {
   required_feedback?: string;
+  retry_only?: true;
   provider_id: string;
   source_id?: string;
   quarantined: boolean;
@@ -498,6 +501,7 @@ export function selectSelfHealTarget(
     budgetLedger?: BudgetLedger;
     budgetLimits?: BudgetLimits;
     repairRevision?: string;
+    unavailableRetries?: ReadonlySet<string>;
     history?: z.infer<typeof incidentLedger>["attempts"];
     reproducedAudits?: readonly z.infer<typeof reproducedAudit>[];
     triggerRunId?: string;
@@ -624,7 +628,7 @@ export function selectSelfHealTarget(
           nowMs,
           ...(options.budgetLimits === undefined ? {} : { limits: options.budgetLimits }),
         });
-  let selected: SelfHealTarget | undefined;
+  const ready: { target: SelfHealTarget; lastRetry?: number }[] = [];
   for (const { providerId, sourceId, findings: targetCandidates, evidenceFiles } of eligible) {
     const scope = {
       provider_id: providerId,
@@ -697,10 +701,23 @@ export function selectSelfHealTarget(
             nowMs,
             (options.budgetLimits ?? defaultBudgetLimits).windowHours,
           );
-    const last = options.history?.[repairInputs(scope)];
+    const inputs = repairInputs(scope);
+    const last = options.history?.[inputs];
+    const saved = interruptedProposal(
+      options.budgetLedger,
+      incidentFingerprint,
+      continuationIdentity(scope),
+    );
+    const interrupted =
+      saved &&
+      options.budgetLimits?.maxRunUsd !== 0 &&
+      !options.unavailableRetries?.has(inputs) &&
+      (!last || (last.run === saved.run_id && last.outcome === saved.outcome))
+        ? saved
+        : undefined;
     const feedback =
       last && last.feedback && !last.used.includes(last.feedback) ? last.feedback : undefined;
-    if (!feedback && (last || previousRun !== undefined)) {
+    if (!interrupted && !feedback && (last || previousRun !== undefined)) {
       skipped.push({
         ...scope,
         reason: "recent_incomplete_repair",
@@ -708,20 +725,18 @@ export function selectSelfHealTarget(
       });
       continue;
     }
-    if (budget?.allowed === false || selected !== undefined) {
+    if (budget?.allowed === false && !interrupted) {
       skipped.push({
         ...scope,
-        reason: budget?.allowed === false ? "budget_exhausted" : "queued",
-        detail:
-          budget?.allowed === false
-            ? "Resume verified repair when spend is available."
-            : "Reconsider this source after the selected repair.",
+        reason: "budget_exhausted",
+        detail: "Resume verified repair when spend is available.",
       });
       continue;
     }
     const quarantineReason = quarantined.get(providerId);
-    selected = {
+    const target: SelfHealTarget = {
       ...(feedback ? { required_feedback: feedback } : {}),
+      ...(interrupted && (last || budget?.allowed === false) ? { retry_only: true as const } : {}),
       ...scope,
       quarantined: quarantineReason !== undefined,
       ...(quarantineReason === undefined ? {} : { quarantine_reason: quarantineReason }),
@@ -731,8 +746,23 @@ export function selectSelfHealTarget(
         : { trigger_run_attempt: options.triggerRunAttempt }),
       ...(incidentFingerprint === undefined ? {} : { incident_fingerprint: incidentFingerprint }),
     };
+    ready.push(
+      interrupted?.usage_known && interrupted.estimated_usd === 0
+        ? { target, lastRetry: Date.parse(interrupted.recorded_at) }
+        : { target },
+    );
   }
 
+  // Keep priority order for fresh work, then retry the oldest interrupted delivery.
+  ready.sort((a, b) => (a.lastRetry ?? 0) - (b.lastRetry ?? 0));
+  const selected = ready.shift()?.target;
+  for (const { target } of ready) {
+    skipped.push({
+      ...target,
+      reason: "queued",
+      detail: "Reconsider this source after the selected repair.",
+    });
+  }
   const total_candidates = ranked.reduce((n, group) => n + group.findings.length, 0);
   if (selected)
     return { status: "actionable", total_candidates, skipped_providers: skipped, target: selected };
@@ -1032,10 +1062,12 @@ async function main(): Promise<void> {
     : undefined;
   const quarantine: unknown = JSON.parse(quarantineRaw);
   let evidenceFiles = archivedFiles;
+  const unavailableRetries = new Set<string>();
   const select = () =>
     selectSelfHealTarget(refreshTelemetry, quarantine, {
       reproducedAudits: investigations?.reproduced ?? [],
       history,
+      unavailableRetries,
       ...(providerFilter === undefined ? {} : { providerFilter }),
       evidenceFiles,
       ...(requireSourceEvidence ? { requireSourceEvidence: true } : {}),
@@ -1068,7 +1100,11 @@ async function main(): Promise<void> {
       result = select();
     }
   }
-  while (result.target?.required_feedback && incidentPath && budgetLedgerPath) {
+  while (
+    (result.target?.required_feedback || result.target?.retry_only) &&
+    incidentPath &&
+    budgetLedgerPath
+  ) {
     const { restorePriorProposal, MissingVerifiedFeedback } = await import("./restore-proposal.ts");
     const packet = dirname(incidentPath);
     await writeFile(join(packet, "target.json"), JSON.stringify(result));
@@ -1077,8 +1113,13 @@ async function main(): Promise<void> {
       break;
     } catch (error) {
       if (!(error instanceof MissingVerifiedFeedback)) throw error;
+      if (result.target.retry_only) {
+        unavailableRetries.add(repairInputs(result.target));
+        result = select();
+        continue;
+      }
       const last = history[repairInputs(result.target)];
-      if (!last) throw error;
+      if (!last || !result.target.required_feedback) throw error;
       // Keep the historical record unchanged. Only skip this unavailable continuation in this pass.
       last.used.push(result.target.required_feedback);
       result = select();

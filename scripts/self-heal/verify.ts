@@ -66,6 +66,11 @@ export async function runVerify(options: {
   const proposal = proposalSchema.parse(JSON.parse(proposalRaw));
 
   const violations: string[] = [];
+  if (
+    proposal.trigger_run_id !== target.trigger_run_id ||
+    proposal.trigger_run_attempt !== target.trigger_run_attempt
+  )
+    violations.push("Proposal does not match the current refresh run and attempt");
   if (proposal.provider_id !== target.provider_id) {
     violations.push(
       `Proposal provider (${proposal.provider_id}) does not match triage target (${target.provider_id})`,
