@@ -182,12 +182,13 @@ does not resolve conflicts, alter canonical evidence, or merge the quotes into a
   documented defaults, online request, paid tier, standard tier/speed, short
   context, global/non-regional routing, and USD), with its tooltip naming the
   applied conditions. Activating a reference price or a conditional cell opens
-  pricing details on a model row and toggles versions on a group row. The projection never guesses
-  billing-period base direction (`peak` vs `off_peak`), collector-synthesized
-  `default` placeholders, cloud regions, or gateway upstream routes. Within a row
-  that has at least one resolved column rate, a sibling column whose meter exists
-  under that shared context but still varies renders a `Varies` trigger rather
-  than `—`, keeping genuinely absent meters (`—`) distinct from conditional ones.
+  pricing details on a model row and toggles versions on a group row. When columns
+  remain unresolved, the [pricing comparison rules](pricing.md#representative-table-cells) can select a named
+  market, gateway route, peak period, cache mode, task or media specification.
+  Tooltips distinguish comparison choices from documented provider defaults and
+  identify time-limited quotes as of the provider snapshot. Keep a `Varies`
+  trigger for a sibling column that still varies or has no comparable quote in
+  the selected scenario. Reserve `—` for genuinely absent meters.
   In collapsed model-version groups, versions that agree on exact amount, unit,
   and meter display their shared rate even when their reference basis differs,
   explaining the per-version basis differences in the tooltip.
@@ -606,7 +607,9 @@ does not resolve conflicts, alter canonical evidence, or merge the quotes into a
   schema gains a statement kind. All kinds share grouping, merging and endpoint placement.
 - Use one `data_version` derived from the accepted catalog/pricing pair and core
   transport version on the manifest, core chunks, model-detail, shared-offer,
-  and provider-detail projections. Reject mismatched core chunks before mounting
+  and provider-detail projections. Pairs containing price books include the
+  `pricing-display-v5` salt so changes in reference selection invalidate cached prices
+  even when canonical rates are unchanged. Reject mismatched core chunks before mounting
   and mismatched deferred details before rendering them.
   Scope deferred-source, parsed-chunk, and model-detail caches to that version;
   evict rejected requests so a transient fetch or validation failure cannot

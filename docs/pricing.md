@@ -1223,12 +1223,14 @@ overview table evaluates a **reference price** (`projectPricingTableSummary`) th
 the same shared slot-projection core (`evaluateOfferTableProjection`) without
 altering canonical price books or strict public lookup:
 
-1. **Integrity and validity guard**: preserves `Incomplete` (any raw `base_price`
-   variant still overlapping the narrowed context), non-numeric states (`Free`, `Quote`,
-   `Unpublished`), and any expiring or unresolved validity window (`until !== undefined`
-   or not `"current"` at `snapshot.observed_at`). Open-ended past effective start dates
-   (`until === undefined` and `"current"` at observation) are monotonically active and
-   eligible.
+1. **Integrity and validity guard**. Keep overlapping raw `base_price` variants and
+   non-numeric states (`Free`, `Quote`, `Unpublished`) blocking the projection. Evaluate
+   dated rates at the provider snapshot's `observed_at`. Exclude proven expired or
+   upcoming variants before selecting conditions, retaining their terms for raw
+   coverage checks. Unresolved boundaries still block the affected price. Label
+   time-limited comparisons with the observation instant and a published end when
+   all applicable rates share it. Open-ended rates already in force remain eligible.
+   Account selection continues to require a stable, open-ended plan.
 2. **Provider-scoped defaults**: narrows only provider-scoped dimensions backed by an
    explicit first-party omission contract. The [Z-Image API](https://www.alibabacloud.com/help/en/model-studio/z-image-api-reference)
    documents `prompt_extend=false` for DashScope `z-image-turbo`. Apply this only to that
@@ -1246,17 +1248,36 @@ altering canonical price books or strict public lookup:
    other choice. Further preferences include `standard` service tier and speed, short context (`1` token /
    `short`), global/unconstrained routing (no regional data-residency surcharge), `USD`
    currency, and ordinary active sessions. A preference must match a remaining rate clause
-   and remove an alternative clause. Test the short context against a published token
+   and remove an alternative clause in this pass. Test the short context against a published token
    range, even when several ranges share the same price variant. Apply native aliases
    such as Vercel’s unpinned `default` region only for their reviewed owner.
-   The projection never guesses a billing-period base
-   direction (`peak` vs `off_peak`), an arbitrary cloud region, a gateway upstream route,
-   or a majority price plateau.
-4. **Shared-context per-slot evaluation**: evaluates `Input`, `Cache`, and `Output`
+4. **Additional comparisons**. Only refine a valid projection with unresolved columns.
+   Adopt a scenario when it resolves a column and retains existing numeric columns.
+   Bind a condition on a single meter alongside flat siblings when needed for coverage.
+   Use actual compatible quotes and name the selections in the tooltip. These conventions
+   do not establish API defaults, actual traffic shares or the cheapest combination.
+   - For remaining regional differences use stable comparison markets. Prefer US East
+     for Bedrock (`us-east-1`, `us-east-2`, then `us-west-2`), Azure (`Global`, `eastus`,
+     `eastus2`, then `westus2`) and xAI (`us-east-1`). Use Kimi International and
+     DashScope Singapore, US (Virginia), then China (Beijing). Skip markets that would
+     drop a remaining rate term. For Bedrock prefer `bedrock-runtime` and in-region
+     execution where routing remains open after global preferences.
+   - On Vercel use a sole named route or a route matching the exact namespace
+     of the published model ID. Leave competing third-party routes unresolved.
+     A route comparison makes no claim about actual gateway routing.
+   - Use peak hours as a consistent comparison period regardless of surcharge
+     direction. Match OCR, text processing and speech-to-speech to the corresponding
+     operation or modality. Prefer implicit over explicit DashScope cache reads and
+     ordinary non-thinking mode where quoted.
+   - Compare standard-quality, text-origin media when available. Prefer 1K images
+     and 720p video without audio or source video. Use quoted nearby video sizes
+     (768p, then 1080p) when necessary. Vercel's unqualified media quotes carry
+     an explicit `Unspecified` label, with no inferred physical size or API behavior.
+5. **Shared-context per-slot evaluation**: evaluates `Input`, `Cache`, and `Output`
    independently on that single shared context. Exact offer-wide rates remain plain;
    reference-narrowed rates carry an explicit tooltip basis naming the applied
-   conditions; a sibling slot that still varies under the shared context renders `Varies`
-   rather than `—` (which is reserved for genuinely absent meters).
+   conditions. A sibling slot that still varies or loses its comparable rate under
+   the additional conditions stays `Varies`. Reserve `—` for absent meters.
 
 Representative token rates are displayed per million tokens when bounded exact
 arithmetic succeeds. Non-token rates prefer one source-native amount and reviewed

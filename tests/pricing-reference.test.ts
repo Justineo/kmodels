@@ -153,6 +153,10 @@ function makePricing(
   };
 }
 
+function projectOffer(offer: PricingOffer, model = makeModel()) {
+  return projectPricingTableSummary(makePricing([offer], model.provider_id, model.uid), model);
+}
+
 function makeOffer(
   id: string,
   terms: PricingOffer["terms"],
@@ -178,7 +182,7 @@ describe("projectPricingTableSummary", () => {
       rateTerm("input", "input_text", [{ price: usdPerMillion("2") }]),
       rateTerm("output", "output_text", [{ price: usdPerMillion("8") }]),
     ]);
-    const summary = projectPricingTableSummary(makePricing([offer]), makeModel());
+    const summary = projectOffer(offer);
 
     expect(summary.representative).toBe(true);
     expect(summary.reference).toBe(false);
@@ -195,7 +199,7 @@ describe("projectPricingTableSummary", () => {
       rateTerm("audio", "input_audio", [{ price: usdPerMillion("5") }]),
       rateTerm("output", "output_text", [{ price: usdPerMillion("8") }]),
     ]);
-    const summary = projectPricingTableSummary(makePricing([offer]), makeModel());
+    const summary = projectOffer(offer);
     expect(summary.input).toEqual({
       kind: "varies",
       description: "Input price varies by request context.",
@@ -281,7 +285,7 @@ describe("projectPricingTableSummary", () => {
       ]),
     ]);
 
-    const summary = projectPricingTableSummary(makePricing([offer]), makeModel());
+    const summary = projectOffer(offer);
     expect(summary.representative).toBe(true);
     expect(summary.reference).toBe(true);
     expect(summary.appliedConditions.map(({ label }) => label)).toEqual([
@@ -333,7 +337,7 @@ describe("projectPricingTableSummary", () => {
       provider_id: "vercel",
       tasks: ["video_generation"],
     });
-    const summary = projectPricingTableSummary(makePricing([offer], "vercel", model.uid), model);
+    const summary = projectOffer(offer, model);
     expect(summary.representative).toBe(false);
   });
 
@@ -363,10 +367,7 @@ describe("projectPricingTableSummary", () => {
       provider_id: "dashscope",
       tasks: ["image_generation"],
     });
-    const dashscopeSummary = projectPricingTableSummary(
-      makePricing([offer], "dashscope", dashscopeModel.uid),
-      dashscopeModel,
-    );
+    const dashscopeSummary = projectOffer(offer, dashscopeModel);
     expect(dashscopeSummary.representative).toBe(true);
     expect(dashscopeSummary.output).toMatchObject({
       kind: "reference",
@@ -375,12 +376,9 @@ describe("projectPricingTableSummary", () => {
     });
 
     const sibling = { ...dashscopeModel, uid: "dashscope/another-image" };
-    expect(
-      projectPricingTableSummary(makePricing([offer], "dashscope", sibling.uid), sibling)
-        .representative,
-    ).toBe(false);
+    expect(projectOffer(offer, sibling).representative).toBe(false);
     const otherModel = makeModel({ tasks: ["image_generation"] });
-    const otherSummary = projectPricingTableSummary(makePricing([offer]), otherModel);
+    const otherSummary = projectOffer(offer, otherModel);
     expect(otherSummary.representative).toBe(false);
   });
 
@@ -414,7 +412,7 @@ describe("projectPricingTableSummary", () => {
     ]);
 
     const model = makeModel({ uid: "vercel/openai/gpt-5-nano", provider_id: "vercel" });
-    const summary = projectPricingTableSummary(makePricing([offer], "vercel", model.uid), model);
+    const summary = projectOffer(offer, model);
     expect(summary.representative).toBe(true);
     expect(summary.input).toMatchObject({ kind: "reference", cell: { amount: "$0.05" } });
     expect(summary.cache).toMatchObject({
@@ -531,7 +529,7 @@ describe("projectPricingTableSummary", () => {
         },
       ]),
     ]);
-    const summary = projectPricingTableSummary(makePricing([offer]), makeModel());
+    const summary = projectOffer(offer);
     expect(summary.representative).toBe(true);
     expect(summary.input).toMatchObject({ kind: "reference", cell: { amount: "$1" } });
     // Only Request was applied; Standard tier was skipped because Request+Standard is infeasible.
@@ -552,7 +550,7 @@ describe("projectPricingTableSummary", () => {
         })),
       ),
     ]);
-    expect(projectPricingTableSummary(makePricing([offer]), makeModel()).single).toMatchObject({
+    expect(projectOffer(offer).single).toMatchObject({
       kind: "reference",
       cell: { amount: "$1", displayUnit: "second" },
     });
@@ -573,7 +571,7 @@ describe("projectPricingTableSummary", () => {
       ]),
       rateTerm("audio", "input_audio", [{ price: usdPerMillion("5") }]),
     ]);
-    expect(projectPricingTableSummary(makePricing([offer]), makeModel()).input).toMatchObject({
+    expect(projectOffer(offer).input).toMatchObject({
       kind: "reference",
       cell: { amount: "$2" },
       basis: expect.stringContaining("Short context"),
@@ -597,7 +595,7 @@ describe("projectPricingTableSummary", () => {
         },
       ]),
     ]);
-    const result = projectPricingTableSummary(makePricing([offer]), makeModel());
+    const result = projectOffer(offer);
     expect(result.input?.kind).toBe("exact");
     expect(result.output?.kind).toBe("varies");
   });
@@ -613,12 +611,10 @@ describe("projectPricingTableSummary", () => {
         })),
       ),
     ]);
-    expect(projectPricingTableSummary(makePricing([offer]), makeModel()).representative).toBe(
-      false,
-    );
+    expect(projectOffer(offer).representative).toBe(false);
   });
 
-  it("keeps regional prices without global/default unresolved instead of guessing a region or majority", () => {
+  it("keeps unreviewed markets unresolved even with a regional majority", () => {
     const offer = makeOffer("public", [
       rateTerm("input", "input_text", [
         { price: usdPerMillion("1"), applicability: app([catPred("region", ["us-east-1"])]) },
@@ -636,8 +632,226 @@ describe("projectPricingTableSummary", () => {
         },
       ]),
     ]);
-    const summary = projectPricingTableSummary(makePricing([offer]), makeModel());
+    const summary = projectOffer(offer);
     expect(summary.representative).toBe(false);
+  });
+
+  it("uses the first comparison market covering all meters, independent of price and row order", () => {
+    const model = makeModel({ provider_id: "azure", uid: "azure/example" });
+    const quote = (region: string, amount: string) => ({
+      price: usdPerMillion(amount),
+      applicability: app([catPred("region", [region], "azure")]),
+    });
+    const input = [quote("westus2", "1"), quote("eastus", "2"), quote("eastus2", "3")];
+    for (const rates of [input, input.toReversed()]) {
+      const offer = makeOffer("public", [
+        rateTerm("input", "input_text", rates),
+        rateTerm("cache", "cache_read_text", [quote("westus2", "0"), quote("eastus2", "1")]),
+        rateTerm("output", "output_text", [{ price: usdPerMillion("9") }]),
+      ]);
+      const summary = projectOffer(offer, model);
+      expect(summary.input).toMatchObject({
+        kind: "reference",
+        cell: { amount: "$3" },
+        basis: "Reference price (Region eastus2)",
+      });
+      expect(summary.cache).toMatchObject({ kind: "reference", cell: { amount: "$1" } });
+      expect(summary.output?.kind).toBe("exact");
+    }
+  });
+
+  it("does not use a market preference to bypass incomplete pricing", () => {
+    const model = makeModel({ provider_id: "azure", uid: "azure/example" });
+    const offer = makeOffer("public", [
+      rateTerm(
+        "input",
+        "input_text",
+        ["eastus", "eastus2"].map((region, i) => ({
+          price: usdPerMillion(String(i + 1)),
+          applicability: app([catPred("region", [region])]),
+        })),
+        [
+          {
+            impact: "base_price",
+            reason: "unknown_unit",
+            possible_scope: app([catPred("region", ["eastus2"])]),
+            observations: [sourceObservation],
+          },
+        ],
+      ),
+    ]);
+    expect(projectOffer(offer, model).representative).toBe(false);
+  });
+
+  it("labels a matching gateway route and leaves unrelated routes unresolved", () => {
+    const offer = makeOffer("public", [
+      rateTerm(
+        "input",
+        "input_text",
+        ["other", "origin"].map((route, i) => ({
+          price: usdPerMillion(String(i + 1)),
+          applicability: app([catPred("route_provider", [route], "vercel")]),
+        })),
+      ),
+    ]);
+    function project(model_id: string) {
+      const model = makeModel({ provider_id: "vercel", uid: `vercel/${model_id}`, model_id });
+      return projectOffer(offer, model);
+    }
+    expect(project("origin/model").input).toMatchObject({
+      kind: "reference",
+      cell: { amount: "$2" },
+      basis: "Reference price (Via origin)",
+    });
+    expect(project("unrelated/model").representative).toBe(false);
+    expect(project("origin-plus/model").representative).toBe(false);
+  });
+
+  it("binds a sole conditional cache route while keeping flat siblings exact", () => {
+    const model = makeModel({ provider_id: "vercel", uid: "vercel/origin/example" });
+    const offer = makeOffer("public", [
+      rateTerm("input", "input_text", [{ price: usdPerMillion("5") }]),
+      rateTerm("cache", "cache_read_text", [
+        {
+          price: usdPerMillion("1"),
+          applicability: app([catPred("route_provider", ["partner"], "vercel")]),
+        },
+      ]),
+    ]);
+    const summary = projectOffer(offer, model);
+    expect(summary.input?.kind).toBe("exact");
+    expect(summary.cache).toMatchObject({
+      kind: "reference",
+      basis: "Reference price (Via partner)",
+    });
+  });
+
+  it("keeps cache visible when only a different route publishes a rate", () => {
+    const model = makeModel({
+      provider_id: "vercel",
+      uid: "vercel/a/example",
+      model_id: "a/example",
+    });
+    const route = (value: string) => app([catPred("route_provider", [value], "vercel")]);
+    const offer = makeOffer("public", [
+      rateTerm("input", "input_text", [
+        { price: usdPerMillion("3"), applicability: route("a") },
+        { price: usdPerMillion("2"), applicability: route("b") },
+      ]),
+      rateTerm("cache", "cache_read_text", [
+        { price: usdPerMillion("1"), applicability: route("b") },
+      ]),
+    ]);
+    const summary = projectOffer(offer, model);
+    expect(summary.input).toMatchObject({ kind: "reference", cell: { amount: "$3" } });
+    expect(summary.cache).toMatchObject({
+      kind: "varies",
+      description: expect.stringContaining("Via a"),
+    });
+  });
+
+  it("prefers implicit cache reads under the same text scenario", () => {
+    const model = makeModel({ provider_id: "dashscope", uid: "dashscope/example" });
+    const text = catPred("modality", ["text"]);
+    const offer = makeOffer("public", [
+      rateTerm("input", "input_text", [
+        { price: usdPerMillion("3"), applicability: app([text]) },
+        { price: usdPerMillion("1"), applicability: app([catPred("modality", ["image"])]) },
+      ]),
+      rateTerm(
+        "cache",
+        "cache_read_text",
+        ["explicit", "implicit"].map((value, i) => ({
+          price: usdPerMillion(String(i + 1)),
+          applicability: app([
+            text,
+            {
+              kind: "categorical",
+              dimension: { namespace: "provider", provider_id: "dashscope", value: "cache_mode" },
+              values: [{ namespace: "provider", provider_id: "dashscope", value }],
+            },
+          ]),
+        })),
+      ),
+    ]);
+    const summary = projectOffer(offer, model);
+    expect(summary.input).toMatchObject({ kind: "reference", cell: { amount: "$3" } });
+    expect(summary.cache).toMatchObject({
+      kind: "reference",
+      cell: { amount: "$2" },
+      basis: "Reference price (Text · Implicit cache)",
+    });
+  });
+
+  it("identifies unspecified style as a comparison quote, never a provider default", () => {
+    const model = makeModel({
+      provider_id: "vercel",
+      uid: "vercel/a/image",
+      tasks: ["image_generation"],
+    });
+    const offer = makeOffer("public", [
+      rateTerm(
+        "image",
+        "image_generation",
+        ["vector_illustration", "default"].map((style, i) => ({
+          price: usdPerMillion(String(i + 1)),
+          applicability: app([catPred("style", [style], "vercel")]),
+        })),
+      ),
+    ]);
+    const summary = projectOffer(offer, model);
+    expect(summary.output).toMatchObject({
+      kind: "reference",
+      cell: { amount: "$2" },
+      basis: "Reference price (Unspecified style)",
+    });
+  });
+
+  it("selects OCR only for the corresponding task", () => {
+    const offer = makeOffer("public", [
+      rateTerm(
+        "pages",
+        "input_image",
+        ["document_annotation", "ocr"].map((operation, i) => ({
+          price: usdPerMillion(String(i + 1)),
+          applicability: app([catPred("operation", [operation])]),
+        })),
+      ),
+    ]);
+    const data = makePricing([offer]);
+    expect(projectPricingTableSummary(data, makeModel()).representative).toBe(false);
+    expect(projectPricingTableSummary(data, makeModel({ tasks: ["ocr"] })).input).toMatchObject({
+      kind: "reference",
+      cell: { amount: "$2" },
+      basis: "Reference price (OCR)",
+    });
+  });
+
+  it("selects video without audio before resolution and never invents a missing combination", () => {
+    const model = makeModel({ tasks: ["video_generation"] });
+    const video = (audio: boolean, size: string, price: string) => ({
+      price: usdPerMillion(price),
+      applicability: app([
+        {
+          dimension: { namespace: "kmodels", value: "request_audio" },
+          kind: "boolean",
+          value: audio,
+        },
+        catPred("resolution", [size]),
+      ]),
+    });
+    const offer = makeOffer("public", [
+      rateTerm("video", "video_generation", [
+        video(true, "720p", "3"),
+        video(false, "480p", "1"),
+        video(false, "1080p", "2"),
+      ]),
+    ]);
+    expect(projectOffer(offer, model).output).toMatchObject({
+      kind: "reference",
+      cell: { amount: "$2" },
+      basis: "Reference price (No audio · Resolution 1080p)",
+    });
   });
 
   it.each([undefined, "batch", "request"])(
@@ -661,14 +875,14 @@ describe("projectPricingTableSummary", () => {
           ],
         ),
       ]);
-      const summary = projectPricingTableSummary(makePricing([offer]), makeModel());
+      const summary = projectOffer(offer);
       expect(summary.representative).toBe(scope === "batch");
       if (scope === "batch")
         expect(summary.input).toMatchObject({ kind: "reference", cell: { amount: "$2" } });
     },
   );
 
-  it("accepts a current open-ended rate and withholds an expiring rate", () => {
+  it("labels an expiring rate with its observation and end, excluding a future replacement", () => {
     const expiringOffer = makeOffer("public", [
       rateTerm("input", "input_text", [
         {
@@ -678,12 +892,42 @@ describe("projectPricingTableSummary", () => {
             until: { value: "2027-01-01T00:00:00.000Z", precision: "datetime" },
           },
         },
+        {
+          price: usdPerMillion("4"),
+          validity: { from: { value: "2027-01-01T00:00:00.000Z", precision: "datetime" } },
+        },
       ]),
     ]);
-    expect(
-      projectPricingTableSummary(makePricing([expiringOffer]), makeModel()).representative,
-    ).toBe(false);
+    const data = makePricing([expiringOffer]);
+    expect(projectPricingTableSummary(data, makeModel()).input).toMatchObject({
+      kind: "reference",
+      cell: { amount: "$2" },
+      basis: `Reference price (As of ${observedAt} · Published end 2027-01-01T00:00:00.000Z)`,
+    });
+    expect(expiringOffer.terms).toMatchObject([{ variants: [{}, {}] }]);
+    for (const snapshot of data.provider_snapshots)
+      snapshot.observed_at = "2027-01-01T00:00:00.000Z";
+    expect(projectPricingTableSummary(data, makeModel()).representative).toBe(false);
+    for (const snapshot of data.provider_snapshots)
+      snapshot.observed_at = "2027-01-02T00:00:00.000Z";
+    expect(projectPricingTableSummary(data, makeModel()).input).toMatchObject({
+      cell: { amount: "$4" },
+    });
+  });
 
+  it("keeps ambiguous calendar boundaries unresolved", () => {
+    const offer = makeOffer("public", [
+      rateTerm("input", "input_text", [
+        {
+          price: usdPerMillion("2"),
+          validity: { until: { value: "2026-12-06", precision: "date" } },
+        },
+      ]),
+    ]);
+    expect(projectOffer(offer).representative).toBe(false);
+  });
+
+  it("accepts a current open-ended rate", () => {
     // Open-ended past start date (no until, current at snapshot observed_at) is monotonically active.
     const openEndedOffer = makeOffer("public", [
       rateTerm("input", "input_text", [
@@ -695,19 +939,19 @@ describe("projectPricingTableSummary", () => {
         },
       ]),
     ]);
-    const openEndedSummary = projectPricingTableSummary(makePricing([openEndedOffer]), makeModel());
+    const openEndedSummary = projectOffer(openEndedOffer);
     expect(openEndedSummary.representative).toBe(true);
     expect(openEndedSummary.input).toMatchObject({ kind: "reference", cell: { amount: "$2" } });
   });
 
-  it("prefers USD over EUR without guessing billing_period peak vs off-peak direction", () => {
+  it("prefers USD and labels the peak comparison period even when peak is a surcharge", () => {
     const currencyOffer = makeOffer("public", [
       rateTerm("input", "input_text", [
         { price: usdPerMillion("2"), applicability: app([catPred("billing_currency", ["USD"])]) },
         { price: eurPerMillion("2"), applicability: app([catPred("billing_currency", ["EUR"])]) },
       ]),
     ]);
-    const currencySummary = projectPricingTableSummary(makePricing([currencyOffer]), makeModel());
+    const currencySummary = projectOffer(currencyOffer);
     expect(currencySummary.representative).toBe(true);
     expect(currencySummary.input).toMatchObject({ kind: "reference", cell: { amount: "$2" } });
     expect(currencySummary.appliedConditions.map(({ label }) => label)).toEqual(["USD"]);
@@ -725,9 +969,11 @@ describe("projectPricingTableSummary", () => {
         },
       ]),
     ]);
-    expect(projectPricingTableSummary(makePricing([periodOffer]), makeModel()).representative).toBe(
-      false,
-    );
+    expect(projectOffer(periodOffer).input).toMatchObject({
+      kind: "reference",
+      cell: { amount: "$0.25" },
+      basis: "Reference price (Peak hours)",
+    });
   });
 
   it("merges equal-rate version group cells when only their reference basis differs", () => {

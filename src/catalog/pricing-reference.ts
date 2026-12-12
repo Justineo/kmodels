@@ -57,6 +57,7 @@ export interface PricingTableSummary {
 }
 
 type ColumnSlot = (typeof priceColumns)[number]["key"];
+type ReferenceModel = PricingModel & { model_id?: string };
 
 // Only use a native alias within the provider contract that establishes its meaning.
 interface Preference {
@@ -127,6 +128,15 @@ const preferences: readonly Preference[] = [
   { dimension: "openai:eu_data_residency", value: false, label: "No EU residency" },
 ];
 
+// Comparison markets, never inferred from prices or from the order of the quotes.
+const comparisonRegions = new Map<string, string[]>([
+  ["amazon-bedrock", ["us-east-1", "us-east-2", "us-west-2"]],
+  ["azure", ["Global", "eastus", "eastus2", "westus2"]],
+  ["dashscope", ["Singapore", "US (Virginia)", "China (Beijing)"]],
+  ["kimi", ["International"]],
+  ["xai", ["us-east-1"]],
+]);
+
 function dimensionId(dimension: PriceDimension): string {
   return dimension.namespace === "provider"
     ? `${dimension.provider_id}:${dimension.value}`
@@ -136,10 +146,11 @@ function dimensionId(dimension: PriceDimension): string {
 function activeValidity(
   validity: PublishedValidity | undefined,
   observedAt: string | undefined,
+  allowTemporary = false,
 ): boolean {
   return (
     validity === undefined ||
-    (validity.until === undefined &&
+    ((allowTemporary || validity.until === undefined) &&
       observedAt !== undefined &&
       publishedValidityStatus(validity, observedAt) === "current")
   );
@@ -200,20 +211,62 @@ function tableOffer(view: ModelPricingView, model: PricingModel) {
   return paid;
 }
 
-function referenceContext(offer: PricingOffer, model: PricingModel, base: PricingSelection[]) {
+// Unknown boundaries stay in the projection and block the affected price.
+// Keep even empty terms so their raw base-price guards cannot disappear.
+function ratesAtObservation(offer: PricingOffer, observedAt: string | undefined) {
+  let asOf: string | undefined;
+  if (!observedAt) return { offer, asOf };
+  const terms = offer.terms.map((term) => {
+    if (!isRateTerm(term) || !term.variants.some((variant) => variant.validity)) return term;
+    return {
+      ...term,
+      variants: term.variants.filter(({ validity }) => {
+        if (!validity) return true;
+        const status = publishedValidityStatus(validity, observedAt);
+        const inactive = status === "upcoming" || status === "expired";
+        if (inactive || validity.until) asOf = observedAt;
+        return !inactive;
+      }),
+    };
+  });
+  return { offer: asOf ? { ...offer, terms } : offer, asOf };
+}
+
+function observationLabel(offer: PricingOffer, context: PricingSelection[], asOf: string) {
+  // Include open-ended quotes in the comparison so a sibling's expiry cannot
+  // be presented as the end date of the entire row.
+  const ends = new Set<string | undefined>();
+  for (const term of offer.terms) {
+    if (!isRateTerm(term)) continue;
+    for (const variant of term.variants) {
+      if (evaluateApplicability(variant.applicability, context).state !== "false")
+        ends.add(variant.validity?.until?.value);
+    }
+  }
+  const [end] = ends;
+  return ends.size === 1 && end ? `As of ${asOf} · Published end ${end}` : `As of ${asOf}`;
+}
+
+function referenceContext(
+  offer: PricingOffer,
+  model: ReferenceModel,
+  base: PricingSelection[],
+  comparison = false,
+) {
   const context = [...base];
   const labels = new Map<string, PricingReferenceCondition>();
   // Each step retains entire compatible clauses, preserving correlations between
   // dimensions. An unrelated unconditional meter cannot establish a preference.
-  let clauses = offer.terms
+  const byTerm = offer.terms
     .filter(isRateTerm)
-    .flatMap((term) =>
+    .map((term) =>
       term.variants.flatMap((variant) =>
         variant.applicability.any_of.filter(
           (clause) => evaluateApplicability({ any_of: [clause] }, context).state !== "false",
         ),
       ),
     );
+  let clauses = byTerm.flat();
 
   function narrow(
     selection: PricingSelection,
@@ -221,14 +274,27 @@ function referenceContext(offer: PricingOffer, model: PricingModel, base: Pricin
     source: PricingReferenceSource = "reference",
   ) {
     const key = dimensionId(selection.dimension);
-    const retained = clauses.filter((clause) =>
+    const matches = (clause: (typeof clauses)[number]) =>
       clause.all_of.every(
         (condition) =>
           dimensionId(condition.dimension) !== key ||
           evaluatePricingCondition(condition, selection) === "true",
-      ),
-    );
-    if (retained.length === clauses.length) return;
+      );
+    // Skip a comparison market if it would drop a quoted meter such as cache.
+    if (
+      comparison &&
+      key === "region" &&
+      byTerm.some((group) => group.length && !group.some(matches))
+    )
+      return;
+    const retained = clauses.filter(matches);
+    // A conditional meter (e.g. implicit cache reads) can coexist with flat
+    // siblings. Binding its condition closes a coverage gap even without pruning.
+    if (retained.length === clauses.length) {
+      const constrained = (clause: (typeof clauses)[number]) =>
+        clause.all_of.some((condition) => dimensionId(condition.dimension) === key);
+      if (!comparison || clauses.every(constrained)) return;
+    }
     clauses = retained;
     context.push(selection);
     labels.set(label, { label, source });
@@ -261,6 +327,19 @@ function referenceContext(offer: PricingOffer, model: PricingModel, base: Pricin
       narrow({ dimension, kind: "categorical", value: atom }, label, source);
       return;
     }
+  }
+
+  function values(key: string) {
+    return new Set(
+      conditions(key).flatMap((condition) =>
+        condition.kind === "categorical" ? condition.values.map((v) => v.value) : [],
+      ),
+    );
+  }
+
+  if (comparison) {
+    applyComparison(offer, model, prefer, values);
+    return { context, conditions: [...labels.values()] };
   }
 
   // Z-Image documents omission of prompt_extend. Other DashScope models may use
@@ -297,9 +376,81 @@ function referenceContext(offer: PricingOffer, model: PricingModel, base: Pricin
   return { context, conditions: [...labels.values()] };
 }
 
+function applyComparison(
+  offer: PricingOffer,
+  model: ReferenceModel,
+  prefer: (rule: Preference) => void,
+  values: (dimension: string) => Set<string>,
+) {
+  const select = (dimension: string, value: string | boolean, label: string) =>
+    prefer({ dimension, value, label });
+  for (const region of comparisonRegions.get(model.provider_id) ?? [])
+    select("region", region, `Region ${region}`);
+  if (model.provider_id === "amazon-bedrock") {
+    select("endpoint", "bedrock-runtime", "bedrock-runtime");
+    select("deployment_scope", "in_region", "In-region");
+  }
+  if (model.provider_id === "vercel") {
+    const routes = values("route_provider");
+    const [owner, name] = model.model_id?.split("/") ?? [];
+    const [only] = routes;
+    const route = routes.size === 1 ? only : name && owner;
+    if (route) select("route_provider", route, `Via ${route}`);
+  }
+  if (values("route_provider").size > 1) return;
+  for (const rule of preferences) prefer(rule);
+  select("billing_period", "peak", "Peak hours");
+  if (model.tasks.includes("ocr")) select("operation", "ocr", "OCR");
+  if (model.tasks.some((task) => ["text_generation", "embeddings", "reranking"].includes(task))) {
+    select("modality", "text", "Text");
+    if (model.provider_id === "dashscope") {
+      select("request_audio", false, "No audio");
+      select("modality", "text multimodal input", "Text multimodal input");
+      select("operation", "non_thinking_mode", "Non-thinking mode");
+      select("operation", "non_thinking_mode_only", "Non-thinking mode");
+      if (values("operation").size === 1)
+        select("operation", "thinking_mode_only", "Thinking mode");
+    }
+  } else if (model.tasks.includes("speech_to_speech")) {
+    select("modality", "audio", "Audio");
+  }
+  select("dashscope:cache_mode", "implicit", "Implicit cache");
+  select("dashscope:cache_mode", "explicit", "Explicit cache");
+  const hasMeter = (meter: "video_generation" | "image_generation") =>
+    offer.terms.some(
+      (term) =>
+        isRateTerm(term) && term.meter.namespace === "kmodels" && term.meter.value === meter,
+    );
+  const video = hasMeter("video_generation");
+  if (!video && !hasMeter("image_generation")) return;
+  if (video) {
+    select("operation", "Video generation", "Video only");
+    select("request_audio", false, "No audio");
+    select("video_input", false, "No video input");
+    select("quality", "text_to_video", "Text to video");
+    select("quality", "Full render", "Full render");
+  } else {
+    select("operation", "T2I", "Text to image");
+  }
+  select("quality", "standard", "Standard quality");
+  select("quality", "std", "Standard quality");
+  select("quality", "medium", "Medium quality");
+  const sizes = video
+    ? ["720p", "720P", "hd (720p)", "Standard", "768p", "1080p", "1080P"]
+    : ["1K", "1024x1024", "1024"];
+  for (const size of sizes) select("resolution", size, `Resolution ${size}`);
+  if (values("quality").size === 1) select("quality", "low", "Low quality");
+  if (model.provider_id === "vercel") {
+    // These selectors mean the quote omitted a field, not that the API
+    // will choose a particular style, quality or pixel size.
+    for (const field of ["style", "quality", "resolution"])
+      select(field, "default", `Unspecified ${field}`);
+  }
+}
+
 export function projectPricingTableSummary(
   data: PricingCatalog,
-  model: PricingModel,
+  model: ReferenceModel,
 ): PricingTableSummary {
   return projectPricingTableSummaryFromView(modelPricingView(data, model), model);
 }
@@ -312,33 +463,57 @@ const empty: PricingTableSummary = {
 
 export function projectPricingTableSummaryFromView(
   view: ModelPricingView,
-  model: PricingModel,
+  model: ReferenceModel,
 ): PricingTableSummary {
   if (view.outcome !== "offers") return empty;
   const selected = tableOffer(view, model);
   if (!selected) return empty;
-  const { offer, base } = selected;
+  const { base } = selected;
   const multiple = view.modelMechanisms.length > 1;
-  const exact = multiple ? undefined : evaluateOfferTableProjection(offer, model, base);
+  const exact = multiple ? undefined : evaluateOfferTableProjection(selected.offer, model, base);
   if (exact) {
     const columns = priceColumns.map(({ key }) => exact[key]);
     if (exact.single || (columns.some(Boolean) && !columns.some((slot) => slot?.kind === "varies")))
       return summarize(exact, undefined, []);
   }
 
+  const observedAt = view.snapshot?.observed_at;
+  const { offer, asOf } = ratesAtObservation(selected.offer, observedAt);
   const { context, conditions } = referenceContext(offer, model, base);
   if (multiple) conditions.unshift({ source: "reference", label: "Paid tier" });
-  const reference = evaluateOfferTableProjection(offer, model, context, {
-    allowValidity: (validity) => activeValidity(validity, view.snapshot?.observed_at),
-    restrictScopeToContext: context.length > base.length,
-  });
-  return summarize(exact, reference, reference ? conditions : []);
+  if (asOf) conditions.push({ source: "reference", label: observationLabel(offer, context, asOf) });
+  const project = (selections: PricingSelection[]) =>
+    evaluateOfferTableProjection(offer, model, selections, {
+      allowValidity: (validity) => activeValidity(validity, observedAt, asOf !== undefined),
+      restrictScopeToContext: selections.length > base.length,
+    });
+  const ordinary = project(context);
+  if (!ordinary) return summarize(exact, undefined, []);
+  if (priceColumns.some(({ key }) => ordinary[key]?.kind === "varies")) {
+    const extra = referenceContext(offer, model, context, true);
+    const candidate = extra.conditions.length ? project(extra.context) : undefined;
+    if (candidate && resolvesMoreColumns(ordinary, candidate))
+      return summarize(exact, candidate, [...conditions, ...extra.conditions], ordinary);
+  }
+  return summarize(exact, ordinary, conditions);
+}
+
+function resolvesMoreColumns(ordinary: OfferTableProjection, candidate: OfferTableProjection) {
+  let improved = false;
+  for (const { key } of priceColumns) {
+    const before = ordinary[key]?.kind;
+    const after = candidate[key]?.kind;
+    if (before === "rate" && after !== "rate") return false;
+    if (before === "varies" && after === "rate") improved = true;
+  }
+  return improved;
 }
 
 function summarize(
   exact: OfferTableProjection | undefined,
   reference: OfferTableProjection | undefined,
   conditions: PricingReferenceCondition[],
+  ordinary?: OfferTableProjection,
 ): PricingTableSummary {
   const labels = conditions.map(({ label }) => label).join(" · ");
   const title = conditions.every(({ source }) => source === "provider_default")
@@ -363,6 +538,11 @@ function summarize(
         ? `${label} price still varies under ${labels}.`
         : `${label} price varies by request context.`;
       columns[key] = { kind: "varies", description };
+    } else if (ordinary?.[key]?.kind === "varies") {
+      columns[key] = {
+        kind: "varies",
+        description: `No comparable ${label} price for ${labels}. Open pricing details for other rates.`,
+      };
     }
   }
   const slots = Object.values(columns);
