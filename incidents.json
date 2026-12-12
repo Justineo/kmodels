@@ -2615,8 +2615,34 @@
       "evidence": "43df4f4482019d2d001843835f453eeac7c73a78c860c2e832c251b23c467c80",
       "sample": "a529d9c7508860d5bdf24fa2045e9a64919ca9aa5987022d0cf006ac13590383",
       "reserved_usd": 0.08035,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.009254,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "databricks-claude-fable-5-2",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.modalities.input",
+          "observation": "The native excerpt says the model \"accepts text and image inputs and generates text,\" but the public variant exports an empty input list. Catalog users filtering for text or image inputs may miss the model.",
+          "counterevidence": "Documentation showing that the text and image support applies to a different API variant, or that the catalog resolves the empty list to both modalities through another authoritative field.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "databricks-claude-fable-5-2",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.description",
+          "observation": "The public description contains only the usage-policy notice. The native excerpt also describes a multimodal reasoning model with function calling and adaptive thinking. The public capability flags preserve reasoning and tool calling, but the description gives users no model summary.",
+          "counterevidence": "A catalog field contract reserving this description for compliance notices, or a separate user-visible summary for this exact variant that preserves the model description.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "databricks-gemini-4-neon",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.description",
+          "observation": "The native excerpt states that the model is \"available only through Unity Gateway\" and instructs users to use the model service name, `system.ai.gemini-4-neon`. The public description omits that restriction and identifier, while the variant exposes an endpoint-derived API ID and no API endpoints. Users may try the exported ID in a serving-endpoint request instead of using the required Gateway service name.",
+          "counterevidence": "API documentation showing that the exported ID is accepted for this exact variant, or a separate user-visible access field that exposes the Gateway-only restriction and required service name.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
