@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isCredentialLikeIdentifier, modelIdSchema } from "./identity.ts";
 import { baseModel, modelRouteKey } from "./model.ts";
-import { assertItemCount } from "./source-contract.ts";
+import { assertItemCount, reportCatalogPricing } from "./source-contract.ts";
 import { orderedTasks, providerTasks } from "./task.ts";
 import type { ParsedProviderModel } from "./pricing-source.ts";
 import type { SourceParseInput } from "./source-parse.ts";
@@ -106,6 +106,12 @@ export function parseHuggingFaceHub(input: SourceParseInput): ParsedProviderMode
     for (const rawMapping of inferenceProviderMapping) {
       const mapping = liveMappingSchema.safeParse(rawMapping);
       if (!mapping.success || isCredentialLikeIdentifier(mapping.data.providerId)) continue;
+      reportCatalogPricing(
+        input.onContractFinding,
+        id,
+        "/models/*/inferenceProviderMapping/*",
+        rawMapping,
+      );
       const route: ModelRoute = {
         source_ref: input.source.id,
         provider: mapping.data.provider,

@@ -112,3 +112,8 @@ distinguishes developer access from production licensing. Self-hosted GPU licens
 do not establish a rate for these hosted models. The
 [Triton repository index](https://docs.nvidia.com/deeplearning/triton-inference-server/user-guide/docs/protocol/extension_model_repository.html)
 reports models configured on an individual Triton deployment, outside the hosted NIM scope.
+
+Inspect the shared inventory rows, hosted endpoint attributes and root OpenAPI extensions
+for direct pricing fields. An unfamiliar amount or tariff object raises a source-contract
+review without publishing rates or rejecting the catalog. Ignore access labels and sample
+request payloads. An OpenAPI price signal requires a reviewed hosted route.

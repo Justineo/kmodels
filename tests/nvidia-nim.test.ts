@@ -148,6 +148,36 @@ async function nativeBundle() {
   return { rows, page, bundle: { index: { url: sharedUrl, body: inventory }, documents } };
 }
 
+it("surfaces new hosted price fields without treating them as reviewed tariffs", async () => {
+  const { bundle, rows } = await nativeBundle();
+  const endpoint = rows[1]?.spec;
+  const document = bundle.documents.find((d) => d.url === nvidiaEndpointBase + "body-pose/spec");
+  if (!endpoint || !document) throw new Error("Missing native endpoint fixture");
+  document.body = JSON.stringify({
+    ...endpoint,
+    attributes: JSON.stringify({
+      ...z.record(z.string(), z.unknown()).parse(JSON.parse(endpoint.attributes)),
+      pricing: { rate: 2 },
+    }),
+  });
+  vi.mocked(fetchSource).mockImplementation(async ({ id }) => {
+    if (id === "nvidia-nim-models")
+      return payload(
+        JSON.stringify({ object: "list", data: [{ object: "model", id: chatId, input_price: 0 }] }),
+      );
+    if (id === "nvidia-nim-cards") return payload(JSON.stringify(bundle));
+    throw new Error("No retrieval fixture");
+  });
+  const result = await collectProvider(manifest(), undefined, { sources: {} }, now);
+  expect(result.pricing).toBeUndefined();
+  expect(
+    result.attempt.sources
+      .flatMap((s) => s.contract_findings ?? [])
+      .flatMap((f) => f.diagnostics.map((d) => d.path))
+      .sort(),
+  ).toEqual(["/attributes/pricing", "/data/*/input_price"]);
+});
+
 it("collects native endpoint APIs beyond the shared inventory without inventing free prices", async () => {
   const { bundle, page } = await nativeBundle();
   expect(nvidiaBuildPage(JSON.stringify(page), 0).slugs).toEqual([

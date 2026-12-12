@@ -3,6 +3,8 @@ import { expect, it } from "vite-plus/test";
 import { parseSource } from "../src/catalog/adapters.ts";
 import { manifests } from "../src/catalog/manifests.ts";
 import { reconcileCatalog } from "../src/catalog/validation.ts";
+import { catalogRepairCandidates } from "../src/catalog/catalog-repair.ts";
+import type { SourceContractEvidence } from "../src/catalog/source-contract.ts";
 
 const manifest = manifests.find(({ provider }) => provider.id === "huggingface");
 const source = manifest?.sources[0];
@@ -64,6 +66,63 @@ it("publishes only live HF Inference mappings from the exhaustive Hub source", a
     recomputed: new Set([source.id]),
   });
   expect(reconciled.map(({ model_id }) => model_id)).toEqual(["org/model-1"]);
+});
+
+it("queues new HF-owned price evidence without importing partner rates", () => {
+  const mapping = {
+    provider: "hf-inference",
+    providerId: "org/model",
+    status: "live",
+    task: "text-generation",
+  };
+  const pricing = { input: 1, output: 2 };
+  const findings: SourceContractEvidence[] = [];
+  const collect = (live: unknown) => {
+    const inferenceProviderMapping = [
+      { ...mapping, provider: "partner", pricing },
+      { ...mapping, status: "staging", pricing },
+      live,
+    ];
+    return parseSource({
+      ...input,
+      body: JSON.stringify({ models: [{ id: mapping.providerId, inferenceProviderMapping }] }),
+      onContractFinding: (finding) => findings.push(finding),
+    });
+  };
+  collect({ ...mapping, performance: { requestLatencyMs: 5 }, pricing: null });
+  expect(findings).toEqual([]);
+  expect(collect({ ...mapping, pricing }).models[0]).toMatchObject({
+    pricing_state: "unknown",
+    price_facts: [],
+  });
+  expect(findings).toMatchObject([
+    {
+      disposition: "accept_with_signal",
+      diagnostics: [
+        {
+          path: "/models/*/inferenceProviderMapping/*/pricing",
+          observed: "object",
+          sample_model_ids: ["org/model"],
+        },
+      ],
+    },
+  ]);
+  expect(
+    catalogRepairCandidates({
+      schema_version: 2,
+      generated_at: input.observedAt,
+      providers: [
+        {
+          provider_id: "huggingface",
+          signals: [],
+          attempt: {
+            outcome: "accepted",
+            sources: [{ source_id: source.id, outcome: "changed", contract_findings: findings }],
+          },
+        },
+      ],
+    }),
+  ).toMatchObject([{ source_id: source.id, trigger: "source_contract_change" }]);
 });
 
 it("fails a snapshot without positive mapping evidence", () => {

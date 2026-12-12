@@ -200,6 +200,11 @@ watch(hasOtherCharges, (available) => {
       message="This provider publishes no public pricing offer for this model."
     />
     <PricingStatus
+      v-else-if="model.pricing.outcome === 'unknown' && !detail && !loading && !error"
+      heading="No pricing snapshot"
+      message="The catalog lists this provider’s models without verified pricing coverage."
+    />
+    <PricingStatus
       v-else-if="model.pricing.outcome === 'unknown'"
       heading="Pricing unknown"
       message="No reliable public pricing offer is currently available."

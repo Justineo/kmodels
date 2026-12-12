@@ -136,6 +136,24 @@ async function render(offers: WebsitePricingOffer[]): Promise<string> {
   });
 }
 
+it("distinguishes missing provider coverage from an unpriced model in a verified snapshot", async () => {
+  const props = {
+    ...pricingDetailsContext,
+    model: { ...model, pricing: { outcome: "unknown" as const } },
+  };
+  const catalog = await renderComponent(PricingDetails, { ...props, detail: undefined });
+  expect(catalog).toContain("No pricing snapshot");
+  const unknown = await renderComponent(PricingDetails, {
+    ...props,
+    detail: {
+      offers: [],
+      snapshot: { publication: "fresh", observed_at: "2026-12-01T00:00:00.000Z" },
+    },
+  });
+  expect(unknown).toContain("Pricing unknown");
+  expect(unknown).not.toContain("No pricing snapshot");
+});
+
 it("retains exact compatible inputs and drops values outside the destination options", () => {
   const original = offer([]).selectors;
   const regional = offer([], {

@@ -13,7 +13,11 @@ import {
 } from "./nvidia-build.ts";
 import type { ParsedProviderModel } from "./pricing-source.ts";
 import { modalitySchema, type ModelTask } from "./schema.ts";
-import { parseSourceJson, assertSourceConstraint } from "./source-contract.ts";
+import {
+  parseSourceJson,
+  assertSourceConstraint,
+  reportCatalogPricing,
+} from "./source-contract.ts";
 import type { SourceParseInput } from "./source-parse.ts";
 
 const buildOrigin = "https://build.nvidia.com";
@@ -21,23 +25,26 @@ const cardPath = /^\/[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*$/iu;
 const modelsSchema = z.object({
   object: z.literal("list"),
   data: z
-    .array(z.object({ object: z.literal("model"), id: modelIdSchema }))
+    .array(z.object({ object: z.literal("model"), id: modelIdSchema }).passthrough())
     .min(1)
     .max(2_000),
 });
 
-function hostedIds(body: string): string[] {
+function hostedIds(body: string, report?: SourceParseInput["onContractFinding"]): string[] {
   const { data } = modelsSchema.parse(parseSourceJson(body, "NVIDIA hosted model list"));
   assertSourceConstraint(
     "NVIDIA hosted model list repeated a model ID",
     new Set(data.map(({ id }) => id)).size === data.length,
     data,
   );
-  return data.map(({ id }) => id);
+  return data.map((row) => {
+    reportCatalogPricing(report, row.id, "/data/*", row);
+    return row.id;
+  });
 }
 
 export function parseNvidiaNimModels(input: SourceParseInput) {
-  return hostedIds(input.body).map((id) =>
+  return hostedIds(input.body, input.onContractFinding).map((id) =>
     baseModel({
       providerId: input.provider.id,
       id,
@@ -441,7 +448,12 @@ function apiCard(
   if (!inventory.has(id) && !artifact.labels.includes("nimType:endpoint:nim_type_preview")) return;
   if (configuration.attributes.showUnavailableBanner !== false)
     return inventory.has(id) ? model : undefined;
-  if (hosted.length > 0) return model;
+  const admitted = () => {
+    reportCatalogPricing(input.onContractFinding, id, "/attributes", attributes);
+    reportCatalogPricing(input.onContractFinding, id, "/openAPISpec", configuration.openAPISpec);
+    return model;
+  };
+  if (hosted.length > 0) return admitted();
   const endpoints: { name: string; path: string }[] = [];
   if (spec.success)
     for (const { url } of spec.data.servers) {
@@ -490,7 +502,7 @@ function apiCard(
     publisher: artifact.publisher,
     access: "Free Endpoint",
   };
-  return model;
+  return admitted();
 }
 
 const nvidiaCardsBundleSchema = linkedBundleSchema.extend({
@@ -579,10 +591,12 @@ export function parseNvidiaNimRetrieval(input: SourceParseInput): ParsedProvider
       /^# OpenAPI definition\r?\n\s*```json\r?\n([\s\S]+?)\r?\n```/mu,
     )?.[1];
     if (definition === undefined) continue;
-    const routes = exactRoutes(parseSourceJson(definition, "NVIDIA Retrieval OpenAPI"), id).filter(
+    const specification = parseSourceJson(definition, "NVIDIA Retrieval OpenAPI");
+    const routes = exactRoutes(specification, id).filter(
       ({ task }) => task === "embeddings" || task === "reranking",
     );
     if (routes.length === 0) continue;
+    reportCatalogPricing(input.onContractFinding, id, "/openAPISpec", specification);
     const model =
       models.get(id) ??
       baseModel({

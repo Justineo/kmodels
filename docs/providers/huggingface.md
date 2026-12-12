@@ -34,6 +34,11 @@ The source is exhaustive after all validated cursor pages complete. A failed or 
 cursor, or a response with no qualifying models fails refresh and uses normal provider fallback.
 After a successful refresh, models without a qualifying mapping leave the current catalog.
 
+Check direct price fields on admitted live HF Inference mappings during collection. A non-null
+price, including zero, raises a source-contract review with the Hub ID and field path. The
+mapping still establishes only catalog identity until its unit, currency and scope are reviewed.
+Do not signal on partner or staging mappings, generic repository metadata or request latency.
+
 The complete first-party documentation index, Hub API reference, provider page and billing guide
 have distinct roles. Provider-page task examples are a discovery aid, not an exhaustive inventory
 or an exclusion of live tasks returned by the API. Repository configuration describes weights and

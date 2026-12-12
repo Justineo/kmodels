@@ -463,6 +463,41 @@ export function zodContractEvidence(
   );
 }
 
+/** A catalog-only source can start publishing tariffs before it has a pricing adapter. */
+export function reportCatalogPricing(
+  report: ((finding: SourceContractEvidence) => void) | undefined,
+  modelId: string,
+  path: string,
+  row: unknown,
+): void {
+  if (!report || row === null || typeof row !== "object") return;
+  const observations: DiagnosticObservation[] = [];
+  for (const key of [
+    "pricing",
+    "price",
+    "input_price",
+    "output_price",
+    "inputPrice",
+    "outputPrice",
+    "x-pricing",
+  ]) {
+    if (!Object.hasOwn(row, key)) continue;
+    const value: unknown = Reflect.get(row, key);
+    if (value == null) continue;
+    observations.push({
+      itemIndex: 0,
+      modelId,
+      diagnostic: {
+        kind: "unknown_value",
+        path: `${path}/${key}`,
+        expected: "catalog without model tariffs",
+        observed: observedType(value),
+      },
+    });
+  }
+  if (observations.length) report(aggregateEvidence(observations, 1, "accept_with_signal"));
+}
+
 export function contractExtensionEvidence(
   paths: readonly string[],
   kind: "unknown_field" | "unknown_value" = "unknown_value",

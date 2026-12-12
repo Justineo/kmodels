@@ -261,6 +261,8 @@ does not resolve conflicts, alter canonical evidence, or merge the quotes into a
   explanation. For an unknown model it says that the last verified provider
   snapshot contained no pricing; it never implies that the model previously had
   a price or that model-level validation failed.
+  When loaded details have no provider pricing snapshot, explain that coverage gap separately.
+  Keep the underlying model outcome unknown and omit the verification timestamp.
   Selecting another Pricing offer resets only the outgoing mechanism's child context, and context
   filtering never hides or reorders the choices above it. Each related offer owns its local
   conditions and overrides. Categorical conditions with multiple values use the shared customizable-select
