@@ -67,13 +67,13 @@
         "128d88366170581bd7923b41e45d789fa39ab9e17187b4ea494e19c4bbbc5e98",
         "dec8bb1e1b2360d78ed6c46e19c16fa8511756ceb7fd9208941224aacaf58d2b"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-12T18:47:37.014Z",
       "run": "49013231911",
       "refresh": "49012106904",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "1a70e5b2e39b0bcb93e2e3a797d3307495e0ac9de0e2d2bc2533a88f1177911a",
         "dec8bb1e1b2360d78ed6c46e19c16fa8511756ceb7fd9208941224aacaf58d2b"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-12T18:47:37.014Z",
       "run": "49013231911",
       "refresh": "49012106904",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "7506f30eebfdb2d99e655043dc3448e28b59100eef239b311eebf23eeb768c33",
         "dec8bb1e1b2360d78ed6c46e19c16fa8511756ceb7fd9208941224aacaf58d2b"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-12T18:47:37.014Z",
       "run": "49013231911",
       "refresh": "49012106904",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -2466,11 +2466,17 @@
               "url": "https://docs.aws.amazon.com/ec2/latest/instancetypes/instance-types.md",
               "hash": "2cc887350b02041fabc4ec472c65d291b143f40e7e5e41e7585fef9a87d17c3c",
               "excerpt": " # Amazon EC2 instance types **End of sale notice** The **U-9tb1**, **U-12tb1**, **U-18tb1**, and **U-24tb1** instance types are no longer available for new instance launches. If your workload requires a high-memory instance, we recommend that you use a U7i instance type instead. When you launch an EC2 instance, the *instance type* that you specify determines the hardware of the host computer used for your instance. Each instance type offers different compute, memory, and storage capabilities, and is grouped in an instance family based on these capabilities. Select an instance type based on the requirements of the application or software that you plan to run on your instance. Amazon EC2 dedicates some resources of the host computer, such as CPU, memory, and instance storage, to a particula"
+            },
+            {
+              "key": "link-ddb0fa457be36c0acbb9",
+              "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/what-is-global-accelerator.md",
+              "hash": "d04d2da285d4bd7944fc4951ced5e4d31830518767e725aab2848f05752e6be6",
+              "excerpt": " of your applications for local and global users. Depending on the type of accelerator you choose, you can gain additional benefits: + With a standard accelerator, you can improve availability of your internet applications that are used by a global audience. With a standard accelerator, Global Accelerator directs traffic over the AWS global network to endpoints in the nearest Region to the client. + With a custom routing accelerator, you can map one or more users to a specific destination among many destinations. Global Accelerator is a global service that supports endpoints in multiple AWS Regions. To determine if Global Accelerator or other services are currently supported in a specific AWS Region, see the [AWS Regional Services List](https://aws.amazon.com/about-aws/global-infrastructur"
             }
           ],
           "followup": {
-            "run": "48763268738",
-            "at": "2026-12-11T10:25:03.896Z",
+            "run": "49013231911",
+            "at": "2026-12-12T18:59:52.763Z",
             "strategy": 2
           }
         },
@@ -2487,11 +2493,17 @@
               "url": "https://docs.aws.amazon.com/ec2/latest/instancetypes/instance-types.md",
               "hash": "2cc887350b02041fabc4ec472c65d291b143f40e7e5e41e7585fef9a87d17c3c",
               "excerpt": " # Amazon EC2 instance types **End of sale notice** The **U-9tb1**, **U-12tb1**, **U-18tb1**, and **U-24tb1** instance types are no longer available for new instance launches. If your workload requires a high-memory instance, we recommend that you use a U7i instance type instead. When you launch an EC2 instance, the *instance type* that you specify determines the hardware of the host computer used for your instance. Each instance type offers different compute, memory, and storage capabilities, and is grouped in an instance family based on these capabilities. Select an instance type based on the requirements of the application or software that you plan to run on your instance. Amazon EC2 dedicates some resources of the host computer, such as CPU, memory, and instance storage, to a particula"
+            },
+            {
+              "key": "link-ddb0fa457be36c0acbb9",
+              "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/what-is-global-accelerator.md",
+              "hash": "d04d2da285d4bd7944fc4951ced5e4d31830518767e725aab2848f05752e6be6",
+              "excerpt": " of your applications for local and global users. Depending on the type of accelerator you choose, you can gain additional benefits: + With a standard accelerator, you can improve availability of your internet applications that are used by a global audience. With a standard accelerator, Global Accelerator directs traffic over the AWS global network to endpoints in the nearest Region to the client. + With a custom routing accelerator, you can map one or more users to a specific destination among many destinations. Global Accelerator is a global service that supports endpoints in multiple AWS Regions. To determine if Global Accelerator or other services are currently supported in a specific AWS Region, see the [AWS Regional Services List](https://aws.amazon.com/about-aws/global-infrastructur"
             }
           ],
           "followup": {
-            "run": "48763268738",
-            "at": "2026-12-11T10:25:03.896Z",
+            "run": "49013231911",
+            "at": "2026-12-12T18:59:52.763Z",
             "strategy": 2
           }
         },
@@ -2508,11 +2520,17 @@
               "url": "https://docs.aws.amazon.com/assurance/latest/APIReference/Welcome.md",
               "hash": "36bdd4915bc71f16bdae7e0a96ee7539f84c70af7853f5b0902a28787c209689",
               "excerpt": " compliance with security and governance frameworks by discovering in-scope resources, running assessments against framework controls, capturing evidence, and tracking remediation tasks. This document was last published on December 11, 2026. "
+            },
+            {
+              "key": "link-c95092d7811de303f7b1",
+              "url": "https://docs.aws.amazon.com/quick/latest/userguide/what-is.md",
+              "hash": "2740ee9ab3f285b3e603ac99f1e2db0b1adafc3efd414ec1a2f474f72709552c",
+              "excerpt": " # What is AWS Quick? AWS Quick is an AI-powered service for automating tasks, analyzing data, building web applications, and conducting research. You interact with Quick through natural language chat, and Quick uses AI agents to process your requests against connected data sources and applications. Quick includes the following features: + **AWS Quick Sight** – Interactive data visualization and business intelligence. Connect to data sources, build dashboards, and embed analytics in applications. + **AWS Quick Flows** – Empowers any business user to automate repetitive, routine tasks without needing technical expertise. + **AWS Quick Automate** – Enables power users to orchestrate end-to-end business processes at enterprise scale. + **AWS Quick Index** – Connect your organization's documen"
             }
           ],
           "followup": {
-            "run": "48763268738",
-            "at": "2026-12-11T10:25:03.896Z",
+            "run": "49013231911",
+            "at": "2026-12-12T18:59:52.763Z",
             "strategy": 2
           }
         }
