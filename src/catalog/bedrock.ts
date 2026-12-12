@@ -8,6 +8,7 @@ import {
   bedrockModelGlobalRegions,
   bedrockAvailabilityTable,
   bedrockProgrammaticSection,
+  bedrockSharedProfileTiers,
   bedrockRegionalSection,
   markdownTable,
 } from "./bedrock-markdown.ts";
@@ -57,7 +58,11 @@ import type {
 } from "./pricing-source.ts";
 import type { PriceRateTerm, ProviderAtomRegistryEntry } from "./pricing-schema.ts";
 import type { SourceParseInput as ParseInput, SourceParseResult } from "./source-parse.ts";
-import { zodContractEvidence, type ZodContractObservation } from "./source-contract.ts";
+import {
+  contractExtensionEvidence,
+  zodContractEvidence,
+  type ZodContractObservation,
+} from "./source-contract.ts";
 import { modalitySchema, type Modality, type ModelTask, unknownCapabilities } from "./schema.ts";
 import { classifyModelTasks } from "./task.ts";
 
@@ -641,6 +646,35 @@ function cardTable(
   const outputIndex = header.findIndex((label) => label.toLowerCase() === "output modalities");
   const apiIndex = header.findIndex((cell) => cell.includes("APIs supported"));
   const endpointIndex = header.findIndex((cell) => cell.includes("Endpoints supported"));
+  // A positive list names one endpoint for the entire API list. Icon matrices below
+  // instead carry one support decision per cell.
+  const row = table.rows.length === 1 ? table.rows[0] : undefined;
+  const endpoint = row?.[endpointIndex];
+  if (row && isCardEndpoint(endpoint)) {
+    const apiCells = row[apiIndex]?.split(/<br\s*\/?\s*>/i) ?? [];
+    const apis = new Map<string, BedrockApiEndpoint>();
+    if (!apiCells.length) throw new Error("Missing supported API list");
+    const names = apiCells.map((cell) => {
+      const label = cell.trim().match(/^\+ ([\w ]+)$/)?.[1];
+      if (!label) throw new Error("Invalid supported API list");
+      const name = label === "InvokeModel" ? "Invoke" : label;
+      addSupportedApi(apis, name, endpoint, onPricingReconciliation);
+      return name;
+    });
+    return {
+      modalities: {
+        input: modalitySchema.array().parse([row[inputIndex]?.toLowerCase()]),
+        output: modalitySchema.array().parse([row[outputIndex]?.toLowerCase()]),
+      },
+      apiEndpoints: cardApiEndpoints(body, apis),
+      runtimeApiDomain:
+        endpoint === "bedrock-runtime" && names.every((name) => bedrockApiDefinitions.has(name))
+          ? names
+          : undefined,
+      modelEndpoints: new Set([endpoint]),
+      endpointEvidenceComplete: true,
+    };
+  }
   const input: Modality[] = [];
   const output: Modality[] = [];
   for (const cells of table.rows) {
@@ -730,7 +764,11 @@ function programmaticAccess(body: string, name: string, url: string): Map<string
     const current = result.get(modelId) ?? {
       aliases: new Set<string>(),
       endpoints: new Set<BedrockModelEndpoint>(),
-      deploymentTypes: new Set<DeploymentType>(identity.idKind === "api_id" ? ["in-region"] : []),
+      deploymentTypes: new Set<DeploymentType>(
+        identity.idKind === "api_id" && !content.includes("In-Region inference is not supported.")
+          ? ["in-region"]
+          : [],
+      ),
       idKind: identity.idKind,
     };
     current.endpoints.add(endpoint);
@@ -798,10 +836,16 @@ function modelCardRates(
   onPricingReconciliation?: ParseInput["onPricingReconciliation"],
 ): SourcePriceFact[] {
   const content = card.pricingSection;
+  const rowTier = content?.includes(
+    "The following table shows on-demand prices per 1 million tokens.",
+  );
   if (
     content === undefined ||
     !access.endpoints.has("bedrock-runtime") ||
-    !/All prices are per 1 million tokens\. Pricing shown is for the Standard tier\./.test(content)
+    (!rowTier &&
+      !/All prices are per 1 million tokens\. Pricing shown is for the Standard tier\./.test(
+        content,
+      ))
   )
     return [];
   const blocks = content.split(/^\*\*AWS GovCloud \(US\)\*\*[ \t]*\r?$/m);
@@ -819,14 +863,21 @@ function modelCardRates(
     const columns = [
       ...tokenColumns,
       ...table.header.flatMap((header) => {
-        const duration = header.match(/^Cache write \(([1-9]\d*) (min|hours?)\)$/);
+        const duration = header.match(/^Cache write \((?:TTL )?([1-9]\d*) (mins?|hours?)\)$/);
         if (duration === null) return [];
-        const ttl = Number(duration[1]) * (duration[2] === "min" ? 60 : 3600);
+        const ttl = Number(duration[1]) * (duration[2]?.startsWith("min") ? 60 : 3600);
         return Number.isSafeInteger(ttl) ? [[header, "cache_write_text", ttl] as const] : [];
       }),
     ];
     for (const row of table.rows) {
-      const option = row[table.header.indexOf("Inference option")];
+      const label = row[table.header.indexOf("Inference option")];
+      const option = rowTier ? label?.match(/^(.+) \(Standard tier\)$/)?.[1] : label;
+      if (label && !option)
+        onPricingReconciliation?.({
+          disposition: "unsupported",
+          reason_code: "model_card_service_tier_scope_unresolved",
+          sample: label,
+        });
       if (!option) continue;
       const namedGeography = option.endsWith(" CRIS")
         ? bedrockProfileGeography(option.slice(0, -" CRIS".length))
@@ -893,7 +944,7 @@ function modelCardRates(
         ];
       });
       const regions =
-        blocks.length === 1
+        blocks.length === 1 && !rowTier
           ? [undefined]
           : unique(
               card.availability
@@ -916,6 +967,19 @@ function modelCardRates(
     }
   }
   const prose = content.replaceAll("**", "").replace(/\s+/g, " ");
+  if (rowTier && bedrockSharedProfileTiers(content)) {
+    const standard = prices.filter(
+      ({ conditions }) =>
+        conditions.deployment_scope === "global_cross_region" || conditions.inference_geo === "us",
+    );
+    for (const tier of ["flex", "batch"] as const)
+      prices.push(
+        ...standard.map((rate) => ({
+          ...rate,
+          conditions: { ...rate.conditions, service_tier: tier },
+        })),
+      );
+  }
   const unrestricted = prose.match(
     /Priority is billed at (\d+(?:\.\d+)?) times the Standard per-token rate \([^)]*\) and Flex at (\d+(?:\.\d+)?) times the Standard rate \([^)]*\)\. Apply these multipliers to the Standard rates shown above\./,
   );
@@ -1408,13 +1472,15 @@ function cardAvailability(
       if (region === undefined) throw new Error("Bedrock regional availability omitted a region");
       for (const [deploymentType, column] of columns) {
         const raw = cells[column] ?? "";
-        const legacyDate = raw.match(/^Legacy \(EOL: (\d{4}-\d{2}-\d{2})\)$/)?.[1];
-        const endDate = raw.match(/(?:^EOL: |^Legacy \(EOL: )(\d{4}-\d{2}-\d{2})/)?.[1];
+        const datedEnd = raw.match(
+          /^(?:EOL: (\d{4}-\d{2}-\d{2})|Legacy \(EOL: (\d{4}-\d{2}-\d{2})\))$/,
+        );
+        const endDate = datedEnd?.[1] ?? datedEnd?.[2];
         if (deploymentType === "geo" && endDate !== undefined && endDate <= observedAt.slice(0, 10))
           expiredGeoRegions.add(region);
         if (
           bedrockAvailabilitySupported(raw) ||
-          (legacyDate !== undefined && legacyDate > observedAt.slice(0, 10))
+          (endDate !== undefined && endDate > observedAt.slice(0, 10))
         )
           availability.push({
             region,
@@ -1629,6 +1695,7 @@ function parseCard(
   const openAiMantleBase =
     /On `bedrock-mantle`, both APIs use the `\/openai\/v1` base path, not `\/v1`/.test(body);
   const openAiRuntimeBase =
+    /base_url=f"https:\/\/bedrock-runtime\.\{region\}\.amazonaws\.com\/openai\/v1"/.test(body) ||
     /On `bedrock-runtime`, the (?:OpenAI-compatible )?base URL is ["`]?https:\/\/bedrock-runtime\.\{region\}\.amazonaws\.com\/openai\/v1/.test(
       body,
     ) ||
@@ -1718,7 +1785,8 @@ function parseCard(
   } satisfies ProviderModel["capabilities"];
   const limits: ProviderModel["limits"] = {};
   const context = tokens(fact(body, "Context window"));
-  const output = tokens(fact(body, "Max output tokens"));
+  const outputLabel = fact(body, "Max output tokens");
+  const output = tokens(outputLabel?.match(/^\d+K tokens \(([\d,]+)\)$/)?.[1] ?? outputLabel);
   if (context !== undefined) limits.context_tokens = context;
   if (output !== undefined) limits.max_output_tokens = output;
   const tasks = classifyModelTasks({
@@ -3676,6 +3744,7 @@ export function parseBedrockCatalog(input: ParseInput): SourceParseResult {
           ),
         ];
       } catch (error) {
+        input.onContractFinding?.(contractExtensionEvidence([`/model-card/${document.url}`]));
         input.onPricingReconciliation?.({
           disposition: "excluded",
           reason_code: "model_card_unsupported",

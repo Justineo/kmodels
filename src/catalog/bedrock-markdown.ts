@@ -14,6 +14,17 @@ export function bedrockRegionalSection(body: string): string | undefined {
   );
 }
 
+export function bedrockSharedProfileTiers(pricing: string | undefined): boolean {
+  return (
+    pricing
+      ?.replaceAll("**", "")
+      .replace(/\s+/g, " ")
+      .includes(
+        "supports Standard (on-demand), Flex, and Batch service tiers at the same rate. They are available through the same US Geo and Global cross-Region inference profiles and source Regions as Standard tier.",
+      ) === true
+  );
+}
+
 export function bedrockAvailabilityBlocks(body: string): Array<{
   endpoint: BedrockEndpoint | undefined;
   body: string;
@@ -49,7 +60,11 @@ export function bedrockAvailabilityTable(body: string) {
 }
 
 export function bedrockAvailabilitySupported(cell: string): boolean {
-  return cell === "Supported" || (cell.includes("icon-yes.png") && !cell.includes("icon-no.png"));
+  return (
+    cell === "Supported" ||
+    cell === "✓" ||
+    (cell.includes("icon-yes.png") && !cell.includes("icon-no.png"))
+  );
 }
 
 // This overview states routing support, not a list of source or destination Regions.

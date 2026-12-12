@@ -448,7 +448,9 @@ association. Unreviewed IDs return an unknown mapping. Known conditions that exc
 candidate return no applicable prices. Static output and the UI use the shared price matcher.
 
 Coverage is limited to reviewed native model-card ID declarations and the literal Rerank example.
-Batch request-ID semantics are not yet mapped. Alternate card layouts or unresolved profile
+Batch uses the same literal US Geo and Global profile IDs when the card explicitly equates
+the tiers' profiles and source regions. Other Batch request-ID semantics remain unmapped.
+Unreviewed card layouts or unresolved profile
 geographies remain unknown while canonical prices are preserved. Durable data adoption requires
 a separately authorized refresh.
 
@@ -645,7 +647,14 @@ outside Kmodels.
 
 - Each model card is parsed independently. Unknown API or endpoint labels are skipped locally and
   recorded without discarding the rest of the card. A malformed identity, date, or required table
-  isolates only that card; valid sibling cards continue.
+  isolates only that card. Its URL enters source contract diagnostics so refresh can queue repair
+  even on unchanged bytes. Valid sibling cards continue.
+- The single-row supported API list binds its named runtime endpoint and literal modalities.
+  Regional checkmarks and dated EOL cells establish support in their own region and scope,
+  with a dated route removed on its end date. For cross-region-only cards the base model remains
+  discoverable and only documented profile IDs acquire request-price mappings. Standard-tier
+  price rows with a per-million-token denomination bind to their supported regions. Flex and
+  Batch reuse these amounts only when the card explicitly equates rates, profiles and regions.
 - Model-card modality evidence may publish API and endpoint support in the same table or in separate
   endpoint and per-endpoint API tables. Both layouts bind only recognized endpoints and API paths.
 - Mantle and rerank supplements are additive. Their absence or drift cannot remove Runtime models.

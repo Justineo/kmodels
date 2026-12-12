@@ -10,6 +10,7 @@ import {
   bedrockAvailabilityTable,
   bedrockProgrammaticSection,
   bedrockRegionalSection,
+  bedrockSharedProfileTiers,
   markdownTable,
 } from "./bedrock-markdown.ts";
 import { markdownProse, markdownSection } from "./markdown.ts";
@@ -69,13 +70,19 @@ export function bedrockInferencePrices(
   const rerankArnRequired =
     definition?.includes("The ARN of the reranker model.") === true &&
     definition.includes("Required: Yes");
-  function add(model: ParsedProviderModel, model_id: string, fixed: Fixed, docs: Document[]) {
+  function add(
+    model: ParsedProviderModel,
+    model_id: string,
+    fixed: Fixed,
+    docs: Document[],
+    offer = "on-demand",
+  ) {
     const conditions = [
       ...model.price_facts,
       ...model.raw_price_facts,
       ...(model.state_facts ?? []),
     ]
-      .filter(({ conditions }) => conditions.service_tier !== "batch")
+      .filter(({ conditions }) => (conditions.service_tier === "batch") === (offer === "batch"))
       .map(({ conditions }) => conditions);
     // An unidentified profile geography must never become a caller-selected tariff.
     if (
@@ -117,7 +124,7 @@ export function bedrockInferencePrices(
       model_id,
       model_ref: model.uid,
       source_ref: input.source.id,
-      offer_key: "on-demand",
+      offer_key: offer,
       fixed_selectors,
       evidence: docs.map(({ url }) => ({
         source_ref: input.source.id,
@@ -219,13 +226,23 @@ export function bedrockInferencePrices(
           }
         }
       }
-      for (const { model, id, fixed } of pending)
-        add(model, id, fixed, [
+      const sharesBatchProfiles = bedrockSharedProfileTiers(markdownSection(body, 2, "Pricing"));
+      for (const { model, id, fixed } of pending) {
+        const evidence = [
           doc,
           ...(fixed.deployment_scope !== "in_region" && sourceRegionBilling && crossRegion
             ? [crossRegion]
             : []),
-        ]);
+        ];
+        add(model, id, fixed, evidence);
+        if (
+          sharesBatchProfiles &&
+          fixed.endpoint === "bedrock-runtime" &&
+          (fixed.deployment_scope === "global_cross_region" ||
+            (fixed.deployment_scope === "geo_cross_region" && fixed.inference_geo === "us"))
+        )
+          add(model, id, fixed, evidence, "batch");
+      }
     } catch {
       report(`/inference-pricing/id-table/${doc.url}`);
     }

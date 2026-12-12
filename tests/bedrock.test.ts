@@ -648,7 +648,7 @@ describe("Bedrock adapters", () => {
     const value = manifest("amazon-bedrock");
     const source = value.sources[0];
     if (source === undefined) throw new Error("Missing Bedrock source");
-    expect(source.extractorVersion).toBe("bedrock-catalog-v58");
+    expect(source.extractorVersion).toBe("bedrock-catalog-v59");
     expect(
       source.linkedDocuments?.documents?.map(({ id, optional, claimLocal }) => [
         id,
@@ -1255,6 +1255,8 @@ describe("Bedrock adapters", () => {
 | --- | --- | --- | --- |
 | us-east-1 (N. Virginia) | ![No](icon-no.png) | ![Yes](icon-yes.png) | ![Yes](icon-yes.png) |
 | eu-west-1 (Ireland) | Legacy (EOL: 2026-09-30) | ![No](icon-no.png) | ![No](icon-no.png) |
+| eu-west-2 (London) | EOL: 2026-09-30 | ![No](icon-no.png) | ![No](icon-no.png) |
+| eu-west-3 (Paris) | EOL: 2026-07-21 | ![No](icon-no.png) | ![No](icon-no.png) |
 **Availability using the \`bedrock-mantle\` endpoint**
 | Region | In-Region | Geo | Global |
 | --- | --- | --- | --- |
@@ -1273,6 +1275,7 @@ describe("Bedrock adapters", () => {
         { region: "us-east-1", deployment_type: "bedrock-runtime/geo" },
         { region: "us-east-1", deployment_type: "bedrock-runtime/global" },
         { region: "eu-west-1", deployment_type: "bedrock-runtime/in-region" },
+        { region: "eu-west-2", deployment_type: "bedrock-runtime/in-region" },
       ],
     });
     expect(models.some(({ model_id }) => model_id === "N/A")).toBe(false);

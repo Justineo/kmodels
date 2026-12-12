@@ -5,6 +5,8 @@ import { z } from "zod";
 import { collectProvider } from "../src/catalog/collector.ts";
 import { fetchSource } from "../src/catalog/fetch.ts";
 import { manifests } from "../src/catalog/manifests.ts";
+import { catalogRepairCandidates } from "../src/catalog/catalog-repair.ts";
+import { createContractFindingCollector } from "../src/catalog/source-contract.ts";
 import { parseSource } from "../src/catalog/adapters.ts";
 import { bedrockInferencePrices } from "../src/catalog/bedrock-inference-pricing.ts";
 import {
@@ -1247,6 +1249,115 @@ it("associates Ergo's published cross-Region IDs without an in-Region endpoint c
     }),
   );
 });
+
+it("resolves Ergo profile rates through collection and public inference lookup", async () => {
+  const manifest = manifests.find(({ provider }) => provider.id === "amazon-bedrock");
+  const source = manifest?.sources.find(({ id }) => id === "bedrock-models");
+  if (!manifest || !source) throw new Error("Missing Bedrock source");
+  const name = "model-card-amazon-ergo-1-0.md";
+  const url = `${root}userguide/${name}`;
+  const body = await fixture(`bedrock/invocation-${name}`);
+  const candidate = await collect((bundle) => bundle.documents.push({ url, body }));
+  const query = lookup(candidate);
+  const search = (model_id: string, region: string, tier: string) =>
+    query({
+      provider_id: "amazon-bedrock",
+      model_id,
+      meter: { namespace: "kmodels", value: "input_text" },
+      execution_mode: tier === "batch" ? "batch" : "request",
+      selectors:
+        tier === "batch"
+          ? [select("region", region)]
+          : [select("region", region), select("service_tier", tier)],
+    });
+  for (const tier of ["standard", "batch", "flex"]) {
+    for (const [id, region, numerator, denominator] of [
+      ["global.amazon.ergo-1.0", "ca-central-1", "1", "1000000"],
+      ["us.amazon.ergo-1.0", "us-east-1", "11", "10000000"],
+    ] as const) {
+      const result = search(id, region, tier);
+      expect(result.status, `${id} ${region} ${tier}: ${result.reason}`).toBe("matched");
+      expect(
+        result.candidates.flatMap((c) =>
+          c.offer.terms.flatMap((t) =>
+            t.kind === "rate" ? t.variants.map((v) => v.price.value) : [],
+          ),
+        ),
+      ).toEqual([{ numerator, denominator }]);
+    }
+  }
+  expect(search("us.amazon.ergo-1.0", "ca-central-1", "standard").status).not.toBe("matched");
+  expect(search("amazon.ergo-1.0", "us-east-1", "standard").status).not.toBe("matched");
+  const bundle = bundleSchema.parse(JSON.parse(await fixture("document/bedrock.json")));
+  const findings = createContractFindingCollector();
+  const parseCard = (text: string) =>
+    parseSource({
+      provider: { ...manifest.provider, source_ids: [source.id] },
+      source,
+      body: JSON.stringify({ ...bundle, documents: [...bundle.documents, { url, body: text }] }),
+      observedAt: at,
+      onContractFinding: findings.add,
+    });
+  const model = parseCard(body).models.find((m) => m.model_id === "amazon.ergo-1.0");
+  if (!model) throw new Error("Expected Ergo from the published card");
+  expect(model.limits.max_output_tokens).toBe(131072);
+  expect(model.price_facts).toContainEqual(
+    expect.objectContaining({
+      meter: "cache_write_text",
+      price: "1.375",
+      conditions: expect.objectContaining({
+        service_tier: "batch",
+        region: "us-east-1",
+        cache_ttl_seconds: 1800,
+      }),
+    }),
+  );
+  expect(parseCard(body.replace("**Input modalities**", "**Unknown**")).models).not.toContainEqual(
+    expect.objectContaining({ model_id: model.model_id }),
+  );
+  const incidents = catalogRepairCandidates({
+    schema_version: 2,
+    generated_at: at,
+    providers: [
+      {
+        provider_id: manifest.provider.id,
+        signals: [],
+        attempt: {
+          outcome: "accepted",
+          sources: [
+            {
+              source_id: source.id,
+              outcome: "unchanged",
+              ...findings.summary(),
+            },
+          ],
+        },
+      },
+    ],
+  });
+  expect(incidents).toContainEqual(
+    expect.objectContaining({
+      source_id: source.id,
+      diagnostics: expect.arrayContaining([
+        expect.objectContaining({ path: `/model-card/${url}` }),
+      ]),
+    }),
+  );
+  const paths: string[] = [];
+  const onContractFinding = ({ diagnostics }: { diagnostics: { path: string }[] }) =>
+    paths.push(...diagnostics.map(({ path }) => path));
+  const read = (body: string) =>
+    bedrockInferencePrices({ source, onContractFinding }, [model], [{ url, body }])
+      .inference_prices;
+
+  for (const changed of [
+    body.replace("In-Region inference is not supported. ", ""),
+    body.replace("Global inference ID", "Other inference ID"),
+  ]) {
+    expect(read(changed)).toEqual([]);
+    expect(paths.splice(0)).toEqual([`/inference-pricing/id-table/${url}`]);
+  }
+}, 20_000);
 
 it("reads native ID declarations without protocol matrices and never invents a base ID", async () => {
   const manifest = manifests.find(({ provider }) => provider.id === "amazon-bedrock");
