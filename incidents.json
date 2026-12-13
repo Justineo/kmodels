@@ -3088,8 +3088,26 @@
       "evidence": "cf144233247890b5101af2a895a845fdcef8ef8753ae3d09a3b0020e90a65b74",
       "sample": "49e97a08e0833eb8e8d0a0c333525d859e48e7b9dfb4b6ad015de5c33d9af1e6",
       "reserved_usd": 0.082875,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.008699,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "accounts/fireworks/models/minimax-m3p1-flash",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.capabilities.reasoning",
+          "observation": "The official excerpt says the exact model “keeps reasoning always on,” and the public description repeats that claim, but the structured reasoning capability is \"unknown\". Catalog clients filtering on confirmed reasoning support may omit the model.",
+          "counterevidence": "An authoritative definition limiting this field to a separate API feature, such as returning reasoning traces, or exact-variant documentation showing that the always-on claim does not apply to the exported chat endpoint, would refute the finding.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "accounts/fireworks/models/minimax-m3p1-flash",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.capabilities.effort_control",
+          "observation": "The official excerpt begins the claim “with adjustable eff,” and the public description gives the full wording, “with adjustable effort from low to max.” The structured effort_control field is nevertheless \"unknown\", so clients relying on it cannot identify the model as supporting adjustable effort.",
+          "counterevidence": "Exact-variant documentation showing that effort is adjustable only in Nexus, the playground, or another deployment surface, and not on the exported chat endpoint, would refute the finding.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
