@@ -67,13 +67,13 @@
         "3a06c9347ffd4bfdaafc3c6f37b2f4b5284453963d340d1e39688cad18c402b8",
         "4e492427287ee35712e373a59bc3db4b53857cb486a1c805431ed7ef220cceed"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T22:03:05.433Z",
       "run": "49171474676",
       "refresh": "49169851245",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "acf762e763c0956058e804fa1cdcaa4c00d27b14405da9e058ab3f3808d2e6b3",
         "4e492427287ee35712e373a59bc3db4b53857cb486a1c805431ed7ef220cceed"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T22:03:05.433Z",
       "run": "49171474676",
       "refresh": "49169851245",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "e678e0a41fa520efff6b29e36b97780df3c3c37afe73351c1efa0f6da0fe0730",
         "4e492427287ee35712e373a59bc3db4b53857cb486a1c805431ed7ef220cceed"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T22:03:05.433Z",
       "run": "49171474676",
       "refresh": "49169851245",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -2738,11 +2738,17 @@
               "url": "https://dev.meta.ai/docs/cookbook/alert-fatigue-copilot.md",
               "hash": "826907be9b4830ad3eaa6313a1787b60759f294a35cbb98e04ba3adcec4de802",
               "excerpt": "ents to itself. The core rule of the loop: each turn the model reads context, reasons, emits strict JSON, writes state files, and decides whether the task is done. `validate_alert_output.py` is the oracle for whether that JSON matches the schema. *Screenshots and captured output throughout are from an actual run; because the model is non-deterministic, your results may differ.* ## When does the CLI use alert triage? - Completing triage takes more than one turn — the model probes, then chats, then self-assesses. - It has to read structured data, extract patterns, and then decide what to propose. - An objective JSON schema defines \"done\" for each step, so the harness can tell when a turn succeeded. ## The alert triage contract ``` ┌────────────────────────────────────────────────────────┐ │ "
+            },
+            {
+              "key": "link-f287fa714e8799cb65fc",
+              "url": "https://dev.meta.ai/docs/cookbook/api-fundamentals.md",
+              "hash": "7ccbcf09a85b3cfb3fdef7cde6737622426d66ef96051940019e670979fb8e41",
+              "excerpt": "hunk. - [Tool and function calling](https://dev.meta.ai/docs/cookbook/tool-function-calling): Detect a tool call, execute it, and feed the result back into the loop. - [Structured output](https://dev.meta.ai/docs/cookbook/structured-output): Return JSON that matches your schema and parses on the first try. - [Prompt caching](https://dev.meta.ai/docs/cookbook/prompt-caching): Reuse a stable prompt prefix and measure cached tokens. - [Reasoning and thinking tokens](https://dev.meta.ai/docs/cookbook/reasoning-thinking-tokens): Set reasoning effort and replay reasoning across turns. - [Vision input](https://dev.meta.ai/docs/cookbook/vision-input): Send images by URL or base64 and get structured analysis back. - [Long context](https://dev.meta.ai/docs/cookbook/long-context): Pack repo-scale con"
             }
           ],
           "followup": {
-            "run": "49032912339",
-            "at": "2026-12-12T22:13:54.211Z",
+            "run": "49171474676",
+            "at": "2026-12-13T22:18:53.808Z",
             "strategy": 2
           }
         }
