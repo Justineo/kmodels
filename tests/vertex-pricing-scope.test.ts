@@ -57,6 +57,53 @@ function parse(
   return { ...parsed, findings };
 }
 
+it("reads the Grok 4.6 partner input label without changing other models or source evidence", () => {
+  const context = ["4.6", "4.7"].map((version) => ({
+    ...baseModel({
+      providerId: "vertex",
+      id: "grok-" + version,
+      name: "Grok " + version,
+      sourceId: source.id,
+      observedAt,
+    }),
+    tasks: ["text_generation"] satisfies ModelTask[],
+    service_families: ["publishers/xai"],
+  }));
+  const result = parse(
+    `<main><div role="tab" id="global">Global</div><div role="tabpanel" aria-labelledby="global">
+    <table><tr><th>Model</th><th>Type</th><th>Price (/1M tokens) =&lt; 200K input tokens</th><th>Price (/1M tokens) &gt; 200K input tokens</th></tr>
+    <tr><td>Grok 4.6</td><td>Inputk</td><td>$2.00</td><td>$4.00</td></tr>
+    <tr><td></td><td>Output</td><td>$6.00</td><td>$12.00</td></tr>
+    <tr><td>Grok 4.7</td><td>Inputk</td><td>$7.00</td><td>$9.00</td></tr>
+    </table></div></main>`,
+    [],
+    context,
+  );
+  const rates = result.models.flatMap((m) => m.price_facts.filter((f) => f.meter === "input_text"));
+  expect(rates).toHaveLength(2);
+  expect(rates).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        price: "2.00",
+        raw_unit: expect.stringContaining("Inputk"),
+        conditions: expect.objectContaining({ context_max_tokens: 200000 }),
+      }),
+      expect.objectContaining({
+        price: "4.00",
+        conditions: expect.objectContaining({ context_min_tokens: 200001 }),
+      }),
+    ]),
+  );
+  expect(repairCandidates(result)).toContainEqual(
+    expect.objectContaining({
+      source_id: source.id,
+      trigger: "source_pricing_structure",
+      reconciliation_reasons: expect.objectContaining({ public_price_label_unsupported: 2 }),
+      message: expect.stringContaining("Grok 4.7"),
+    }),
+  );
+});
+
 it("retains owned cache storage schedules and isolates an unreviewed denominator", async () => {
   const body = await readFile(
     new URL("./fixtures/vertex/cache-storage.html", import.meta.url),

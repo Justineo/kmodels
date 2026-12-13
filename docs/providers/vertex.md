@@ -137,6 +137,11 @@ capability guides do not establish the price amounts.
 
 ## Inference model ID lookup
 
+The [partner pricing table](https://cloud.google.com/model-garden/partner-models/pricing)
+spells the Grok 4.6 input row `Inputk` alongside Output and Cache Hit in the same
+two context bands. Normalize this exact model and label only. Keep the native spelling
+in the price evidence. An unrecognized type on a named token quote enters pricing review.
+
 Google Cloud's Anthropic pricing section may shorten display labels to family and version,
 such as `Opus 5.5`. Resolve that spelling within the Anthropic publisher when joining rate rows.
 The official API ID table independently supplies the request spelling.

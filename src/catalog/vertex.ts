@@ -1902,9 +1902,28 @@ function tokenTables(
           const header = headers[logicalIndex] ?? "";
           const context = contextTokenBounds(header, tableContext.notes);
           const cached = /cached/i.test(header);
-          const rateMeters = meters(descriptor, cached);
-          if (rateMeters.length === 0) return;
           const raw = cellText($(cell));
+          // Preserve the partner table's literal Type in the evidence below.
+          const grokInput =
+            descriptor === "Inputk" &&
+            modelLabel === "Grok 4.6" &&
+            direct.length === 1 &&
+            direct[0]?.model.model_id === "grok-4.6";
+          const rateMeters = meters(grokInput ? "Input" : descriptor, cached);
+          if (!rateMeters.length) {
+            if (
+              modelLabel &&
+              descriptor &&
+              /1M tokens|million tokens/i.test(header) &&
+              money(raw).length
+            )
+              reconcile?.({
+                disposition: "unsupported",
+                reason_code: "public_price_label_unsupported",
+                sample: `${modelLabel}: ${descriptor}: ${header}: ${raw}`.slice(0, 256),
+              });
+            return;
+          }
           const alternative = raw.search(/\(\s*or\s*\$/i);
           const prices = /^(?:No charge|Free)$/i.test(raw)
             ? [{ price: "0" }]
