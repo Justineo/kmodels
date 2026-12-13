@@ -306,6 +306,41 @@ it.each(["8K", "16K", "0.5K/1K/2K/4K/8K"])(
   },
 );
 
+it("identifies the Gemma free tariff independently of the linked model card", () => {
+  const body = [
+    "> ## AI Agent Context",
+    "> https://aistudio.google.com/llms.txt",
+    '## [Gemma 4](https://gemma.ai/models/gemma-4/model-card/) {% id="gemma-4" %}',
+    "{% table %}",
+    "  * Feature",
+    "  * Free Tier",
+    "  * Paid Tier, per 1M tokens in USD",
+    ...[
+      "Input price",
+      "Output price",
+      "Context caching price",
+      "Context caching (storage)",
+    ].flatMap((label) => [
+      "",
+      "  ---",
+      "",
+      "  * " + label,
+      "  * Free of charge",
+      "  * Not available",
+    ]),
+    "{% /table %}",
+  ].join("\n");
+  const rates = (page: string) =>
+    parse(page, "gemma-4-31b-it").parsed.models.flatMap((m) => m.price_facts);
+  expect(
+    rates(body).map((f) => [f.meter, f.price, f.conditions.account_eligibility]),
+  ).toContainEqual(["input_text", "0", "free_tier"]);
+  expect(() => rates(body.replace("Free of charge", "Not available"))).toThrow(
+    "no usable or raw facts",
+  );
+  expect(() => rates(body.replace("Gemma 4", "Gemma 5"))).toThrow("no usable or raw facts");
+});
+
 it("keeps unqualified output on its own modality and excludes an adjacent equivalence", () => {
   const { parsed } = parse(
     html("$3.70 (text). $8.10 (audio). Equivalent to $0.002 per 10s audio", "Output price"),

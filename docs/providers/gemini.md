@@ -193,6 +193,9 @@ The pricing parser emits direct associations for literal IDs in the owned price-
 including a uniquely documented alias when that exact alias is priced. It does not spread a
 tariff to every catalog alias, historical version, `latest` name, agent or similar model name.
 An AI Studio model-card fragment can identify the exact priced endpoint within a shared card.
+Identify the unique Gemma 4 pricing section by its heading, independently of the
+outbound model-card link. Require all four explicit free-tier rows and the paid-tier
+unavailability declarations. Missing evidence enters pricing repair review.
 Gemma 4's explicit family-wide free-tier declaration applies to the exact hosted IDs established
 by the Gemma API catalog. The pricing overlay carries their observed modalities so free input and
 cache meters survive alongside output; missing modality evidence cannot manufacture those meters.

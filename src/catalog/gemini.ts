@@ -829,9 +829,10 @@ function applyGemmaFreePricing(
           .first()
       : $(
           studioMarkup(
+            // The AI Studio section owns the price. Its outbound model-card link can move.
             studioSection(
-              markdown,
-              "[Gemma 4](https://ai.google.dev/gemma/docs/core/model_card_4)",
+              markdown.replace(/^## \[Gemma 4\]\(https:\/\/[^\s)]+\)/gm, "## Gemma 4"),
+              "Gemma 4",
             ) ?? "",
           ),
         ).find("table");
@@ -858,7 +859,8 @@ function applyGemmaFreePricing(
   ) {
     onPricingReconciliation?.({
       disposition: "unbound",
-      reason_code: "gemma_pricing_structure_drift",
+      reason_code: "public_price_shape_unsupported",
+      sample: "Gemma 4: free-tier price table",
     });
     return [];
   }
