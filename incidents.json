@@ -1399,9 +1399,9 @@
         "a5db5905dafd29e5e28d735080eed53b16fd952f3e07e7694917513a1a4e6371",
         "cb43cb18d001310cb779b5eb0485ea90df38d616fbc3f3a642cbc6db77f1dbc5"
       ],
-      "blocker": "selected",
+      "blocker": "publish_failed",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "Run offline repair and verify the published consumer.",
+      "next": "Reverify the saved proposal without another model call.",
       "at": "2026-12-13T10:16:07.470Z",
       "run": "49099024814",
       "refresh": "49096841342",
@@ -2109,11 +2109,12 @@
         "continuation_identity": "9ae800487a0eed1d2a1e36a903991e0d47fd88685a5b08a3f60f180f527776ca",
         "incident_fingerprint": "c0435c9ae7bc227e2ed31d77210cc524efe6b514915e0062a6037bf2dc8d75f4",
         "recorded_at": "2026-12-13T10:36:02.842Z",
-        "usage_known": false,
-        "input_tokens": null,
-        "output_tokens": null,
-        "estimated_usd": 2,
-        "outcome": "reserved"
+        "usage_known": true,
+        "input_tokens": 1560941,
+        "output_tokens": 12723,
+        "estimated_usd": 0.57645,
+        "observed_usd": 0.57645,
+        "outcome": "publish_failed"
       }
     ]
   },
@@ -3116,6 +3117,16 @@
       "outcome": "auto_push",
       "patch": "62b9ef4c6eb8a615d660300e066d5d4bba6382c667c858a0a13d94174b80e3c8",
       "revision": "9173ea0d8add563a84b25da2c86510e14f24cefe",
+      "used": []
+    },
+    "abbce1ca9d4aa3385e58c00fb58d361e5f6dfe6c7d9b5d1649e6415fe0a47e29": {
+      "kind": "attempt",
+      "at": "2026-12-13T10:49:51.931Z",
+      "run": "49099024814",
+      "id": "9ae800487a0eed1d2a1e36a903991e0d47fd88685a5b08a3f60f180f527776ca",
+      "inputs": "abbce1ca9d4aa3385e58c00fb58d361e5f6dfe6c7d9b5d1649e6415fe0a47e29",
+      "outcome": "publish_failed",
+      "patch": "e0d06d9fe18de6e2b85db8fadca2714c33d0c9847a1624164caf6e11bebbe963",
       "used": []
     }
   },
