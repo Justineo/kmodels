@@ -2609,7 +2609,7 @@ function billingItemPrices(
     ["World creation (with reference image)", "world_creation_with_reference_image"],
     ["Instruction injection", "instruction_injection"],
   ]);
-  const resolution = billingItem.match(/^World experience \((480P|720P)\)$/)?.[1];
+  const resolution = billingItem.match(/^World [eE]xperience \((480P|720P)\)$/)?.[1];
   const operation = resolution === undefined ? operations.get(billingItem) : "world_experience";
   const supported =
     mode !== undefined &&

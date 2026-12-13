@@ -1324,21 +1324,64 @@ The count field usage.plugins.search.count indicates intent detection and is not
     );
     expect(rates.every((f) => f.conditions.deployment_scope === undefined)).toBe(true);
   });
-  it("preserves an unsupported billing item's quote instead of dropping its amount", () => {
-    const index =
-      "<main><section><h2>Video generation</h2><h3>Singapore</h3><table><tr><th>Model ID</th><th>Billing item</th><th>Output price</th></tr><tr><td>happyoyster-1.0-adventure</td><td>World creation</td><td>$0.5/second</td></tr></table></section></main>";
-    const { result } = parse(index, {});
-    expect(result.models[0]?.price_facts).toEqual([]);
-    expect(result.models[0]?.raw_price_facts).toContainEqual(
-      expect.objectContaining({
-        impact: "base_price",
-        raw: expect.objectContaining({
-          amount: "0.5",
-          fragment: expect.stringContaining("World creation"),
+  it.each(["World creation", "World Experience (720P)"])(
+    "preserves the unsupported Adventure quote for %s",
+    (billingItem) => {
+      const index = `<main><section><h2>Video generation</h2><h3>Singapore</h3><table><tr><th>Model ID</th><th>Billing item</th><th>Output price</th></tr><tr><td>happyoyster-1.0-adventure</td><td>${billingItem}</td><td>$0.5/second</td></tr></table></section></main>`;
+      const { result } = parse(index, {});
+      expect(result.models[0]?.price_facts).toEqual([]);
+      expect(result.models[0]?.raw_price_facts).toContainEqual(
+        expect.objectContaining({
+          impact: "base_price",
+          raw: expect.objectContaining({
+            amount: "0.5",
+            fragment: expect.stringContaining(billingItem),
+          }),
         }),
-      }),
-    );
-  });
+      );
+    },
+  );
+  it.each([
+    ["directing", "Singapore", "International", "$0.0539/ s", "0.0858"],
+    ["directing", "United States (Virginia)", "Global", "$0.049466/second", "0.077733"],
+    ["acting", "Singapore", "International", "$0.0308/ s", "0.0462"],
+    ["acting", "United States (Virginia)", "Global", "$0.028267/ s", "0.0424"],
+  ])(
+    "reads the HappyOyster %s 720P duration quote in %s",
+    (mode, region, scope, sibling, price) => {
+      const id = `happyoyster-1.0-${mode}`;
+      const modelLabel = mode === "acting" ? `${id} (Invite-only beta)` : id;
+      const cell = `$${price}/second`;
+      const { result } = parse(
+        `<main><section><h2>HappyOyster</h2>
+      <section data-tag="tabbed-content-box"><section><h4>${region}</h4><table>
+        <tr><th>Model ID</th><th>Service Deployment Scope</th><th>Billing item</th><th>Unit price</th></tr>
+        <tr><td rowspan="2">${modelLabel}</td><td rowspan="2">${scope}</td><td>World experience (480P)</td><td>${sibling}</td></tr>
+        <tr><td>World Experience (720P)</td><td>${cell}</td></tr>
+      </table></section></section></section></main>`,
+        {},
+      );
+      const model = result.models.find(({ model_id }) => model_id === id);
+      expect(model?.price_facts).toHaveLength(2);
+      expect(model?.raw_price_facts).toEqual([]);
+      expect(model?.price_facts).toContainEqual({
+        meter: "session_runtime",
+        price,
+        currency: "USD",
+        unit: "second",
+        conditions: {
+          region: region === "Singapore" ? region : "US (Virginia)",
+          deployment_scope: scope,
+          operation: "world_experience",
+          resolution: "720P",
+        },
+        source_ref: source.id,
+        derived: false,
+        raw_price: price,
+        raw_unit: `World Experience (720P); Unit price; ${cell}`,
+      });
+    },
+  );
   it("separates HappyOyster call operations from real-time world experience", async () => {
     const body = await readFile(
       new URL("./fixtures/dashscope/happyoyster-pricing.html", import.meta.url),

@@ -329,8 +329,9 @@ HappyOyster 1.0's exact Adventure, Directing and Acting price rows distinguish w
 instruction injection and world experience. The [overview](https://www.alibabacloud.com/help/en/model-studio/happyoyster-overview)
 defines reusable Worlds and real-time Travel sessions. Creation and injection use the published
 per-call denominator; Directing creation with and without a reference image are distinct operations.
-World experience is a `session_runtime` rate per second (including the guide's `/ s` quotes)
-with its published 480P/720P condition.
+The guide's `World experience (480P)` and `World Experience (720P)` labels describe the same
+`session_runtime` meter per second (including `/ s` quotes). Keep the published resolution,
+region, and deployment scope; the 720P guide quotes are for Directing and Acting, not Adventure.
 The console's exact Adventure (480P) and Directing (480P/720P) World Experience rows use the
 same meter when the native key, label, and `Per second` unit agree. The guide owns matching
 regional and resolution scopes; console `Per voice` quotes do not establish a per-call tariff.
