@@ -452,7 +452,14 @@ describe("OpenAI speech and audio pricing tables", () => {
     }
     const diarize = result.models.find(({ model_id }) => model_id === "gpt-4o-transcribe-diarize");
     expect(diarize?.price_facts).toEqual([]);
-    expect(diarize?.raw_price_facts).toHaveLength(2);
+    expect(diarize?.raw_price_facts).toHaveLength(3);
+    expect(diarize?.raw_price_facts).toContainEqual(
+      expect.objectContaining({
+        term_key: "transcription:estimate",
+        impact: "informational",
+        raw: expect.objectContaining({ amount: "0.006", unit: "minute" }),
+      }),
+    );
     for (const [direction, amount] of [
       ["Input", "$2.50"],
       ["Output", "$10.00"],

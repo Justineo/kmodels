@@ -42,7 +42,36 @@ export function parseOpenAiPricingCell(
     reason_code,
     sample,
   });
-  if (cell.excluded !== undefined) return { item: item("excluded", cell.excluded) };
+  if (cell.excluded !== undefined) {
+    const excluded = item("excluded", cell.excluded);
+    if (
+      cell.excluded !== "price_estimate_not_billing_basis" ||
+      cell.meter !== "input_audio" ||
+      cell.unit !== "minute" ||
+      validity ||
+      cell.conditions.service_tier !== "standard"
+    )
+      return { item: excluded };
+    const amount = cell.value.match(/^\$((?:0|[1-9]\d*)(?:\.\d+)?) \/ minute$/)?.[1];
+    if (!amount) return { item: item("unsupported", "public_price_shape_unsupported") };
+    return {
+      item: excluded,
+      raw: {
+        term_key: "transcription:estimate",
+        impact: "informational",
+        reason: "unknown_applicability",
+        source_ref: sourceId,
+        conditions: cell.conditions,
+        raw: {
+          label: cell.label,
+          fragment: cell.value,
+          amount,
+          unit: "minute",
+          denomination: "USD",
+        },
+      },
+    };
+  }
   if (cell.value === "-" || cell.value === "")
     return { item: item("excluded", "pricing_cell_not_quoted") };
   const amount =

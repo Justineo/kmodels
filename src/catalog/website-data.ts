@@ -540,24 +540,50 @@ function websitePricingCell(slot: PricingTableSlot | undefined): WebsitePricingS
 
 // An indicative quote stays outside exact rate columns and the calculator.
 function mediaEstimate(offer: PricingOffer) {
-  const [term, other] = offer.terms;
-  if (other || term?.kind !== "raw" || offer.states.length || term.variants.length !== 1) return;
+  if (offer.states.length) return;
+  const [term, other] = offer.terms.filter((t) => t.term_key.endsWith(":estimate"));
+  if (other || term?.kind !== "raw" || term.variants.length !== 1) return;
   const variant = term.variants[0];
   if (
-    variant?.impact !== "base_price" ||
+    !variant ||
     variant.reason !== "unknown_applicability" ||
     variant.validity ||
-    variant.possible_scope?.any_of.some((clause) => clause.all_of.length > 0) ||
     variant.observations.length !== 1
   )
     return;
   const raw = variant.observations[0]?.raw;
+  if (raw?.denomination !== "USD" || !raw.amount) return;
+  if (term.term_key === "transcription:estimate") {
+    const tokens = offer.terms.filter((t) => t !== term);
+    if (
+      variant.impact !== "informational" ||
+      raw.unit !== "minute" ||
+      !/^\d+(?:\.\d+)?$/.test(raw.amount) ||
+      tokens.length !== 2 ||
+      !tokens.every(
+        (t) =>
+          t.kind === "raw" &&
+          t.variants.length === 1 &&
+          t.variants[0]?.reason === "unknown_meter" &&
+          !t.variants[0].validity &&
+          t.variants[0].observations.every(
+            (o) => o.raw.unit === "per 1M tokens" && /^\$\d+(?:\.\d+)?$/.test(o.raw.amount ?? ""),
+          ),
+      )
+    )
+      return;
+    return {
+      label: `Est. $${raw.amount}/min`,
+      description:
+        "Provider estimate per minute of transcription at Standard pricing. Billing is token-based. The provider does not specify the token modalities.",
+    };
+  }
   if (
-    !raw ||
+    offer.terms.length !== 1 ||
+    variant.impact !== "base_price" ||
+    variant.possible_scope?.any_of.some((clause) => clause.all_of.length > 0) ||
     (raw.unit !== "image" && raw.unit !== "video") ||
     term.term_key !== `${raw.unit}_generation:estimate` ||
-    raw.denomination !== "USD" ||
-    !raw.amount ||
     !/^\d+(?:\.\d+)?\+?$/.test(raw.amount)
   )
     return;

@@ -87,7 +87,7 @@ fresh public consumer data.
 ## Pricing review and repair
 
 During a sharded refresh, compare the previous and candidate website packs by exact active
-model UID. Record `Incomplete`, `Unknown`, indicative media estimates, full or partial `Varies` and lost numeric columns in
+model UID. Record `Incomplete`, `Unknown`, media and account-credit estimates, full or partial `Varies` and lost numeric columns in
 `pricing_review`. Compare the actual rendered summaries so an extractor or display change cannot
 rewrite its own baseline. Include persistent cache-only prices and text generation prices
 missing an input or output alongside cache. Replacing an exact rate with an estimate counts as a loss.

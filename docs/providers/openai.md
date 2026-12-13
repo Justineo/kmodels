@@ -246,6 +246,9 @@ when listed under Input. For duration-only translation and transcription rows, b
 per-minute quote. When either native price is present, Estimated cost is not a billing basis,
 even if the native cell cannot be parsed. Transcription token quotes without an explicit
 modality stay raw: a token unit and an Input or Output column do not identify a billed modality.
+When both native token quotes are present, a separate Standard estimate per minute may be
+shown as `Est.` with the original token quotes retained. It is informational only. A change
+to the amount syntax does not supply a duration rate.
 The Audio understanding table binds audio input and cached input only, scoped to Standard and
 short context by the adjacent per-million-token pricing note. It does not establish output,
 long-context, or duration rates.

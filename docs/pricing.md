@@ -1311,8 +1311,9 @@ When no representative number exists, one dotted-underlined text status spans
 all three price columns and exposes its explanation through the shared tooltip:
 
 - an offer count when several model offers exist;
-- `Est.` with the published amount and unit for a sole, explicitly classified raw media
-  estimate. Retain the source's starting-price marker and name any quoted configuration
+- `Est.` with the published amount and unit for a sole, explicitly classified media
+  estimate or a transcription estimate alongside the two unclassified native token directions.
+  Retain the source's starting-price marker and name any quoted configuration
   in the tooltip. It supplies neither an exact lookup result nor a calculable rate;
 - `After credits` for a dated, explicitly credit-adjusted pair of text quotes under one
   reference scope. Treat this as an estimate during pricing review and exclude it from arithmetic;
