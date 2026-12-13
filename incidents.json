@@ -2831,8 +2831,26 @@
       "evidence": "f57abc3c9949cc2aa46e1b6be2f3847cac848f267cd2b2c912df94bb7828e0f5",
       "sample": "0bb13a47a7969ad02179db9e4926fa73c0e7934e2ea4feec9405b105e529ca0d",
       "reserved_usd": 0.083775,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.008459,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "kimi-k2.7-code-highspeed",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.description",
+          "observation": "The official model parameter explicitly enumerates this API ID and says it has identical parameters to kimi-k2.7-code while generating approximately 180 tokens/s, up to 260 tokens/s in short-context scenarios. The public variant describes only availability and expected deprecation, so eligible users cannot see the documented performance distinction.",
+          "counterevidence": "Variant-specific evidence that the speed claim was superseded or applies to a different API scope, or an exported field for this exact variant that already conveys the same performance information.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "kimi-k2.6",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.description",
+          "observation": "The schema titled kimi-k2.6 says users who registered before November 1, 2026, can continue using it until planned retirement at the end of December 2026. The public description omits the year from the registration cutoff and calls the December event 'deprecation' even though the variant is already marked deprecated. Users may not know whether December marks planned loss of access or merely a status change.",
+          "counterevidence": "An exported lifecycle field for this exact variant that gives the full eligibility cutoff and planned retirement, or newer variant-specific official documentation that changes either term.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
