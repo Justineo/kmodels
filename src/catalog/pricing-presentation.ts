@@ -440,6 +440,28 @@ export function evaluateOfferTableProjection(
     ]);
     if (result) projection[slot] = result;
   }
+  // Do not pair an alternative media charge with a text embedding.
+  if (
+    model.tasks.includes("embeddings") &&
+    projection.input &&
+    !activeTerms.some((t) => t.meter.value === "input_text")
+  ) {
+    const embedding = activeTerms.find(
+      (t) => t.meter.namespace === "kmodels" && t.meter.value === "embedding",
+    );
+    const conditions = embedding?.variants.flatMap((v) =>
+      v.applicability.any_of.flatMap((c) => c.all_of),
+    );
+    if (
+      conditions?.some(
+        (d) =>
+          d.dimension.value === "modality" &&
+          d.kind === "categorical" &&
+          d.values.some((a) => a.value === "text"),
+      )
+    )
+      projection.input = { kind: "varies" };
+  }
   const [only, other] = activeTerms;
   if (only && !other) {
     const result =

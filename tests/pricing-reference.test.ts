@@ -681,27 +681,120 @@ describe("projectPricingTableSummary", () => {
     }
   });
 
-  it("does not use a market preference to bypass incomplete pricing", () => {
-    const model = makeModel({ provider_id: "azure", uid: "azure/example" });
+  it.each(["eastus", "eastus2", undefined])(
+    "requires the compared market to exclude the raw scope %s",
+    (region) => {
+      const model = makeModel({ provider_id: "azure", uid: "azure/example" });
+      const offer = makeOffer("public", [
+        rateTerm(
+          "input",
+          "input_text",
+          ["eastus", "eastus2"].map((region, i) => ({
+            price: usdPerMillion(String(i + 1)),
+            applicability: app([catPred("region", [region])]),
+          })),
+          [
+            {
+              impact: "base_price",
+              reason: "unknown_unit",
+              ...(region && { possible_scope: app([catPred("region", [region])]) }),
+              observations: [sourceObservation],
+            },
+          ],
+        ),
+      ]);
+      const result = projectOffer(offer, model);
+      if (region !== "eastus2") expect(result.representative).toBe(false);
+      else
+        expect(result.input).toMatchObject({
+          kind: "reference",
+          cell: { amount: "$1" },
+          basis: "Reference price (Region eastus)",
+        });
+    },
+  );
+
+  it("binds a market in a shared quote when only a raw variant makes it material", () => {
+    const model = makeModel({ provider_id: "amazon-bedrock", uid: "amazon-bedrock/example" });
+    const region = (value: string) => catPred("region", [value], model.provider_id);
     const offer = makeOffer("public", [
       rateTerm(
         "input",
         "input_text",
-        ["eastus", "eastus2"].map((region, i) => ({
-          price: usdPerMillion(String(i + 1)),
-          applicability: app([catPred("region", [region])]),
-        })),
+        [
+          {
+            price: usdPerMillion("4"),
+            applicability: app([catPred("region", ["us-east-1", "us-west-2"], model.provider_id)]),
+          },
+        ],
         [
           {
             impact: "base_price",
-            reason: "unknown_unit",
-            possible_scope: app([catPred("region", ["eastus2"])]),
+            reason: "unknown_applicability",
+            possible_scope: app([region("us-gov-east-1")]),
             observations: [sourceObservation],
           },
         ],
       ),
     ]);
-    expect(projectOffer(offer, model).representative).toBe(false);
+    expect(projectOffer(offer, model).input).toMatchObject({
+      kind: "reference",
+      cell: { amount: "$4" },
+      basis: "Reference price (Region us-east-1)",
+    });
+  });
+
+  it("retries a blocked global tariff with a quoted geographic profile", () => {
+    const model = makeModel({ provider_id: "amazon-bedrock", uid: "amazon-bedrock/example" });
+    const global = catPred("deployment_scope", ["global_cross_region"], model.provider_id);
+    const geo = catPred("deployment_scope", ["geo_cross_region"], model.provider_id);
+    const us = catPred("inference_geo", ["us"], model.provider_id);
+    const offer = makeOffer("public", [
+      rateTerm(
+        "input",
+        "input_text",
+        [
+          { price: usdPerMillion("4"), applicability: app([global]) },
+          { price: usdPerMillion("5"), applicability: app([geo, us]) },
+        ],
+        [
+          {
+            impact: "base_price",
+            reason: "unknown_unit",
+            possible_scope: app([global]),
+            observations: [sourceObservation],
+          },
+        ],
+      ),
+    ]);
+    expect(projectOffer(offer, model).input).toMatchObject({
+      kind: "reference",
+      cell: { amount: "$5" },
+      basis: "Reference price (Geographic cross-region)",
+    });
+  });
+
+  it("does not pair an unqualified image price with a text embedding", () => {
+    const model = makeModel({ tasks: ["embeddings"] });
+    const offer = makeOffer("public", [
+      rateTerm("image", "input_image", [{ price: usdPerMillion("7") }]),
+      rateTerm(
+        "embed",
+        "embedding",
+        [{ price: usdPerMillion("1"), applicability: app([catPred("modality", ["text"])]) }],
+        [
+          {
+            impact: "base_price",
+            reason: "unknown_unit",
+            possible_scope: app([catPred("modality", ["audio"])]),
+            observations: [sourceObservation],
+          },
+        ],
+      ),
+    ]);
+    const result = projectOffer(offer, model);
+    expect(result.output).toMatchObject({ kind: "reference", cell: { amount: "$1" } });
+    expect(result.input?.kind).toBe("varies");
   });
 
   it("labels a matching gateway route and leaves unrelated routes unresolved", () => {

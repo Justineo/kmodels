@@ -1251,7 +1251,14 @@ altering canonical price books or strict public lookup:
    and remove an alternative clause in this pass. Test the short context against a published token
    range, even when several ranges share the same price variant. Apply native aliases
    such as Vercel’s unpinned `default` region only for their reviewed owner.
-4. **Additional comparisons**. Only refine a valid projection with unresolved columns.
+4. **Additional comparisons**. Refine a valid projection with unresolved columns.
+   When a raw base tariff blocks the ordinary projection, try the same named
+   comparisons and recheck all raw scopes, states and dates. A condition shared by
+   every numeric rate can still exclude a raw tariff. If global routing is blocked,
+   allow a quoted US geographic Bedrock profile or DashScope International deployment
+   with its own compatible cache mode. Do not reuse conditions from a discarded scenario.
+   Unknown or overlapping raw scopes still block the price. A text comparison cannot
+   substitute an unqualified image, video or audio charge for text input.
    Adopt a scenario when it resolves a column and retains existing numeric columns.
    Bind a condition on a single meter alongside flat siblings when needed for coverage.
    This includes a single bounded token range alongside a flat cache rate. Reuse the

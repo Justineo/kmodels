@@ -9,6 +9,7 @@ import {
   evaluateOfferTableProjection,
   isRateTerm,
   modelPricingView,
+  offerRawVariants,
   offerTableContext,
   type ModelPricingView,
   type OfferTableProjection,
@@ -251,13 +252,14 @@ function referenceContext(
   offer: PricingOffer,
   model: ReferenceModel,
   base: PricingSelection[],
-  comparison = false,
+  mode: "ordinary" | "comparison" | "recovery" = "ordinary",
 ) {
+  const comparison = mode !== "ordinary";
   const context = [...base];
   const labels = new Map<string, PricingReferenceCondition>();
   // Each step retains entire compatible clauses, preserving correlations between
   // dimensions. An unrelated unconditional meter cannot establish a preference.
-  const byTerm = offer.terms
+  let byTerm = offer.terms
     .filter(isRateTerm)
     .map((term) =>
       term.variants.flatMap((variant) =>
@@ -281,20 +283,37 @@ function referenceContext(
           evaluatePricingCondition(condition, selection) === "true",
       );
     // Skip a comparison market if it would drop a quoted meter such as cache.
+    const groups = byTerm.map((group) => group.filter(matches));
     if (
       comparison &&
       key === "region" &&
-      byTerm.some((group) => group.length && !group.some(matches))
+      groups.some((group, i) => !group.length && byTerm[i]?.length)
     )
       return;
-    const retained = clauses.filter(matches);
+    const retained = groups.flat();
     // A conditional meter (e.g. implicit cache reads) can coexist with flat
     // siblings. Binding its condition closes a coverage gap even without pruning.
     if (retained.length === clauses.length) {
       const constrained = (clause: (typeof clauses)[number]) =>
         clause.all_of.some((condition) => dimensionId(condition.dimension) === key);
-      if (!comparison || clauses.every(constrained)) return;
+      if (!comparison) return;
+      if (clauses.every(constrained)) {
+        // A common condition can still separate a numeric quote from raw evidence.
+        if (mode !== "recovery") return;
+        const next = [...context, selection];
+        if (
+          !offerRawVariants(offer).some(
+            ({ impact, possible_scope: scope }) =>
+              impact === "base_price" &&
+              scope &&
+              evaluateApplicability(scope, context).state !== "false" &&
+              evaluateApplicability(scope, next).state === "false",
+          )
+        )
+          return;
+      }
     }
+    byTerm = groups;
     clauses = retained;
     context.push(selection);
     labels.set(label, { label, source });
@@ -342,6 +361,24 @@ function referenceContext(
   }
 
   if (comparison) {
+    if (mode === "recovery" && !selected("deployment_scope")) {
+      if (model.provider_id === "dashscope" && values("deployment_scope").has("International")) {
+        prefer({
+          dimension: "deployment_scope",
+          value: "International",
+          label: "International deployment",
+        });
+        prefer({ dimension: "dashscope:cache_mode", value: "implicit", label: "Implicit cache" });
+      }
+      if (model.provider_id === "amazon-bedrock" && values("inference_geo").has("us")) {
+        prefer({
+          dimension: "deployment_scope",
+          value: "geo_cross_region",
+          label: "Geographic cross-region",
+        });
+        prefer({ dimension: "inference_geo", value: "us", label: "US routing" });
+      }
+    }
     applyComparison(offer, model, prefer, values);
   } else {
     // Z-Image documents omission of prompt_extend. Other DashScope models may use
@@ -486,22 +523,50 @@ export function projectPricingTableSummaryFromView(
   const observedAt = view.snapshot?.observed_at;
   const { offer, asOf } = ratesAtObservation(selected.offer, observedAt);
   const { context, conditions } = referenceContext(offer, model, base);
-  if (multiple) conditions.unshift({ source: "reference", label: "Paid tier" });
-  if (asOf) conditions.push({ source: "reference", label: observationLabel(offer, context, asOf) });
   const project = (selections: PricingSelection[]) =>
     evaluateOfferTableProjection(offer, model, selections, {
       allowValidity: (validity) => activeValidity(validity, observedAt, asOf !== undefined),
       restrictScopeToContext: selections.length > base.length,
     });
   const ordinary = project(context);
-  if (!ordinary) return summarize(exact, undefined, []);
-  if (priceColumns.some(({ key }) => ordinary[key]?.kind === "varies")) {
-    const extra = referenceContext(offer, model, context, true);
+  const finish = (
+    result: OfferTableProjection | undefined,
+    selections: PricingSelection[],
+    labels: PricingReferenceCondition[],
+  ) => {
+    if (multiple) labels.unshift({ source: "reference", label: "Paid tier" });
+    if (asOf)
+      labels.push({ source: "reference", label: observationLabel(offer, selections, asOf) });
+    return summarize(exact, result, labels, ordinary);
+  };
+  if (
+    ordinary
+      ? priceColumns.some(({ key }) => ordinary[key]?.kind === "varies")
+      : offerRawVariants(offer).some((v) => v.impact === "base_price")
+  ) {
+    const extra = referenceContext(offer, model, context, ordinary ? "comparison" : "recovery");
     const candidate = extra.conditions.length ? project(extra.context) : undefined;
-    if (candidate && resolvesMoreColumns(ordinary, candidate))
-      return summarize(exact, candidate, [...conditions, ...extra.conditions], ordinary);
+    if (candidate && (!ordinary || resolvesMoreColumns(ordinary, candidate)))
+      return finish(candidate, extra.context, [...conditions, ...extra.conditions]);
+    // A global preference may itself overlap the missing tariff. Retry only a named alternative.
+    if (
+      !ordinary &&
+      context.length > base.length &&
+      ["amazon-bedrock", "dashscope"].includes(model.provider_id)
+    ) {
+      const local = referenceContext(offer, model, base, "recovery");
+      if (
+        local.context.some(
+          (s) =>
+            dimensionId(s.dimension) === "deployment_scope" &&
+            s.kind === "categorical" &&
+            ["geo_cross_region", "International"].includes(s.value.value),
+        )
+      )
+        return finish(project(local.context), local.context, local.conditions);
+    }
   }
-  return summarize(exact, ordinary, conditions);
+  return finish(ordinary, context, conditions);
 }
 
 function resolvesMoreColumns(ordinary: OfferTableProjection, candidate: OfferTableProjection) {
