@@ -2921,8 +2921,26 @@
       "evidence": "442141bd3a230194fb3a00851c0ddd9696d49029d2027cb268fea469be83d86d",
       "sample": "bf3b90cd314addd681c1621a98f5bd160cb8d597b60d465cc2b3e303d97bf226",
       "reserved_usd": 0.092175,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.009349,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "amazon/ergo-1.0",
+          "source": "official.description",
+          "target": "published[0].availability",
+          "observation": "The native description says Global cross-Region inference is the default and US Geo cross-Region inference is available through the geo-us endpoint. The export preserves that description but lists only regional_inference in us in structured availability. Consumers filtering by deployment type may miss the default route; scope: global_catalog does not itself describe inference geography.",
+          "counterevidence": "A catalog schema rule establishing that availability lists only optional regional routes and that the default Global route is represented elsewhere for this exact API variant would refute the omission.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "topaz/wonder-3.5",
+          "source": "official.description",
+          "target": "published[0].modalities.input.image",
+          "observation": "The native description explicitly says a JPEG, PNG, or TIFF input image is required, but the public input modalities list only text. The native modality array also lists only text, so the export carries forward a source inconsistency rather than introducing it. A client relying on structured modalities may treat the model as text-to-image or fail to offer an image upload.",
+          "counterevidence": "Documentation for this exact API variant showing that the required image is passed through a separate field intentionally excluded from the modality list, or that this variant does not require an image, would refute the finding.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
