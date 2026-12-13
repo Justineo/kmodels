@@ -2872,8 +2872,26 @@
       "evidence": "b52683407dc6df36cb33c502576e83480532388e9d77f6d46c6b5c303103e351",
       "sample": "dba2f93cf96b65cd092c746c709e3d40de9586549831da88ad0dc64117b7ce74",
       "reserved_usd": 0.058275,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.005138,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "gpt-oss-120b",
+          "source": "official.Context (free / paid)",
+          "target": "published.0.limits.context_tokens",
+          "observation": "The native row lists \"65k / 131k\" for free and paid access, respectively. The public variant exposes only 131072 with no tier qualifier. Free-tier users may plan requests that exceed their context limit.",
+          "counterevidence": "A tier-specific public representation that exposes the free limit and identifies 131072 as the paid limit, or provider evidence that the free tier also supports 131072.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "qwen-3.8-27b",
+          "source": "official.Context (free / paid)",
+          "target": "published.0.limits.context_tokens",
+          "observation": "The native row lists \"64k / 128k\" for free and paid access, respectively. The public variant exposes only 131072 with no tier qualifier. Even if \"128k\" denotes 131072, the lower free-tier limit is not represented, so free-tier users may submit requests that exceed their limit.",
+          "counterevidence": "A tier-specific public representation that exposes the free limit and identifies 131072 as the paid limit, or provider evidence that the free tier also supports 131072.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
