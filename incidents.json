@@ -67,13 +67,13 @@
         "52b0c07e6a09fe98cf0013d38cd7833099b32b2c800044291ddcf0d270a83e03",
         "f096ac31f4455f43fe466eafa5dead0d872350fbf9b6c396369fc272b13eefed"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T05:03:32.549Z",
       "run": "49071156037",
       "refresh": "49069667688",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "abc3c68104e5c5e2385bdda2f64f8f7b259b116bf3e7898131b6d5e2855c91e0",
         "f096ac31f4455f43fe466eafa5dead0d872350fbf9b6c396369fc272b13eefed"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T05:03:32.549Z",
       "run": "49071156037",
       "refresh": "49069667688",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "f5bca22e6de790c3e5f6b00856efdb4953f49907901d5b4d4b828301ddaed55f",
         "f096ac31f4455f43fe466eafa5dead0d872350fbf9b6c396369fc272b13eefed"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T05:03:32.549Z",
       "run": "49071156037",
       "refresh": "49069667688",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -2820,6 +2820,19 @@
           }
         }
       ]
+    },
+    "49071156037": {
+      "kind": "semantic_review",
+      "audit": "catalog_kimi",
+      "run": "49071156037",
+      "at": "2026-12-13T05:22:09.247Z",
+      "evidence_origin": "catalog_survey",
+      "evidence_run": "48550202839",
+      "evidence": "f57abc3c9949cc2aa46e1b6be2f3847cac848f267cd2b2c912df94bb7828e0f5",
+      "sample": "0bb13a47a7969ad02179db9e4926fa73c0e7934e2ea4feec9405b105e529ca0d",
+      "reserved_usd": 0.083775,
+      "state": "reserved",
+      "findings": []
     }
   },
   "attempts": {
