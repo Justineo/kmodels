@@ -4585,7 +4585,7 @@ describe("self-heal workflow security boundary", () => {
     expect(workflow).not.toMatch(/pull-requests:|gh pr\b|--open-pr-sources/);
 
     expect(triageBlock.split("    steps:")[0]?.replace(/\s+/g, " ")).toContain(
-      "(github.event_name == 'workflow_dispatch' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event != 'repository_dispatch'))",
+      "(github.event_name == 'workflow_dispatch' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event != 'repository_dispatch' && github.event.workflow_run.conclusion != 'cancelled'))",
     );
     expect(workflow.slice(0, triageStart)).toContain(
       "'kmodels-self-heal-catch-up' || 'catalog-main-writer'",

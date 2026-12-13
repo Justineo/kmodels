@@ -219,7 +219,8 @@ their own scope. Normal code review, validation and scheduled catalog publicatio
      `shard.attempt <= report_attempt`, and exact GitHub `artifact_id` + `artifact_name` match,
      allowing legal reuse of earlier successful shards). A catch-up refresh triggered by
      `repository_dispatch` uses a separate concurrency group and skips self-heal triage,
-     artifact uploads and paid generation.
+     artifact uploads and paid generation. Cancelled refreshes also skip triage because they
+     can stop before assembling a report. Failed refreshes still require the report and evidence.
      Manual dispatch reuses the latest successful main refresh archive. When the report is
      unavailable, it can capture one reviewed public source and pair it with published catalog
      context from `data/catalog.json`. It ranks incidents by severity and selects one verified
