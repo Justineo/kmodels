@@ -1282,6 +1282,54 @@ describe("Azure adapters", () => {
     }
   });
 
+  it("publishes Speech Models as usage and reports incompatible units", () => {
+    const source = azurePublicPricingSource(3, 3);
+    const catalogModels = ["whisper", "tts", "tts-hd"].map((id) => azurePricingModel(id, "001"));
+    const row = (name: string, unit: string, price: number) =>
+      `<tr><td>${name}</td><td><span data-amount='{"regional":{"us-north-central":${price}}}'>$-</span>/${unit}</td></tr>`;
+    const diagnostics: PricingReconciliationItem[] = [];
+    const parsed = parseSource({
+      provider: provider(manifest("azure")),
+      source,
+      observedAt,
+      catalogModels,
+      onPricingReconciliation: (entry) => diagnostics.push(entry),
+      body: JSON.stringify({
+        index: {
+          url: "https://azure.microsoft.com/en-us/pricing/details/azure-openai/",
+          body: `<table aria-label="Speech Models"><thead><tr><th>Models</th><th>Price</th></tr></thead>
+          <tbody>${row("Whisper", "hour", 0.396)}${row("TTS (Text to Speech)", "1M characters", 15)}
+          ${row("TTS HD", "1M characters", 33)}${row("Whisper", "1M characters", 99)}</tbody></table>`,
+        },
+        documents: [],
+      }),
+    });
+    expect(
+      diagnostics.filter((d) => d.reason_code === "public_price_label_unsupported"),
+    ).toHaveLength(1);
+    const partition = assembleParsedProviderPricing(
+      "azure",
+      observedAt,
+      [{ source, ...parsed }],
+      catalogModels,
+    );
+    expect(partition?.books).toHaveLength(3);
+    for (const book of partition?.books ?? []) {
+      const whisper = book.scope.model_refs.includes("azure/whisper@001");
+      const term = book.offers[0]?.terms[0];
+      if (term?.kind !== "rate") throw Error("Missing speech rate");
+      expect(book.offers[0]?.billing_mode.value).toBe("usage");
+      expect(term.meter.value).toBe(whisper ? "input_audio" : "output_audio");
+      expect(term.variants).toHaveLength(1);
+      expect(term.variants[0]?.price.per.factors).toMatchObject([
+        { unit: { value: whisper ? "second" : "character" } },
+      ]);
+      expect(term.variants[0]?.observations[0]?.raw.conditions).toEqual([
+        { dimension: "region", value: "northcentralus" },
+      ]);
+    }
+  });
+
   it("prices GPT-Live session hours as runtime duration instead of generic capacity", async () => {
     const value = manifest("azure");
     const source = azureRetailSource(3, 3);

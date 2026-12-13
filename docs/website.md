@@ -610,7 +610,7 @@ does not resolve conflicts, alter canonical evidence, or merge the quotes into a
 - Use one `data_version` derived from the accepted catalog/pricing pair and core
   transport version on the manifest, core chunks, model-detail, shared-offer,
   and provider-detail projections. Pairs containing price books include the
-  `pricing-display-v6` salt so changes in reference selection invalidate cached prices
+  versioned pricing display salt so changes in reference selection invalidate cached prices
   even when canonical rates are unchanged. Reject mismatched core chunks before mounting
   and mismatched deferred details before rendering them.
   Scope deferred-source, parsed-chunk, and model-detail caches to that version;

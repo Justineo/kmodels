@@ -679,6 +679,13 @@ describe("projectPricingTableSummary", () => {
       expect(summary.cache).toMatchObject({ kind: "reference", cell: { amount: "$1" } });
       expect(summary.output?.kind).toBe("exact");
     }
+    const regional = makeOffer("public", [
+      rateTerm("output", "output_audio", [quote("northeurope", "1"), quote("northcentralus", "2")]),
+    ]);
+    expect(projectOffer(regional, model).output).toMatchObject({
+      cell: { amount: "$2" },
+      basis: "Reference price (Region northcentralus)",
+    });
   });
 
   it.each(["eastus", "eastus2", undefined])(

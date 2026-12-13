@@ -327,6 +327,11 @@ response counter is implied. Unknown hourly audio rows stay unsupported. When re
 v14 or v15 capacity labels, compare the corrected units only for the affected model versions,
 preserving the native meter, region, other conditions and validity checks.
 
+The same page's Speech Models table charges Whisper by input audio hour and TTS
+and TTS HD by million input characters for synthesized audio. Preserve each named
+region. HD is part of the model identity. A speech hour is usage, not capacity.
+Unrecognized unit labels on bound speech rows enter pricing repair.
+
 For automated repair, bind public Retail observations from the accepted pricing compilation to
 the matching source digest and extractor revision. Capture them alongside the current public
 catalog and eligible previous models. Derive native meter keys from those observations during

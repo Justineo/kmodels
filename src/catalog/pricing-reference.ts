@@ -132,7 +132,7 @@ const preferences: readonly Preference[] = [
 // Comparison markets, never inferred from prices or from the order of the quotes.
 const comparisonRegions = new Map<string, string[]>([
   ["amazon-bedrock", ["us-east-1", "us-east-2", "us-west-2"]],
-  ["azure", ["Global", "eastus", "eastus2", "westus2"]],
+  ["azure", ["Global", "eastus", "eastus2", "westus2", "northcentralus"]],
   ["dashscope", ["Singapore", "US (Virginia)", "China (Beijing)"]],
   ["kimi", ["International"]],
   ["xai", ["us-east-1"]],

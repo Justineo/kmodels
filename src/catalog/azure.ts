@@ -2699,6 +2699,32 @@ function azurePublicUnit(
   return { unit, ...(scale === undefined ? {} : { scale }) };
 }
 
+function azurePublicQuote(
+  table: string,
+  identity: { id: string; version?: string },
+  rawUnit: string,
+  qualifiedLabel: string,
+  catalogModels: readonly RetailCatalogModel[],
+): (Pick<SourcePriceFact, "unit" | "meter"> & { scale?: string }) | undefined {
+  if (table === "Speech Models") {
+    if (identity.id === "whisper" && /\/hour$/i.test(rawUnit))
+      return { meter: "input_audio", unit: "hour" };
+    if ((identity.id === "tts" || identity.id === "tts-hd") && /\/1M characters$/i.test(rawUnit))
+      return { meter: "output_audio", unit: "million_characters" };
+    return;
+  }
+  if (table === "Audio Models" && /\/(?:1 Unit )?Hour$/i.test(rawUnit)) {
+    const meter = azureAudioDurationMeter(identity.id);
+    return meter && { meter, unit: "hour" };
+  }
+  const unit = azurePublicUnit(rawUnit);
+  if (!unit) return;
+  const meter =
+    retailMeter(`${qualifiedLabel} ${rawUnit}`, unit.unit) ??
+    retailDefaultMeter(identity, catalogModels);
+  return meter && { ...unit, meter };
+}
+
 function azurePublicConditions(
   label: string,
   segment: string,
@@ -2763,6 +2789,7 @@ export function parseAzurePublicPricing(input: Input): SourceParseResult {
       const hasFlexColumn =
         page.name === "Azure OpenAI" && headers.includes("Flex Pricing (1M Tokens)");
       const contextTable = page.name === "Azure OpenAI" && headers.includes("Pricing (1M Tokens)");
+      const speech = page.name === "Azure OpenAI" && tableLabel === "Speech Models";
       for (const row of $(table).find("tbody tr").toArray()) {
         const cells = $(row).find("td").toArray();
         const priceCells = cells.map((cell) => $(cell).find("[data-amount]").toArray());
@@ -2792,11 +2819,13 @@ export function parseAzurePublicPricing(input: Input): SourceParseResult {
           });
           continue;
         }
+        const modelLabel =
+          speech && qualifiedLabel === "TTS (Text to Speech)" ? "TTS" : qualifiedLabel;
         const identity = baseRow
           ? azurePublicIdentity(
               page,
               rowLabel,
-              band ? qualifiedLabel.replace(band[0], "") : qualifiedLabel,
+              band ? qualifiedLabel.replace(band[0], "") : modelLabel,
               catalogModels,
             )
           : undefined;
@@ -2872,28 +2901,24 @@ export function parseAzurePublicPricing(input: Input): SourceParseResult {
               continue;
             }
             const rawUnit = `${header} ${priceLabel}`.trim();
-            const audioHour =
-              page.name === "Azure OpenAI" &&
-              tableLabel === "Audio Models" &&
-              /\/(?:1 Unit )?Hour$/i.test(priceLabel);
-            const normalizedUnit: ReturnType<typeof azurePublicUnit> = audioHour
-              ? { unit: "hour" }
-              : azurePublicUnit(rawUnit);
-            const meter = audioHour
-              ? azureAudioDurationMeter(identity.id)
-              : normalizedUnit === undefined
-                ? undefined
-                : (retailMeter(`${qualifiedLabel} ${header} ${priceLabel}`, normalizedUnit.unit) ??
-                  retailDefaultMeter(identity, catalogModels));
-            if (normalizedUnit === undefined || meter === undefined) {
+            const quote = azurePublicQuote(
+              page.name === "Azure OpenAI" ? tableLabel : "",
+              identity,
+              rawUnit,
+              qualifiedLabel,
+              catalogModels,
+            );
+            if (quote === undefined) {
               input.onPricingReconciliation?.({
                 disposition: "unsupported",
-                reason_code: "public_price_meter_or_unit_unsupported",
+                reason_code: speech
+                  ? "public_price_label_unsupported"
+                  : "public_price_meter_or_unit_unsupported",
                 sample,
               });
               continue;
             }
-            const { scale, unit } = normalizedUnit;
+            const { scale, unit, meter } = quote;
             const locator = {
               kind: "table" as const,
               value: azurePublicSample(url.href, tableLabel, rowLabel, header, priceLabel),
@@ -2901,7 +2926,7 @@ export function parseAzurePublicPricing(input: Input): SourceParseResult {
             const rates: SourcePriceFact[] = Object.entries(amounts.regional).flatMap(
               ([region, amount]) => {
                 const conditions = azurePublicConditions(
-                  `${qualifiedLabel} ${header}`,
+                  speech ? header : `${qualifiedLabel} ${header}`,
                   priceLabel,
                   region,
                   tier,

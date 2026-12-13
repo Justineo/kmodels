@@ -1269,7 +1269,7 @@ altering canonical price books or strict public lookup:
    do not establish API defaults, actual traffic shares or the cheapest combination.
    - For remaining regional differences use stable comparison markets. Prefer US East
      for Bedrock (`us-east-1`, `us-east-2`, then `us-west-2`), Azure (`Global`, `eastus`,
-     `eastus2`, then `westus2`) and xAI (`us-east-1`). Use Kimi International and
+     `eastus2`, `westus2`, then `northcentralus`) and xAI (`us-east-1`). Use Kimi International and
      DashScope Singapore, US (Virginia), then China (Beijing). Skip markets that would
      drop a remaining rate term. For Bedrock prefer `bedrock-runtime` and in-region
      execution where routing remains open after global preferences.
