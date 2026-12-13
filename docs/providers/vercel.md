@@ -270,7 +270,9 @@ For a two-decimal per-second page display, a three-decimal rate that truncates a
 to the same cent can supply the precise amount. Per-video rows price only the exact published
 clip durations. Never interpolate between them or multiply a video charge by its duration.
 Image rows may specify size alone. Keep pixel bands separate from the unspecified image rate.
-On a single route, use the endpoint capability table to distinguish paired video-input
+Matching amounts from the catalog and route are corroboration, including different decimal
+spellings. They do not require a video-input selector. On a single route, use the endpoint
+capability table to distinguish paired video-input
 prices only when every resolution and amount matches uniquely, with both input states for
 each scope. A changed grid or unresolved media registry enters pricing repair.
 An otherwise valid model page may publish no usable pricing at all, including when the catalog and

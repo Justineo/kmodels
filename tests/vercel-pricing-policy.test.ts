@@ -130,9 +130,9 @@ it("retains native pixel bands and only joins complete video input pairs", () =>
     cost_per_second_usd: p.cost_per_second,
     ...(i ? { has_video_input: true } : {}),
   }));
-  const video = (grid: unknown) =>
+  const video = (grid: unknown, rates = prices) =>
     parse(
-      { video_duration_pricing: prices },
+      { video_duration_pricing: rates },
       [
         {
           ...route,
@@ -140,7 +140,7 @@ it("retains native pixel bands and only joins complete video input pairs", () =>
             ...route.pricing,
             prompt: "0",
             completion: "0",
-            video_duration_pricing: prices,
+            video_duration_pricing: rates,
           },
         },
       ],
@@ -154,6 +154,13 @@ it("retains native pixel bands and only joins complete video input pairs", () =>
     video(variants.toReversed()).result.models[0]?.price_facts.map((f) => f.conditions.video_input),
   ).toEqual([false, true]);
   expect(video(variants.slice(0, 1)).diagnostics).toContainEqual(
+    expect.objectContaining({ reason_code: "public_price_shape_unsupported" }),
+  );
+  const agreeing = ["0.06", "0.060"].map((cost_per_second) => ({
+    resolution: "720p",
+    cost_per_second,
+  }));
+  expect(video(undefined, agreeing).diagnostics).not.toContainEqual(
     expect.objectContaining({ reason_code: "public_price_shape_unsupported" }),
   );
 });

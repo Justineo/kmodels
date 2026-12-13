@@ -860,8 +860,16 @@ const videoInputVariants = z.array(
 
 function qualifyVideoInputs(rates: SourcePriceFact[], variants: unknown) {
   const video = rates.filter((rate) => rate.meter === "video_generation" && rate.unit === "second");
-  const scopes = new Set(video.map(sourcePriceFactKey));
-  if (scopes.size === video.length) return true;
+  // Catalog and endpoint observations can independently quote the same amount.
+  const scopes = new Map<string, string>();
+  let conflict = false;
+  for (const rate of video) {
+    const key = sourcePriceFactKey(rate);
+    const previous = scopes.get(key);
+    if (previous !== undefined && !decimalsEqual(previous, rate.price)) conflict = true;
+    scopes.set(key, rate.price);
+  }
+  if (!conflict) return true;
   if (scopes.size * 2 !== video.length) return false;
   const parsed = videoInputVariants.safeParse(variants);
   if (
