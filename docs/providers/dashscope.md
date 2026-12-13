@@ -185,8 +185,10 @@ retain the console's `Per voice` observation under its identified operation with
 it to the guide's per-call rate. These observations cannot block the separately priced
 world-experience duration.
 The reviewed Singapore Vidu Q3 Mix reference-to-video and PixVerse V6 cells labeled
-`Video Generation(480P)` under `video_ratio_540p` retain both labels without selecting a
-resolution; the guide owns its separately labeled quotes. Limited-time discount factors remain
+`Video Generation(480P)` under `video_ratio_540p` block both possible sizes and leave other
+resolutions independent. The Singapore guide owns its explicit audio split by resolution
+when an International console cell omits that split and matches one of those prices.
+Changed labels remain unbounded and enter repair. Limited-time discount factors remain
 informational evidence; their eligibility and validity are not guessed from an original list
 price. Batch Chat quantity acquisition and other unresolved combined text/audio output still
 retain their literal evidence. An inventory row with no quote never establishes a free service.

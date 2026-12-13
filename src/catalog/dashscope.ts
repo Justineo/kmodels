@@ -2952,7 +2952,14 @@ export function parseDashscopePricing(input: ParseInput): SourceParseResult {
             meter === rate.meter &&
             currency === rate.currency &&
             guide.region === scope.region &&
-            guide.deployment_scope === scope.deployment_scope &&
+            (guide.deployment_scope === scope.deployment_scope ||
+              (meter === "video_generation" &&
+                guide.deployment_scope === undefined &&
+                guide.region === "Singapore" &&
+                scope.deployment_scope === "International" &&
+                guide.audio !== undefined &&
+                guide.resolution !== undefined &&
+                guide.resolution === scope.resolution)) &&
             guide.service_tier === scope.service_tier &&
             overlappingLabel(guide.quality, scope.quality) &&
             (meter !== "video_generation" ||

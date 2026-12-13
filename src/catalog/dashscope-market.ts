@@ -626,7 +626,7 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
           } else {
             const limitation =
               groupIndex === 0 ? reviewedMarketLimitation(row.model, price, scopeKey) : undefined;
-            raw.push({
+            const fact: SourceRawPricingFact = {
               term_key: `market:${price.type}`,
               impact: "base_price",
               reason:
@@ -652,7 +652,12 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
                 ...(price.priceUnit === "" ? {} : { unit: price.priceUnit }),
                 fragment: JSON.stringify(price),
               },
-            });
+            };
+            // Neither conflicting resolution is safe. Unrelated sizes remain usable.
+            if (limitation?.code === "market_video_resolution_conflict")
+              for (const resolution of [mapping?.conditions?.resolution, publishedResolution])
+                raw.push({ ...fact, conditions: { ...applicable, resolution } });
+            else raw.push(fact);
             input.onPricingReconciliation?.({
               disposition: "raw",
               reason_code: limitation?.code ?? "unsupported_pricing_cell_preserved",

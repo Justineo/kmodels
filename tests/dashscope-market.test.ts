@@ -700,7 +700,9 @@ it.each([
       },
     });
     expect(JSON.parse(raw?.[0]?.raw.fragment ?? "null")).toEqual(cell);
-    expect(raw?.[0]?.conditions).not.toHaveProperty("resolution");
+    if (code === "market_video_resolution_conflict") {
+      expect(raw?.map((f) => f.conditions.resolution)).toEqual(["540P", "480P", undefined]);
+    } else expect(raw?.[0]?.conditions).not.toHaveProperty("resolution");
     const reconciliation = sourcePricingReconciliation(result.models, items, true);
     expect(reconciliation.reason_counts?.[code]).toBe(1);
     expect(reconciliation.diagnostics).toEqual([
