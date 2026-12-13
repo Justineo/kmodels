@@ -67,13 +67,13 @@
         "452e882679b43763d3610678c775c17d41ac7ce5fb1c09655fb2a0db275e2bd2",
         "9c8a87be357197ba248b0ad4c8540d7d78691e182a0e9af4f802eadb54369a3e"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T01:10:03.324Z",
       "run": "49050580723",
       "refresh": "49049579767",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "1f87f731036050b11fc7460eb294b540d2c3e13e2532b323bd1f81aa37c8fd10",
         "9c8a87be357197ba248b0ad4c8540d7d78691e182a0e9af4f802eadb54369a3e"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T01:10:03.324Z",
       "run": "49050580723",
       "refresh": "49049579767",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "7bec467b3438b97a7bb3f2513499b627bbf2c315ced5f0f27640edea042924a2",
         "9c8a87be357197ba248b0ad4c8540d7d78691e182a0e9af4f802eadb54369a3e"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T01:10:03.324Z",
       "run": "49050580723",
       "refresh": "49049579767",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -2776,7 +2776,12 @@
           "target": "tasks.fill_mask",
           "observation": "The excerpt shows a live hf-inference mapping with the exact providerId \"indiejoseph/bert-base-cantonese\" and task \"fill-mask\". The public variant lists only \"text_generation\". Users filtering for masked-token prediction may miss the model, while users selecting it for open-ended generation may expect the wrong interface.",
           "counterevidence": "A documented catalog taxonomy and routing contract showing that \"text_generation\" intentionally covers fill-mask and lets users discover and invoke it as such, or a full native row showing that the quoted mapping does not apply to this exported API variant.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49050580723",
+            "at": "2026-12-13T01:21:55.658Z",
+            "strategy": 2
+          }
         }
       ]
     }
