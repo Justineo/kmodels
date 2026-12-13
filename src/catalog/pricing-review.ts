@@ -5,6 +5,11 @@ import { z } from "zod";
 import { createInferencePriceLookup } from "../pricing/inference.ts";
 import type { InferencePriceRule } from "../pricing/inference-schema.ts";
 import type { CatalogPairData } from "./pricing-publication.ts";
+import { stableCompactJson } from "./io.ts";
+import { publishedValidity } from "./pricing-adapter.ts";
+import type { PricingReplaySource } from "./pricing-compilation.ts";
+import { sourcePriceFactKey } from "./pricing-source.ts";
+import { publishedValidityStatus } from "./pricing-time.ts";
 import { priceDataExport } from "./pricing-lookup-export.ts";
 import { compressedAsset, decodeAssetPack } from "./asset-pack.ts";
 import { loadWebsiteCatalog } from "./website-runtime.ts";
@@ -21,6 +26,8 @@ export const pricingReviewSchema = z.array(
       "Unknown",
       "Varies",
       "Lost rate",
+      "Lost scope",
+      "Changed quote",
       "Missing direction",
       "Lookup gap",
       "Estimate",
@@ -31,6 +38,45 @@ export const pricingReviewSchema = z.array(
 );
 
 type Row = Pick<WebsiteModel, "uid" | "provider_id" | "model_id" | "status" | "pricing" | "tasks">;
+
+// Compare before equal-priced alternatives can collapse into one display cell.
+export function* lostPriceScopes(
+  previous: readonly PricingReplaySource[],
+  current: readonly PricingReplaySource[],
+  observedAt: string,
+) {
+  for (const source of previous) {
+    const next = current.find((s) => s.source_id === source.source_id);
+    if (!next) continue;
+    const models = new Map(next.models.map((m) => [m.uid, m]));
+    for (const { uid, price_facts } of source.models) {
+      if (!price_facts.length) continue;
+      const keys = new Set(models.get(uid)?.price_facts.map(sourcePriceFactKey));
+      for (const fact of price_facts) {
+        if (keys.has(sourcePriceFactKey(fact))) continue;
+        const validity = publishedValidity(fact.conditions);
+        if (validity === false || publishedValidityStatus(validity, observedAt) !== "current")
+          continue;
+        yield uid;
+        break;
+      }
+    }
+  }
+}
+
+// Keep published boundaries but exclude the refresh clock from diffs and sample identity.
+export function overviewQuote(pricing: WebsitePricingSummary) {
+  const quote = { ...pricing };
+  for (const key of columns) {
+    const cell = pricing[key];
+    if (cell && "basis" in cell && cell.basis)
+      quote[key] = {
+        ...cell,
+        basis: cell.basis.replace(/As of \d{4}-\d\d-\d\dT[\d:.]+Z/, "As of snapshot"),
+      };
+  }
+  return quote;
+}
 
 function rates(pricing: WebsitePricingSummary) {
   const slots: ((typeof columns)[number] | "single")[] = columns.filter((k) => {
@@ -92,6 +138,7 @@ export function pricingReview(
   previous: readonly Row[],
   current: readonly Row[],
   lookups: ReadonlyMap<string, string[]> = new Map(),
+  lostScopes: ReadonlySet<string> = new Set(),
 ) {
   const before = new Map(
     previous.filter((m) => m.status === "active").map((m) => [m.uid, m.pricing]),
@@ -121,6 +168,13 @@ export function pricingReview(
     if (label === "Unknown" || label === "Incomplete" || label === "Varies") issue = label;
     else if (varies) issue = "Varies";
     else if (lost.length) issue = "Lost rate";
+    else if (prior.length && lostScopes.has(uid)) issue = "Lost scope";
+    else if (
+      old &&
+      prior.length &&
+      stableCompactJson(overviewQuote(old)) !== stableCompactJson(overviewQuote(pricing))
+    )
+      issue = "Changed quote";
     else if (label && /^(Est\. |After credits |USD ref\. )/.test(label)) issue = "Estimate";
     else if (missing) issue = "Missing direction";
     else if (ids) issue = "Lookup gap";
@@ -137,7 +191,7 @@ export function pricingReview(
   return findings;
 }
 
-export async function overviewRows(directory: string) {
+export async function overviewRows(directory: string, generatedAt?: string) {
   const { manifest, pack } = decodeAssetPack(
     "ui",
     await readFile(join(directory, "website-assets.json")),
@@ -149,5 +203,5 @@ export async function overviewRows(directory: string) {
     const value: unknown = JSON.parse(gunzipSync(compressedAsset(pack, asset)).toString("utf8"));
     return value;
   });
-  return catalog.models;
+  return generatedAt && catalog.generated_at !== generatedAt ? [] : catalog.models;
 }

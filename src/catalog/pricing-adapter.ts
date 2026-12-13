@@ -1467,7 +1467,7 @@ function contextTokenRange(
   };
 }
 
-function publishedValidity(
+export function publishedValidity(
   conditions: SourcePriceFact["conditions"],
 ): PublishedValidity | undefined | false {
   const from = parsePublishedBoundary(conditions.effective_from);

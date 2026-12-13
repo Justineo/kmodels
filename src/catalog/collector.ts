@@ -3,7 +3,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import type { ZodType } from "zod";
 import { parseSource } from "./adapters.ts";
 import { auditSourcePrices } from "./pricing-audit.ts";
-import { lookupReview, overviewRows, pricingReview } from "./pricing-review.ts";
+import { lookupReview, lostPriceScopes, overviewRows, pricingReview } from "./pricing-review.ts";
 import {
   acceptedAzureRetailMeters,
   azureRetailSourceId,
@@ -1925,7 +1925,8 @@ export async function collectProviders(
 
 export function collect(options: CollectionOptions = {}): Promise<Catalog> {
   // End ownership of the old pair and collection replay inputs before projection.
-  return prepareCollection(options).then(async ({ candidate, catalog, summary, operational }) => {
+  return prepareCollection(options).then(async (prepared) => {
+    const { candidate, catalog, summary, operational, lostScopes } = prepared;
     const directory = join(rootDirectory, "data");
     const previous =
       options.loadCollected && summary.previous_catalog_version
@@ -1939,6 +1940,7 @@ export function collect(options: CollectionOptions = {}): Promise<Catalog> {
             previous,
             await overviewRows(directory),
             lookupReview(candidate),
+            lostScopes,
           ),
         }
       : summary;
@@ -1958,6 +1960,7 @@ async function prepareCollection(options: CollectionOptions) {
     explicitProviders,
     inferenceBaseline,
     previousPricingCompilation,
+    lostScopes,
     operational,
   } = await prepareCollectionInputs(options);
   // Replaced accepted books and publication bytes end with the input phase, before
@@ -1978,7 +1981,7 @@ async function prepareCollection(options: CollectionOptions) {
     pricingCompilationEntries(candidate, results, explicitProviders, previousPricingCompilation),
   );
   await writePricingCompilationSnapshot(pricingCompilation);
-  return { candidate, catalog: composed.catalog, summary, operational };
+  return { candidate, catalog: composed.catalog, summary, operational, lostScopes };
 }
 
 async function prepareCollectionInputs(options: CollectionOptions) {
@@ -2147,9 +2150,20 @@ async function prepareCollectionInputs(options: CollectionOptions) {
       .filter(({ publication }) => publication === "retained")
       .map(({ provider_id }) => provider_id),
   );
+  const lostScopes = new Set<string>();
+  if (options.loadCollected && previousPricingCompilation) {
+    for (const { provider_id, publication } of composed.pricing.provider_snapshots) {
+      if (publication !== "fresh" || explicitProviders.has(provider_id)) continue;
+      const prior = previousPricingCompilation.providers.find((p) => p.provider_id === provider_id);
+      const next = results.find((r) => r.provider.id === provider_id)?.pricingReplaySources;
+      if (prior && next)
+        for (const uid of lostPriceScopes(prior.sources, next, observedAt)) lostScopes.add(uid);
+    }
+  }
   return {
     composed,
     summary,
+    lostScopes,
     stateWrites,
     results,
     explicitProviders,

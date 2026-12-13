@@ -92,6 +92,14 @@ full or partial `Varies` and lost numeric columns in
 `pricing_review`. Compare the actual rendered summaries so an extractor or display change cannot
 rewrite its own baseline. Include persistent cache-only prices and text generation prices
 missing an input or output alongside cache. Replacing an exact rate with an estimate counts as a loss.
+
+Keep numeric quotes under review too. Compare fresh replay inputs for the same provider,
+source and model UID before display grouping. A missing, still-current meter, currency, unit
+or condition combination is a `Lost scope` hint even if every amount is unchanged. Skip
+expired, future and unresolved validity. Separately flag a `Changed quote` when the displayed
+summary changes, including the unit and reference basis. Ignore the moving observation time
+but retain published boundaries. An ordinary price update can also trigger review.
+
 Probe each mapped inference ID once using
 the same checks as `check-price-assets --list-inference-gaps`. Preserve affected IDs on their
 owning active variants even when the overview can show a reference rate. Ordinary missing
@@ -103,8 +111,11 @@ budget ledger is available, run the review planner even if other findings await 
 retry. Observation, dry runs and provider-specific dispatches remain excluded. The planner
 checks the remaining allowance before reserving a new review.
 
-For each provider under blind review, visit matching official rows with lost rates first, then
-other gaps. Interleave an unflagged row after three flagged rows when possible. Keep the reason
+Prefer eligible providers with a new loss or quote change on the deployed snapshot. For these
+providers refresh stale survey samples. Order matching official rows by lost rates, lost scopes,
+changed quotes and then other gaps. Attach the stored website summary to the exact exported
+variant UID only when the captured, deployed and local snapshots agree. Historical samples
+never inherit current quotes. Interleave an unflagged row after three flagged rows when possible. Keep the reason
 and expected answer out of the review packet. An incident blocked on missing evidence may coexist
 with independent discovery. Survey nominations still need fresh reproduction. Existing budget
 and deduplication rules apply.

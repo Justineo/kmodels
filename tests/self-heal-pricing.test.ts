@@ -1,8 +1,8 @@
 import { expect, it } from "vite-plus/test";
 import { evaluateBeforeAfterReplay } from "../scripts/self-heal/gate.ts";
-import { prioritizeReviewRows } from "../scripts/self-heal/semantic-review.ts";
+import { prioritizeReviewRows, reviewVariant } from "../scripts/self-heal/semantic-review.ts";
 import { auditSourcePrices } from "../src/catalog/pricing-audit.ts";
-import { pricingReview } from "../src/catalog/pricing-review.ts";
+import { lostPriceScopes, pricingReview } from "../src/catalog/pricing-review.ts";
 import { baseModel } from "../src/catalog/model.ts";
 import { createContractFindingCollector } from "../src/catalog/source-contract.ts";
 import type { SourcePriceFact, SourceRawPricingFact } from "../src/catalog/pricing-source.ts";
@@ -138,6 +138,73 @@ it("only nominates explicit unsupported amounts with a known sibling operation a
   ).toBe(true);
 });
 
+it("reviews a lost condition even when both branches and the overview have the same price", () => {
+  const source = (price_facts: SourcePriceFact[]) => ({
+    source_id: sourceId,
+    content_hash: "a".repeat(64),
+    extractor_version: "1",
+    models: [{ ...model, price_facts }],
+  });
+  const branches = [true, false].map((video_input) => ({
+    ...rate,
+    conditions: { ...rate.conditions, video_input },
+  }));
+  const now = new Date(at).toISOString();
+  const lost = new Set(lostPriceScopes([source(branches)], [source([rate])], now));
+  expect([...lost]).toEqual([model.uid]);
+  const row = {
+    ...model,
+    status: "active" as const,
+    pricing: {
+      outcome: "offers" as const,
+      status: { label: "$0.0858 / second", description: "Video" },
+    },
+  };
+  expect(pricingReview([row], [row], new Map(), lost)).toMatchObject([
+    { issue: "Lost scope", lost: [] },
+  ]);
+  expect(pricingReview([], [row], new Map(), lost)).toEqual([]);
+  const expired = { ...rate, conditions: { effective_until: "2026-01-01" } };
+  const before = source([...branches, expired]);
+  const after = source([rate, ...branches.map((f) => ({ ...f, price: "1" }))]);
+  expect([...lostPriceScopes([before], [after], now)]).toEqual([]);
+  expect([...lostPriceScopes([before], [{ ...source([]), source_id: "other" }], now)]).toEqual([]);
+});
+
+it("compares displayed quotes, ignoring only the refresh clock and keeping the exact variant", () => {
+  const cell = {
+    amount: "$1",
+    displayUnit: "second",
+    accessibleText: "one dollar",
+    basis: "Reference price (720p · As of " + at + " · Published end 2027-01-01)",
+  };
+  const row = (change: Partial<typeof cell>) => ({
+    ...model,
+    status: "active" as const,
+    pricing: { outcome: "offers" as const, output: { ...cell, ...change } },
+  });
+  const original = row({});
+  const tick = row({ basis: cell.basis.replace(at, "2026-12-13T02:00:00.000Z") });
+  expect(pricingReview([original], [tick])).toEqual([]);
+  for (const change of [
+    { amount: "$2" },
+    { displayUnit: "minute" },
+    { basis: cell.basis.replace("720p", "1080p") },
+    { basis: cell.basis.replace("2027", "2028") },
+  ]) {
+    expect(pricingReview([original], [row(change)])).toMatchObject([
+      { issue: "Changed quote", lost: [] },
+    ]);
+  }
+  const packet = (r: typeof original, uid = r.uid) =>
+    reviewVariant({ uid }, new Map([[r.uid, r.pricing]]));
+  expect(packet(original)).toEqual(packet(tick));
+  expect(packet(original)).toMatchObject({
+    catalog_overview: { output: { amount: "$1", displayUnit: "second" } },
+  });
+  expect(packet(original, original.uid + "@2")).not.toHaveProperty("catalog_overview");
+});
+
 it("prioritizes lost slots on the same active version and includes an unflagged control", () => {
   const row = (id: string, pricing: WebsitePricingSummary, version = "1") => ({
     uid: "a/" + id + "@" + version,
@@ -183,6 +250,22 @@ it("prioritizes lost slots on the same active version and includes an unflagged 
     "f",
   ]);
   expect(prioritizeReviewRows(rows, "other", hints)).toEqual(rows);
+  const changes = pricingReview(
+    [row("g", input), row("h", input)],
+    [row("g", { ...input, input: { ...price, amount: "$2" } }), row("h", input)],
+    new Map([["a/h@1", ["route-h"]]]),
+    new Set(["a/h@1"]),
+  );
+  const candidates = [...rows, { id: "g" }, { id: "route-h" }];
+  expect(prioritizeReviewRows(candidates, "a", [...hints, ...changes]).map((r) => r.id)).toEqual([
+    "a",
+    "route-h",
+    "g",
+    "d",
+    "b",
+    "c",
+    "f",
+  ]);
 });
 
 it("keeps estimates in review and detects a real rate replaced by one", () => {
