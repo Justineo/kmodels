@@ -224,7 +224,9 @@ from source collection and mapping implementation.
   rows. The public Gemini credit-back promotions describe an account benefit rather than an
   independently published gross request tariff. Their displayed amounts remain bounded raw evidence
   with their original unit, meter, validity and owned credit note; no doubling, future-price
-  substitution or automatic discount turns them into executable request rates. Understood account
+  substitution or automatic discount turns them into executable request rates. If a single current
+  Standard global short-context quote covers both text directions, the overview may display it
+  as an account-credit estimate with its expiry. Understood account
   credit evidence is an intentional raw result, without a missing-contract repair trigger. A missing,
   duplicated, unreadable or contradictory referenced model note produces an owned model-scope
   diagnostic and enters repair investigation even on unchanged bytes.

@@ -9,6 +9,8 @@ import { type ModelTask, type ProviderModel } from "../src/catalog/schema.ts";
 import { catalogRepairCandidates } from "../src/catalog/catalog-repair.ts";
 import { sourcePricingReconciliation } from "../src/catalog/pricing-reconciliation.ts";
 import { vertexSkuSource } from "../src/catalog/vertex-pricing-skus.ts";
+import { websitePublication } from "../src/catalog/website-data.ts";
+import { parseWebsiteCatalog } from "../src/catalog/website-runtime.ts";
 const observedAt = "2026-10-19T07:12:03.562Z";
 function configuration() {
   const value = manifests.find(({ provider }) => provider.id === "vertex");
@@ -796,6 +798,45 @@ describe("Vertex native tariff scopes", () => {
   });
 });
 describe("Vertex account-credit price evidence", () => {
+  it("shows one current credit-adjusted text pair separately from executable rates", async () => {
+    const result = parse(await fixture());
+    const version = "1".repeat(64);
+    function summary(at: string) {
+      const models = catalogModels.filter((m) => m.model_id === "gemini-4-argon");
+      const pricing = assembleParsedProviderPricing(
+        "vertex",
+        at,
+        [{ source, models: [argon(result)] }],
+        models,
+      );
+      if (!pricing) throw new Error("Missing pricing");
+      const pub = websitePublication(
+        {
+          catalog_version: version,
+          generated_at: at,
+          providers: [provider],
+          models,
+          sources: [],
+          coverage: [],
+          warnings: [],
+        },
+        {
+          books: pricing.books,
+          provider_snapshots: [pricing.snapshot],
+          provider_vocabularies: [pricing.vocabulary],
+          model_dispositions: pricing.model_dispositions,
+        },
+        version,
+      );
+      return parseWebsiteCatalog(pub.catalog, pub.pricing).models[0]?.pricing;
+    }
+    expect(summary(observedAt)?.status?.label).toBe("After credits $2 in · $10 out");
+    expect(summary("2026-12-06T00:00:00.000Z")?.input).toMatchObject({ amount: "$4" });
+    argon(result).raw_price_facts = argon(result).raw_price_facts.filter(
+      (r) => r.raw.meter !== "output_text",
+    );
+    expect(summary(observedAt)?.status?.label).toBe("Incomplete");
+  });
   const fixture = () =>
     readFile(new URL("./fixtures/vertex/credits-pricing.html", import.meta.url), "utf8");
   const withDiscovery = async () =>

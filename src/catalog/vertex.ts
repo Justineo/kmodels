@@ -1438,7 +1438,10 @@ function addPriceQuote(
     return;
   }
   model.raw_price_facts.push({
-    term_key: "unparsed_base_rate",
+    term_key:
+      issue === "account_credit" && rate.unit === "million_tokens"
+        ? "credit_adjusted_per_million_tokens"
+        : "unparsed_base_rate",
     impact: "base_price",
     reason: issue === "account_credit" ? "unsupported_structure" : "unknown_applicability",
     source_ref: rate.source_ref,

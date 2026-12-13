@@ -1,4 +1,5 @@
 import { canonicalJsonHash } from "./canonical-json.ts";
+import { publishedValidityStatus } from "./pricing-time.ts";
 import { integerLower, integerUpper, isWholeNumberDimension } from "./pricing-dimension-kind.ts";
 import { serviceOfferTitle } from "../pricing/condition-presentation.ts";
 import { storeInferencePrices } from "./website-inference-storage.ts";
@@ -567,6 +568,72 @@ function mediaEstimate(offer: PricingOffer) {
   };
 }
 
+// A credit-adjusted quote is indicative only. Both directions must come from one scope.
+function creditEstimate(offer: PricingOffer, observedAt: string | undefined) {
+  if (!observedAt || offer.states.length) return;
+  const [credit, duplicate] = offer.terms.filter((term) =>
+    /^(?:sync\/)?credit_adjusted_per_million_tokens$/.test(term.term_key),
+  );
+  if (duplicate || credit?.kind !== "raw") return;
+  const matches = credit.variants.filter(
+    ({ possible_scope, validity }) =>
+      possible_scope?.any_of.every(({ all_of }) =>
+        ["deployment_scope", "served_service_tier"].every((key) =>
+          all_of.some((c) => c.dimension.namespace === "kmodels" && c.dimension.value === key),
+        ),
+      ) &&
+      validity?.until &&
+      publishedValidityStatus(validity, observedAt) === "current" &&
+      evaluateApplicability(possible_scope, [
+        {
+          kind: "categorical",
+          dimension: { namespace: "kmodels", value: "execution" },
+          value: { namespace: "kmodels", value: "request" },
+        },
+        {
+          kind: "categorical",
+          dimension: { namespace: "provider", provider_id: "vertex", value: "invocation_mode" },
+          value: { namespace: "provider", provider_id: "vertex", value: "sync" },
+        },
+        {
+          kind: "categorical",
+          dimension: { namespace: "kmodels", value: "deployment_scope" },
+          value: { namespace: "provider", provider_id: "vertex", value: "global" },
+        },
+        {
+          kind: "categorical",
+          dimension: { namespace: "kmodels", value: "served_service_tier" },
+          value: { namespace: "provider", provider_id: "vertex", value: "standard" },
+        },
+        {
+          kind: "decimal",
+          dimension: { namespace: "kmodels", value: "context_tokens" },
+          value: "1",
+          unit: { factors: [{ unit: { namespace: "kmodels", value: "token" }, power: 1 }] },
+        },
+      ]).state === "true",
+  );
+  const [match, other] = matches;
+  if (!match || other) return;
+  const amount = (meter: string) => {
+    const rows = match.observations.filter(({ raw }) => raw.meter === meter);
+    const value = rows[0]?.raw.amount;
+    if (
+      value &&
+      /^\d+(?:\.\d+)?$/.test(value) &&
+      rows.every(({ raw }) => raw.denomination === "USD" && raw.amount === value)
+    )
+      return value;
+  };
+  const input = amount("input_text");
+  const output = amount("output_text");
+  if (input && output)
+    return {
+      label: `After credits $${input} in · $${output} out`,
+      description: `Standard global pricing per million text tokens at short context through ${match.validity?.until?.value}, assuming eligibility for account credits. The gross request rate is unknown.`,
+    };
+}
+
 function pricingStatus(
   view: ModelPricingView,
   modelRef: string,
@@ -641,7 +708,7 @@ function pricingStatus(
     };
 
   const offer = view.modelMechanisms[0]!;
-  const estimate = mediaEstimate(offer);
+  const estimate = mediaEstimate(offer) ?? creditEstimate(offer, view.snapshot?.observed_at);
   if (estimate) return estimate;
   const summary = offerStateSummary(offer, modelRef);
   if (summary === "Free")
