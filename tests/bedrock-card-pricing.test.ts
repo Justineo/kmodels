@@ -58,6 +58,36 @@ function astra(result: ReturnType<typeof parse>) {
   return model;
 }
 describe("native Bedrock card tariffs", () => {
+  it("separates Marketplace Ultrafast and preserves delimited cache TTLs", async () => {
+    const bundle = await nativeBundle(true);
+    const bulk = bundle.documents[1];
+    if (!bulk) throw new Error("Missing price list");
+    bulk.body = bulk.body
+      .replace(
+        "cache_read_tokens_global_standard-Units",
+        "cache_write_tokens_30m_global_ultrafast-Units",
+      )
+      .replace("Prompt cache read input tokens", "Prompt cache write input tokens ultrafast")
+      .replace("|cache_read_tokens_global_standard", "|cache_write_tokens_30m_global_ultrafast");
+    const sku = "9AQR85SFAAR5A5BT";
+    const model = astra(parse(bundle));
+    expect(model.price_facts.filter((r) => r.source_locator?.value.includes(sku))).toMatchObject([
+      {
+        meter: "cache_write_text",
+        conditions: { cache_ttl_seconds: 1800, service_tier: "ultrafast", operation: "responses" },
+      },
+    ]);
+    bulk.body = bulk.body.replace("ultrafast-Units", "express-Units");
+    const findings: PricingReconciliationItem[] = [];
+    const drift = astra(parse(bundle, findings));
+    expect(drift.price_facts.some((r) => r.source_locator?.value.includes(sku))).toBe(false);
+    expect(
+      drift.raw_price_facts.find((r) => r.raw.label?.includes(sku))?.conditions,
+    ).not.toHaveProperty("service_tier");
+    expect(findings).toContainEqual(
+      expect.objectContaining({ reason_code: "model_card_service_tier_scope_unresolved" }),
+    );
+  });
   it.each(["Invoke", "Future API", "unreadable"])(
     "checks Runtime API coverage before dropping operation (%s)",
     async (api) => {

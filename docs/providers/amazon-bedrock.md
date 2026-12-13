@@ -277,6 +277,10 @@ explicitly unavailable component.
 
 For [GPT-6 Astra](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-openai-gpt-6-astra.html),
 literal Ultrafast amounts come from its tables rather than a guessed speed or price multiplier.
+In the OpenAI Marketplace token list, the usage suffix and inference type must agree on
+Ultrafast. The generic On-demand label covers both tiers. Cache-write durations end at
+the next separator, including an underscore before a context or route. A contradictory
+or unfamiliar tier remains raw and enters service-tier repair.
 The unique Service Tiers section must establish the Responses `service_tier` instruction and the
 endpoint must independently support Responses. Those quotes carry the Responses operation, with
 Mantle limited to `us-east-1` and Runtime restricted to the published US Geo or Global profile.

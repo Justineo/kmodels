@@ -1225,6 +1225,18 @@ const openAiCardMeters = new Map<string, SourcePriceFact["meter"]>([
   ["Input — 30-minute cache write", "cache_write_text"],
 ]);
 
+function supportsUltrafast(card: Card, endpoint?: string) {
+  return (
+    card.apiEndpoints.some(
+      (api) => api.name === "Responses" && (!endpoint || api.programmaticEndpoint === endpoint),
+    ) &&
+    cardProse(card.serviceTierSection ?? "")
+      .replaceAll("**", "")
+      .replace(/\s+/g, " ")
+      .includes('To request it with the Responses API, set `"service_tier": "ultrafast"`.')
+  );
+}
+
 function openAiModelCardPricing(
   card: Card,
   access: CardId,
@@ -1255,12 +1267,6 @@ function openAiModelCardPricing(
     /^[ \t]*All prices are in USD per 1 million tokens for the Standard tier\./m.test(intro);
   const knownUnit =
     standardOnly || /^[ \t]*All prices are in USD per 1 million tokens\./m.test(intro);
-  const serviceTiers = cardProse(card.serviceTierSection ?? "")
-    .replaceAll("**", "")
-    .replace(/\s+/g, " ");
-  const responsesTier = serviceTiers.includes(
-    'To request it with the Responses API, set `"service_tier": "ultrafast"`.',
-  );
   for (const { name, body: block, owned } of sections) {
     const match = name.match(
       /^(?:(Standard|Ultrafast) — )?(Commercial Regions|AWS GovCloud \(US-(?:East|West|East and US-West)\))(?: —|,) (short|long) context \(([^()]*)\)$/,
@@ -1325,11 +1331,7 @@ function openAiModelCardPricing(
       }
       const knownApi =
         tier === "standard" ||
-        (responsesTier &&
-          card.apiEndpoints.some(
-            (api) =>
-              api.name === "Responses" && api.programmaticEndpoint === route?.conditions.endpoint,
-          ));
+        (route !== undefined && supportsUltrafast(card, route.conditions.endpoint));
       const scopeKnown =
         owned &&
         knownContext &&
@@ -2032,6 +2034,23 @@ function meter(
   if (tasks.includes("video_generation") && /video|second/.test(text)) return "video_generation";
 }
 
+// Marketplace labels both Standard and Ultrafast as on-demand. A new or
+// contradictory token suffix must not fall through to that generic label.
+function marketplaceTokenTier(attributes: Record<string, string>) {
+  const usage = attributes.usagetype ?? "";
+  if (
+    attributes.provider !== "OpenAI" ||
+    !/_(?:input|output|cache_read|cache_write)_tokens_/.test(usage)
+  )
+    return;
+  const suffix = usage.match(
+    /_tokens_(?:\d+[mh]_)?(?:long_ctx_)?(?:global_)?(standard|ultrafast)-Units$/,
+  )?.[1];
+  if (!suffix || (suffix === "ultrafast") !== / ultrafast$/i.test(attributes.inferenceType ?? ""))
+    return null;
+  return suffix;
+}
+
 function tier(attributes: Record<string, string>, text: string): string | undefined {
   const imageQuality = /(?:^|\s)(?:standard|premium)$/i.test(attributes.inferenceType ?? "");
   const value =
@@ -2093,7 +2112,7 @@ function conditions(
       ? ["audio", "image", "video", "text"].find((value) => priceText.includes(value))
       : undefined;
   const duration = lower.match(
-    /cache.?write(?:[ _-]*(?:input|tokens?|token.?count))*[ _-]*(\d+)(m|h)\b/,
+    /cache.?write(?:[ _-]*(?:input|tokens?|token.?count))*[ _-]*(\d+)(m|h)(?=\b|_)/,
   );
   const ttl = /cache.?write/.test(lower)
     ? duration?.[1] !== undefined
@@ -3094,6 +3113,13 @@ function parsePrices(
           card.contextPricing,
           pricingText(attributes, dimension.description),
         );
+        const tokenTier =
+          list.offerCode === "AmazonBedrockFoundationModels"
+            ? marketplaceTokenTier(attributes)
+            : undefined;
+        const unknownTier =
+          tokenTier === null ||
+          (tokenTier === "ultrafast" && !supportsUltrafast(card, target.endpoint));
         const locator = {
           kind: "sku" as const,
           // Native rate codes already contain the complete SKU as their first component.
@@ -3102,7 +3128,7 @@ function parsePrices(
             : `${list.offerCode}:${sku}:${dimension.rateCode ?? dimension.description}`,
         };
         const parsed =
-          context === undefined
+          context === undefined || unknownTier
             ? undefined
             : rate(
                 attributes,
@@ -3113,16 +3139,19 @@ function parsePrices(
                 card.tasks,
                 sourceId,
                 target.endpoint,
-                context,
+                tokenTier === "ultrafast"
+                  ? { ...context, service_tier: "ultrafast", operation: "responses" }
+                  : context,
                 vocabulary,
                 locator,
               );
         if (parsed === undefined) {
           unsupported.add(`${label}: ${dimension.unit}`);
           onPricingReconciliation?.({
-            disposition: context === undefined ? "raw" : "unsupported",
-            reason_code:
-              context === undefined
+            disposition: context === undefined || unknownTier ? "raw" : "unsupported",
+            reason_code: unknownTier
+              ? "model_card_service_tier_scope_unresolved"
+              : context === undefined
                 ? "price_context_scope_unresolved"
                 : "price_dimension_unsupported",
             sample: `${label}: ${dimension.description}`,
@@ -3137,17 +3166,19 @@ function parsePrices(
             `unclassified:${sku}:${dimension.rateCode ?? "rate"}`,
             sourceId,
           );
+          const scope = conditions(
+            attributes,
+            pricingText(attributes, dimension.description),
+            `${attributes.inferenceType ?? ""} ${dimension.description}`.toLowerCase(),
+            target.endpoint,
+            "input_data",
+          );
+          if (unknownTier) delete scope.service_tier;
           for (const id of target.ids)
             rawFor(id).push({
               ...raw,
-              reason: context === undefined ? "unknown_applicability" : raw.reason,
-              conditions: conditions(
-                attributes,
-                pricingText(attributes, dimension.description),
-                `${attributes.inferenceType ?? ""} ${dimension.description}`.toLowerCase(),
-                target.endpoint,
-                "input_data",
-              ),
+              reason: context === undefined || unknownTier ? "unknown_applicability" : raw.reason,
+              conditions: scope,
             });
           continue;
         }
