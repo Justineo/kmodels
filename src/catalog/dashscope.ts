@@ -2645,23 +2645,23 @@ function billingItemPrices(
     if (!/price/i.test(header) || cell === undefined) continue;
     const evidence = `${header}; ${cell.text}`;
     const publishedUnit = unit(header, cell.text);
-    const rateUnit =
+    const perCall =
+      /per call|\/call\b/i.test(evidence) || /^\$\d+(?:\.\d+)?\s*\/Times$/.test(cell.text);
+    const perSecond =
+      publishedUnit === "second" ||
+      (publishedUnit === undefined && /^\$[\d,.]+\s*\/\s*s$/i.test(cell.text));
+    if (
       resolution === undefined
-        ? /per call|\/call\b/i.test(evidence) && publishedUnit === undefined
-          ? "request"
-          : undefined
-        : (publishedUnit === "second" ||
-              (publishedUnit === undefined && /^\$[\d,.]+\s*\/\s*s$/i.test(cell.text))) &&
-            !/per call|\/call\b/i.test(evidence)
-          ? "second"
-          : undefined;
-    if (rateUnit === undefined) continue;
+        ? !perCall || publishedUnit !== undefined || perSecond
+        : !perSecond || perCall
+    )
+      continue;
     for (const segment of priceSegments(cell, header)) {
       rates.push(
         publishedRate(
           resolution === undefined ? "inference" : "session_runtime",
           segment.price,
-          rateUnit,
+          resolution === undefined ? "request" : "second",
           input.source.id,
           `${billingItem}; ${evidence}`,
           {

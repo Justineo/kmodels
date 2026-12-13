@@ -412,7 +412,7 @@ function reviewedMarketLimitation(
   id: string,
   price: z.infer<typeof marketPriceSchema>,
   scopeKey: string,
-): { reason: SourceRawPricingFact["reason"]; code: string } | undefined {
+): { reason: SourceRawPricingFact["reason"]; code: string; operation?: string } | undefined {
   const { type, priceName, priceUnit, timeBand, discount } = price;
   if (discount !== undefined) return undefined;
   if (
@@ -426,18 +426,26 @@ function reviewedMarketLimitation(
     return { reason: "unknown_applicability", code: "market_unified_omni_meter" };
 
   if (priceUnit === "Per voice") {
-    if (
-      timeBand === "standard" &&
-      ((id === "happyoyster-1.0-adventure" &&
+    if (timeBand === "standard") {
+      const mismatch = {
+        reason: "unknown_unit",
+        code: "market_world_operation_unit_mismatch",
+      } as const;
+      if (
+        id === "happyoyster-1.0-adventure" &&
         type === "ct_wld_adven_user_frame" &&
-        priceName === "World Creation ") ||
-        (id === "happyoyster-1.0-directing" &&
-          ((type === "ct_wld_dir_no_ref" && priceName === "World Creation (No Reference Image)") ||
-            (type === "ct_wld_dir_with_ref" &&
-              priceName === "World Creation (With Reference Image)") ||
-            (type === "dir_travel_pe" && priceName === "Prompt Injection"))))
-    )
-      return { reason: "unknown_unit", code: "market_world_operation_unit_mismatch" };
+        priceName === "World Creation "
+      )
+        return { ...mismatch, operation: "world_creation" };
+      if (id === "happyoyster-1.0-directing") {
+        if (type === "ct_wld_dir_no_ref" && priceName === "World Creation (No Reference Image)")
+          return { ...mismatch, operation: "world_creation_without_reference_image" };
+        if (type === "ct_wld_dir_with_ref" && priceName === "World Creation (With Reference Image)")
+          return { ...mismatch, operation: "world_creation_with_reference_image" };
+        if (type === "dir_travel_pe" && priceName === "Prompt Injection")
+          return { ...mismatch, operation: "instruction_injection" };
+      }
+    }
     if (
       (id === "qwen-voice-enrollment" &&
         type === "cosy_tts_number" &&
@@ -632,7 +640,9 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
                   : mapping === undefined
                     ? "unknown_meter"
                     : "unknown_unit"),
-              conditions: applicable,
+              conditions: limitation?.operation
+                ? { ...applicable, operation: limitation.operation }
+                : applicable,
               source_ref: input.source.id,
               raw: {
                 label: price.priceName,

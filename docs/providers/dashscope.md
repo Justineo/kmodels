@@ -181,7 +181,9 @@ The standard `qwen3.8-omni-flash` input, implicit-cache and output console quote
 per-million-token prices, not separate modality rates. The console's `Per voice` quotes for
 `voice-enrollment` and `qwen-voice-enrollment` do not establish request or character rates,
 and the two IDs are not interchangeable. HappyOyster world creation and prompt injection also
-retain the console's `Per voice` observation without converting it to the guide's per-call rate.
+retain the console's `Per voice` observation under its identified operation without converting
+it to the guide's per-call rate. These observations cannot block the separately priced
+world-experience duration.
 The reviewed Singapore Vidu Q3 Mix reference-to-video and PixVerse V6 cells labeled
 `Video Generation(480P)` under `video_ratio_540p` retain both labels without selecting a
 resolution; the guide owns its separately labeled quotes. Limited-time discount factors remain
@@ -333,7 +335,10 @@ while absence never removes a public model.
 HappyOyster 1.0's exact Adventure, Directing and Acting price rows distinguish world creation,
 instruction injection and world experience. The [overview](https://www.alibabacloud.com/help/en/model-studio/happyoyster-overview)
 defines reusable Worlds and real-time Travel sessions. Creation and injection use the published
-per-call denominator; Directing creation with and without a reference image are distinct operations.
+per-call denominator. The pricing guide explicitly counts creations and instructions in its
+`/Times` rows. This spelling is scoped to these billing items. Unsupported billing items
+retain the quote and enter pricing repair. Directing creation with and without a reference
+image are distinct operations.
 The guide's `World experience (480P)` and `World Experience (720P)` labels describe the same
 `session_runtime` meter per second (including `/ s` quotes). Keep the published resolution,
 region, and deployment scope; the 720P guide quotes are for Directing and Acting, not Adventure.

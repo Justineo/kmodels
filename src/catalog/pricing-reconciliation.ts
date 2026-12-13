@@ -6,6 +6,7 @@ export const repairableReconciliationReasons: ReadonlySet<string> = new Set([
   "unknown_public_pricing_card",
   "public_price_shape_unsupported",
   "public_price_label_unsupported",
+  "pricing_billing_item_unsupported",
   "unsupported_pricing_cell_preserved",
   "retail_meter_or_unit_unsupported",
   "optional_catalog_source_drifted",

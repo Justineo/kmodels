@@ -7,6 +7,7 @@ import { parseDashscopeMarket } from "../src/catalog/dashscope-market.ts";
 import { manifests } from "../src/catalog/manifests.ts";
 import { baseModel } from "../src/catalog/model.ts";
 import { assembleParsedProviderPricing } from "../src/catalog/pricing-adapter.ts";
+import { projectPricingTableSummary } from "../src/catalog/pricing-reference.ts";
 import { publishedRate } from "../src/catalog/pricing.ts";
 import type {
   ParsedProviderModel,
@@ -1421,6 +1422,29 @@ The count field usage.plugins.search.count indicates intent detection and is not
     );
     expect(rates.every((f) => f.conditions.deployment_scope === undefined)).toBe(true);
   });
+  it("reads /Times only for counted HappyOyster operations and reports incompatible labels", () => {
+    const { result, diagnostics } = parse(
+      `<main><section><h3>Singapore</h3><table>
+      <tr><th>Model ID</th><th>Billing item</th><th>Unit price</th></tr>
+      <tr><td>happyoyster-1.0-acting</td><td>World creation</td><td>$0.0077/Times</td></tr>
+      <tr><td>happyoyster-1.0-acting</td><td>Instruction injection</td><td>$0.0077/Times</td></tr>
+      <tr><td>happyoyster-1.0-acting</td><td>World experience (480P)</td><td>$0.0308/Times</td></tr>
+      </table></section></main>`,
+      {},
+    );
+    expect(
+      result.models[0]?.price_facts.map((f) => [f.conditions.operation, f.unit, f.price]).sort(),
+    ).toEqual([
+      ["instruction_injection", "request", "0.0077"],
+      ["world_creation", "request", "0.0077"],
+    ]);
+    expect(result.models[0]?.raw_price_facts).toHaveLength(1);
+    expect(
+      diagnostics
+        .filter((d) => d.reason_code === "pricing_billing_item_unsupported")
+        .map((d) => d.sample),
+    ).toEqual(["happyoyster-1.0-acting:World experience (480P)"]);
+  });
   it.each(["World creation", "World Experience (720P)"])(
     "preserves the unsupported Adventure quote for %s",
     (billingItem) => {
@@ -1537,5 +1561,20 @@ The count field usage.plugins.search.count indicates intent detection and is not
     );
     if (experience?.charge_binding === undefined)
       throw new Error("Missing Directing world duration rate");
+    const directing = result.models.find((m) => m.model_id === "happyoyster-1.0-directing");
+    if (!partition || !directing) throw Error("Missing Directing book");
+    const reference = projectPricingTableSummary(
+      {
+        books: partition.books,
+        provider_snapshots: [partition.snapshot],
+        provider_vocabularies: [partition.vocabulary],
+        model_dispositions: partition.model_dispositions,
+      },
+      directing,
+    );
+    expect(reference.single?.cell).toMatchObject({ amount: "$0.0858", displayUnit: "second" });
+    expect(reference.single).toMatchObject({
+      basis: expect.stringContaining("World experience only"),
+    });
   });
 });

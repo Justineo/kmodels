@@ -400,6 +400,14 @@ function referenceContext(
       );
     }
     for (const rule of preferences) prefer(rule);
+    if (
+      model.provider_id === "dashscope" &&
+      values("operation").size > 1 &&
+      values("operation").has("world_experience")
+    ) {
+      prefer({ dimension: "operation", value: "world_experience", label: "World experience only" });
+      prefer({ dimension: "resolution", value: "720P", label: "Resolution 720P" });
+    }
   }
   // A single bounded token rate can still need a selection alongside a flat cache rate.
   if (!selected("context_tokens")) {

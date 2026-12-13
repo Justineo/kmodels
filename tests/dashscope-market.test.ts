@@ -1381,6 +1381,9 @@ it("reconciles HappyOyster world experience by region and resolution", async () 
     ]),
   );
   expect(model?.price_facts.filter(({ meter }) => meter === "session_runtime")).toHaveLength(3);
+  expect(model?.raw_price_facts.find((f) => f.raw.unit === "Per voice")?.conditions.operation).toBe(
+    "instruction_injection",
+  );
   expect(model?.raw_price_facts.map(({ raw }) => [raw.amount, raw.unit]).sort()).toEqual([
     ["0.0154", "Per voice"],
     ["0.10", "Per second"],

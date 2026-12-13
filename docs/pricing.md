@@ -1280,6 +1280,8 @@ altering canonical price books or strict public lookup:
      direction. Match OCR, text processing and speech-to-speech to the corresponding
      operation or modality. Prefer implicit over explicit DashScope cache reads and
      ordinary non-thinking mode where quoted.
+   - For DashScope world sessions with separately billed creation or injection, compare
+     the world-experience duration alone at 720P when offered. Label the operation explicitly.
    - Compare standard-quality, text-origin media when available. Prefer 1K images
      and 720p video without audio or source video. Use quoted nearby video sizes
      (768p, then 1080p) when necessary. Vercel's unqualified media quotes carry
