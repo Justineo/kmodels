@@ -6,7 +6,10 @@ import { readCollectionShard } from "../src/catalog/collection-shards.ts";
 import { readBoundedJson, replayRepairEvidence } from "./replay-catalog-evidence.ts";
 import { manifests } from "../src/catalog/manifests.ts";
 import { catalogRepairCandidates } from "../src/catalog/catalog-repair.ts";
+import { retailMeterKeys, azureRetailSourceId } from "../src/catalog/azure-retail-publication.ts";
 import { unitPriceSchema } from "../src/catalog/pricing-schema.ts";
+import { readStoredPricingCompilation } from "../src/catalog/pricing-compilation.ts";
+import { publishedRetailScopes, publishedDurations } from "./self-heal/price-proof.ts";
 import { fetchStateSchema } from "../src/catalog/fetch.ts";
 import { sourceRefreshAttemptSchema } from "../src/catalog/refresh-attempt.ts";
 import { assetPackManifestSchema } from "../src/catalog/asset-pack.ts";
@@ -200,7 +203,8 @@ async function publication(
         ? recoveryTargets(ledger, p.provider_id).flatMap(({ item, source, original, repair }) => {
             const s = p.attempt?.sources.find((s) => s.source_id === source);
             const current = state.sources[source];
-            const pricing = item.triggers.includes("source_pricing_structure");
+            const pricing =
+              item.pricing_obligations || item.triggers.includes("source_pricing_structure");
             return (item.published_after ?? item.at) < report.generated_at &&
               s?.parsed_models &&
               !unresolved.has(source) &&
@@ -209,7 +213,7 @@ async function publication(
               (!pricing || (s.pricing_reconciliation && s.pricing_extraction?.normalized_facts)) &&
               ["changed", "unchanged"].includes(s.outcome) &&
               current?.contentHash &&
-              (repair || !original.includes(current.contentHash)) &&
+              (repair || item.pricing_obligations || !original.includes(current.contentHash)) &&
               current.checkedAt === report.generated_at &&
               current.lastSuccessAt === report.generated_at &&
               current.consecutiveFailures === 0
@@ -301,17 +305,49 @@ async function publication(
         provider: z.object({ coverage: z.object({ status: z.literal("fresh") }) }),
       }).parse(await json(join(dir, "providers_" + p.provider_id + "_index.json")));
       for (const e of recovered) {
-        if (e.repair && ledger) {
+        const incident = ledger?.incidents[e.id];
+        const obligations = incident?.pricing_obligations;
+        if (e.repair || obligations) {
           catalog ??= catalogProof.parse(await json("data/catalog.json"));
           const pricing =
-            ledger.incidents[e.id]?.triggers.includes("source_pricing_structure") === true;
+            !!obligations || incident?.triggers.includes("source_pricing_structure") === true;
+          const lookup = await json(
+            join(dir, "pricing_lookup_providers_" + p.provider_id + ".json"),
+          );
+          if (obligations) {
+            const compilation = await readStoredPricingCompilation("data/pricing-inputs.json.gz");
+            const source = compilation?.providers
+              .find((p) => p.provider_id === e.provider)
+              ?.sources.find((s) => s.source_id === e.source);
+            if (
+              !source ||
+              compilation?.core_catalog_version !== e.catalog_version ||
+              source.content_hash !== e.source_hash ||
+              (obligations.duration.length &&
+                !publishedDurations(lookup, source, obligations.duration))
+            ) {
+              console.warn("Missing accepted pricing evidence for " + e.source);
+              continue;
+            }
+            if (obligations.retail.length) {
+              const accepted = retailMeterKeys(source);
+              if (
+                source.source_id !== azureRetailSourceId ||
+                !obligations.retail.every((key) => accepted.has(key)) ||
+                !publishedRetailScopes(lookup, obligations.retail)
+              ) {
+                console.warn("Missing published Retail scopes for " + e.source);
+                continue;
+              }
+            }
+          }
           if (
             !publishedSource(
               e,
               pricing,
               catalog,
               await json(join(dir, "providers_" + p.provider_id + "_models_index.json")),
-              await json(join(dir, "pricing_lookup_providers_" + p.provider_id + ".json")),
+              lookup,
             )
           ) {
             console.warn("Missing published source output for " + e.source);

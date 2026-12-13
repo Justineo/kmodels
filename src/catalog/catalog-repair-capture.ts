@@ -4,6 +4,7 @@ import { gzipSync } from "node:zlib";
 import { maxReplayInputBytes } from "./acquisition-budget.ts";
 import { receiptBody } from "./repair-receipt.ts";
 import type { SourceManifest } from "./manifests.ts";
+import type { PricingReplaySource } from "./pricing-compilation.ts";
 import type { ProviderModel } from "./schema.ts";
 import { sha256 } from "./io.ts";
 import type { publicRegionalInventorySchema } from "./mistral-regional-pricing.ts";
@@ -13,6 +14,7 @@ export interface ReplayCaptureContext {
   catalog_models?: readonly ProviderModel[];
   previous_catalog_models?: readonly ProviderModel[];
   previous_retail_meters?: readonly string[];
+  previous_retail?: PricingReplaySource;
   inventory_models?: z.infer<typeof publicRegionalInventorySchema>;
 }
 
@@ -103,6 +105,7 @@ export async function captureRepairSource(
       ? replayContext.length > 0
       : (replayContext.catalog_models?.length ?? 0) > 0 ||
         (replayContext.previous_catalog_models?.length ?? 0) > 0 ||
+        replayContext.previous_retail !== undefined ||
         (replayContext.previous_retail_meters?.length ?? 0) > 0 ||
         replayContext.inventory_models !== undefined);
   if (hasContext) {

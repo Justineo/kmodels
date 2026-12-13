@@ -20,7 +20,6 @@ export function acceptedAzureRetailMeters(
   prior: PricingReplaySource | undefined,
   record: Pick<SourceRecord, "id" | "content_hash" | "extractor_version"> | undefined,
 ) {
-  const keys = new Set<string>();
   if (
     !prior ||
     record?.id !== azureRetailSourceId ||
@@ -28,8 +27,13 @@ export function acceptedAzureRetailMeters(
     prior.content_hash !== record.content_hash ||
     prior.extractor_version !== record.extractor_version
   )
-    return keys;
-  for (const model of prior.models) {
+    return new Set<string>();
+  return retailMeterKeys(prior);
+}
+
+export function retailMeterKeys(source: PricingReplaySource) {
+  const keys = new Set<string>();
+  for (const model of source.models) {
     for (const fact of model.price_facts) {
       if (fact.source_locator?.kind === "meter")
         keys.add(azureRetailMeterKey(model.uid, fact.source_locator.value, fact.conditions.region));
@@ -113,14 +117,29 @@ export function azureRetailPricingLoss(
     ({ source_id }) => source_id === azureRetailSourceId,
   );
   if (current === undefined) return "Azure Retail Prices source observations are missing.";
+  return missingRetailQuotes(
+    prior,
+    current.models,
+    result.models,
+    result.coverage.checked_at,
+    result.azureRetailUnmatchedVersionMeters,
+  )?.message;
+}
 
+export function missingRetailQuotes(
+  prior: PricingReplaySource,
+  current: readonly Pick<PricingReplaySource["models"][number], "uid" | "price_facts">[],
+  catalog: readonly Pick<ProviderModel, "uid" | "retired_at" | "status">[],
+  observedAt: string,
+  unmatched?: readonly string[],
+) {
   // v9 observed the native validity and did not always express the Standard processing tier.
   const legacyTier = prior.extractor_version === "azure-retail-prices-v9";
   const legacyEmbedding = /^azure-retail-prices-v(?:9|10|11|12)$/.test(prior.extractor_version);
   const legacyAudio = /^azure-retail-prices-v1[45]$/.test(prior.extractor_version);
-  const models = new Map(result.models.map((model) => [model.uid, model]));
+  const models = new Map(catalog.map((model) => [model.uid, model]));
   const comparable = new Map<string, SourcePriceFact[]>();
-  for (const { uid, price_facts } of current.models) {
+  for (const { uid, price_facts } of current) {
     if (!models.has(uid)) continue;
     for (const fact of price_facts) {
       const keys = [comparablePriceKey(uid, fact, legacyTier)];
@@ -175,17 +194,18 @@ export function azureRetailPricingLoss(
       }
     }
   }
-  const rejectedVersions = new Set(result.azureRetailUnmatchedVersionMeters);
+  const rejectedVersions = new Set(unmatched);
+  const meters = new Set<string>();
   let missing = 0;
   const examples = new Set<string>();
   for (const { uid, price_facts } of prior.models) {
     const model = models.get(uid);
-    if (model !== undefined && azureRetailModelRetired(model, result.coverage.checked_at)) continue;
+    if (model !== undefined && azureRetailModelRetired(model, observedAt)) continue;
     for (const fact of price_facts) {
       if (
         comparable
           .get(comparablePriceKey(uid, fact, legacyTier))
-          ?.some((candidate) => supportsPriorValidity(fact, candidate, result.coverage.checked_at))
+          ?.some((candidate) => supportsPriorValidity(fact, candidate, observedAt))
       )
         continue;
       const meterId = fact.source_locator?.kind === "meter" ? fact.source_locator.value : undefined;
@@ -196,6 +216,7 @@ export function azureRetailPricingLoss(
       )
         continue;
       missing += 1;
+      if (meterId) meters.add(azureRetailMeterKey(uid, meterId, fact.conditions.region));
       if (examples.size < 3)
         examples.add(
           `${uid} ${fact.meter} (${fact.conditions.region ?? "unscoped"}, meter ${meterId ?? "unknown"})`,
@@ -203,7 +224,10 @@ export function azureRetailPricingLoss(
     }
   }
   if (missing > 0)
-    return `Azure Retail Prices lost ${missing} previously supported scoped quotes. Examples: ${[...examples].join(", ")}.`;
+    return {
+      message: `Azure Retail Prices lost ${missing} previously supported scoped quotes. Examples: ${[...examples].join(", ")}.`,
+      meters: meters.size === missing ? [...meters].sort() : [],
+    };
 }
 
 export function validateAzureRetailPublication(

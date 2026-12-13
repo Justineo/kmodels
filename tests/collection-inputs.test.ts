@@ -58,6 +58,11 @@ it("waits for accepted-state recovery before loading fresh collected inputs", as
   expect(loadCollected).toHaveBeenCalledOnce();
   expect(fetchSource).not.toHaveBeenCalled();
   expect(catalog.models).toEqual([]);
+  expect(
+    JSON.parse(await readFile(join(directory, "data/refresh-summary.json"), "utf8")),
+  ).toMatchObject({
+    pricing_review: [],
+  });
   expect(await readFile(join(directory, "data/catalog.json"), "utf8")).toContain(
     catalog.catalog_version,
   );

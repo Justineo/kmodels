@@ -84,6 +84,45 @@ a patch. Candidate replay must repair every failing path and preserve the passin
 To close the incident, a later deployment must verify every previously failed path against
 fresh public consumer data.
 
+## Pricing review and repair
+
+During a sharded refresh, compare the previous and candidate website packs by exact active
+model UID. Record `Incomplete`, `Unknown`, full or partial `Varies` and lost numeric columns in
+`pricing_review`. Compare the actual rendered summaries so an extractor or display change cannot
+rewrite its own baseline. A finding is a sampling hint. A regional range, an unavailable offer
+or a retired model gives no authority to invent a price.
+
+Use the existing refresh cycle. Give actionable repairs priority. When triage is idle and the
+budget ledger is available, run the review planner even if other findings await evidence or
+retry. Observation, dry runs and provider-specific dispatches remain excluded. The planner
+checks the remaining allowance before reserving a new review.
+
+For each provider under blind review, visit matching official rows with lost rates first, then
+other gaps. Interleave an unflagged row after three flagged rows when possible. Keep the reason
+and expected answer out of the review packet. An incident blocked on missing evidence may coexist
+with independent discovery. Survey nominations still need fresh reproduction. Existing budget
+and deduplication rules apply.
+
+The trusted source audit runs on public inputs during collection and offline replay. It checks
+explicit duration cells interpreted as token prices. An unsupported operation can also qualify
+when a literal USD amount and denominator agree with the cell and the same source already
+normalizes that operation with that unit and a unique meter. Keep estimates, unclear applicability and new operations
+out of this automatic repair path. Inspect the native label and siblings before mapping a meter.
+Retain the published amount, unit text, model and conditions. Removing the raw quote or changing
+the scope cannot satisfy the positive rate check.
+
+For [Azure Retail](providers/azure.md), the same scoped-quote comparison runs on the public
+source and again at publication. Only a matching source diagnostic with an exact receipt can
+replace the duplicate provider alert. The broader publication check remains authoritative.
+
+The packet and journal retain the exact affected pricing keys, up to 5,000 per check. Verify
+the same obligations on the baseline before spending. A later accepted refresh with unchanged
+source bytes can close a standalone pricing finding even after a manual fix. Deployment must
+verify all affected native meters by owner and region, or the normalized source facts and
+matching exported per-second prices and locators. A hidden or shadowed quote without matching
+public evidence remains open. Legacy incidents without these obligations cannot infer recovery
+from a newer timestamp alone.
+
 ## Blind semantic review
 
 A healthy triage rotates blind comparisons across the provider registry. Each comparison pairs an official public source with API variants from an accepted main deployment. The baseline must match both the deployed catalog version and the refresh timestamp. Structured rows take priority over mentions. If the index has no matching model IDs, discovery follows up to two model links on its registered origin and seals their contents for replay. Each resulting suggestion retains the exact card URL and digest. Card excerpts alone cannot activate a publication rule. A mention can prompt investigation but cannot prove an identity or a discrepancy. The reviewer sees bounded samples and can nominate up to three hypotheses with counterevidence. It has no repository access.

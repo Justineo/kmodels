@@ -2,6 +2,7 @@ import { z } from "zod";
 import { modelLimitFields } from "./catalog-vocabulary.ts";
 import { contractFindings } from "./source-contract.ts";
 import { providerRefreshAttemptSchema } from "./refresh-attempt.ts";
+import { pricingReviewSchema } from "./pricing-review.ts";
 
 const fieldChangeSchema = z
   .object({
@@ -108,6 +109,7 @@ const providerSchema = z.object({
 // The checked-in report advances only on live refresh, so a deployment must still render its
 // immediately preceding generated shape.
 const reportSchema = z.object({
+  pricing_review: pricingReviewSchema.optional(),
   generated_at: z.iso.datetime({ offset: true }),
   catalog_version: z.string().min(12),
   outcome: z.enum(["changed", "evidence_only", "unchanged", "partially_retained"]).optional(),
@@ -746,6 +748,12 @@ export function refreshReport(value: unknown): RefreshReportOutput {
   const lines = [
     "## Catalog refresh",
     "",
+    ...(report.pricing_review
+      ? [
+          `Active models for pricing review · ${report.pricing_review.length} total · ${report.pricing_review.filter((r) => r.lost.length).length} lost a numeric price`,
+          "",
+        ]
+      : []),
     `**${outcomeDisplay[outcome]}** · ${runPublicationDisplay[publicationState]} · ${report.generated_at} · \`${report.catalog_version.slice(0, 12)}\``,
     "",
     "| Provider | Catalog | Models | Model Δ | Sources | Source Δ | Pricing | Pricing Δ | Coverage | Coverage Δ | Duration | Signals |",

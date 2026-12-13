@@ -2,6 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { pricingObligationsSchema } from "../../src/catalog/pricing-audit.ts";
 import { sha256, stableCompactJson } from "../../src/catalog/io.ts";
 import { sourceErrorMessage } from "../../src/catalog/source-failure.ts";
 import { audioModel, auditRegions } from "../../src/catalog/regional-price-audit.ts";
@@ -31,6 +32,7 @@ const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const iso = z.iso.datetime();
 const run = z.string().regex(/^\d+$/);
 const group = z.object({
+  pricing_obligations: pricingObligationsSchema.optional(),
   id: hash,
   provider: z.string(),
   source: z.string().optional(),
@@ -264,6 +266,17 @@ export function recoveryTargets(ledger: Ledger, provider: string) {
       return [{ item: i, source, original: i.evidence, repair }];
     }
     if (
+      i.pricing_obligations &&
+      i.triggers.length === 1 &&
+      i.triggers[0] === "source_contract_change" &&
+      i.findings[0].paths.length &&
+      i.findings[0].paths.every(
+        (path) =>
+          path === "/pricing/accepted_retail_scopes" || path === "/pricing/explicit_duration",
+      )
+    )
+      return [{ item: i, source, original: i.evidence, repair: undefined }];
+    if (
       i.triggers.length !== 1 ||
       i.triggers[0] !== "source_parse_failure" ||
       !message.includes("count_outside_bounds at / (")
@@ -349,6 +362,7 @@ export function observations(
     const covered = coveredAudit(g.provider_id, g.source_id, findings, triggers);
     return {
       id: continuationIdentity({ ...g, candidates }),
+      pricing_obligations: candidates.find((c) => c.pricing_obligations)?.pricing_obligations,
       provider: g.provider_id,
       source: g.source_id,
       triggers,

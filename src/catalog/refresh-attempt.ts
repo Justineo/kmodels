@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pricingObligationsSchema } from "./pricing-audit.ts";
 import { discoveryRepairSchema } from "./bundle.ts";
 import { providerModelSchema } from "./schema.ts";
 import { providerValidationIssueSchema } from "./validation.ts";
@@ -23,6 +24,7 @@ export const sourceRefreshAttemptSchema = z.object({
     "skipped_not_configured",
   ]),
   parsed_models: z.number().int().nonnegative().optional(),
+  pricing_obligations: pricingObligationsSchema.optional(),
   discovery_repair: discoveryRepairSchema.optional(),
   content_changed: z.boolean().optional(),
   content_hash: z

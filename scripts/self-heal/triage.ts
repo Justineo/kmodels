@@ -190,6 +190,17 @@ export function inspectTargetReplayReadiness(
   const contextErrors = targetSourceIds
     .map((id) => replayContextRequirementError(id, evidenceBySource.get(id)))
     .filter((msg): msg is string => msg !== undefined);
+  for (const { diagnostics, pricing_obligations: proof } of candidates) {
+    if (
+      diagnostics.some((d) => d.path === "/pricing/accepted_retail_scopes") &&
+      (!proof?.retail.length || !evidenceBySource.get("azure-retail-prices")?.retail_baseline)
+    )
+      contextErrors.push(
+        "The accepted Retail pricing observations must accompany the public source",
+      );
+    if (diagnostics.some((d) => d.path === "/pricing/explicit_duration") && !proof?.duration.length)
+      contextErrors.push("Missing scoped duration prices");
+  }
   return {
     targetSourceIds,
     hasUnboundProviderCandidate,
@@ -424,6 +435,7 @@ export const boundEvidenceFileSchema = z.strictObject({
     .regex(/^[0-9a-f]{64}$/)
     .optional(),
   context_kind: z.enum(["catalog_models", "azure_retail", "catalog_inventory"]).optional(),
+  retail_baseline: z.literal(true).optional(),
 });
 
 export type BoundEvidenceFile = z.infer<typeof boundEvidenceFileSchema>;
@@ -820,6 +832,7 @@ async function discoverCompanionContext(
       context_relative_path: string;
       context_sha256: string;
       context_kind: "catalog_models" | "azure_retail" | "catalog_inventory";
+      retail_baseline?: true;
     }
   | undefined
 > {
@@ -833,6 +846,7 @@ async function discoverCompanionContext(
           context_relative_path: relative(rootDir, candidatePath).split(sep).join(posix.sep),
           context_sha256: sha256(contextRaw),
           context_kind: validated.kind,
+          ...(validated.previousRetail && { retail_baseline: true }),
         };
       }
     } catch {

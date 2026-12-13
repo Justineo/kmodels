@@ -4560,6 +4560,9 @@ describe("self-heal workflow security boundary", () => {
     const verifyBlock = workflow.slice(verifyStart, publishStart);
     const publishBlock = workflow.slice(publishStart, journalStart);
     const journalBlock = workflow.slice(journalStart, workflow.indexOf("  semantic-review:"));
+    expect(triageBlock).toMatch(
+      /if \[\[ "\$status" == "idle" && -f "\$PACKET\/budget-ledger.json" \]\]; then\s+echo "discovery=true"/,
+    );
     expect(triageBlock).toContain("github.ref == 'refs/heads/main'");
     expect(triageBlock).toContain("contents: read");
     expect(admitBlock).toContain("incidents.ts reserve");

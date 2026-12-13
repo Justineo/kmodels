@@ -102,6 +102,7 @@ function buildTaskPrompt(
     "3. Fix the demonstrated root cause in provider-owned files. Put regressions in provider-owned tests. In manifests.ts, only update existing extractorVersion strings for this provider.",
     "4. Never weaken or remove minModels/minDocuments thresholds, skip tests, use `any`, or touch `src/catalog/transport/`, `.github/`, `scripts/self-heal/`, `packages/`, or `data/`.",
     "5. Missing source facts must stay unknown (never zero/free).",
+    "For pricing findings, compare the original cell, amount, unit, model version and conditions. Check neighboring labels and contradictory evidence. Preserve each quote and prove the normalized result using the bound replay. If the mapping is ambiguous, explain the missing evidence and leave it unresolved.",
     "6. Prioritize a small working patch and its focused regression. The workflow independently replays the evidence and runs full validation.",
     "",
     `Quarantined: ${target.quarantined ? `yes (${target.quarantine_reason})` : "no"}`,

@@ -227,7 +227,7 @@ jobs:
                 while IFS= read -r ev_file; do
                   cp "$ev_file" "$WORK/evidence/"
                   base_name="$(basename "$ev_file" .json)"
-                  # Azure Retail Prices requires historical previous_catalog_models and previous_retail_meters
+                  # Azure Retail Prices requires previous catalog models and accepted pricing observations
                   # which are not available from current data/catalog.json alone; never write partial context for it.
                   if [[ -f data/catalog.json && -n "$target_provider" && "$base_name" != azure-retail-prices-* ]]; then
                     vp node scripts/self-heal/triage.ts --write-context data/catalog.json "$target_provider" "$WORK/evidence/${base_name}.context.json.gz" || true
@@ -270,8 +270,8 @@ jobs:
             "- Awaiting publication proof: " + ([$pending[] | select(.state == "awaiting_publication")] | length | tostring),
             ($pending[] | "- " + .provider + "/" + (.source // "provider") + " — " + .blocker + " (run " + .run + ")")
           ' "$WORK/incident-history.json" >> "$GITHUB_STEP_SUMMARY"
-          if [[ -f "$PACKET/budget-ledger.json" ]]; then
-            echo "discovery=$(jq -r '.idle_reason == "no_candidates"' "$PACKET/target.json")" >> "$GITHUB_OUTPUT"
+          if [[ "$status" == "idle" && -f "$PACKET/budget-ledger.json" ]]; then
+            echo "discovery=true" >> "$GITHUB_OUTPUT"
           fi
           echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
           echo "actionable=$([[ "$status" == "actionable" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"

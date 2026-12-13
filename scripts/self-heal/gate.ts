@@ -11,13 +11,14 @@ import {
 import { tmpdir } from "node:os";
 import { join, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { stripVTControlCharacters } from "node:util";
+import { isDeepStrictEqual, stripVTControlCharacters } from "node:util";
 import ts from "typescript";
 import { z } from "zod";
 import { sha256 } from "../../src/catalog/io.ts";
 import { sourceErrorMessage } from "../../src/catalog/source-failure.ts";
 import { repairEvidenceId, type CatalogRepairCandidate } from "../../src/catalog/catalog-repair.ts";
 import { repairableReconciliationReasons } from "../../src/catalog/pricing-reconciliation.ts";
+import { pricingObligationsSchema } from "../../src/catalog/pricing-audit.ts";
 import { moduleDependencies } from "../module-dependencies.ts";
 import { consumerFingerprint } from "../publication-audits.ts";
 import { runGit, sanitizedUntrustedEnv, SELF_HEAL_MAX_BUFFER } from "./runtime.ts";
@@ -65,6 +66,8 @@ const HARD_FORBIDDEN_PATTERNS: readonly RegExp[] = [
 ];
 
 const PROTECTED_CORE_CATALOG_FILES = new Set([
+  "src/catalog/azure-retail-publication.ts",
+  "src/catalog/pricing-audit.ts",
   "src/catalog/collector.ts",
   "src/catalog/cerebras-price-audit.ts",
   "src/catalog/collection-shards.ts",
@@ -479,6 +482,8 @@ const replaySummarySchema = z.object({
   source_id: z.string().min(1),
   source_hash: z.string().optional(),
   models: z.array(z.unknown()),
+  pricing_obligations: pricingObligationsSchema.optional(),
+  normalized_durations: z.array(z.string().regex(/^[0-9a-f]{64}$/)).default([]),
   assembly: z
     .object({
       outcome: z.enum(["accepted", "rejected", "not_configured"]),
@@ -511,6 +516,17 @@ const replaySummarySchema = z.object({
 });
 
 type ReplaySummary = z.infer<typeof replaySummarySchema>;
+
+function matchesPricingObligations(
+  summary: ReplaySummary,
+  targets: readonly CatalogRepairCandidate[],
+) {
+  return targets.every(
+    (target) =>
+      !target.pricing_obligations ||
+      isDeepStrictEqual(summary.pricing_obligations, target.pricing_obligations),
+  );
+}
 
 function assemblyBaselineError(
   baseline: ReplaySummary,
@@ -1229,6 +1245,20 @@ export function evaluateBeforeAfterReplay(params: {
   if (!parsedBaseline.ok) return parsedBaseline;
   const baselineSummary = parsedBaseline.summary;
 
+  const required = baselineSummary.pricing_obligations?.duration ?? [];
+  if (!matchesPricingObligations(baselineSummary, matchingCandidates))
+    return { ok: false, reason: "Baseline did not reproduce the exact pricing obligations" };
+  const covered = new Set(candidateSummary.normalized_durations);
+  if (
+    required.length &&
+    [...required, ...baselineSummary.normalized_durations].some((key) => !covered.has(key))
+  )
+    return {
+      ok: false,
+      reason:
+        "Candidate must normalize each explicit duration quote with its original model, price and scope",
+    };
+
   const baselineContractCounts = contractDiagnosticCounts(baselineSummary);
   const baselineRejectContractCounts = rejectContractDiagnosticCounts(baselineSummary);
   const baselineContractFindings = totalContractFindings(baselineSummary);
@@ -1445,6 +1475,8 @@ export function preflightEvidenceReplay(
       const parsed = parseReplaySummary("Baseline", replay.stdout, entry.source_id);
       if (!parsed.ok) return parsed.reason;
       const baseline = parsed.summary;
+      if (!matchesPricingObligations(baseline, targets))
+        return "Baseline did not reproduce the exact pricing obligations for " + entry.source_id;
       if (targets.some(({ scope }) => scope === "provider")) {
         const assemblyError = assemblyBaselineError(baseline, targets);
         if (assemblyError !== undefined) return assemblyError;

@@ -1625,7 +1625,7 @@ function rawFact(rate: SourcePriceFact): RawPriceFact {
   };
 }
 
-function rateLocator(uid: string, rate: SourcePriceFact): PriceSourceLocator {
+export function rateLocator(uid: string, rate: SourcePriceFact): PriceSourceLocator {
   if (rate.source_locator !== undefined) return rate.source_locator;
   return {
     kind: "provider_key",

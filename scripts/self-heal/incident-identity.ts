@@ -83,6 +83,9 @@ export function continuationIdentity(
         triggers,
         reasons,
         diagnostics,
+        ...(candidate.pricing_obligations
+          ? [sha256(stableCompactJson(candidate.pricing_obligations))]
+          : []),
         message ?? null,
       ]);
     })

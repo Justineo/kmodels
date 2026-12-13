@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { pricingObligationsSchema } from "./pricing-audit.ts";
+import { azureRetailSourceId } from "./azure-retail-publication.ts";
 import { manifests, type SourceManifest } from "./manifests.ts";
 import { repairableReconciliationReasons } from "./pricing-reconciliation.ts";
 import { assemblyFingerprint, providerReplayId } from "./transport/provider-replay.ts";
@@ -26,6 +28,7 @@ const contractFindingSchema = z.object({
 
 const sourceAttemptSchema = z.object({
   source_id: z.string(),
+  pricing_obligations: pricingObligationsSchema.optional(),
   outcome: z.enum([
     "changed",
     "unchanged",
@@ -133,6 +136,7 @@ export interface CatalogRepairCandidate {
   message: string;
   diagnostics: z.infer<typeof diagnosticSchema>[];
   reconciliation_reasons?: Record<string, number>;
+  pricing_obligations?: z.infer<typeof pricingObligationsSchema>;
 }
 
 export function repairEvidenceId(candidate: CatalogRepairCandidate): string | undefined {
@@ -188,6 +192,7 @@ function sourceCandidate(
       : { error_fingerprint: attempt.error_fingerprint }),
     ...(evidenceHash === undefined ? {} : { source_hash: evidenceHash }),
     message,
+    ...(attempt.pricing_obligations && { pricing_obligations: attempt.pricing_obligations }),
     diagnostics: [
       ...contractFindings(attempt),
       ...(attempt.dependency_failures ?? []).flatMap((failure) => failure.contract_findings ?? []),
@@ -473,9 +478,16 @@ export function catalogRepairCandidates(input: unknown): CatalogRepairCandidate[
       }
     }
 
+    // Keep a separate assembly finding unless the scoped replay covers the same failure.
+    const retail = candidates.get(provider.provider_id + "\0" + azureRetailSourceId);
     if (
       attempt.pricing?.outcome === "failed" &&
-      attempt.pricing.failure_code !== "source_unavailable"
+      attempt.pricing.failure_code !== "source_unavailable" &&
+      !(
+        retail?.source_hash &&
+        retail.pricing_obligations?.retail.length &&
+        retail.message === attempt.pricing.message
+      )
     ) {
       const value = providerCandidate(
         provider.provider_id,

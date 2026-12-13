@@ -1,9 +1,16 @@
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { fileURLToPath } from "node:url";
 import { readRepairReceipt } from "../src/catalog/repair-receipt.ts";
 import { z } from "zod";
 import { parseSource } from "../src/catalog/adapters.ts";
+import { auditSourcePrices } from "../src/catalog/pricing-audit.ts";
+import { retailMeterKeys, azureRetailSourceId } from "../src/catalog/azure-retail-publication.ts";
+import {
+  pricingReplaySourceSchema,
+  type PricingReplaySource,
+} from "../src/catalog/pricing-compilation.ts";
 import { fetchSource } from "../src/catalog/fetch.ts";
 import { collectProvider } from "../src/catalog/collector.ts";
 import {
@@ -139,6 +146,7 @@ export const replayStructuredContextSchema = z.strictObject({
   catalog_models: replayContextModelsSchema.optional(),
   previous_catalog_models: replayContextModelsSchema.optional(),
   previous_retail_meters: z.array(z.string().min(1)).optional(),
+  previous_retail: pricingReplaySourceSchema.optional(),
   inventory_models: publicRegionalInventorySchema.optional(),
 });
 export const replayContextSchema = z.union([
@@ -151,6 +159,7 @@ export interface ParsedReplayContext {
   catalogModels?: z.infer<typeof replayContextModelsSchema>;
   previousCatalogModels?: z.infer<typeof replayContextModelsSchema>;
   previousRetailMeters?: Set<string>;
+  previousRetail?: PricingReplaySource;
   inventoryModels?: z.infer<typeof publicRegionalInventorySchema>;
 }
 
@@ -162,16 +171,14 @@ export function parseReplayContext(
   context: unknown,
   expectedProviderId?: string,
 ): ParsedReplayContext {
-  const parsedContext = replayContextSchema.parse(context);
-  const catalogModels = Array.isArray(parsedContext) ? parsedContext : parsedContext.catalog_models;
-  const previousCatalogModels = Array.isArray(parsedContext)
-    ? undefined
-    : parsedContext.previous_catalog_models;
-  const previousRetailMeters =
-    Array.isArray(parsedContext) || parsedContext.previous_retail_meters === undefined
-      ? undefined
-      : new Set(parsedContext.previous_retail_meters);
-  const inventoryModels = Array.isArray(parsedContext) ? undefined : parsedContext.inventory_models;
+  const parsed = replayContextSchema.parse(context);
+  const {
+    catalog_models: catalogModels,
+    previous_catalog_models: previousCatalogModels,
+    previous_retail_meters: legacyMeters,
+    previous_retail: previousRetail,
+    inventory_models: inventoryModels,
+  } = Array.isArray(parsed) ? { catalog_models: parsed } : parsed;
   if (inventoryModels !== undefined) {
     const publicIds = new Set(catalogModels?.map(({ model_id }) => model_id));
     if (
@@ -189,12 +196,27 @@ export function parseReplayContext(
   ) {
     throw new Error("Replay catalog context has another provider's models");
   }
+  // Historical packets carried only meter keys. Full receipts already contain every key.
+  const previousRetailMeters = previousRetail
+    ? retailMeterKeys(previousRetail)
+    : legacyMeters && new Set(legacyMeters);
   const isAzureRetail =
-    !Array.isArray(parsedContext) &&
-    parsedContext.catalog_models !== undefined &&
-    parsedContext.previous_catalog_models !== undefined &&
-    parsedContext.previous_retail_meters !== undefined;
+    catalogModels !== undefined &&
+    previousCatalogModels !== undefined &&
+    previousRetailMeters !== undefined;
+  if (previousRetail) {
+    if (
+      !isAzureRetail ||
+      previousRetail.source_id !== azureRetailSourceId ||
+      (expectedProviderId && expectedProviderId !== "azure") ||
+      previousRetail.models.some((m) => m.provider_id !== "azure") ||
+      !previousRetailMeters.size ||
+      (legacyMeters && !isDeepStrictEqual(new Set(legacyMeters), previousRetailMeters))
+    )
+      throw new Error("Retail replay must match the accepted native meters and model owners");
+  }
   return {
+    ...(previousRetail && { previousRetail }),
     kind: isAzureRetail
       ? "azure_retail"
       : inventoryModels === undefined
@@ -251,6 +273,9 @@ function parseVerifiedEvidence(
   const catalogModels = parsedContext?.catalogModels;
   const previousCatalogModels = parsedContext?.previousCatalogModels;
   const previousRetailMeters = parsedContext?.previousRetailMeters;
+  const previousRetail = parsedContext?.previousRetail;
+  if (previousRetail && source.id !== azureRetailSourceId)
+    throw new Error("Unexpected Retail replay source");
   const inventoryModels = parsedContext?.inventoryModels;
   if (source.extractor.kind === "mistral-pricing" && inventoryModels === undefined)
     throw new Error("Mistral pricing replay requires its public regional inventory projection");
@@ -268,13 +293,22 @@ function parseVerifiedEvidence(
     onContractFinding: findings.add,
     onPricingReconciliation: (item) => reconciliation.push(item),
   });
+  const audit = auditSourcePrices(
+    result,
+    findings.add,
+    evidence.observed_at,
+    catalogModels,
+    previousRetail,
+  );
   return {
+    audit,
     result,
     evidence,
     source,
     catalogModels,
     previousCatalogModels,
     previousRetailMeters,
+    previousRetail,
     inventoryModels,
     findings,
     reconciliation,
@@ -337,6 +371,7 @@ function replaySummary(sourceId: string, parsed: ReturnType<typeof parseVerified
     catalogModels,
     previousCatalogModels,
     previousRetailMeters,
+    previousRetail,
     inventoryModels,
     findings,
     reconciliation,
@@ -349,7 +384,9 @@ function replaySummary(sourceId: string, parsed: ReturnType<typeof parseVerified
     ? {
         catalog_models: catalogModels ?? [],
         previous_catalog_models: previousCatalogModels ?? [],
-        previous_retail_meters: [...(previousRetailMeters ?? [])].sort(),
+        ...(previousRetail
+          ? { previous_retail: previousRetail }
+          : { previous_retail_meters: [...(previousRetailMeters ?? [])].sort() }),
         ...(inventoryModels === undefined ? {} : { inventory_models: inventoryModels }),
       }
     : catalogModels;
@@ -385,6 +422,8 @@ function replaySummary(sourceId: string, parsed: ReturnType<typeof parseVerified
       }),
     ),
     pricing_inputs: result.pricing_inputs?.length ?? 0,
+    normalized_durations: parsed.audit.normalized,
+    ...parsed.audit.summary,
     commercial_facts: result.commercial_facts?.length ?? 0,
     ...findings.summary(),
     ...(replayCounts.total_findings === 0

@@ -323,6 +323,14 @@ response counter is implied. Unknown hourly audio rows stay unsupported. When re
 v14 or v15 capacity labels, compare the corrected units only for the affected model versions,
 preserving the native meter, region, other conditions and validity checks.
 
+For automated repair, bind public Retail observations from the accepted pricing compilation to
+the matching source digest and extractor revision. Capture them alongside the current public
+catalog and eligible previous models. Derive native meter keys from those observations during
+replay. A scope lost for a still-visible owner
+triggers source replay even on unchanged Retail bytes. Replay checks the complete baseline key
+set and preserves the publication guard. Authenticated API responses stay outside this receipt.
+The final merged catalog can contain additional retained identities and must pass its own check.
+
 Unmatched version markers cannot qualify an older version or a versionless model. Use last
 verified, non-retired public identities when the nonexhaustive catalog omits an entire model ID.
 The prior identity must have provenance from a current, unchanged public catalog or supplement

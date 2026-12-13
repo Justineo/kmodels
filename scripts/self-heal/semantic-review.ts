@@ -21,6 +21,7 @@ import {
   tokenQuote,
 } from "./review-pricing.ts";
 import { fetchSource } from "../../src/catalog/fetch.ts";
+import { pricingReviewSchema } from "../../src/catalog/pricing-review.ts";
 import { contextClaim, archivedContexts } from "./review-context.ts";
 import { reviewedPublicSource } from "../../src/catalog/public-evidence.ts";
 import { auditCase } from "../publication-audits.ts";
@@ -302,6 +303,30 @@ export function reusableSurvey(
   const age = now - Date.parse(meta.observed_at);
   return meta.kind === kind && age >= 0 && age <= 8 * 86400000;
 }
+// The queue orders native rows only. Keep an unflagged control in each full
+// sample and never send a suspected defect or proposed answer to the reviewer.
+export function prioritizeReviewRows<T extends { id: string }>(
+  rows: readonly T[],
+  provider: string,
+  hints: z.infer<typeof pricingReviewSchema>,
+) {
+  const pending = hints.filter((h) => h.provider === provider);
+  const ids = new Set(pending.map((h) => h.model_id));
+  const lost = new Set(pending.filter((h) => h.lost.length).map((h) => h.model_id));
+  const gaps = rows
+    .filter((r) => ids.has(r.id))
+    .sort((a, b) => Number(lost.has(b.id)) - Number(lost.has(a.id)));
+  const other = rows.filter((r) => !ids.has(r.id));
+  const result: T[] = [];
+  let i = 0;
+  for (let n = 0; n < gaps.length; n += 3) {
+    result.push(...gaps.slice(n, n + 3));
+    const control = other[i++];
+    if (control) result.push(control);
+  }
+  return result.concat(other.slice(i));
+}
+
 async function plan(root: string, history: string, out: string) {
   const ledger = incidentLedger.parse(await json(history)),
     reviews = Object.values(ledger.reviews ?? {});
@@ -333,7 +358,11 @@ async function plan(root: string, history: string, out: string) {
   const lookup = await loadOpenAIPricingLookup();
   const snapshot = await deployedSnapshot(root);
   const local = z
-    .object({ generated_at: z.string(), catalog_version: digest })
+    .object({
+      generated_at: z.string(),
+      catalog_version: digest,
+      pricing_review: pricingReviewSchema.default([]),
+    })
     .parse(await json("data/refresh-summary.json"));
   const live =
     local.generated_at === snapshot.generatedAt &&
@@ -347,7 +376,10 @@ async function plan(root: string, history: string, out: string) {
   )) {
     if (
       Object.values(ledger.incidents).some(
-        (i) => i.provider === auditCase(kind).provider && i.state !== "verified",
+        (i) =>
+          i.provider === auditCase(kind).provider &&
+          i.state !== "verified" &&
+          i.blocker !== "missing_evidence",
       )
     )
       continue;
@@ -392,8 +424,13 @@ async function plan(root: string, history: string, out: string) {
       .sort((a, b) => a.at.localeCompare(b.at))
       .flatMap((r) => r.findings)
       .filter((f) => f.decision === "needs_evidence");
-    for (let start = 0; start < captured.rows.length;) {
-      const rows = captured.rows.slice(start, start + 4);
+    const ordered = prioritizeReviewRows(
+      captured.rows,
+      auditCase(kind).provider,
+      local.pricing_review,
+    );
+    for (let start = 0; start < ordered.length;) {
+      const rows = ordered.slice(start, start + 4);
       // Preserve both sides of each pair when one model has a large price book or route list.
       if (!priceData && rows.some((r) => Object.keys(r).some((k) => /pric(?:e|ing)/i.test(k))))
         priceData = captureReviewPrices(kind, join(out, kind, "public-pricing"));

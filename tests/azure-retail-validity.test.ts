@@ -1,5 +1,17 @@
 import { readFile } from "node:fs/promises";
 import { expect, it } from "vite-plus/test";
+import { publishedDurations, publishedRetailScopes } from "../scripts/self-heal/price-proof.ts";
+import { parseReplayContext } from "../scripts/replay-catalog-evidence.ts";
+import { selectSelfHealTarget } from "../scripts/self-heal/triage.ts";
+import {
+  applyEvent,
+  incidentLedger,
+  observations,
+  recoveryTargets,
+} from "../scripts/self-heal/incidents.ts";
+import { auditSourcePrices, durationCoverage } from "../src/catalog/pricing-audit.ts";
+import { parsedPricingModel } from "../src/catalog/pricing-source.ts";
+import { createContractFindingCollector } from "../src/catalog/source-contract.ts";
 import { z } from "zod";
 import { parseSource } from "../src/catalog/adapters.ts";
 import {
@@ -77,7 +89,9 @@ function parse(prices: unknown[]) {
   });
 }
 function assemble(prices: unknown[]) {
-  const parsed = parse(prices);
+  return exportParsed(parse(prices));
+}
+function exportParsed(parsed: ReturnType<typeof parse>) {
   const partition = assembleParsedProviderPricing(
     "azure",
     at,
@@ -247,6 +261,119 @@ function retailLoss(
   };
   return azureRetailPricingLoss(result, snapshot, prior, undefined);
 }
+
+it("routes a lost native scope through source replay and requires that exact deployed meter", () => {
+  const current = parse([native]);
+  const prior = {
+    source_id: source.id,
+    content_hash: "a".repeat(64),
+    extractor_version: source.extractorVersion,
+    models: current.models.map(parsedPricingModel),
+  };
+  const findings = createContractFindingCollector();
+  const { summary } = auditSourcePrices({ models: [] }, findings.add, at, [model], prior);
+  const keys = summary.pricing_obligations?.retail;
+  if (!keys?.length || !summary.message) throw Error("Missing scoped loss");
+  const context = {
+    catalog_models: [model],
+    previous_catalog_models: [model],
+    previous_retail: prior,
+  };
+  const replay = parseReplayContext(context, "azure");
+  expect(replay.previousRetailMeters).toEqual(new Set(keys));
+  expect(() => parseReplayContext({ ...context, previous_retail_meters: [] }, "azure")).toThrow();
+  const clean = createContractFindingCollector();
+  auditSourcePrices(current, clean.add, at, replay.catalogModels, replay.previousRetail);
+  expect(clean.replayCounts().total_findings).toBe(0);
+  const report = {
+    schema_version: 2,
+    generated_at: at,
+    providers: [
+      {
+        provider_id: "azure",
+        signals: [],
+        attempt: {
+          outcome: "accepted",
+          pricing: {
+            outcome: "failed",
+            failure_code: "pricing_validation_failed",
+            message: summary.message,
+          },
+          sources: [
+            {
+              source_id: source.id,
+              content_hash: prior.content_hash,
+              outcome: "unchanged",
+              ...summary,
+              ...findings.summary(),
+            },
+          ],
+        },
+      },
+    ],
+  };
+  const file = {
+    source_id: source.id,
+    source_hash: prior.content_hash,
+    sha256: "b".repeat(64),
+    relative_path: "source.json.gz",
+    context_relative_path: "source.context.json.gz",
+    context_sha256: "c".repeat(64),
+    context_kind: "azure_retail" as const,
+  };
+  const options = { requireSourceEvidence: true, evidenceFiles: [file] };
+  expect(selectSelfHealTarget(report, [], options).idle_reason).toBe("missing_evidence");
+  const selected = selectSelfHealTarget(report, [], {
+    ...options,
+    evidenceFiles: [{ ...file, retail_baseline: true }],
+  });
+  expect(selected).toMatchObject({
+    status: "actionable",
+    total_candidates: 1,
+    target: { source_id: source.id },
+  });
+  const ledger = incidentLedger.parse({ incidents: {}, attempts: {} });
+  applyEvent(ledger, observations(selected, at, "42", "41", 1));
+  expect(recoveryTargets(ledger, "azure").map((t) => t.item.pricing_obligations?.retail)).toEqual([
+    keys,
+  ]);
+  const { data } = assemble([native]);
+  expect(publishedRetailScopes(data, keys)).toBe(true);
+  expect(
+    publishedRetailScopes(data, [...keys, azureRetailMeterKey(model.uid, "missing", "centralus")]),
+  ).toBe(false);
+  expect(
+    publishedRetailScopes(data, [azureRetailMeterKey(model.uid, String(native.meterId), "eastus")]),
+  ).toBe(false);
+  expect(
+    publishedRetailScopes(data, [
+      azureRetailMeterKey("azure/other", String(native.meterId), "centralus"),
+    ]),
+  ).toBe(false);
+});
+
+it("checks the source locator and exact converted duration rate in the published lookup", () => {
+  const parsed = parse([native]);
+  const fact = parsed.models[0]?.price_facts[0];
+  if (!fact) throw Error("Missing source rate");
+  fact.unit = "hour";
+  fact.raw_unit = "$270/hour";
+  fact.meter = "inference";
+  const { data } = exportParsed(parsed);
+  const sourceInput = {
+    source_id: source.id,
+    extractor_version: source.extractorVersion,
+    content_hash: "1".repeat(64),
+    models: parsed.models.map(parsedPricingModel),
+  };
+  const expected = durationCoverage(sourceInput.models).normalized;
+  expect(publishedDurations(data, sourceInput, expected)).toBe(true);
+  fact.price = "271";
+  expect(publishedDurations(exportParsed(parsed).data, sourceInput, expected)).toBe(false);
+  fact.price = "270";
+  fact.source_locator = { kind: "meter", value: "another" };
+  expect(publishedDurations(exportParsed(parsed).data, sourceInput, expected)).toBe(false);
+});
 
 it("publishes a later effective amount in the same scoped Retail meter once it is in force", () => {
   const updated = { ...native, effectiveStartDate: "2026-10-01T00:00:00Z", retailPrice: 250 };

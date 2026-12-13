@@ -2,6 +2,8 @@ import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import type { ZodType } from "zod";
 import { parseSource } from "./adapters.ts";
+import { auditSourcePrices } from "./pricing-audit.ts";
+import { overviewRows, pricingReview } from "./pricing-review.ts";
 import {
   acceptedAzureRetailMeters,
   azureRetailSourceId,
@@ -1320,6 +1322,7 @@ export async function collectProvider(
         source.extractor.kind === "azure-retail-prices"
           ? acceptedAzureRetailMeters(acceptedRetail, oldSourceById.get(source.id))
           : undefined;
+      const priorRetail = replayPreviousRetailMeters?.size ? acceptedRetail : undefined;
       const replayPreviousCatalogModels =
         source.extractor.kind === "azure-retail-prices"
           ? comparableOldModels.filter(({ source_refs }) =>
@@ -1335,24 +1338,13 @@ export async function collectProvider(
               }),
             )
           : undefined;
-      const replayCaptureContext =
-        replayCatalogModels === undefined &&
-        replayPreviousCatalogModels === undefined &&
-        replayPreviousRetailMeters === undefined
-          ? undefined
-          : source.extractor.kind === "azure-retail-prices"
-            ? {
-                ...(replayCatalogModels === undefined
-                  ? {}
-                  : { catalog_models: replayCatalogModels }),
-                ...(replayPreviousCatalogModels === undefined
-                  ? {}
-                  : { previous_catalog_models: replayPreviousCatalogModels }),
-                ...(replayPreviousRetailMeters === undefined
-                  ? {}
-                  : { previous_retail_meters: [...replayPreviousRetailMeters].sort() }),
-              }
-            : sourceReplayContext;
+      const replayCaptureContext = replayPreviousCatalogModels
+        ? {
+            ...(replayCatalogModels && { catalog_models: replayCatalogModels }),
+            previous_catalog_models: replayPreviousCatalogModels,
+            ...(priorRetail ? { previous_retail: priorRetail } : { previous_retail_meters: [] }),
+          }
+        : sourceReplayContext;
       const captureEvidence = () =>
         captureSourceEvidence(source, result.body, replayCaptureContext);
 
@@ -1442,6 +1434,16 @@ export async function collectProvider(
             ? new Set(parsed.map(({ uid }) => uid))
             : new Set(),
         });
+      const audit =
+        source.access === "public" && !source.auth
+          ? auditSourcePrices(
+              parsedSource,
+              contractFindings.add,
+              observedAt,
+              replayCatalogModels,
+              priorRetail,
+            )
+          : undefined;
       const contractSummary = contractFindings.summary();
       const pricingReconciliation = isPricingDependencySource(source)
         ? sourcePricingReconciliation(
@@ -1473,6 +1475,10 @@ export async function collectProvider(
         source_id: source.id,
         outcome: contentChanged || extractorChanged ? "changed" : "unchanged",
         parsed_models: parsed.length,
+        ...(contractSummary.contract_findings?.length || repairablePricing
+          ? { content_hash: result.contentHash }
+          : {}),
+        ...audit?.summary,
         ...(result.discoveryRepair ? { discovery_repair: result.discoveryRepair } : {}),
         content_changed: contentChanged,
         extractor_changed: extractorChanged,
@@ -1918,9 +1924,19 @@ export async function collectProviders(
 
 export function collect(options: CollectionOptions = {}): Promise<Catalog> {
   // End ownership of the old pair and collection replay inputs before projection.
-  return prepareCollection(options).then(async ({ candidate, catalog, summary }) => {
+  return prepareCollection(options).then(async ({ candidate, catalog, summary, operational }) => {
+    const directory = join(rootDirectory, "data");
+    const previous =
+      options.loadCollected && summary.previous_catalog_version
+        ? await overviewRows(directory)
+        : [];
     await commitCatalogPair(candidate);
-    await writeJson(join(rootDirectory, "data/refresh-summary.json"), summary);
+    const report = options.loadCollected
+      ? { ...summary, pricing_review: pricingReview(previous, await overviewRows(directory)) }
+      : summary;
+    await writeJson(join(directory, "refresh-summary.json"), report);
+    const runReportPath = process.env.KMODELS_REFRESH_REPORT_PATH;
+    if (runReportPath?.trim()) await writeJson(runReportPath, { ...report, operational });
     return catalog;
   });
 }
@@ -1953,11 +1969,8 @@ async function prepareCollection(options: CollectionOptions) {
     candidate,
     pricingCompilationEntries(candidate, results, explicitProviders, previousPricingCompilation),
   );
-  const runReportPath = process.env.KMODELS_REFRESH_REPORT_PATH;
-  if (runReportPath !== undefined && runReportPath.trim() !== "")
-    await writeJson(runReportPath, { ...summary, operational });
   await writePricingCompilationSnapshot(pricingCompilation);
-  return { candidate, catalog: composed.catalog, summary };
+  return { candidate, catalog: composed.catalog, summary, operational };
 }
 
 async function prepareCollectionInputs(options: CollectionOptions) {
