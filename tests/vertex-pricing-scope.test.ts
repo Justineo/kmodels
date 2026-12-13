@@ -8,7 +8,7 @@ import type { PricingReconciliationItem } from "../src/catalog/pricing-reconcili
 import { type ModelTask, type ProviderModel } from "../src/catalog/schema.ts";
 import { catalogRepairCandidates } from "../src/catalog/catalog-repair.ts";
 import { sourcePricingReconciliation } from "../src/catalog/pricing-reconciliation.ts";
-import { vertexClaudeSkuSource } from "../src/catalog/vertex-claude-skus.ts";
+import { vertexSkuSource } from "../src/catalog/vertex-pricing-skus.ts";
 const observedAt = "2026-10-19T07:12:03.562Z";
 function configuration() {
   const value = manifests.find(({ provider }) => provider.id === "vertex");
@@ -256,6 +256,57 @@ it("keeps retired explicit-cache rows out of current pricing repair admissions",
 async function coherentPricing() {
   return (await nativePricing()).replaceAll("longer than or equal to", "longer than");
 }
+it("requires a unique Vertex output SKU and an image output for Imagen count prices", () => {
+  const model = {
+    ...baseModel({
+      providerId: "vertex",
+      id: "imagen-4.0-generate-001",
+      name: "Imagen 4.0",
+      sourceId: source.id,
+      observedAt,
+    }),
+    tasks: ["image_generation"] satisfies ModelTask[],
+    service_families: ["publishers/google"],
+  };
+  const row =
+    "<tr><td>Vertex AI(C7E2-9256-1C43)</td><td>Imagen 4 Generation (output)</td><td>180A-C24F-9D7F</td><td>August 10, 2026</td></tr>";
+  function quote(rows: string, output = "Image") {
+    return parse(
+      `<main><h2>Imagen</h2><table>
+      <tr><th>Model</th><th>Feature</th><th>Input</th><th>Output</th><th>Price / 1 count (USD)</th></tr>
+      <tr><td>Imagen 4</td><td>Image generation</td><td>Text prompt</td><td>${output}</td><td>$0.04</td></tr>
+      </table></main>`,
+      [
+        {
+          url: vertexSkuSource,
+          body: `<table><tr><th>Service Name</th><th>SKU Name</th><th>SKU ID</th><th>Date Added</th></tr>${rows}</table>`,
+        },
+      ],
+      [model],
+    );
+  }
+  expect(quote(row).models[0]?.price_facts).toMatchObject([
+    {
+      price: "0.04",
+      unit: "image",
+      source_locator: { value: "180A-C24F-9D7F" },
+      conditions: { operation: "Image generation" },
+    },
+  ]);
+  for (const result of [
+    quote(""),
+    quote(row + row.replace("180A", "0000")),
+    quote(row, "Video"),
+    quote(row.replace("Generation", "Upscale")),
+  ]) {
+    expect(result.models[0]?.price_facts).toEqual([]);
+    expect(result.models[0]?.raw_price_facts).toMatchObject([{ reason: "unknown_unit" }]);
+  }
+  expect(repairCandidates(quote(""))).toContainEqual(
+    expect.objectContaining({ trigger: "source_pricing_structure" }),
+  );
+});
+
 function repairCandidates(result: ReturnType<typeof parse>) {
   return catalogRepairCandidates({
     schema_version: 2,
@@ -293,10 +344,10 @@ it.each([
     const row = (meter: string, min: number, max: number, sku: string) =>
       `<tr><td>${service}</td><td>${modelLabel} — ${meter} — global — Context Window Size from ${min} to ${max} Tokens</td><td>${sku}</td><td></td></tr>`;
     const skuTable = `<table><thead><tr><th>Service Name</th><th>SKU Name</th><th>SKU ID</th><th>Date Added</th></tr></thead><tbody>${row("Input Tokens", 0, 100000, "ABCD-0000-0001")}${row("Input Tokens", 100001, 1000000, "ABCD-0000-0002")}${row("Output Tokens", 0, 100000, "ABCD-0000-0003")}</tbody></table>`;
-    const result = parse(await nativePricing(), [{ url: vertexClaudeSkuSource, body: skuTable }]);
+    const result = parse(await nativePricing(), [{ url: vertexSkuSource, body: skuTable }]);
     const retired = parse(
       await nativePricing(),
-      [{ url: vertexClaudeSkuSource, body: skuTable }],
+      [{ url: vertexSkuSource, body: skuTable }],
       catalogModels.map((model) => ({ ...model, status: "retired", service_families: undefined })),
     );
     expect(

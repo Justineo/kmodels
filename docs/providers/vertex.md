@@ -315,8 +315,11 @@ from source collection and mapping implementation.
   including video with audio. Their `count` cells use seconds while retaining resolution and operation.
   This reviewed unit contract does not extend to Lite, other revisions, or advanced operations.
   Calculator estimates are not a new amount source or an additional collection dependency.
-  Input/output labels
-  such as `Text/Image prompt` cannot establish a per-image unit. An unexplained `/ 1 count` Veo quote
+  Imagen 3 and 4 count prices require both an Image output and one matching generation or
+  upscale output SKU in the [Cloud SKU list](https://cloud.google.com/skus/sku-groups/gemini-enterprise-flexible-savings-plan-eligible-skus).
+  Keep the billing ID and original denominator. The comparison selects generation over upscaling.
+  Missing or conflicting SKU matches retain raw evidence and flag the affected scope for review.
+  An input label such as `Text/Image prompt` cannot establish a per-image unit. An unexplained `/ 1 count` Veo quote
   retains its amount, meter and scope as raw `unknown_unit` evidence with an explicit diagnostic;
   it does not imply images, seconds or one request.
   The owning media section is captured from unquoted document headings before table wrappers or

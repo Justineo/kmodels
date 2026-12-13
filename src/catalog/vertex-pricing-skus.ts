@@ -1,15 +1,19 @@
 import { load } from "cheerio";
 import type { SourcePriceFact } from "./pricing-source.ts";
 
-export const vertexClaudeSkuSource =
+export const vertexSkuSource =
   "https://cloud.google.com/skus/sku-groups/gemini-enterprise-flexible-savings-plan-eligible-skus";
 
 function key(model: string, meter: string, region: string, min: number, max: number): string {
   return JSON.stringify([model, meter, region, min, max]);
 }
 
-export function claudeContextSkus(body: string): ReadonlyMap<string, string | null> {
+export function vertexPricingSkus(body: string): ReadonlyMap<string, string | null> {
   const skus = new Map<string, string | null>();
+  function record(id: string, sku: string) {
+    const previous = skus.get(id);
+    skus.set(id, previous === undefined || previous === sku ? sku : null);
+  }
   const $ = load(body);
   $("table").each((_index, table) => {
     const columns = $(table)
@@ -26,6 +30,11 @@ export function claudeContextSkus(body: string): ReadonlyMap<string, string | nu
           .children("td")
           .map((_index, td) => $(td).text().trim())
           .get();
+        if (!sku || !/^[A-F0-9]{4}(?:-[A-F0-9]{4}){2}$/.test(sku)) return;
+        if (service === "Vertex AI(C7E2-9256-1C43)" && name?.startsWith("Imagen ")) {
+          record(name, sku);
+          return;
+        }
         const serviceModel = service?.match(
           /^(Claude (?:Haiku|Sonnet|Opus|Fable) \d+(?:\.\d+)?)\([A-F0-9]{4}(?:-[A-F0-9]{4}){2}\)$/,
         )?.[1];
@@ -40,9 +49,7 @@ export function claudeContextSkus(body: string): ReadonlyMap<string, string | nu
           (label !== model && label !== model.replaceAll(".", " ")) ||
           parts?.length !== 4 ||
           meter === undefined ||
-          region === undefined ||
-          sku === undefined ||
-          !/^[A-F0-9]{4}(?:-[A-F0-9]{4}){2}$/.test(sku)
+          region === undefined
         )
           return;
         const bounds = window?.match(/^Context Window Size from (\d+) to (\d+) Tokens$/);
@@ -54,8 +61,7 @@ export function claudeContextSkus(body: string): ReadonlyMap<string, string | nu
           Number(bounds[1]),
           Number(bounds[2]),
         );
-        const previous = skus.get(id);
-        skus.set(id, previous === undefined || previous === sku ? sku : null);
+        record(id, sku);
       });
   });
   return skus;

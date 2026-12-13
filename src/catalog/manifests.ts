@@ -4,7 +4,7 @@ import { ollamaUsageRelease, ollamaUsageSourceBase } from "./ollama-accounting.t
 import type { SourcePricingEvidence } from "./source-pricing-policy.ts";
 import { sagemakerCatalogUrl } from "./sagemaker.ts";
 import { vertexClaudeBatchSource, vertexClaudeIdSource } from "./vertex-inference-pricing.ts";
-import { vertexClaudeSkuSource } from "./vertex-claude-skus.ts";
+import { vertexSkuSource } from "./vertex-pricing-skus.ts";
 import type { Provider, ProviderModel, SourceAccess, SourceFormat, SourceKind } from "./schema.ts";
 
 export type Extractor =
@@ -3069,7 +3069,7 @@ export const manifests = [
         format: "html",
         stability: "semi_structured",
         extractor: { kind: "vertex-pricing" },
-        extractorVersion: "vertex-pricing-v32",
+        extractorVersion: "vertex-pricing-v33",
         pricingEvidence: firstPartyPricing("price_book", "reviewed_unique_join"),
         fields: ["model_id", "tasks", "pricing", "pricing_inputs"],
         allowedHosts: [
@@ -3171,7 +3171,7 @@ export const manifests = [
               true,
             ],
             ["claude-request-ids", vertexClaudeIdSource, 2, "html", true, true],
-            ["claude-context-skus", vertexClaudeSkuSource, 8, "html", true, true],
+            ["claude-context-skus", vertexSkuSource, 8, "html", true, true],
             [
               "grok-api",
               "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/grok/responses",

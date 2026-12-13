@@ -3,11 +3,7 @@ import { z } from "zod";
 import { linkedBundleSchema } from "./bundle.ts";
 import { extractVertexPricingInputs } from "./vertex-accounting.ts";
 import { vertexInferencePrices } from "./vertex-inference-pricing.ts";
-import {
-  claudeContextSkuPair,
-  claudeContextSkus,
-  vertexClaudeSkuSource,
-} from "./vertex-claude-skus.ts";
+import { claudeContextSkuPair, vertexPricingSkus, vertexSkuSource } from "./vertex-pricing-skus.ts";
 import { extractVertexCommercialFacts } from "./vertex-commercial-source.ts";
 import {
   vertexGroundingAllowance,
@@ -47,7 +43,7 @@ interface PageTokenEquivalence {
 
 interface PricingEvidence {
   pageTokenEquivalences: ReadonlyMap<string, PageTokenEquivalence>;
-  claudeSkus: ReturnType<typeof claudeContextSkus>;
+  skus: ReturnType<typeof vertexPricingSkus>;
 }
 
 interface LabeledPrice {
@@ -1313,7 +1309,7 @@ function pageTokenEquivalence(value: string): PageTokenEquivalence | undefined {
 
 function pricingEvidence(documents: LinkedDocument[]): PricingEvidence {
   const pageTokenEquivalences = new Map<string, PageTokenEquivalence>();
-  const [sku, duplicateSku] = documents.filter(({ url }) => url === vertexClaudeSkuSource);
+  const [sku, duplicateSku] = documents.filter(({ url }) => url === vertexSkuSource);
   const [ocr, duplicateOcr] = documents.filter(
     ({ url }) =>
       url ===
@@ -1333,8 +1329,7 @@ function pricingEvidence(documents: LinkedDocument[]): PricingEvidence {
   }
   return {
     pageTokenEquivalences,
-    claudeSkus:
-      sku === undefined || duplicateSku !== undefined ? new Map() : claudeContextSkus(sku.body),
+    skus: sku === undefined || duplicateSku !== undefined ? new Map() : vertexPricingSkus(sku.body),
   };
 }
 
@@ -1390,7 +1385,7 @@ function addPriceQuote(
   context: PricingTableContext,
   reconcile?: Reconcile,
   dispute?: ContextDispute,
-  skus?: PricingEvidence["claudeSkus"],
+  skus?: PricingEvidence["skus"],
 ): void {
   if (issue === undefined) {
     // Retired cards may only retain the exact billing name and ID from a shutdown notice.
@@ -2052,7 +2047,7 @@ function tokenTables(
                     tableContext,
                     reconcile,
                     context?.disputed,
-                    evidence.claudeSkus,
+                    evidence.skus,
                   );
                 }
           if (alternative >= 0)
@@ -2337,7 +2332,7 @@ function labeledTables(
                 tableContext,
                 reconcile,
                 context?.disputed,
-                evidence.claudeSkus,
+                evidence.skus,
               );
             }
           }
@@ -2420,6 +2415,7 @@ function mediaTables(
   sourceId: string,
   $: LoadedDocument,
   tableContexts: PricingTableContexts,
+  skus: PricingEvidence["skus"],
   reconcile?: Reconcile,
 ): void {
   $(".devsite-article-body table").each((_index, tableElement) => {
@@ -2475,6 +2471,21 @@ function mediaTables(
         if (current.length === 0) return;
         const raw = cellText(cells.last());
         const rowText = text($(row).text());
+        const imagenCount =
+          section === "Imagen" &&
+          fullRow &&
+          /^Imagen [34](?: Fast| Ultra)?$/.test(label) &&
+          headers.at(-1) === "Price / 1 count (USD)" &&
+          /^\$\d+(?:\.\d+)?$/.test(raw) &&
+          headers.at(-2) === "Output" &&
+          text(cells.eq(-2).text()) === "Image";
+        const outputSku = !imagenCount
+          ? undefined
+          : feature === "Image generation"
+            ? skus.get(`${label} Generation (output)`)
+            : feature === "Upscaling"
+              ? skus.get(`${label} Upscale (Output)`)
+              : undefined;
         const lyriaCount = section === "Lyria" && /^\$[\d.]+ \/ 1 count$/.test(raw);
         const explicitUnit: SourcePriceFact["unit"] | undefined = lyriaCount
           ? "thousand_items"
@@ -2499,7 +2510,9 @@ function mediaTables(
         for (const item of money(raw))
           for (const resolution of resolutions.length === 0 ? [undefined] : resolutions)
             for (const model of current) {
-              const unit = explicitUnit ?? veoCountUnit(model, section, operation, raw);
+              const sku = model.service_families?.includes("publishers/google") && outputSku;
+              const unit =
+                explicitUnit ?? (sku ? "image" : veoCountUnit(model, section, operation, raw));
               const conditions: SourcePriceFact["conditions"] = {
                 operation: operation || undefined,
                 resolution,
@@ -2530,23 +2543,23 @@ function mediaTables(
                 });
                 reconcile?.({
                   disposition: "raw",
-                  reason_code: "pricing_unknown_unit",
+                  reason_code: imagenCount
+                    ? "public_price_label_unsupported"
+                    : "pricing_unknown_unit",
                   sample: `${model.model_id}: ${rateMeter}: ${raw}`.slice(0, 256),
                 });
                 continue;
               }
-              addRate(
-                model,
-                publishedRate(
-                  rateMeter,
-                  lyriaCount ? multiplyDecimal(item.price, "1000") : item.price,
-                  unit,
-                  sourceId,
-                  raw,
-                  conditions,
-                ),
-                reconcile,
+              const rate = publishedRate(
+                rateMeter,
+                lyriaCount ? multiplyDecimal(item.price, "1000") : item.price,
+                unit,
+                sourceId,
+                sku ? `${headers.at(-1)}; ${raw}` : raw,
+                conditions,
               );
+              if (sku) rate.source_locator = { kind: "provider_key", value: sku };
+              addRate(model, rate, reconcile);
             }
       });
   });
@@ -3022,7 +3035,7 @@ function applyPricing(
   cacheStorageTables(models, sourceId, $, tableContexts, reconcile);
   tokenTables(models, sourceId, $, tableContexts, evidence, reconcile);
   labeledTables(models, sourceId, $, tableContexts, evidence, reconcile);
-  mediaTables(models, sourceId, $, tableContexts, reconcile);
+  mediaTables(models, sourceId, $, tableContexts, evidence.skus, reconcile);
   embeddingCountTables(models, sourceId, $, reconcile);
   inlineUnitTables(models, sourceId, $, reconcile);
   if (groundingReferences !== undefined)

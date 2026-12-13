@@ -483,6 +483,7 @@ function applyComparison(
     select("quality", "Full render", "Full render");
   } else {
     select("operation", "T2I", "Text to image");
+    select("operation", "Image generation", "Image generation");
   }
   select("quality", "standard", "Standard quality");
   select("quality", "std", "Standard quality");
