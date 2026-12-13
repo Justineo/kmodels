@@ -470,7 +470,10 @@ that does not identify an image-generation task. Input images never bind to gene
 counts; absent a reviewed input-image counter, that input charge remains caller-owned.
 Labeled output-video columns establish video pricing under family headings. Audio/silent variants
 retain their explicit boolean condition, and output-video modes remain separate operations;
-per-second video rates never become text-token meters.
+per-second video rates never become text-token meters. An exact USD amount ending in
+`/s` or `/ s` denotes seconds in an ASR input or video duration cell. A joint input
+and output duration has one rate. Keep video with and without audio distinct across
+the guide and console, and withhold an unrecognized or contradictory audio label.
 For the exact `happywan`, `happywan-prime`, and `happywan-prime-us` IDs, both video durations
 are billed separately:
 `input_video` counts actual input seconds and `video_generation` counts successfully generated

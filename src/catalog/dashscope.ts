@@ -1410,9 +1410,10 @@ function priceConditions(table: Table, row: Cell[], header: string): SourcePrice
   const mode = value(table, row, /^(?:Mode|Output video mode)(?:$| \/)/i);
   const videoType = value(table, row, /^Output video type$/i);
   const audio =
-    videoType !== undefined && /^Audio video(?: audio=true)?$/i.test(videoType)
+    videoType !== undefined && /^(?:Audio video|Video with audio)(?: audio=true)?$/i.test(videoType)
       ? true
-      : videoType !== undefined && /^Silent video(?: audio=false)?$/i.test(videoType)
+      : videoType !== undefined &&
+          /^(?:Silent video|Video without audio)(?: audio=false)?$/i.test(videoType)
         ? false
         : undefined;
   const exclusiveMinimum = tokenCount(range?.[1]);
@@ -1597,13 +1598,23 @@ function rowPrices(
         : header === "Output unit price"
           ? "video_generation"
           : undefined;
-    // Each HappyWan column states its own unit; do not borrow one from a sibling column.
-    const rateUnit = happyWan
-      ? /^\$[\d,.]+\s*\/\s*(?:s|second)$/.test(raw)
-        ? "second"
-        : undefined
-      : (unit(effectiveHeader, raw) ??
-        (sharedRateUnits.length === 1 ? sharedRateUnits[0] : undefined));
+    // Duration cells own their denominator. Never borrow seconds from another column.
+    const videoSizes =
+      cell.parts[0] === "Output video:" &&
+      cell.parts.length > 2 &&
+      cell.parts.slice(1).every((part) => /^\d{3,4}P:\s*\$\d+(?:\.\d+)?\s*\/\s*s$/.test(part));
+    const seconds =
+      videoSizes ||
+      (/^\$\d+(?:\.\d+)?\s*\/\s*(?:s|second)$/.test(raw) &&
+        ((tasks.includes("transcription") && header === "Input unit price") ||
+          (tasks.includes("video_generation") &&
+            (happyWan || /^(?:Output unit price|Input and output unit prices)$/.test(header)))));
+    const rateUnit = seconds
+      ? "second"
+      : happyWan
+        ? undefined
+        : (unit(effectiveHeader, raw) ??
+          (sharedRateUnits.length === 1 ? sharedRateUnits[0] : undefined));
     const segments = priceSegments(cell, effectiveHeader, currency);
     if (segments.length === 0) {
       if (raw === "" || /^(?:--|-)$/.test(raw) || /\bDiscontinued\b/i.test(raw)) continue;
@@ -1619,7 +1630,10 @@ function rowPrices(
     const unknownHappyWanScope =
       happyWan &&
       (happyWanMeter === undefined || !/^(?:480P|720P|1080P)$/.test(happyWanResolution ?? ""));
-    if (rateUnit === undefined || unknownHappyWanScope) {
+    const baseConditions = priceConditions(table, row, effectiveHeader);
+    const unknownVideoType =
+      seconds && table.headers.includes("Output video type") && baseConditions.audio === undefined;
+    if (rateUnit === undefined || unknownHappyWanScope || unknownVideoType) {
       input.onPricingReconciliation?.({
         disposition: "unsupported",
         reason_code:
@@ -1628,7 +1642,6 @@ function rowPrices(
       });
       continue;
     }
-    const baseConditions = priceConditions(table, row, effectiveHeader);
     // The console corroborates both directional meters and the Singapore deployment scope.
     const audioUnderstanding =
       sample === "qwen-audio-3.1-understanding" && usdTokenDirectionHeader.test(header);
@@ -1695,7 +1708,7 @@ function rowPrices(
       for (const modality of modalities) {
         const scopedConditions = modality === undefined ? conditions : { ...conditions, modality };
         const meterName =
-          happyWanMeter ??
+          (videoSizes ? "video_generation" : happyWanMeter) ??
           audioUnderstandingMeter ??
           meter(effectiveHeader, table.headings, tasks, rateUnit, scopedConditions);
         if (discountClaim && !discountKnown) {
@@ -1728,7 +1741,7 @@ function rowPrices(
               ? "source price per 10,000 characters × 100"
               : undefined,
           raw_price: segment.price,
-          raw_unit: header,
+          raw_unit: seconds ? `${header}; ${raw}` : header,
         };
         result.push(base);
         for (const { percent, period } of discounts) {
@@ -1775,6 +1788,7 @@ function priceOperations(id: string, headings: string[], headers: string[]): Mod
     result.push("image_generation");
   if (
     /video generation|video processing/.test(evidence) ||
+    id === "videoretalk" ||
     headers.some((header) => /^Output video (?:type|mode|resolution)$/i.test(header))
   )
     result.push("video_generation");
@@ -2926,6 +2940,9 @@ export function parseDashscopePricing(input: ParseInput): SourceParseResult {
             guide.region === scope.region &&
             guide.deployment_scope === scope.deployment_scope &&
             guide.service_tier === scope.service_tier &&
+            (meter !== "video_generation" ||
+              scope.audio === undefined ||
+              guide.audio === scope.audio) &&
             overlappingLabel(guide.billing_period, scope.billing_period) &&
             (meter !== "embedding" ||
               overlappingLabel(guide.modality, scope.modality) ||
@@ -2941,9 +2958,15 @@ export function parseDashscopePricing(input: ParseInput): SourceParseResult {
             (scope.context_max_tokens ?? Infinity) >= (guide.context_min_tokens ?? 0),
         ) ?? [];
       if (covered.length > 0) {
-        const agrees = covered.every(
-          (existing) => existing.unit === rate.unit && decimalsEqual(existing.price, rate.price),
-        );
+        // The console can omit the audio selector. It cannot flatten the guide's two prices.
+        const sameRate = (existing: SourcePriceFact) =>
+          existing.unit === rate.unit && decimalsEqual(existing.price, rate.price);
+        const agrees =
+          rate.meter === "video_generation" &&
+          scope.audio === undefined &&
+          covered.every((f) => f.conditions.audio !== undefined)
+            ? covered.some(sameRate)
+            : covered.every(sameRate);
         if (!agrees) {
           model.raw_price_facts.push({
             term_key: `market:conflict:${rate.meter}`,

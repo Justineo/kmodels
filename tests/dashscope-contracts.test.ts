@@ -49,6 +49,56 @@ function parse(index: string, documents: Readonly<Record<string, string>>) {
   return { result, diagnostics, findings };
 }
 
+it("keeps exact audio duration and video type when the guide abbreviates seconds", () => {
+  const { result, diagnostics } = parse(
+    `<main><section><h3>China (Beijing)</h3>
+    <table><tr><th>Model ID</th><th>Input unit price</th></tr>
+    <tr><td>paraformer-v2</td><td>$0.000012/s</td></tr>
+    <tr><td>fun-asr-mtl-realtime-2025-12-10</td><td>$0.000047/s</td></tr>
+    <tr><td>paraformer-invalid</td><td>$1/session</td></tr></table>
+    <table><tr><th>Model ID</th><th>Unit price</th></tr>
+    <tr><td>wan2.2-s2v</td><td><p>Output video:</p><p>480P: $0.071677/s</p><p>720P: $0.129018/s</p></td></tr></table>
+    <table><tr><th>Model ID</th><th>Output video type</th><th>Output video resolution</th><th>Output unit price</th></tr>
+    <tr><td>wan2.6-i2v-flash</td><td>Video with audio audio=true</td><td>720P</td><td>$0.05/s</td></tr>
+    <tr><td>wan2.6-i2v-flash</td><td>Video without audio</td><td>720P</td><td>$0.03/s</td></tr>
+    <tr><td>wan2.6-i2v-flash</td><td>Video without audio audio=true</td><td>720P</td><td>$0.01/s</td></tr></table>
+  </section></main>`,
+    {},
+  );
+  const facts = (id: string) => result.models.find((m) => m.model_id === id)?.price_facts ?? [];
+  for (const [id, price] of [
+    ["paraformer-v2", "0.000012"],
+    ["fun-asr-mtl-realtime-2025-12-10", "0.000047"],
+  ] as const)
+    expect(facts(id)).toMatchObject([
+      { meter: "input_audio", price, unit: "second", conditions: { region: "China (Beijing)" } },
+    ]);
+  expect(facts("paraformer-invalid")).toEqual([]);
+  expect(
+    Object.fromEntries(facts("wan2.2-s2v").map((f) => [f.conditions.resolution, f.price])),
+  ).toEqual({
+    "480P": "0.071677",
+    "720P": "0.129018",
+  });
+  expect(
+    facts("wan2.6-i2v-flash").toSorted((a, b) => b.price.localeCompare(a.price)),
+  ).toMatchObject([
+    {
+      meter: "video_generation",
+      price: "0.05",
+      unit: "second",
+      conditions: { resolution: "720P", audio: true },
+    },
+    {
+      meter: "video_generation",
+      price: "0.03",
+      unit: "second",
+      conditions: { resolution: "720P", audio: false },
+    },
+  ]);
+  expect(diagnostics.some((d) => d.reason_code === "pricing_unit_unsupported")).toBe(true);
+});
+
 const audioTokenUnits = ["USD/Per million tokens", "USD per million tokens"];
 describe.each(audioTokenUnits)("DashScope audio understanding prices (%s)", (unit) => {
   const id = "qwen-audio-3.1-understanding";
