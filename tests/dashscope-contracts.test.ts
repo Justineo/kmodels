@@ -1205,14 +1205,53 @@ The value is fixed to response_api.
 });
 describe("DashScope native tool tariffs", () => {
   it("uses video columns to retain audio and mode price selection under a family heading", () => {
-    const index = `<main><h2>Wan</h2><h3>Singapore</h3><table>
+    const index = `<main><h2>Wan</h2><section><h3>Singapore</h3><table>
       <tr><th>Model ID</th><th>Output video type</th><th>Output video resolution</th><th>Output price</th></tr>
       <tr><td>wan2.6-i2v-flash</td><td>Audio video audio=true</td><td>720P</td><td>$0.05/second</td></tr>
       <tr><td>wan2.6-i2v-flash</td><td>Silent video audio=false</td><td>720P</td><td>$0.025/second</td></tr></table>
-      <table><tr><th>Model ID</th><th>Output video mode</th><th>Output price</th></tr>
-      <tr><td>wan2.2-animate-mix</td><td>Standard mode wan-std</td><td>$0.18/second</td></tr>
-      <tr><td>wan2.2-animate-mix</td><td>Professional mode wan-pro</td><td>$0.26/second</td></tr></table></main>`;
-    const { result, diagnostics } = parse(index, {});
+      <table><tr><th>Model ID</th><th>Service Deployment Scope</th><th>Output video mode</th><th>Output unit price</th></tr>
+      <tr><td>wan2.2-animate-mix</td><td>International</td><td>Standard mode wan-std</td><td>$0.18/second</td></tr>
+      <tr><td>wan2.2-animate-mix</td><td>International</td><td>Professional mode<code>wan-pro</code></td><td>$0.26/s</td></tr>
+      <tr><td>wan2.2-animate-move</td><td></td><td>Professional mode wan-std</td><td>$0.12/s</td></tr></table></section></main>`;
+    const diagnostics: PricingReconciliationItem[] = [];
+    const result = parseSource({
+      provider,
+      source,
+      observedAt,
+      onPricingReconciliation: (item) => diagnostics.push(item),
+      body: JSON.stringify({
+        index: { url: source.url, body: index },
+        documents: [],
+        market: [
+          {
+            region: "ap-southeast-1",
+            scope: "international",
+            models: [
+              {
+                model: "wan2.2-animate-mix",
+                scope: "PUBLIC",
+                serviceSites: ["international"],
+                supports: { inference: true },
+                prices: [
+                  {
+                    type: "video_ratio",
+                    priceName: "Standard",
+                    price: "0.18",
+                    priceUnit: "Per second",
+                  },
+                  {
+                    type: "video_ratio_pro",
+                    priceName: "Professional",
+                    price: "0.26",
+                    priceUnit: "Per second",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    });
     const video = result.models.find((m) => m.model_id === "wan2.6-i2v-flash");
     expect(video?.tasks).toContain("video_generation");
     expect(video?.price_facts).toEqual(
@@ -1229,12 +1268,20 @@ describe("DashScope native tool tariffs", () => {
         }),
       ]),
     );
+    const mix = result.models.find((m) => m.model_id === "wan2.2-animate-mix");
+    expect(mix?.raw_price_facts).toEqual([]);
+    expect(mix?.price_facts.map((f) => [f.conditions.quality, f.price]).sort()).toEqual([
+      ["pro", "0.26"],
+      ["std", "0.18"],
+    ]);
     expect(
-      result.models
-        .find((m) => m.model_id === "wan2.2-animate-mix")
-        ?.price_facts.map((f) => f.conditions.operation)
-        .sort(),
-    ).toEqual(["professional_mode_wan_pro", "standard_mode_wan_std"]);
+      result.models.find((m) => m.model_id === "wan2.2-animate-move")?.price_facts[0]?.conditions,
+    ).toEqual({ region: "Singapore", operation: "professional_mode_wan_std" });
+    expect(
+      diagnostics
+        .filter((d) => d.reason_code === "public_price_label_unsupported")
+        .map((d) => d.sample),
+    ).toEqual(["wan2.2-animate-move:Professional mode wan-std"]);
     expect(diagnostics.some((d) => d.reason_code === "pricing_claim_conflict")).toBe(false);
   });
   it("keeps input and output image tariffs separate without relying on a family heading", () => {

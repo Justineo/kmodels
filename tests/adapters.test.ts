@@ -12378,7 +12378,7 @@ describe("DashScope adapters", () => {
       retainOmittedFacts: true,
     });
     const pricing = source("dashscope-pricing");
-    expect(pricing.extractorVersion).toBe("dashscope-pricing-v40");
+    expect(pricing.extractorVersion).toBe("dashscope-pricing-v41");
     expect(pricing).toMatchObject({
       url: "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
       format: "html",

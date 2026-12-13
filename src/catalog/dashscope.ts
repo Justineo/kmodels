@@ -1408,6 +1408,11 @@ function priceConditions(table: Table, row: Cell[], header: string): SourcePrice
     ?.replace(/,/g, "")
     .match(/(?:(\d+(?:\.\d+)?[KM]?)<)?Token≤(\d+(?:\.\d+)?[KM]?)/i);
   const mode = value(table, row, /^(?:Mode|Output video mode)(?:$| \/)/i);
+  const quality = /^Standard mode\s*wan-std$/i.test(mode ?? "")
+    ? "std"
+    : /^Professional mode\s*wan-pro$/i.test(mode ?? "")
+      ? "pro"
+      : undefined;
   const videoType = value(table, row, /^Output video type$/i);
   const audio =
     videoType !== undefined && /^(?:Audio video|Video with audio)(?: audio=true)?$/i.test(videoType)
@@ -1428,9 +1433,11 @@ function priceConditions(table: Table, row: Cell[], header: string): SourcePrice
     ...(tier === undefined || range?.[2] !== undefined || /No tiered|flat-rate/i.test(tier)
       ? {}
       : { context_tier: tier }),
-    ...(operation === undefined
-      ? {}
-      : { operation: text(operation).toLowerCase().replace(/\W+/g, "_") }),
+    ...(quality !== undefined
+      ? { quality }
+      : operation === undefined
+        ? {}
+        : { operation: text(operation).toLowerCase().replace(/\W+/g, "_") }),
     ...(resolution === undefined ? {} : { resolution }),
     ...(audio === undefined ? {} : { audio }),
     ...(subheading === undefined || !/^(?:Text|Audio|Image|Video|Image\/video)/i.test(subheading)
@@ -2832,6 +2839,13 @@ export function parseDashscopePricing(input: ParseInput): SourceParseResult {
             ? rowPrices(input, table, row, tasks, id, regional ? "CNY" : "USD")
             : billingItemPrices(input, table, row, id, billingItem);
         const parsedRates = parsed.rates;
+        const videoMode = value(table, row, /^Output video mode$/i);
+        if (videoMode && parsedRates.some((rate) => rate.conditions.quality === undefined))
+          input.onPricingReconciliation?.({
+            disposition: "unsupported",
+            reason_code: "public_price_label_unsupported",
+            sample: `${id}:${videoMode}`.slice(0, 256),
+          });
         if (
           !regional &&
           [...parsedRates, ...parsed.raw].some(
@@ -2940,6 +2954,7 @@ export function parseDashscopePricing(input: ParseInput): SourceParseResult {
             guide.region === scope.region &&
             guide.deployment_scope === scope.deployment_scope &&
             guide.service_tier === scope.service_tier &&
+            overlappingLabel(guide.quality, scope.quality) &&
             (meter !== "video_generation" ||
               scope.audio === undefined ||
               guide.audio === scope.audio) &&

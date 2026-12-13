@@ -189,6 +189,11 @@ informational evidence; their eligibility and validity are not guessed from an o
 price. Batch Chat quantity acquisition and other unresolved combined text/audio output still
 retain their literal evidence. An inventory row with no quote never establishes a free service.
 
+The pricing guide's Standard mode `wan-std` and Professional mode `wan-pro` select
+the same `std` and `pro` quality conditions as the console video rates. Match the
+label and code together, including adjacent inline markup. An unrecognized mode
+retains its separate operation and enters price-label repair.
+
 The mapping fixes no region or deployment scope from an ID's spelling. The same ID can have multiple
 published regional prices; region, deployment scope, input-token bands and other commercial
 conditions remain on those prices. Missing conditions produce candidates. A supplied region outside
