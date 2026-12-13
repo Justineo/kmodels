@@ -67,13 +67,13 @@
         "5ac13ee88d22d5a3a79b506b5429ddbf36a4947bd64fdd9f75364a48feeeecdf",
         "0b0e4e6711ec5fad1b595b3ee96c68bb5351f1f42fbb203faaa6185fce126cc2"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T19:01:53.903Z",
       "run": "49151781375",
       "refresh": "49150508777",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "b8e95ba55bb040a8fe00f27bd4a516c00e80869e7d9f3b8dbb27ae2676439d96",
         "0b0e4e6711ec5fad1b595b3ee96c68bb5351f1f42fbb203faaa6185fce126cc2"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T19:01:53.903Z",
       "run": "49151781375",
       "refresh": "49150508777",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "8726fb607cacba2d8ff8329ec512916dca1b61eb95277ca1f35e24549a0b2156",
         "0b0e4e6711ec5fad1b595b3ee96c68bb5351f1f42fbb203faaa6185fce126cc2"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T19:01:53.903Z",
       "run": "49151781375",
       "refresh": "49150508777",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3225,7 +3225,20 @@
           "target": "published.0.modalities.output.text",
           "observation": "The native row identifies the task as \"Text Generation\". The public variant preserves it as tasks: [\"text_generation\"] but leaves modalities.output empty. The Tiny Llama variant represents the same native task with modalities.output: [\"text\"]. Users filtering by text output rather than by task could miss Command A (H100).",
           "counterevidence": "A documented export rule that output modalities remain unpopulated without a separate native modality declaration, together with evidence that Tiny Llama has such a declaration and Command A (H100) does not, would refute the apparent inconsistency.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49151781375",
+            "at": "2026-12-13T19:14:36.273Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-ce5363d1e3750c9b0d44",
+              "url": "https://docs.aws.amazon.com/agent-registry/latest/APIReference/Welcome.md",
+              "hash": "ef9426b7376056a998fa2fd81135cb202c6d15d2faa753ed3b06ca5d157cca8c",
+              "excerpt": " # Welcome AWS Agent Registry is a managed catalog for publishing and discovering resources such as Model Context Protocol (MCP) servers, agents, and agent skills. The Agent Registry API is its data-plane interface for discovering, searching, and retrieving the approved records published to a registry. The companion Agent Registry Control API provides registry and record management operations. This document was last published on December 12, 2026. "
+            }
+          ]
         }
       ]
     }
