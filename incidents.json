@@ -67,13 +67,13 @@
         "d2324f3a3791980a8984cf7b18e4f582dd7995506c5b494952be69533fcdd8a5",
         "8aa1c0ed8df1bc7c826d34269576243e2ea63a0198bb93907ff92ce4afd584ab"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T16:03:13.826Z",
       "run": "49132641840",
       "refresh": "49131523236",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "4a6ca226490008773ff3c93cf95e130fabf98845f3ad2422d6eb75b2aca4701b",
         "8aa1c0ed8df1bc7c826d34269576243e2ea63a0198bb93907ff92ce4afd584ab"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T16:03:13.826Z",
       "run": "49132641840",
       "refresh": "49131523236",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "3c8aec43674502bdb88b7e7d8e01845b1d0b20dcc3f41e80cdb3662f707f8dca",
         "8aa1c0ed8df1bc7c826d34269576243e2ea63a0198bb93907ff92ce4afd584ab"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T16:03:13.826Z",
       "run": "49132641840",
       "refresh": "49131523236",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3154,7 +3154,20 @@
           "target": "published.0.limits",
           "observation": "The native row states \"64k per-request / 32k per-question\", but the public variant exposes only \"context_tokens\": 64000. Users can see the request limit but may incorrectly assume a single question can use the full 64k.",
           "counterevidence": "A field or linked limit on the same public API variant that explicitly exposes the 32k per-question cap, or evidence that the cap does not apply to this deployment.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49132641840",
+            "at": "2026-12-13T16:14:39.447Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-6ae4c558baed6576a231",
+              "url": "https://docs.typesafe.ai/concepts/state.md",
+              "hash": "6c3ba2fbdfea28f72c54a3d9e083a4b5a05fd70923d1aa9d3df38641279c3480",
+              "excerpt": "typesafe.ai/llms.txt > Use this file to discover all available pages before exploring further. # State > What state is, how to structure it, and how to give a System One model the context it needs. **State** is the content you ask a System One model to evaluate. It could be a support message, a passage of text, a photo, or the current state of your application. You pass it in the `state` field of an API request, alongside the questions you want answered. Each request evaluates one state against one or more questions. All questions see the same state and are evaluated independently. You can mix [Choice](https://docs.typesafe.ai/primitives/choice.md), [Score](https://docs.typesafe.ai/primitives/score.md), [Noul](https://docs.typesafe.ai/primitives/noul.md), and [Box](https://docs.typesafe.ai"
+            }
+          ]
         },
         {
           "model_id": "jev-1.14.0",
@@ -3162,7 +3175,20 @@
           "target": "published.0.limits",
           "observation": "The native row states \"64k per-request / 32k per-question\", but the public variant exposes only \"context_tokens\": 64000. Users can see the request limit but may incorrectly assume a single question can use the full 64k.",
           "counterevidence": "A field or linked limit on the same public API variant that explicitly exposes the 32k per-question cap, or evidence that the cap does not apply to this deployment.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49132641840",
+            "at": "2026-12-13T16:14:39.447Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-6ae4c558baed6576a231",
+              "url": "https://docs.typesafe.ai/concepts/state.md",
+              "hash": "6c3ba2fbdfea28f72c54a3d9e083a4b5a05fd70923d1aa9d3df38641279c3480",
+              "excerpt": "typesafe.ai/llms.txt > Use this file to discover all available pages before exploring further. # State > What state is, how to structure it, and how to give a System One model the context it needs. **State** is the content you ask a System One model to evaluate. It could be a support message, a passage of text, a photo, or the current state of your application. You pass it in the `state` field of an API request, alongside the questions you want answered. Each request evaluates one state against one or more questions. All questions see the same state and are evaluated independently. You can mix [Choice](https://docs.typesafe.ai/primitives/choice.md), [Score](https://docs.typesafe.ai/primitives/score.md), [Noul](https://docs.typesafe.ai/primitives/noul.md), and [Box](https://docs.typesafe.ai"
+            }
+          ]
         }
       ]
     }
