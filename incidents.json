@@ -67,13 +67,13 @@
         "c6b8dfd887d4bba7682ba89d06c4032cc62317d197db43ee89556440a28819c0",
         "9087c763637d9492c267445dde36fc0257410a79476949a823230ff5b99177fa"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T04:32:56.388Z",
       "run": "49068257592",
       "refresh": "49067119750",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "98503dd395fdc7e85d3c62aa24def9dd662fcd8380056b71a3f948ebceaceb8c",
         "9087c763637d9492c267445dde36fc0257410a79476949a823230ff5b99177fa"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T04:32:56.388Z",
       "run": "49068257592",
       "refresh": "49067119750",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "c3f1efdfe425752911e2f50861ce24c6acb794b8918e8d37776687a054def1d4",
         "9087c763637d9492c267445dde36fc0257410a79476949a823230ff5b99177fa"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T04:32:56.388Z",
       "run": "49068257592",
       "refresh": "49067119750",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -2804,7 +2804,20 @@
           "target": "published.0.limits",
           "observation": "The native row states a maximum request length of 4,000 characters. Both the unversioned variant and the 2026-09-08 variant export empty limits objects, leaving catalog users without the documented character limit for request validation.",
           "counterevidence": "A scope-qualified source showing that the 4,000-character limit does not apply to either exported variant, or an export field that already conveys the same character limit.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49068257592",
+            "at": "2026-12-13T04:47:35.314Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-cc8e534135229db7660c",
+              "url": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/limits-quotas-regions",
+              "hash": "228c1e2c44882de2bd776d323e11b3bb49007fc090e53ac2edcf96a25ce68cfa",
+              "excerpt": "is page requires authorization. You can try signing in or changing directories. Access to this page requires authorization. You can try changing directories. Foundry Agent Service limits, quotas, and regional support Feedback Summarize this article for me Foundry Agent Service enforces quotas and limits on agent artifacts, file uploads, messages, and tool registrations. Understanding these limits helps you design applications that scale without hitting service boundaries. This article lists default limits, supported regions, compatible models, and guidance for handling limit errors. Note Foundry Agent Service is generally available (GA). Some sub-features are in public preview and might have different constraints. Voice-based agents support real-time spoken conversations. For model configu"
+            }
+          ]
         }
       ]
     }
