@@ -1310,13 +1310,15 @@ function pricing(
       .join("\n") || body.slice(0, 4096);
   const fastIds = new Set<string>();
   const partnerOnly =
-    /^Claude [\w. -]+ \(retired, except on (?:Bedrock and )?Claude Models on Google Cloud \(Google managed\)(?: and Bedrock)?\)$/;
+    /^Claude [\w. -]+ \(retired, except on (?:Amazon Bedrock \(bedrock-runtime\)|(?:Bedrock and )?Claude Models on Google Cloud \(Google managed\)(?: and Bedrock)?)\)$/;
+  const partnerOnlyNames = new Set<string>();
   for (const { table, kind } of priceTables) {
     for (const values of [...table.rows, ...table.irregular]) {
       const nativeLabel = values[0] ?? "";
       // These rows explicitly describe surviving partner-platform offers after direct API
       // retirement. They neither price the direct Claude API nor require a direct model join.
       if (partnerOnly.test(nativeLabel)) {
+        partnerOnlyNames.add(key(nativeLabel));
         input.onPricingReconciliation?.({
           disposition: "excluded",
           reason_code: "retired_partner_only_price",
@@ -1430,6 +1432,17 @@ function pricing(
       });
     }
   }
+
+  for (const model of models.values())
+    if (
+      model.status === "retired" &&
+      model.retired_at &&
+      model.retired_at < input.observedAt.slice(0, 10) &&
+      partnerOnlyNames.has(key(model.model_id)) &&
+      !model.price_facts.length &&
+      !model.raw_price_facts.length
+    )
+      model.pricing_state = "not_applicable";
 
   const tools = parsedTables.find(
     (table) =>

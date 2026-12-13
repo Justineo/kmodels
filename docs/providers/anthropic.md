@@ -290,8 +290,9 @@ another TTL excludes it from that lookup without making claims about the consume
 Unreviewed TTL scopes retain their uncertainty.
 
 Rows explicitly marked `retired, except on … Claude Models on Google Cloud (Google managed)` with
-Bedrock named either before or after that phrase describe surviving partner availability, not current
-direct Claude API prices. Exclude those rows and their tool-overhead claims before direct-model
+Bedrock named either before or after that phrase, or naming only `Amazon Bedrock (bedrock-runtime)`,
+describe surviving partner availability. A matching direct ID with independently confirmed
+past retirement and no remaining direct quotes has no direct offer. Exclude the partner rows and their tool-overhead claims before direct-model
 binding, retaining their exclusion diagnostics and
 historical catalog identities. Other unknown qualifiers remain unbound or raw; they do not inherit
 this exclusion merely by mentioning a partner.

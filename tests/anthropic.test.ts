@@ -1307,6 +1307,8 @@ describe("Anthropic adapters", () => {
       [native, true],
       [nativeTrailingBedrock, true],
       [nativeLeadingBedrock, true],
+      ["Claude Haiku 3.5 (retired, except on Amazon Bedrock (bedrock-runtime))", true],
+      ["Claude Haiku 3.5 (retired, except on Amazon Bedrock (other))", false],
       [nativeTrailingBedrock.replace("retired", "available"), false],
     ] as const) {
       const failures: string[] = [];
@@ -1331,6 +1333,23 @@ describe("Anthropic adapters", () => {
       expect(
         result.models.find(({ model_id }) => model_id === "claude-fable-5")?.price_facts.length,
       ).toBeGreaterThan(0);
+    }
+  });
+  it("requires independent retirement before reporting no direct offer for a partner-only row", async () => {
+    const row =
+      "| Claude Sonnet 4.5 (retired, except on Amazon Bedrock (bedrock-runtime)) | $3 / MTok | $3.75 / MTok | $6 / MTok | $0.30 / MTok | $15 / MTok |";
+    const overrides = {
+      "/docs/en/about-claude/pricing.md": (await fixture("anthropic/pricing.md")).replace(
+        "| Claude Fable 5",
+        row + "\n| Claude Fable 5",
+      ),
+      "/docs/en/about-claude/model-deprecations.md": `${await fixture("anthropic/lifecycle.md")}\n${await fixture("anthropic/lifecycle-sonnet-4-5.md")}`,
+    };
+    for (const date of ["2026-11-20", "2026-12-10"]) {
+      const result = await anthropicSource({ observedAt: date + "T01:03:44.660Z", overrides });
+      const model = result.models.find((m) => m.model_id === "claude-sonnet-4-5-20250929");
+      expect(model?.price_facts).toEqual([]);
+      expect(model?.pricing_state === "not_applicable").toBe(date === "2026-12-10");
     }
   });
   it("skips retired partner-only tool-overhead rows instead of leaving them unbound", async () => {
