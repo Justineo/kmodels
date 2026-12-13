@@ -121,7 +121,7 @@ export function pricingReview(
     if (label === "Unknown" || label === "Incomplete" || label === "Varies") issue = label;
     else if (varies) issue = "Varies";
     else if (lost.length) issue = "Lost rate";
-    else if (label?.startsWith("Est. ") || label?.startsWith("After credits ")) issue = "Estimate";
+    else if (label && /^(Est\. |After credits |USD ref\. )/.test(label)) issue = "Estimate";
     else if (missing) issue = "Missing direction";
     else if (ids) issue = "Lookup gap";
     if (issue)

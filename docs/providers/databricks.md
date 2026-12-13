@@ -223,6 +223,10 @@ pricing joins remain required.
 Overlapping Databricks DBU and delegated Google USD quotes are not proof of two additive charges or
 of a selectable billing currency. When the source does not establish their precedence or disjoint
 scope, shared conflict resolution preserves the quotes as `conflicting_values` raw evidence.
+The overview can show the explicitly delegated Global Standard USD reference when all four
+text and image meters have exactly one matching pass-through amount, both input prices
+agree and the only competing evidence is DBU. The tooltip distinguishes image tokens from
+text tokens. No currency conversion, additive charge or executable rate follows from this reference.
 
 ## Canonical projection
 

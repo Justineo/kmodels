@@ -1317,6 +1317,8 @@ all three price columns and exposes its explanation through the shared tooltip:
   in the tooltip. It supplies neither an exact lookup result nor a calculable rate;
 - `After credits` for a dated, explicitly credit-adjusted pair of text quotes under one
   reference scope. Treat this as an estimate during pricing review and exclude it from arithmetic;
+- `USD ref.` for a complete delegated text and image quote alongside overlapping DBU
+  prices. The unresolved settlement basis keeps the amounts out of exact price columns;
 - `Varies` for one context-dependent model offer;
 - `Free`, `Quote`, `Unpublished`, or `Incomplete` for one non-numeric model offer;
 - a base-rate count for one exact offer that cannot fit the three summary columns. Exact

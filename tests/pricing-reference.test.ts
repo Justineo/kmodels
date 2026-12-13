@@ -787,6 +787,78 @@ describe("projectPricingTableSummary", () => {
     });
   });
 
+  it("keeps a complete pass-through quote indicative when DBU and USD overlap", () => {
+    const model = makeModel();
+    const version = "a".repeat(64);
+    const catalog: Catalog = {
+      catalog_version: version,
+      generated_at: observedAt,
+      models: [model],
+      providers: [
+        {
+          id: model.provider_id,
+          name: "Acme",
+          kind: "hosted",
+          homepage: "https://example.com",
+          catalog_scope: "global",
+          source_ids: [sourceRef],
+          last_successful_sync_at: observedAt,
+        },
+      ],
+      sources: [],
+      coverage: [],
+      warnings: [],
+    };
+    function summary(duplicate: boolean) {
+      const terms = (["input_text", "output_text", "input_image", "output_image"] as const).map(
+        (meter) => {
+          const amount = meter === "output_image" ? "$60" : meter === "output_text" ? "$3" : "$0.5";
+          const quote = {
+            ...sourceObservation,
+            raw: {
+              amount,
+              meter,
+              denomination: "USD",
+              unit: "Google pass-through price per 1M tokens",
+              conditions: [
+                { dimension: "service_tier", value: "standard" },
+                { dimension: "endpoint", value: "global" },
+              ],
+            },
+          };
+          return rateTerm(
+            meter,
+            meter,
+            [],
+            [
+              {
+                impact: "base_price",
+                reason: "conflicting_values",
+                observations: [
+                  { ...sourceObservation, raw: { denomination: "DBU", amount: "8" } },
+                  quote,
+                  ...(duplicate ? [{ ...quote, raw: { ...quote.raw, amount: "$9" } }] : []),
+                ],
+              },
+            ],
+          );
+        },
+      );
+      const pub = websitePublication(
+        catalog,
+        makePricing([makeOffer("public", terms)], model.provider_id, model.uid),
+        version,
+      );
+      return parseWebsiteCatalog(pub.catalog, pub.pricing).models[0]?.pricing;
+    }
+    expect(summary(false)?.status).toMatchObject({
+      label: "USD ref. $0.5 in · $3 out",
+      description: expect.stringContaining("image output $60"),
+    });
+    expect(summary(false)?.input).toBeUndefined();
+    expect(summary(true)?.status?.label).toBe("Incomplete");
+  });
+
   it("does not pair an unqualified image price with a text embedding", () => {
     const model = makeModel({ tasks: ["embeddings"] });
     const offer = makeOffer("public", [

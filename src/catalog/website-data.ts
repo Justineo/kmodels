@@ -656,7 +656,50 @@ function creditEstimate(offer: PricingOffer, observedAt: string | undefined) {
   if (input && output)
     return {
       label: `After credits $${input} in · $${output} out`,
-      description: `Standard global pricing per million text tokens at short context through ${match.validity?.until?.value}, assuming eligibility for account credits. The gross request rate is unknown.`,
+      description: `Standard global pricing per million text tokens at short context through ${match.validity?.until?.value}, assuming eligibility for account credits. This quote excludes the gross request rate.`,
+    };
+}
+
+// A delegated quote can be compared in its published currency, without
+// choosing a settlement method or turning overlapping DBU rates into USD.
+function passThroughReference(offer: PricingOffer) {
+  if (offer.states.length || offer.terms.length !== 4) return;
+  const amounts = new Map<string, string>();
+  for (const term of offer.terms) {
+    if (term.kind !== "rate" || term.variants.length || term.meter.namespace !== "kmodels") return;
+    const rows = term.raw_variants;
+    if (
+      !rows.every((v) => v.reason === "conflicting_values") ||
+      !rows.some((v) => v.observations.some((o) => o.raw.denomination === "DBU"))
+    )
+      return;
+    const [quote, other] = rows.flatMap((v) =>
+      v.observations
+        .filter((o) => o.raw.denomination !== "DBU")
+        .map((o) => ({ raw: o.raw, validity: v.validity })),
+    );
+    if (!quote || other || quote.validity) return;
+    const { raw } = quote;
+    if (
+      raw.unit !== "Google pass-through price per 1M tokens" ||
+      raw.denomination !== "USD" ||
+      raw.meter !== term.meter.value ||
+      !raw.amount ||
+      !/^\$\d+(?:\.\d+)?$/.test(raw.amount) ||
+      raw.conditions?.length !== 2 ||
+      !raw.conditions.some((c) => c.dimension === "endpoint" && c.value === "global") ||
+      !raw.conditions.some((c) => c.dimension === "service_tier" && c.value === "standard")
+    )
+      return;
+    amounts.set(raw.meter, raw.amount);
+  }
+  const input = amounts.get("input_text"),
+    output = amounts.get("output_text"),
+    image = amounts.get("output_image");
+  if (input && input === amounts.get("input_image") && output && image)
+    return {
+      label: `USD ref. ${input} in · ${output} out`,
+      description: `Google pass-through reference per million tokens, Standard global endpoint. Text or image input ${input}, text output ${output}, image output ${image}. Databricks also lists DBU rates. Which tariff applies is unresolved.`,
     };
 }
 
@@ -734,7 +777,10 @@ function pricingStatus(
     };
 
   const offer = view.modelMechanisms[0]!;
-  const estimate = mediaEstimate(offer) ?? creditEstimate(offer, view.snapshot?.observed_at);
+  const estimate =
+    mediaEstimate(offer) ??
+    creditEstimate(offer, view.snapshot?.observed_at) ??
+    passThroughReference(offer);
   if (estimate) return estimate;
   const summary = offerStateSummary(offer, modelRef);
   if (summary === "Free")

@@ -194,11 +194,17 @@ it("keeps estimates in review and detects a real rate replaced by one", () => {
     status: "active" as const,
     pricing: { outcome: "offers" as const, status: { label, description: "Image" } },
   });
-  const estimated = row("Est. $0.03+/image");
-  expect(pricingReview([], [estimated])).toMatchObject([{ issue: "Estimate", lost: [] }]);
-  expect(pricingReview([row("$0.03 / image")], [estimated])).toMatchObject([
-    { issue: "Lost rate", lost: ["single"] },
-  ]);
+  for (const label of [
+    "Est. $0.03+/image",
+    "After credits $2 in · $10 out",
+    "USD ref. $2 in · $12 out",
+  ]) {
+    const estimated = row(label);
+    expect(pricingReview([], [estimated])).toMatchObject([{ issue: "Estimate", lost: [] }]);
+    expect(pricingReview([row("$0.03 / image")], [estimated])).toMatchObject([
+      { issue: "Lost rate", lost: ["single"] },
+    ]);
+  }
 });
 
 it("reviews persistent cache-only rates and exact inference IDs without counting a loss", () => {
