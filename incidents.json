@@ -2795,8 +2795,18 @@
       "evidence": "ea4f39d9a1f50d4ddf640b9621fbecc830eb6a10230da1dc813f19d8336beadd",
       "sample": "30b5bf1584bedee81720ec59c1d865e6a8981f72bb085463632484d48dc19da3",
       "reserved_usd": 0.09484,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.007791,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "gpt-image-2.5-flare",
+          "source": "official.Max request (characters)",
+          "target": "published.0.limits",
+          "observation": "The native row states a maximum request length of 4,000 characters. Both the unversioned variant and the 2026-09-08 variant export empty limits objects, leaving catalog users without the documented character limit for request validation.",
+          "counterevidence": "A scope-qualified source showing that the 4,000-character limit does not apply to either exported variant, or an export field that already conveys the same character limit.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
