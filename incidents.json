@@ -67,13 +67,13 @@
         "1396506d1fd05b29be999c33891ee1cf583b3ffee6a6fa085be56f1935dd0607",
         "8d70153ed831233f5e7c8964d7de8ec9710c7d92cbeac50fede166c0ad94be8f"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T12:04:18.208Z",
       "run": "49108406237",
       "refresh": "49107226408",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "b3d23d33d5f044d86050a51216fb5cbc2d2d036b3f2f61ed330520495453d347",
         "8d70153ed831233f5e7c8964d7de8ec9710c7d92cbeac50fede166c0ad94be8f"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T12:04:18.208Z",
       "run": "49108406237",
       "refresh": "49107226408",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "43145a815477545b8db3118acffea0173f305c5dda0fd44407104dc25ac5d0a2",
         "8d70153ed831233f5e7c8964d7de8ec9710c7d92cbeac50fede166c0ad94be8f"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T12:04:18.208Z",
       "run": "49108406237",
       "refresh": "49107226408",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3040,7 +3040,20 @@
           "target": "public_request_token_rates.0.status",
           "observation": "The provider's Chat models row lists input tokens as \"Free\" for this exact API model string, but the public input_text rate is marked \"different_deployment\". The export does not tell users that input tokens are free on the listed chat offering.",
           "counterevidence": "Provider documentation showing that the free rate applies only to a different deployment, or an equivalent zero input-token rate published for this same chat variant.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49108406237",
+            "at": "2026-12-13T12:17:40.952Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-5f018645a9a3344045b7",
+              "url": "https://docs.together.ai/docs/dedicated-endpoints/pricing.md",
+              "hash": "72582c89e406154b43b4fa1293c12d3ce8bffd481aad089b11acb389332d7c3a",
+              "excerpt": "t when you create a deployment. ## How scaling affects cost Billing is proportional to the number of ready replicas across all deployments in your project, which you can track as `status.readyReplicas` when you [poll deployment status](https://docs.together.ai/docs/dedicated-endpoints/manage.md#poll-deployment-status). For a given deployment, you control how much it costs with its [replica bounds](https://docs.together.ai/docs/dedicated-endpoints/scaling.md#replica-bounds), and by stopping it when you don't need it: * **`minReplicas`:** This sets the floor for a deployment's cost. These replicas will run and bill continuously, so set it to the lowest count that meets your latency target. * **`maxReplicas`:** This sets the ceiling for a deployment's cost. The deployment never bills for more"
+            }
+          ]
         },
         {
           "model_id": "Prism-ML/Ternary-Bonsai-27B",
@@ -3048,7 +3061,20 @@
           "target": "public_request_token_rates.1.status",
           "observation": "The provider's Chat models row lists output tokens as \"Free\" for this exact API model string, but the public output_text rate is marked \"different_deployment\". Users cannot determine from the export that generated tokens are free on the listed chat offering.",
           "counterevidence": "Provider documentation showing that the free rate applies only to a different deployment, or an equivalent zero output-token rate published for this same chat variant.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49108406237",
+            "at": "2026-12-13T12:17:40.952Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-5f018645a9a3344045b7",
+              "url": "https://docs.together.ai/docs/dedicated-endpoints/pricing.md",
+              "hash": "72582c89e406154b43b4fa1293c12d3ce8bffd481aad089b11acb389332d7c3a",
+              "excerpt": "t when you create a deployment. ## How scaling affects cost Billing is proportional to the number of ready replicas across all deployments in your project, which you can track as `status.readyReplicas` when you [poll deployment status](https://docs.together.ai/docs/dedicated-endpoints/manage.md#poll-deployment-status). For a given deployment, you control how much it costs with its [replica bounds](https://docs.together.ai/docs/dedicated-endpoints/scaling.md#replica-bounds), and by stopping it when you don't need it: * **`minReplicas`:** This sets the floor for a deployment's cost. These replicas will run and bill continuously, so set it to the lowest count that meets your latency target. * **`maxReplicas`:** This sets the ceiling for a deployment's cost. The deployment never bills for more"
+            }
+          ]
         }
       ]
     }
