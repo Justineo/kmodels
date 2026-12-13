@@ -3145,8 +3145,26 @@
       "evidence": "a43d85037294d2cf693f3645d353f50270ea2541880518e87faf29caf6094c89",
       "sample": "981a5cc245da5f39ce64d96e66090397538b4411a40b280dec06681aef4c1923",
       "reserved_usd": 0.067165,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.006589,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "jev-1.13.0",
+          "source": "official.Context length",
+          "target": "published.0.limits",
+          "observation": "The native row states \"64k per-request / 32k per-question\", but the public variant exposes only \"context_tokens\": 64000. Users can see the request limit but may incorrectly assume a single question can use the full 64k.",
+          "counterevidence": "A field or linked limit on the same public API variant that explicitly exposes the 32k per-question cap, or evidence that the cap does not apply to this deployment.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "jev-1.14.0",
+          "source": "official.Context length",
+          "target": "published.0.limits",
+          "observation": "The native row states \"64k per-request / 32k per-question\", but the public variant exposes only \"context_tokens\": 64000. Users can see the request limit but may incorrectly assume a single question can use the full 64k.",
+          "counterevidence": "A field or linked limit on the same public API variant that explicitly exposes the 32k per-question cap, or evidence that the cap does not apply to this deployment.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
