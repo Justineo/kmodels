@@ -2766,8 +2766,18 @@
       "evidence": "3af6f08bac7eca38e70355046bcb8f9a8b46fc7cfd4fd274733dc0abb906ccd9",
       "sample": "25ecc7ad782b491577177b196d320bb38d05a12634cb191622d7271c22eee8a0",
       "reserved_usd": 0.07606,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.006499,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "indiejoseph/bert-base-cantonese",
+          "source": "inferenceProviderMapping.0.task",
+          "target": "tasks.fill_mask",
+          "observation": "The excerpt shows a live hf-inference mapping with the exact providerId \"indiejoseph/bert-base-cantonese\" and task \"fill-mask\". The public variant lists only \"text_generation\". Users filtering for masked-token prediction may miss the model, while users selecting it for open-ended generation may expect the wrong interface.",
+          "counterevidence": "A documented catalog taxonomy and routing contract showing that \"text_generation\" intentionally covers fill-mask and lets users discover and invoke it as such, or a full native row showing that the quoted mapping does not apply to this exported API variant.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
