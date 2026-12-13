@@ -3216,8 +3216,18 @@
       "evidence": "452ac82a2a43babbeecfa5a0d9166f50c2c76822deb80e049188a65fd88929d2",
       "sample": "251b7cf073258cf527fe86029e6289407ae4246fb29b3169f4379a982b7f1ef0",
       "reserved_usd": 0.088545,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.008177,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "cohere-command-a-h100",
+          "source": "official.Task",
+          "target": "published.0.modalities.output.text",
+          "observation": "The native row identifies the task as \"Text Generation\". The public variant preserves it as tasks: [\"text_generation\"] but leaves modalities.output empty. The Tiny Llama variant represents the same native task with modalities.output: [\"text\"]. Users filtering by text output rather than by task could miss Command A (H100).",
+          "counterevidence": "A documented export rule that output modalities remain unpopulated without a separate native modality declaration, together with evidence that Tiny Llama has such a declaration and Command A (H100) does not, would refute the apparent inconsistency.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
