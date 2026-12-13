@@ -370,7 +370,10 @@ For an exact overlapping claim, authority is:
 2. a first-party price book: an exact Microsoft model-family row or an explicitly delegated
    provider price book, currently Anthropic for Claude.
 
-Exact-version pricing takes precedence over a base-model fallback for that version. There is no
+Exact-version pricing takes precedence over a base-model fallback for that version.
+For a single catalog identity, a Retail cache-only quote retains its own amounts
+and regions while the public table can supply the missing text directions.
+There is no
 additional automatic winner between two conflicting price books at the same authority and binding
 scope. The account-scoped ARM inventory collects model and availability facts without querying
 Retail Prices. Its meter joins remain readable in historical bundles and sit outside the public

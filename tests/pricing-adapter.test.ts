@@ -4447,6 +4447,41 @@ describe("parsed-source canonical pricing adapter", () => {
       }),
     ]);
   });
+  it("keeps the only version's cache tariff alongside the base book's input and output", () => {
+    const { source } = pricingManifest();
+    const fallback = baseModelPricingSource("gemini-base");
+    const exact = { ...model(), version: "v1", uid: modelRef + "@v1" };
+    exact.price_facts = [{ ...tokenRate("1", {}), meter: "cache_read_text" }];
+    const base = model();
+    base.price_facts = [
+      tokenRate("2", {}),
+      { ...tokenRate("4", {}), meter: "output_text" },
+      { ...tokenRate("9", {}), meter: "cache_read_text" },
+    ];
+    const sources = [
+      { source, models: [exact] },
+      { source: fallback, models: [withPriceSource(base, fallback.id)] },
+    ];
+    const compile = (models: ParsedProviderModel[]) =>
+      assembleParsedProviderPricing(providerId, observedAt, sources, models);
+    const result = compile([exact]);
+    const terms = result?.books.flatMap((b) => b.offers.flatMap((o) => o.terms));
+    expect(
+      terms?.flatMap((t) => (t.kind === "rate" ? [[t.meter.value, t.source_refs]] : [])),
+    ).toEqual(
+      expect.arrayContaining([
+        ["cache_read_text", [source.id]],
+        ["input_text", [fallback.id]],
+        ["output_text", [fallback.id]],
+      ]),
+    );
+    const sibling = { ...exact, version: "v2", uid: modelRef + "@v2" };
+    const split = compile([exact, sibling]);
+    expect(split?.books.find((b) => b.scope.model_refs?.includes(exact.uid))?.source_refs).toEqual([
+      source.id,
+    ]);
+  });
+
   it("uses base-model pricing as a fallback when exact numeric evidence exists", () => {
     const { source: exactSource } = pricingManifest();
     const fallbackSource = baseModelPricingSource("gemini-base-model-pricing");

@@ -468,7 +468,9 @@ with that exact provider model ID that lack exact numeric evidence. The shared
 scope does not merge catalog identities or claim that a particular version was
 named by the source. Exact numeric books remove their tuple from the fallback
 scope, so exact evidence cannot compete with a base-model rate or leak to
-sibling versions.
+sibling versions. For a single catalog identity, a base-model price book may supply
+missing text input or output meters alongside an exact text or cache-read rate.
+Never fill individual regions or tiers of a meter already quoted for the version.
 
 ### Offers
 

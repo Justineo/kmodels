@@ -158,11 +158,19 @@ export function assembleParsedProviderPricing(
   const publishedGroups = groupModelsById(publishedModels);
   const pricingSources = sources.filter(({ source }) => isPricingSource(source));
   const numericAuthorityByModel = new Map<string, number>();
+  const exactMeters = new Map<string, Set<SourcePriceFact["meter"]>>();
   for (const { source, models } of pricingSources) {
     for (const model of models) {
-      if (!model.price_facts.some((rate) => rateMode(rate) === "usage")) continue;
+      if (!model.price_facts.length) continue;
       const binding = pricingBinding(source, model, publishedByUid, publishedGroups);
       if (binding === undefined) continue;
+      if (source.pricingEvidence?.binding !== "base_model_id") {
+        const uid = binding.model.uid;
+        const meters = exactMeters.get(uid) ?? new Set<SourcePriceFact["meter"]>();
+        for (const fact of model.price_facts) meters.add(fact.meter);
+        exactMeters.set(uid, meters);
+      }
+      if (!model.price_facts.some((rate) => rateMode(rate) === "usage")) continue;
       const authority = pricingEvidencePriority(source);
       for (const modelRef of binding.modelRefs)
         numericAuthorityByModel.set(
@@ -171,17 +179,6 @@ export function assembleParsedProviderPricing(
         );
     }
   }
-  const exactPriceRefs = new Set(
-    pricingSources.flatMap(({ source, models }) =>
-      source.pricingEvidence?.binding === "base_model_id"
-        ? []
-        : models.flatMap((model) => {
-            if (model.price_facts.length === 0) return [];
-            const published = resolvePublishedModel(model, publishedByUid, publishedGroups);
-            return published === undefined ? [] : [published.uid];
-          }),
-    ),
-  );
   const atoms = new Map<string, ProviderAtomRegistryEntry>();
   const labelIndex = categoricalLabelIndex(categoricalLabels);
   const contexts = new Map<string, AdapterContext>();
@@ -191,10 +188,30 @@ export function assembleParsedProviderPricing(
       const binding = pricingBinding(source, model, publishedByUid, publishedGroups);
       if (binding === undefined) continue;
       const { bookKey, bookName, model: bound } = binding;
-      const candidateModelRefs =
-        source.pricingEvidence?.binding === "base_model_id"
-          ? binding.modelRefs.filter((modelRef) => !exactPriceRefs.has(modelRef))
-          : binding.modelRefs;
+      let candidateModelRefs = binding.modelRefs;
+      let pricing = bound;
+      if (source.pricingEvidence?.binding === "base_model_id") {
+        const [only] = binding.modelRefs;
+        const exact =
+          only && publishedGroups.get(bound.model_id)?.length === 1
+            ? exactMeters.get(only)
+            : undefined;
+        if (exact) {
+          // A unique version can inherit an absent text direction, not a missing tier.
+          if (
+            bound.pricing_state !== "numeric" ||
+            bound.state_facts?.length ||
+            bound.raw_price_facts.length ||
+            !(exact.has("cache_read_text") || exact.has("input_text") || exact.has("output_text"))
+          )
+            continue;
+          const missing = bound.price_facts.filter(
+            ({ meter }) => (meter === "input_text" || meter === "output_text") && !exact.has(meter),
+          );
+          if (!missing.length) continue;
+          pricing = { ...bound, price_facts: missing };
+        } else candidateModelRefs = binding.modelRefs.filter((ref) => !exactMeters.has(ref));
+      }
       const authority = pricingEvidencePriority(source);
       const modelRefs =
         bound.pricing_state === "not_published" && bound.price_facts.length === 0
@@ -217,7 +234,7 @@ export function assembleParsedProviderPricing(
         continue;
       }
       const context = adapterContext(contexts, providerId, bookKey, bookName, atoms, labelIndex);
-      addPricing(context, source.id, bound, modelRefs);
+      addPricing(context, source.id, pricing, modelRefs);
     }
   }
   const commercialFacts = pricingSources.flatMap(
