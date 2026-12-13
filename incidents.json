@@ -3286,8 +3286,34 @@
       "evidence": "43df4f4482019d2d001843835f453eeac7c73a78c860c2e832c251b23c467c80",
       "sample": "5e342bf8eccd4062f80a1194ec9e823b6b306886a5d22feaf4b0c5f58fe8ae6f",
       "reserved_usd": 0.091285,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.010677,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "databricks-claude-fable-5-2",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.modalities.input",
+          "observation": "The provider text says the model \"accepts text and image inputs and generates text,\" but the public variant exports an empty input list. Users filtering for text or image inputs may miss this model.",
+          "counterevidence": "Variant-specific documentation showing that neither input modality is accepted on this exact API variant, or that the quoted sentence describes a different model.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "databricks-claude-fable-5-2",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.description",
+          "observation": "The public description contains only the usage-policy notice. The provider excerpt describes a multimodal reasoning model with function calling and adaptive thinking. Reasoning and tool calling are represented elsewhere in the export, but users reading the description see no explanation of what the model does.",
+          "counterevidence": "Evidence that the excerpt's model description refers to a different variant, or that catalog users receive a separate model summary and this field is specifically reserved for compliance notices.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "databricks-gemini-4-neon",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.description",
+          "observation": "The provider says the model is \"available only through Unity Gateway\" and instructs users to \"Use the model service name in your requests,\" listing `system.ai.gemini-4-neon`. The public variant omits that restriction and service name; it lists no API endpoints or aliases either. Users may mistake the exported `databricks-gemini-4-neon` API ID for the identifier to send.",
+          "counterevidence": "Evidence that `databricks-gemini-4-neon` is accepted directly for this exact variant, or that the catalog separately exposes the Unity Gateway requirement and request identifier.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
