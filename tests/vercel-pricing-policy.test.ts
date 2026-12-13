@@ -59,6 +59,7 @@ function parse(
   metadata: Record<string, unknown> = {},
   registry?: string,
   page?: Record<string, unknown>,
+  capabilities?: unknown,
 ) {
   const diagnostics: PricingReconciliationItem[] = [];
   const result = parseSource({
@@ -95,6 +96,7 @@ function parse(
                     released: 1,
                     description: "",
                     architecture: null,
+                    capabilities,
                     endpoints,
                   },
                 }),
@@ -106,6 +108,95 @@ function parse(
   });
   return { result, diagnostics };
 }
+
+it("retains native pixel bands and only joins complete video input pairs", () => {
+  const image = parse(
+    { image: "0.09", image_dimension_quality_pricing: [{ cost: "0.045", max_pixels: 2610000 }] },
+    [],
+    model.id,
+    { type: "image" },
+  );
+  expect(image.result.models[0]?.price_facts.map((f) => f.conditions.resolution).sort()).toEqual([
+    "1–2610000 pixels",
+    "default",
+  ]);
+  const prices = ["0.06", "0.065"].map((cost_per_second) => ({
+    resolution: "720p",
+    cost_per_second,
+  }));
+  const route = endpoint("acme");
+  const variants = prices.map((p, i) => ({
+    resolution: p.resolution,
+    cost_per_second_usd: p.cost_per_second,
+    ...(i ? { has_video_input: true } : {}),
+  }));
+  const video = (grid: unknown) =>
+    parse(
+      { video_duration_pricing: prices },
+      [
+        {
+          ...route,
+          pricing: {
+            ...route.pricing,
+            prompt: "0",
+            completion: "0",
+            video_duration_pricing: prices,
+          },
+        },
+      ],
+      model.id,
+      { type: "video" },
+      undefined,
+      undefined,
+      { pricing: { variants: grid } },
+    );
+  expect(
+    video(variants.toReversed()).result.models[0]?.price_facts.map((f) => f.conditions.video_input),
+  ).toEqual([false, true]);
+  expect(video(variants.slice(0, 1)).diagnostics).toContainEqual(
+    expect.objectContaining({ reason_code: "public_price_shape_unsupported" }),
+  );
+});
+
+it.each([
+  [
+    "video",
+    "$0.08/video+1 more",
+    'videoCost:"0.08",videoDimensionPricing:[{duration:"1 min",resolution:"720p",cost:"0.08",costUnit:"video"},{duration:"5 min",resolution:"720p",cost:"0.32",costUnit:"video"}]',
+    "video",
+    "0.08",
+  ],
+  [
+    "video",
+    "$0.09/sec+1 more",
+    'videoCost:"0.092",videoDimensionPricing:[{quality:"30 fps",resolution:"Up to 1080p",cost:"0.092",costUnit:"sec"},{quality:"30 fps",resolution:"4K",cost:"0.201",costUnit:"sec"}]',
+    "second",
+    "0.092",
+  ],
+  [
+    "image",
+    "$0.08/img+1 more",
+    'imageCost:"0.08",imageDimensionQualityPricing:[{size:"Up to 8 MP",cost:"0.08"},{size:"16 MP",cost:"0.16"}]',
+    "image",
+    "0.08",
+  ],
+])("checks the registry against %s %s", (type, display, detail, unit, price) => {
+  const quote = (value: string) =>
+    parse({}, [], model.id, { type }, normalizeVercelPricingScript(`{"text-1":{${detail}}}`), {
+      title: model.name,
+      provider: "acme",
+      headers: ["Provider", "Output"],
+      values: ["acme", value],
+      titles: [[], []],
+    });
+  const rates = quote(display).result.models[0]?.price_facts;
+  expect(rates).toHaveLength(2);
+  expect(rates?.[0]).toMatchObject({ unit, price });
+  if (unit === "video") expect(rates?.map((r) => r.conditions.duration_seconds)).toEqual([60, 300]);
+  expect(quote(display.replace("+1", "+2")).diagnostics).toContainEqual(
+    expect.objectContaining({ reason_code: "public_price_shape_unsupported" }),
+  );
+});
 describe("Vercel price authority", () => {
   it.each([true, false])(
     "uses only a labeled evaluation request denominator and keeps unrelated price cells (disclosed: %s)",

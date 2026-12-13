@@ -265,7 +265,14 @@ A visible model page fills an otherwise empty price object only when amount, den
 are unambiguous. A page is free only when every non-empty price column is `Free`. Detailed video rows
 retain quality, resolution, and video-input conditions; image rows retain quality and resolution;
 native web-search rows retain context tier. A missing or disagreeing detail registry leaves only the
-affected term raw.
+affected term raw. Match the registry's full price and unit before using a detailed quote.
+For a two-decimal per-second page display, a three-decimal rate that truncates and rounds
+to the same cent can supply the precise amount. Per-video rows price only the exact published
+clip durations. Never interpolate between them or multiply a video charge by its duration.
+Image rows may specify size alone. Keep pixel bands separate from the unspecified image rate.
+On a single route, use the endpoint capability table to distinguish paired video-input
+prices only when every resolution and amount matches uniquely, with both input states for
+each scope. A changed grid or unresolved media registry enters pricing repair.
 An otherwise valid model page may publish no usable pricing at all, including when the catalog and
 its endpoint expose only empty or placeholder meters. That absence remains `unknown`; it does
 not reject the complete catalog, become a free rate, or borrow a tariff from a sibling model.

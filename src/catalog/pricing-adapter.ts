@@ -1424,11 +1424,12 @@ function rateApplicability(
     conditions.context_max_tokens,
   );
   if (tokenRange !== undefined) predicates.push(tokenRange);
-  if (conditions.cache_ttl_seconds !== undefined) {
-    const exact = String(conditions.cache_ttl_seconds);
+  for (const dimension of ["cache_ttl_seconds", "duration_seconds"] as const) {
+    if (conditions[dimension] === undefined) continue;
+    const exact = String(conditions[dimension]);
     predicates.push({
       kind: "decimal_range",
-      dimension: { namespace: "kmodels", value: "cache_ttl_seconds" },
+      dimension: { namespace: "kmodels", value: dimension },
       unit: standardUnit("second"),
       lower: { value: exact, inclusive: true },
       upper: { value: exact, inclusive: true },

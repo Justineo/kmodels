@@ -1982,7 +1982,11 @@ export function normalizeVercelPricingScript(body: string): string | undefined {
     "gu",
   );
   const videoItem = new RegExp(
-    String.raw`\{quality:"([^"]+)"(?:,resolution:"([^"]+)")?,hasVideoInput:!(0|1),cost:"(${vercelDecimalPattern})",costUnit:"sec"\}`,
+    String.raw`\{quality:"([^"]+)"(?:,resolution:"([^"]+)")?(?:,hasVideoInput:!(0|1))?,cost:"(${vercelDecimalPattern})",costUnit:"sec"\}`,
+    "gu",
+  );
+  const clipItem = new RegExp(
+    String.raw`\{duration:"([1-9]\d*) (sec|min)",resolution:"([^"]+)",cost:"(${vercelDecimalPattern})",costUnit:"video"\}`,
     "gu",
   );
   for (const registry of body.matchAll(videoRegistry)) {
@@ -1990,20 +1994,25 @@ export function normalizeVercelPricingScript(body: string): string | undefined {
     const primary = registry[3];
     const rawItems = registry[4];
     if (slug === undefined || primary === undefined || rawItems === undefined) continue;
-    const items = exactObjectList(rawItems, videoItem, (match) => {
-      const quality = match[1];
-      const resolution = match[2];
-      const videoInput = match[3];
-      const price = match[4];
-      if (quality === undefined || videoInput === undefined || price === undefined)
-        return undefined;
-      return {
-        price,
-        quality,
-        ...(resolution === undefined ? {} : { resolution }),
-        video_input: videoInput === "0",
-      };
-    });
+    const items =
+      exactObjectList(rawItems, videoItem, (match) => {
+        const quality = match[1];
+        const resolution = match[2];
+        const videoInput = match[3];
+        const price = match[4];
+        if (quality === undefined || price === undefined) return undefined;
+        return {
+          price,
+          quality,
+          ...(resolution === undefined ? {} : { resolution }),
+          ...(videoInput === undefined ? {} : { video_input: videoInput === "0" }),
+        };
+      }) ??
+      exactObjectList(rawItems, clipItem, ([, length, unit, resolution, price]) => {
+        const seconds = Number(length) * (unit === "min" ? 60 : 1);
+        if (!Number.isSafeInteger(seconds) || !resolution || !price) return;
+        return { price, resolution, duration_seconds: seconds };
+      });
     if (items === undefined || items.length < 2 || !items.some(({ price }) => price === primary))
       continue;
     setVercelPricingDetail(models, slug, "video_generation", items);
@@ -2017,7 +2026,7 @@ export function normalizeVercelPricingScript(body: string): string | undefined {
       ),
   );
   const imageItem = new RegExp(
-    String.raw`\{size:"([^"]+)",quality:"([^"]+)",cost:"(${vercelDecimalPattern})"\}`,
+    String.raw`\{size:"([^"]+)"(?:,quality:"([^"]+)")?,cost:"(${vercelDecimalPattern})"\}`,
     "gu",
   );
   const imageRegistryMatches = imageRegistries
@@ -2035,7 +2044,7 @@ export function normalizeVercelPricingScript(body: string): string | undefined {
       const resolution = match[1];
       const quality = match[2];
       const price = match[3];
-      return resolution === undefined || quality === undefined || price === undefined
+      return resolution === undefined || price === undefined
         ? undefined
         : { price, resolution, quality };
     });

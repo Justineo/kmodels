@@ -381,6 +381,23 @@ function referenceContext(
       }
     }
     applyComparison(offer, model, prefer, values);
+    if (model.provider_id === "vercel") {
+      for (const range of conditions("duration_seconds")) {
+        if (
+          range.kind !== "decimal_range" ||
+          range.lower?.value !== "5" ||
+          range.upper?.value !== "5" ||
+          !range.lower.inclusive ||
+          !range.upper.inclusive
+        )
+          continue;
+        narrow(
+          { kind: "decimal", dimension: range.dimension, value: "5", unit: range.unit },
+          "5 seconds",
+        );
+        break;
+      }
+    }
   } else {
     // Z-Image documents omission of prompt_extend. Other DashScope models may use
     // the same parameter with a different default.
@@ -489,8 +506,8 @@ function applyComparison(
   select("quality", "std", "Standard quality");
   select("quality", "medium", "Medium quality");
   const sizes = video
-    ? ["720p", "720P", "hd (720p)", "Standard", "768p", "1080p", "1080P"]
-    : ["1K", "1024x1024", "1024"];
+    ? ["720p", "720P", "hd (720p)", "Standard", "768p", "1080p", "1080P", "Up to 1080p"]
+    : ["1K", "1024x1024", "1024", "Up to 8 MP"];
   for (const size of sizes) select("resolution", size, `Resolution ${size}`);
   if (values("quality").size === 1) select("quality", "low", "Low quality");
   if (model.provider_id === "vercel") {

@@ -84,6 +84,8 @@ const serviceTierSchema = servicePriceSchema.extend({
 const imagePriceSchema = z
   .object({
     cost: decimal,
+    min_pixels: z.number().int().positive().optional(),
+    max_pixels: z.number().int().positive().optional(),
     operation: z.string().min(1).optional(),
     quality: z.string().min(1).optional(),
     size: z.string().min(1).optional(),
@@ -169,6 +171,7 @@ const reasoningOptionSchema = z
 const videoInputLimitSchema = z.record(z.string(), z.unknown());
 const videoInputPricingSchema = z
   .object({
+    variants: z.unknown().optional(),
     image_input_cost_per_image_usd: decimal.optional(),
     video_input_cost_per_second_usd: decimal.optional(),
   })
@@ -357,9 +360,16 @@ const modelPagePricingDetailSchema = z
             price: decimal,
             quality: z.string().min(1),
             resolution: z.string().min(1).optional(),
-            video_input: z.boolean(),
+            video_input: z.boolean().optional(),
           })
-          .strict(),
+          .strict()
+          .or(
+            z.strictObject({
+              price: decimal,
+              resolution: z.string().min(1),
+              duration_seconds: z.number().int().positive(),
+            }),
+          ),
       )
       .min(2)
       .optional(),
@@ -369,7 +379,7 @@ const modelPagePricingDetailSchema = z
           .object({
             price: decimal,
             resolution: z.string().min(1),
-            quality: z.string().min(1),
+            quality: z.string().min(1).optional(),
           })
           .strict(),
       )
@@ -840,6 +850,46 @@ function routeComparableFact(fact: SourcePriceFact): string {
   return `${fact.meter}\0${fact.unit}\0${JSON.stringify(stableConditions)}`;
 }
 
+const videoInputVariants = z.array(
+  z.strictObject({
+    resolution: z.string().min(1),
+    cost_per_second_usd: decimal,
+    has_video_input: z.boolean().optional(),
+  }),
+);
+
+function qualifyVideoInputs(rates: SourcePriceFact[], variants: unknown) {
+  const video = rates.filter((rate) => rate.meter === "video_generation" && rate.unit === "second");
+  const scopes = new Set(video.map(sourcePriceFactKey));
+  if (scopes.size === video.length) return true;
+  if (scopes.size * 2 !== video.length) return false;
+  const parsed = videoInputVariants.safeParse(variants);
+  if (
+    !parsed.success ||
+    !parsed.data.some((v) => v.has_video_input) ||
+    parsed.data.length !== video.length
+  )
+    return false;
+  // Match the complete price grid. Order alone does not identify video input.
+  const matched = new Map<SourcePriceFact, boolean>();
+  const seen = new Set<string>();
+  for (const variant of parsed.data) {
+    const [rate, other] = video.filter(
+      (r) =>
+        r.conditions.resolution === variant.resolution &&
+        decimalsEqual(r.price, variant.cost_per_second_usd),
+    );
+    if (!rate || other || matched.has(rate)) return false;
+    const input = variant.has_video_input ?? false;
+    const key = sourcePriceFactKey(rate) + String(input);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    matched.set(rate, input);
+  }
+  for (const [rate, video_input] of matched) rate.conditions.video_input = video_input;
+  return true;
+}
+
 function mergedRates(
   catalogRates: SourcePriceFact[],
   routeRates: SourcePriceFact[],
@@ -1114,7 +1164,20 @@ function modelPageRates(
       const detailedRates = modelPageDetailedRates(item, header, page.provider, details, sourceId);
       const expectedCount = alternatives === undefined ? undefined : Number(alternatives) + 1;
       if (
-        detailedRates.some((rate) => rate.price === amount) &&
+        detailedRates.some(
+          (rate) =>
+            rate.price === amount ||
+            (unit === "sec" &&
+              rate.unit === "second" &&
+              /^\d+\.\d{3}$/.test(rate.price) &&
+              /^\d+\.\d{2}$/.test(amount) &&
+              rate.price.slice(0, -1) === amount &&
+              Number(rate.price.at(-1)) < 5),
+        ) &&
+        (item.type !== "video" ||
+          detailedRates.every((rate) =>
+            rate.unit === "video" ? unit === "video" : unit === "sec",
+          )) &&
         (expectedCount === undefined ||
           detailedRates.length === expectedCount ||
           (item.type === "video" &&
@@ -1214,14 +1277,13 @@ function modelPageDetailedRates(
 ): SourcePriceFact[] {
   const route = { route_provider: provider };
   if (header === "Output" && item.type === "video" && details?.video_generation !== undefined)
-    return details.video_generation.map(({ price, quality, resolution, video_input: videoInput }) =>
-      publishedRate("video_generation", price, "second", sourceId, "second", {
+    return details.video_generation.map(({ price, ...conditions }) => {
+      const unit = "duration_seconds" in conditions ? "video" : "second";
+      return publishedRate("video_generation", price, unit, sourceId, unit, {
         ...route,
-        quality,
-        resolution,
-        video_input: videoInput,
-      }),
-    );
+        ...conditions,
+      });
+    });
   if (header === "Output" && item.type === "image" && details?.image_generation !== undefined)
     return details.image_generation.map(({ price, quality, resolution }) =>
       publishedRate("image_generation", price, "image", sourceId, "image", {
@@ -1327,13 +1389,20 @@ function pricing(item: Item, sourceId: string, fastSlug = false): SourcePriceFac
     quality:
       value.image_dimension_quality_pricing?.some(({ quality }) => quality !== undefined) === true,
     resolution:
-      value.image_dimension_quality_pricing?.some(({ size }) => size !== undefined) === true,
+      value.image_dimension_quality_pricing?.some(
+        ({ size, max_pixels }) => size !== undefined || max_pixels !== undefined,
+      ) === true,
     style: value.image_dimension_quality_pricing?.some(({ style }) => style !== undefined) === true,
   };
   const imageConditions = (variant?: z.infer<typeof imagePriceSchema>) => ({
     operation: imageDimensions.operation ? (variant?.operation ?? "default") : undefined,
     quality: imageDimensions.quality ? (variant?.quality ?? "default") : undefined,
-    resolution: imageDimensions.resolution ? (variant?.size ?? "default") : undefined,
+    resolution: imageDimensions.resolution
+      ? (variant?.size ??
+        (variant?.max_pixels === undefined
+          ? "default"
+          : `${variant.min_pixels ?? 1}–${variant.max_pixels} pixels`))
+      : undefined,
     style: imageDimensions.style ? (variant?.style ?? "default") : undefined,
   });
   if (value.image !== undefined)
@@ -1586,7 +1655,9 @@ function model(
       reason_code:
         fact.reason === "unknown_unit"
           ? "model_page_unknown_unit"
-          : "model_page_ambiguous_variants",
+          : item.type === "video" || item.type === "image"
+            ? "public_price_shape_unsupported"
+            : "model_page_ambiguous_variants",
       sample: item.id,
     });
   }
@@ -1606,6 +1677,16 @@ function model(
     ),
     ...pagePricing.rates,
   ]);
+  if (
+    endpointValues.length === 1 &&
+    item.type === "video" &&
+    !qualifyVideoInputs(rates, videoInputs?.variants)
+  )
+    input.onPricingReconciliation?.({
+      disposition: "unresolved",
+      reason_code: "public_price_shape_unsupported",
+      sample: item.id,
+    });
   const deprecatedAt = date(item.deprecated_at, true);
   const deprecated = deprecatedAt !== undefined && deprecatedAt <= input.observedAt.slice(0, 10);
   const preview = /(?:^|[\s/_-])preview(?:$|[\s/_-])/i.test(`${item.id} ${item.name}`);

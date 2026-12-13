@@ -99,6 +99,7 @@ const sourcePriceConditionsInputSchema = z.strictObject({
   proxies: z.boolean().optional(),
   cache_ttl_seconds: z.number().int().nonnegative().optional(),
   duration_over_seconds: decimal.optional(),
+  duration_seconds: z.number().int().positive().optional(),
   duration_max_seconds: decimal.optional(),
   capacity: z.string().optional(),
   modality: z.string().optional(),
