@@ -153,9 +153,8 @@ Batch File, image, video, audio and embedding meters preserve their native amoun
 
 Batch Chat's `_batch_chat` suffix and the older `_batch` suffix both identify asynchronous
 token-rate variants, preserving context and thinking predicates independently of online prices.
-The `cosy_tts_number` cell is normalized only with its explicit `Per 10,000 characters`
-denominator, scaled exactly to a million-character audio-output rate. A `Per voice` cell with
-the same native meter remains raw; neither the type name nor TTS capability establishes its unit.
+The `cosy_tts_number` cell with an explicit `Per 10,000 characters` denominator scales
+exactly to a million-character audio-output rate. Voice enrollment is a separate meter.
 Unmapped owned price cells emit `unsupported_pricing_cell_preserved` and remain eligible for
 repair during accepted or unchanged refreshes. Reviewed source limitations have separate raw
 dispositions: the quote is retained but the source does not support an executable mapping.
@@ -182,9 +181,10 @@ per-million-token prices. Match them against a unique guide column in the same r
 deployment. Unscoped console evidence stays raw and a disagreement enters repair. A cache-hit
 column or labeled inline cache-hit amount is a read, separate from uncached input. Plain-text
 and multimodal input qualifiers partition text output before comparing the two sources.
-The console's `Per voice` quotes for
-`voice-enrollment` and `qwen-voice-enrollment` do not establish request or character rates,
-and the two IDs are not interchangeable. HappyOyster world creation and prompt injection also
+The console's `Per voice` quotes require the exact enrollment ID, item, label and time band.
+Keep the provider's voice unit, including a zero price for this meter only. The guide's
+`Unit price (per voice)` column independently prices `qwen-voice-enrollment`. Do not infer
+request or character rates or transfer prices between the two IDs. HappyOyster world creation and prompt injection
 retain the console's `Per voice` observation under its identified operation without converting
 it to the guide's per-call rate. These observations cannot block the separately priced
 world-experience duration.

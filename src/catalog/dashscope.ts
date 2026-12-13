@@ -1626,12 +1626,15 @@ function rowPrices(
         ((tasks.includes("transcription") && header === "Input unit price") ||
           (tasks.includes("video_generation") &&
             (happyWan || /^(?:Output unit price|Input and output unit prices)$/.test(header)))));
-    const rateUnit = seconds
-      ? "second"
-      : happyWan
-        ? undefined
-        : (unit(effectiveHeader, raw) ??
-          (sharedRateUnits.length === 1 ? sharedRateUnits[0] : undefined));
+    const voice = sample === "qwen-voice-enrollment" && header === "Unit price (per voice)";
+    const rateUnit = voice
+      ? "voice"
+      : seconds
+        ? "second"
+        : happyWan
+          ? undefined
+          : (unit(effectiveHeader, raw) ??
+            (sharedRateUnits.length === 1 ? sharedRateUnits[0] : undefined));
     const segments = priceSegments(cell, effectiveHeader, currency);
     if (segments.length === 0) {
       if (raw === "" || /^(?:--|-)$/.test(raw) || /\bDiscontinued\b/i.test(raw)) continue;
@@ -1728,11 +1731,13 @@ function rowPrices(
           : [conditions.modality];
       for (const modality of modalities) {
         const scopedConditions = modality === undefined ? conditions : { ...conditions, modality };
-        const meterName = cacheHit
-          ? "cache_read_text"
-          : ((videoSizes ? "video_generation" : happyWanMeter) ??
-            audioUnderstandingMeter ??
-            meter(effectiveHeader, table.headings, tasks, rateUnit, scopedConditions));
+        const meterName = voice
+          ? "voice_enrollment"
+          : cacheHit
+            ? "cache_read_text"
+            : ((videoSizes ? "video_generation" : happyWanMeter) ??
+              audioUnderstandingMeter ??
+              meter(effectiveHeader, table.headings, tasks, rateUnit, scopedConditions));
         if (discountClaim && !discountKnown) {
           unresolved.push({
             term_key: `unparsed:${meterName}:discount`,

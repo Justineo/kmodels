@@ -609,26 +609,6 @@ it.each([
     "unknown_unit",
   ],
   [
-    "voice-enrollment",
-    "tts_vc_model",
-    "Voice Enrollment And Design",
-    "Per voice",
-    undefined,
-    "0",
-    "market_per_voice_denominator",
-    "unknown_unit",
-  ],
-  [
-    "qwen-voice-enrollment",
-    "cosy_tts_number",
-    "TTS",
-    "Per voice",
-    "standard",
-    "0.01",
-    "market_per_voice_denominator",
-    "unknown_unit",
-  ],
-  [
     "pixverse/pixverse-v6-t2v",
     "video_ratio_540p",
     "Video Generation(480P)",
@@ -710,6 +690,54 @@ it.each([
     ]);
   },
 );
+
+it.each([
+  {
+    model: "voice-enrollment",
+    type: "tts_vc_model",
+    priceName: "Voice Enrollment And Design",
+    price: "0",
+  },
+  {
+    model: "qwen-voice-enrollment",
+    type: "cosy_tts_number",
+    priceName: "TTS",
+    timeBand: "standard",
+    price: "0.01",
+  },
+])("preserves the native voice unit and flags changed $model labels", ({ model, ...cell }) => {
+  const items: PricingReconciliationItem[] = [];
+  const price = { ...cell, priceUnit: "Per voice" };
+  const result = parseDashscopeMarket(
+    { ...input, onPricingReconciliation: (f) => items.push(f) },
+    {
+      market: [
+        {
+          region: "ap-southeast-1",
+          scope: "international",
+          models: [
+            {
+              model,
+              scope: "PUBLIC",
+              serviceSites: ["international"],
+              supports: { inference: true },
+              prices: [price, { ...price, priceName: price.priceName + " (new label)" }],
+            },
+          ],
+        },
+      ],
+    },
+  );
+  expect(result.models[0]?.price_facts).toMatchObject([
+    { meter: "voice_enrollment", unit: "voice", price: price.price },
+  ]);
+  expect(result.models[0]?.raw_price_facts).toMatchObject([
+    { raw: { label: price.priceName + " (new label)", unit: "Per voice" } },
+  ]);
+  expect(sourcePricingReconciliation(result.models, items, true).diagnostics).toMatchObject([
+    { reason_code: "unsupported_pricing_cell_preserved" },
+  ]);
+});
 
 it.each(["foreign scope", "private model", "duplicate", "unknown region"])(
   "rejects %s market claims",

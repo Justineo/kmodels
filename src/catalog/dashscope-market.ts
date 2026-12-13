@@ -388,8 +388,29 @@ function marketWorldExperience(
   };
 }
 
+function marketVoice(
+  id: string,
+  price: z.infer<typeof marketPriceSchema>,
+): ReturnType<typeof marketMeters> {
+  const { type, priceName, timeBand } = price;
+  if (price.discount !== undefined) return;
+  if (
+    (id === "qwen-voice-enrollment" &&
+      type === "cosy_tts_number" &&
+      priceName === "TTS" &&
+      timeBand === "standard") ||
+    (id === "voice-enrollment" &&
+      type === "tts_vc_model" &&
+      priceName === "Voice Enrollment And Design" &&
+      timeBand === undefined)
+  )
+    return { meters: ["voice_enrollment"], unit: "voice" };
+}
+
 function nativeUnit(unit: string): SourcePriceFact["unit"] | undefined {
   switch (unit) {
+    case "Per voice":
+      return "voice";
     case "Per 1M tokens":
       return "million_tokens";
     case "Per second":
@@ -462,17 +483,6 @@ function reviewedMarketLimitation(
           return { ...mismatch, operation: "instruction_injection" };
       }
     }
-    if (
-      (id === "qwen-voice-enrollment" &&
-        type === "cosy_tts_number" &&
-        priceName === "TTS" &&
-        timeBand === "standard") ||
-      (id === "voice-enrollment" &&
-        type === "tts_vc_model" &&
-        priceName === "Voice Enrollment And Design" &&
-        timeBand === undefined)
-    )
-      return { reason: "unknown_unit", code: "market_per_voice_denominator" };
   }
 
   if (
@@ -573,7 +583,8 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
             ? { meters: ["output_audio"], unit: "million_characters" }
             : audioOnlyCharge
               ? { meters: ["output_audio"], unit: "million_tokens", conditions: { audio: true } }
-              : (marketHappyWan(row.model, price) ??
+              : ((groupIndex === 0 ? marketVoice(row.model, price) : undefined) ??
+                marketHappyWan(row.model, price) ??
                 marketWorldExperience(row.model, price) ??
                 marketMeters(type, row.model));
           const publishedResolution = price.priceName.match(/\b(\d+[pk])\b/i)?.[1]?.toUpperCase();

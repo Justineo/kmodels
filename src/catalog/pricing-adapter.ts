@@ -1172,6 +1172,10 @@ function normalizedUnit(
           power: 1,
         },
       ]);
+    case "voice":
+      return canonicalizeSourceUnit([
+        { unit: providerUnit(context, "voice", "One provider-billed voice"), power: 1 },
+      ]);
     case "thousand_search_units": {
       const providerUnit = searchUnit(context);
       return canonicalizeSourceUnit([{ unit: providerUnit, power: 1, scale: "thousand" }]);
@@ -1503,6 +1507,8 @@ function canonicalMeter(context: AdapterContext, rate: SourcePriceFact): PriceMe
     value,
   });
   switch (rate.meter) {
+    case "voice_enrollment":
+      return providerMeter(context, rate.meter, "Voice enrollment or design");
     case "cache_read":
       return providerMeter(
         context,
