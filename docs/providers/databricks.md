@@ -147,13 +147,15 @@ pricing joins remain required.
   Provisioned Throughput and Batch Inference tables. Read the reviewed token headers and their
   column order, including the optional row qualifier and one-hour cache-write column. The qualifier
   has either a blank header cell or a two-column `Model` heading covering both identity and
-  qualifier. Hourly compute tables remain excluded even when the heading specifies a model-unit
+  qualifier. A deprecated model's trailing `(legacy)` is lifecycle metadata for price matching
+  only when the individual tariff label also spells its exact endpoint after normalizing
+  version dots. Revision and Fast suffixes remain significant.
+  Hourly compute tables remain excluded even when the heading specifies a model-unit
   count, such as `Batch Inference (DBU Per Hour Per 50 Model Units)`. A token table may publish only
   an Input column, as in the Jev row; that establishes an input rate without inventing an output
   rate. Comma-separated version labels expand to exact catalog matches.
   A variant that resolves exactly takes precedence over broader name matching, so a combined row
-  does not also bind a sibling whose catalog display name carries a provider suffix such as
-  `(legacy)`; the resulting model keeps no invented rate.
+  does not also bind a sibling whose catalog display name carries an unmatched provider suffix.
 - Token cells normalize with their complete published applicability. Regional-processing markers
   expand into mutually exclusive regional and non-regional variants with the documented DBU
   uplift. Promotion markers bind only to the applicable note in their table section; inclusive end

@@ -486,23 +486,21 @@ function alternatives(value: string): string[] {
   );
 }
 
-function matches(models: ProviderModel[], label: string, loose: boolean): ProviderModel[] {
-  const expected = identity(label);
-  if (expected.length === 0) return [];
-  const candidates = models.filter((model) => {
-    const actual = identity(model.name);
-    return (
-      expected.every((token) => actual.includes(token)) &&
-      ((loose && expected[0] !== "kimi") || actual.every((token) => expected.includes(token)))
-    );
-  });
-  return candidates;
-}
-
 function matched(models: ProviderModel[], label: string, loose: boolean): ProviderModel[] {
   const variants = alternatives(label);
   const resolve = (value: string, relaxed: boolean): ProviderModel[] => {
-    const candidates = matches(models, value, relaxed);
+    const expected = identity(value);
+    if (!expected.length) return [];
+    const endpoint = "databricks-" + value.toLowerCase().replaceAll(".", "-");
+    const candidates = models.filter((model) => {
+      // A legacy suffix is lifecycle metadata only for the exact endpoint.
+      const legacy = loose && model.status === "deprecated" && model.model_id === endpoint;
+      const actual = identity(legacy ? model.name.replace(/ \(legacy\)$/i, "") : model.name);
+      return (
+        expected.every((token) => actual.includes(token)) &&
+        ((relaxed && expected[0] !== "kimi") || actual.every((token) => expected.includes(token)))
+      );
+    });
     if (candidates.length > 1)
       throw new Error(
         `Databricks model label is ambiguous: ${value} -> ${candidates

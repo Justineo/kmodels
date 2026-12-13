@@ -5116,7 +5116,7 @@ describe("Databricks adapters", () => {
 
   it("classifies fixed companions by claim and pricing dependency", () => {
     const source = manifest("databricks").sources.find(({ id }) => id === "databricks-models");
-    expect(source?.extractorVersion).toBe("databricks-catalog-v26");
+    expect(source?.extractorVersion).toBe("databricks-catalog-v27");
     expect(source?.fields).toEqual(expect.arrayContaining(["pricing", "pricing_inputs"]));
     const companions = new Map(
       source?.linkedDocuments?.documents?.map((document) => [document.id, document]),
@@ -6070,6 +6070,20 @@ describe("Databricks adapters", () => {
           conditions: { service_tier: "standard" },
         }),
       ]),
+    );
+  });
+  it("keeps an exact deprecated endpoint in a combined Databricks price row", async () => {
+    const models = await databricksCatalog({
+      "models.html": (await fixture("databricks/models.html")).replace(
+        "Zhipu AI GLM 5.2</h2>",
+        "Zhipu AI GLM 5.2 (legacy)</h2><p>GLM 5.2 is deprecated.</p>",
+      ),
+      "pricing-open.html": await fixture("databricks/pricing-open-unqualified.html"),
+    });
+    const glm = models.find((m) => m.model_id === "databricks-glm-5-2");
+    expect(glm?.status).toBe("deprecated");
+    expect(glm?.price_facts).toContainEqual(
+      expect.objectContaining({ meter: "input_text", price: "20" }),
     );
   });
 
