@@ -1135,6 +1135,64 @@ it("keeps HappyWan quantities and output resolution caller-supplied", () => {
   );
 });
 
+it("separates cache-hit amounts and checks the console against the same guide column", async () => {
+  const bundle = (await dashscopeInferenceFixture()).get("dashscope-pricing");
+  if (!bundle) throw new Error("Missing fixture");
+  bundle.index.body = `<section><h2>Text generation</h2><section><h3>Singapore</h3>
+    <table><tr><th>Model ID</th><th>Service Deployment Scope</th><th>Input unit price (per million tokens)</th><th>Cache hit input unit price (per million tokens)</th></tr>
+    <tr><td>qwen3.8-omni-flash</td><td>International</td><td>$0.15</td><td>$0.016</td></tr>
+    <tr><td>kimi-k3.1-pro</td><td>International</td><td><p>$2</p><p>Cache hit input: $0.2</p></td><td>--</td></tr></table></section></section>`;
+  const findings: PricingReconciliationItem[] = [];
+  const parse = (price: string) =>
+    parseSource({
+      ...input,
+      onPricingReconciliation: (f) => findings.push(f),
+      body: JSON.stringify({
+        ...bundle,
+        market: [
+          {
+            region: "ap-southeast-1",
+            scope: "international",
+            models: [
+              {
+                model: "qwen3.8-omni-flash",
+                scope: "PUBLIC",
+                serviceSites: ["international"],
+                supports: { inference: true },
+                prices: [
+                  {
+                    type: "omni_input_token_cache",
+                    priceName: "Input(Implicit Cache)",
+                    price,
+                    priceUnit: "Per 1M tokens",
+                    timeBand: "standard",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    }).models;
+  const models = parse("0.016");
+  for (const [id, amount] of [
+    ["kimi-k3.1-pro", "0.2"],
+    ["qwen3.8-omni-flash", "0.016"],
+  ]) {
+    const m = models.find((m) => m.model_id === id);
+    expect(m?.price_facts.filter((f) => f.meter === "input_text")).toHaveLength(1);
+    expect(m?.price_facts.filter((f) => f.meter === "cache_read_text")).toMatchObject([
+      { price: amount },
+    ]);
+    expect(m?.raw_price_facts).toEqual([]);
+  }
+  expect(findings.some((f) => f.reason_code === "public_price_claim_drift")).toBe(false);
+  expect(
+    parse("0.025").find((m) => m.model_id === "qwen3.8-omni-flash")?.raw_price_facts,
+  ).toMatchObject([{ raw: { amount: "0.025" } }]);
+  expect(findings.some((f) => f.reason_code === "public_price_claim_drift")).toBe(true);
+});
+
 it("reconciles HappyWan guide and console prices only at the same output resolution", async () => {
   const bundle = (await dashscopeInferenceFixture()).get("dashscope-pricing");
   if (!bundle) throw new Error("Missing pricing fixture");

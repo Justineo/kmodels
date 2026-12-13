@@ -412,7 +412,14 @@ function reviewedMarketLimitation(
   id: string,
   price: z.infer<typeof marketPriceSchema>,
   scopeKey: string,
-): { reason: SourceRawPricingFact["reason"]; code: string; operation?: string } | undefined {
+):
+  | {
+      reason: SourceRawPricingFact["reason"];
+      code: string;
+      operation?: string;
+      guideMeter?: SourcePriceFact["meter"];
+    }
+  | undefined {
   const { type, priceName, priceUnit, timeBand, discount } = price;
   if (discount !== undefined) return undefined;
   if (
@@ -423,7 +430,16 @@ function reviewedMarketLimitation(
       (type === "omni_output_token" && priceName === "Output") ||
       (type === "omni_input_token_cache" && priceName === "Input(Implicit Cache)"))
   )
-    return { reason: "unknown_applicability", code: "market_unified_omni_meter" };
+    return {
+      reason: "unknown_applicability",
+      code: "market_unified_omni_meter",
+      guideMeter:
+        type === "omni_input_token"
+          ? "input_text"
+          : type === "omni_output_token"
+            ? "output_text"
+            : "cache_read_text",
+    };
 
   if (priceUnit === "Per voice") {
     if (timeBand === "standard") {
@@ -627,7 +643,9 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
             const limitation =
               groupIndex === 0 ? reviewedMarketLimitation(row.model, price, scopeKey) : undefined;
             const fact: SourceRawPricingFact = {
-              term_key: `market:${price.type}`,
+              term_key: limitation?.guideMeter
+                ? `market:unified:${limitation.guideMeter}`
+                : `market:${price.type}`,
               impact: "base_price",
               reason:
                 limitation?.reason ??

@@ -1,5 +1,6 @@
 import { load } from "cheerio";
 import { z } from "zod";
+import { canonicalJsonKey } from "./canonical-value.ts";
 import { linkedBundleSchema, type LinkedBundle } from "./bundle.ts";
 import { extractDashscopePricingInputs } from "./dashscope-accounting.ts";
 import { isDashscopeHappyWan, parseDashscopeMarket } from "./dashscope-market.ts";
@@ -1335,7 +1336,8 @@ function meter(
   const evidence = `${header} ${headings.join(" ")}`.toLowerCase();
   const direction = /output/.test(header.toLowerCase()) ? "output" : "input";
   const modality = conditions.modality;
-  if (/^Cache-hit input price \(per million tokens\)$/i.test(header)) return "cache_read_text";
+  if (/^Cache[ -]hit input (?:unit )?price \(per million tokens\)$/i.test(header))
+    return "cache_read_text";
   if (
     /^(?:Input|Output) price \(per million tokens\)$/i.test(header) &&
     tasks.includes("text_generation")
@@ -1423,6 +1425,14 @@ function priceConditions(table: Table, row: Cell[], header: string): SourcePrice
         : undefined;
   const exclusiveMinimum = tokenCount(range?.[1]);
   const subheading = header.split(" / ").at(-1);
+  const plain = "Output unit price (per million tokens) / Text Only plain text input is supported";
+  const multi = "Output unit price (per million tokens) / Text Multimodal input";
+  const textInput =
+    header === plain && table.headers.includes(multi)
+      ? "text"
+      : header === multi && table.headers.includes(plain)
+        ? "multimodal"
+        : undefined;
   const operation = mode ?? (/thinking mode/i.test(subheading ?? "") ? subheading : undefined);
   const resolution = value(table, row, /^(?:Output (?:image|video) )?resolution|^Max resolution/i);
   return {
@@ -1442,7 +1452,7 @@ function priceConditions(table: Table, row: Cell[], header: string): SourcePrice
     ...(audio === undefined ? {} : { audio }),
     ...(subheading === undefined || !/^(?:Text|Audio|Image|Video|Image\/video)/i.test(subheading)
       ? {}
-      : { modality: text(subheading).toLowerCase() }),
+      : { modality: textInput ?? text(subheading).toLowerCase() }),
   };
 }
 
@@ -1699,9 +1709,13 @@ function rowPrices(
         sample: `${sample}:${effectiveHeader}:${raw}`.slice(0, 256),
       });
     for (const segment of segments) {
+      const cacheHit =
+        rateUnit === "million_tokens" &&
+        /^Input unit price/i.test(header) &&
+        /^Cache hit input:$/i.test(segment.label ?? "");
       const conditions = {
         ...baseConditions,
-        ...segmentConditions(segment.label),
+        ...segmentConditions(cacheHit ? undefined : segment.label),
         ...(discountKnown ? { promotion: false } : {}),
         ...(segment.promotion === true ? { promotion: true } : {}),
         ...(segment.accountEligibility === undefined
@@ -1714,10 +1728,11 @@ function rowPrices(
           : [conditions.modality];
       for (const modality of modalities) {
         const scopedConditions = modality === undefined ? conditions : { ...conditions, modality };
-        const meterName =
-          (videoSizes ? "video_generation" : happyWanMeter) ??
-          audioUnderstandingMeter ??
-          meter(effectiveHeader, table.headings, tasks, rateUnit, scopedConditions);
+        const meterName = cacheHit
+          ? "cache_read_text"
+          : ((videoSizes ? "video_generation" : happyWanMeter) ??
+            audioUnderstandingMeter ??
+            meter(effectiveHeader, table.headings, tasks, rateUnit, scopedConditions));
         if (discountClaim && !discountKnown) {
           unresolved.push({
             term_key: `unparsed:${meterName}:discount`,
@@ -1748,7 +1763,7 @@ function rowPrices(
               ? "source price per 10,000 characters × 100"
               : undefined,
           raw_price: segment.price,
-          raw_unit: seconds ? `${header}; ${raw}` : header,
+          raw_unit: seconds || cacheHit ? `${header}; ${raw}` : header,
         };
         result.push(base);
         for (const { percent, period } of discounts) {
@@ -2941,6 +2956,28 @@ export function parseDashscopePricing(input: ParseInput): SourceParseResult {
   for (const model of market.models) {
     const current = models.get(model.model_id);
     const happyWan = isDashscopeHappyWan(model.model_id);
+    // A unified console amount corroborates an exact regional guide column.
+    // It cannot establish a separate price for each supported modality.
+    model.raw_price_facts = model.raw_price_facts.filter(({ term_key, raw, conditions }) => {
+      if (!term_key.startsWith("market:unified:") || !conditions.deployment_scope || !raw.amount)
+        return true;
+      const meter = term_key.slice("market:unified:".length);
+      const [match, duplicate] =
+        current?.price_facts.filter(
+          (f) =>
+            f.meter === meter &&
+            f.currency === raw.denomination &&
+            f.unit === "million_tokens" &&
+            canonicalJsonKey(f.conditions) === canonicalJsonKey(conditions),
+        ) ?? [];
+      if (match && !duplicate && decimalsEqual(match.price, raw.amount)) return false;
+      input.onPricingReconciliation?.({
+        disposition: "unresolved",
+        reason_code: "public_price_claim_drift",
+        sample: `${model.model_id}: ${meter}: ${conditions.region}`,
+      });
+      return true;
+    });
     // The guide owns its detailed modality/operation rules. The market fills uncovered
     // regional meters and publishes exact cache tariffs before generic cache derivation.
     model.price_facts = model.price_facts.filter((rate) => {
@@ -2966,6 +3003,10 @@ export function parseDashscopePricing(input: ParseInput): SourceParseResult {
               scope.audio === undefined ||
               guide.audio === scope.audio) &&
             overlappingLabel(guide.billing_period, scope.billing_period) &&
+            (meter !== "output_text" ||
+              !scope.modality ||
+              !["text", "multimodal"].includes(guide.modality ?? "") ||
+              guide.modality === scope.modality) &&
             (meter !== "embedding" ||
               overlappingLabel(guide.modality, scope.modality) ||
               (guide.modality === "image/video" && scope.modality === "image")) &&

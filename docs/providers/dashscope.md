@@ -178,7 +178,11 @@ separate from text-only output. Qwen3 Omni's guide covers both thinking modes wi
 quote, so a thinking-specific text sibling does not restrict the audio rate. Existing guide
 rates still take precedence where the guide owns the same regional meter.
 The standard `qwen3.8-omni-flash` input, implicit-cache and output console quotes are unified
-per-million-token prices, not separate modality rates. The console's `Per voice` quotes for
+per-million-token prices. Match them against a unique guide column in the same region and
+deployment. Unscoped console evidence stays raw and a disagreement enters repair. A cache-hit
+column or labeled inline cache-hit amount is a read, separate from uncached input. Plain-text
+and multimodal input qualifiers partition text output before comparing the two sources.
+The console's `Per voice` quotes for
 `voice-enrollment` and `qwen-voice-enrollment` do not establish request or character rates,
 and the two IDs are not interchangeable. HappyOyster world creation and prompt injection also
 retain the console's `Per voice` observation under its identified operation without converting
