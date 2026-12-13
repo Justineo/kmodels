@@ -587,7 +587,7 @@ export function projectPricingTableSummaryFromView(
           (s) =>
             dimensionId(s.dimension) === "deployment_scope" &&
             s.kind === "categorical" &&
-            ["geo_cross_region", "International"].includes(s.value.value),
+            ["geo_cross_region", "in_region", "International"].includes(s.value.value),
         )
       )
         return finish(project(local.context), local.context, local.conditions);

@@ -751,10 +751,13 @@ describe("projectPricingTableSummary", () => {
     });
   });
 
-  it("retries a blocked global tariff with a quoted geographic profile", () => {
+  it.each([
+    ["geo_cross_region", "Geographic cross-region"],
+    ["in_region", "In-region"],
+  ])("retries a blocked global tariff with a quoted %s profile", (scope, basis) => {
     const model = makeModel({ provider_id: "amazon-bedrock", uid: "amazon-bedrock/example" });
     const global = catPred("deployment_scope", ["global_cross_region"], model.provider_id);
-    const geo = catPred("deployment_scope", ["geo_cross_region"], model.provider_id);
+    const geo = catPred("deployment_scope", [scope], model.provider_id);
     const us = catPred("inference_geo", ["us"], model.provider_id);
     const offer = makeOffer("public", [
       rateTerm(
@@ -762,7 +765,10 @@ describe("projectPricingTableSummary", () => {
         "input_text",
         [
           { price: usdPerMillion("4"), applicability: app([global]) },
-          { price: usdPerMillion("5"), applicability: app([geo, us]) },
+          {
+            price: usdPerMillion("5"),
+            applicability: app(scope === "in_region" ? [geo] : [geo, us]),
+          },
         ],
         [
           {
@@ -777,7 +783,7 @@ describe("projectPricingTableSummary", () => {
     expect(projectOffer(offer, model).input).toMatchObject({
       kind: "reference",
       cell: { amount: "$5" },
-      basis: "Reference price (Geographic cross-region)",
+      basis: `Reference price (${basis})`,
     });
   });
 

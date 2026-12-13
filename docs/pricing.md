@@ -1257,7 +1257,7 @@ altering canonical price books or strict public lookup:
    When a raw base tariff blocks the ordinary projection, try the same named
    comparisons and recheck all raw scopes, states and dates. A condition shared by
    every numeric rate can still exclude a raw tariff. If global routing is blocked,
-   allow a quoted US geographic Bedrock profile or DashScope International deployment
+   allow a quoted US geographic or in-region Bedrock profile or DashScope International deployment
    with its own compatible cache mode. Do not reuse conditions from a discarded scenario.
    Unknown or overlapping raw scopes still block the price. A text comparison cannot
    substitute an unqualified image, video or audio charge for text input.
