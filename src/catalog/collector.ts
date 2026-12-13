@@ -3,7 +3,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import type { ZodType } from "zod";
 import { parseSource } from "./adapters.ts";
 import { auditSourcePrices } from "./pricing-audit.ts";
-import { overviewRows, pricingReview } from "./pricing-review.ts";
+import { lookupReview, overviewRows, pricingReview } from "./pricing-review.ts";
 import {
   acceptedAzureRetailMeters,
   azureRetailSourceId,
@@ -1442,6 +1442,7 @@ export async function collectProvider(
               observedAt,
               replayCatalogModels,
               priorRetail,
+              source.id === "dashscope-pricing" ? result.body : undefined,
             )
           : undefined;
       const contractSummary = contractFindings.summary();
@@ -1932,7 +1933,14 @@ export function collect(options: CollectionOptions = {}): Promise<Catalog> {
         : [];
     await commitCatalogPair(candidate);
     const report = options.loadCollected
-      ? { ...summary, pricing_review: pricingReview(previous, await overviewRows(directory)) }
+      ? {
+          ...summary,
+          pricing_review: pricingReview(
+            previous,
+            await overviewRows(directory),
+            lookupReview(candidate),
+          ),
+        }
       : summary;
     await writeJson(join(directory, "refresh-summary.json"), report);
     const runReportPath = process.env.KMODELS_REFRESH_REPORT_PATH;

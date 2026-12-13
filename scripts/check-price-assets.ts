@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { priceDataCoverage } from "../src/catalog/pricing-coverage.ts";
+import { inferenceGaps } from "../src/catalog/pricing-review.ts";
 import { prepareInferencePriceLookup } from "../src/pricing/inference.ts";
 import { inferencePriceMappingSchema } from "../src/pricing/inference-schema.ts";
 import { indexValidatedPriceData } from "../src/pricing/snapshot.ts";
@@ -35,29 +36,7 @@ if (inference !== undefined) {
   const { lookup } = prepareInferencePriceLookup(indexValidatedPriceData(index), inference);
   if (process.argv.includes("--list-inference-gaps")) {
     const { rules } = inferencePriceMappingSchema.parse(inference);
-    const seen = new Set<string>();
-    for (const { provider_id: providerId, model_id: modelId } of rules) {
-      const key = JSON.stringify([providerId, modelId]);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const result = lookup({ provider_id: providerId, model_id: modelId });
-      const reasons = new Set(
-        result.candidates.flatMap(({ gaps }) =>
-          gaps
-            .filter(({ code }) => result.reason !== undefined || code !== "outside_validity")
-            .map(({ code, reason }) => reason ?? code),
-        ),
-      );
-      if (result.reason !== undefined || reasons.size > 0)
-        console.log(
-          JSON.stringify({
-            providerId,
-            modelId,
-            outcome: result.reason ?? result.status,
-            reasons: [...reasons],
-          }),
-        );
-    }
+    for (const gap of inferenceGaps(lookup, rules)) console.log(JSON.stringify(gap));
   }
 }
 console.log(

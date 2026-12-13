@@ -311,7 +311,7 @@ export function prioritizeReviewRows<T extends { id: string }>(
   hints: z.infer<typeof pricingReviewSchema>,
 ) {
   const pending = hints.filter((h) => h.provider === provider);
-  const ids = new Set(pending.map((h) => h.model_id));
+  const ids = new Set(pending.flatMap((h) => [h.model_id, ...(h.inference_ids ?? [])]));
   const lost = new Set(pending.filter((h) => h.lost.length).map((h) => h.model_id));
   const gaps = rows
     .filter((r) => ids.has(r.id))

@@ -40,12 +40,23 @@ const raw: SourceRawPricingFact = {
     amount: "0.0858",
   },
 };
-function replay(price_facts: SourcePriceFact[], raw_price_facts: SourceRawPricingFact[] = []) {
+function replay(
+  price_facts: SourcePriceFact[],
+  raw_price_facts: SourceRawPricingFact[] = [],
+  guide?: string,
+) {
   const findings = createContractFindingCollector();
   const { normalized, summary } = auditSourcePrices(
-    { models: [{ ...model, price_facts, raw_price_facts }] },
+    {
+      models: [
+        { ...model, ...(guide && { uid: "dashscope/new-asr-v2" }), price_facts, raw_price_facts },
+      ],
+    },
     findings.add,
     at,
+    undefined,
+    undefined,
+    guide,
   );
   return {
     status: 0,
@@ -61,6 +72,34 @@ function replay(price_facts: SourcePriceFact[], raw_price_facts: SourceRawPricin
     }),
   };
 }
+
+it("detects dropped per-second ASR rows and requires the same audio meter and region", () => {
+  const guide = JSON.stringify({
+    index: {
+      url: "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+      body: `<section><h4>China (Beijing)</h4><table><tr><th>Model ID</th><th>Input unit price</th></tr>
+    <tr><td>new-asr-v2</td><td>$0.000120/s</td></tr></table></section>`,
+    },
+    documents: [],
+  });
+  const baseline = replay([], [], guide);
+  expect(baseline.stdout).toContain("/pricing/explicit_duration");
+  expect(replay([], [], guide.replace("$0.000120/s", "From $0.000120/s")).stdout).not.toContain(
+    "/pricing/explicit_duration",
+  );
+  const fact: SourcePriceFact = {
+    ...rate,
+    meter: "input_audio",
+    price: "0.00012",
+    raw_unit: "Input unit price; $0.000120/s",
+    conditions: { region: "China (Beijing)" },
+  };
+  const accepts = (f: SourcePriceFact) =>
+    evaluateBeforeAfterReplay({ sourceId, baseline, candidate: replay([f], [], guide) }).ok;
+  expect(accepts({ ...fact, meter: "output_audio" })).toBe(false);
+  expect(accepts({ ...fact, conditions: { region: "Singapore" } })).toBe(false);
+  expect(accepts(fact)).toBe(true);
+});
 
 it("requires a positive rate for an explicit price cell, even if a patch hides the diagnostic", () => {
   const baseline = replay([
@@ -102,6 +141,7 @@ it("only nominates explicit unsupported amounts with a known sibling operation a
 it("prioritizes lost slots on the same active version and includes an unflagged control", () => {
   const row = (id: string, pricing: WebsitePricingSummary, version = "1") => ({
     uid: "a/" + id + "@" + version,
+    tasks: [],
     provider_id: "a",
     model_id: id,
     status: "active" as const,
@@ -143,4 +183,36 @@ it("prioritizes lost slots on the same active version and includes an unflagged 
     "f",
   ]);
   expect(prioritizeReviewRows(rows, "other", hints)).toEqual(rows);
+});
+
+it("reviews persistent cache-only rates and exact inference IDs without counting a loss", () => {
+  const cell = { amount: "$1", displayUnit: "1M tokens", accessibleText: "one dollar" };
+  const row = (id: string, pricing: WebsitePricingSummary) => ({
+    provider_id: "a",
+    uid: "a/" + id,
+    model_id: id,
+    status: "active" as const,
+    tasks: [],
+    pricing,
+  });
+  const rows = [
+    row("only", { outcome: "offers", cache: cell }),
+    {
+      ...row("text", { outcome: "offers", cache: cell, input: cell }),
+      tasks: ["text_generation" as const],
+    },
+    {
+      ...row("embedding", { outcome: "offers", cache: cell, output: cell }),
+      tasks: ["embeddings" as const],
+    },
+    row("routes", { outcome: "offers", input: cell, output: cell }),
+  ];
+  const hints = pricingReview(rows, rows, new Map([["a/routes", ["us.routes"]]]));
+  expect(hints.map((h) => [h.model_id, h.issue, h.lost])).toEqual([
+    ["only", "Missing direction", []],
+    ["text", "Missing direction", []],
+    ["routes", "Lookup gap", []],
+  ]);
+  const samples = [{ id: "control" }, { id: "us.routes" }];
+  expect(prioritizeReviewRows(samples, "a", hints)).toEqual(samples.toReversed());
 });

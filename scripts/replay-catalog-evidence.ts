@@ -299,6 +299,7 @@ function parseVerifiedEvidence(
     evidence.observed_at,
     catalogModels,
     previousRetail,
+    source.id === "dashscope-pricing" ? body : undefined,
   );
   return {
     audit,

@@ -1,4 +1,8 @@
+import { load } from "cheerio";
 import { z } from "zod";
+import { linkedBundleSchema } from "./bundle.ts";
+import { pricingGuide } from "./regional-price-audit.ts";
+import { scaleDecimal } from "./pricing.ts";
 import { missingRetailQuotes } from "./azure-retail-publication.ts";
 import { sha256, stableCompactJson } from "./io.ts";
 import type { PricingReplaySource } from "./pricing-compilation.ts";
@@ -44,13 +48,60 @@ function durationKey(
       amount,
       currency,
       unit,
-      name ? [name, meter] : null,
+      name || meter === "input_audio" ? [name ?? null, meter] : null,
       conditions,
     ]),
   );
 }
 
-const duration = /\/\s*(?:1\s+(?:unit\s+)?)?(hour|minute|second)s?\s*$/i;
+const duration = /\/\s*(?:1\s+(?:unit\s+)?)?(?:(hour|minute|second)s?|s)\s*$/i;
+
+// Read the guide independently. A parser that loses an entire row emits neither a rate nor raw evidence.
+function guideAudioKeys(body: string) {
+  const { index } = linkedBundleSchema.parse(JSON.parse(body));
+  const keys = new Set<string>();
+  if (index.url !== pricingGuide) return keys;
+  const $ = load(index.body);
+  for (const table of $("table").toArray()) {
+    const region = $(table).closest("section").children("h4").first().text().trim();
+    if (region !== "China (Beijing)" && region !== "Singapore") continue;
+    const rows = $(table).find("tr");
+    const headers = rows
+      .first()
+      .children("th,td")
+      .map((_, cell) => $(cell).text().trim())
+      .get();
+    if (headers[0] !== "Model ID") continue;
+    const priceIndex = headers.indexOf("Input unit price");
+    if (priceIndex !== 1 && !(priceIndex === 2 && headers[1] === "Service Deployment Scope"))
+      continue;
+    if (headers.slice(priceIndex + 1).some((h) => !h.startsWith("Free quota"))) continue;
+    for (const row of rows.slice(1).toArray()) {
+      const cells = $(row).children("td");
+      const id = cells.first().text().trim();
+      if (!/^(?:paraformer|[\w.-]+-asr)(?:-[\w.-]+)?$/.test(id)) continue;
+      const amount = /^\$((?:0|[1-9]\d{0,10})(?:\.\d{1,12})?)\s*\/\s*(?:s|second)$/.exec(
+        cells.eq(priceIndex).text().trim(),
+      )?.[1];
+      if (!amount) continue;
+      const scope = priceIndex === 2 ? cells.eq(1).text().trim() : undefined;
+      if (scope !== undefined && scope !== "International") continue;
+      const conditions = { region, ...(scope && { deployment_scope: scope }) };
+      keys.add(
+        durationKey(
+          "dashscope/" + id,
+          "dashscope-pricing",
+          scaleDecimal(amount, 0),
+          "USD",
+          "second",
+          conditions,
+          "input_audio",
+        ),
+      );
+    }
+  }
+  return keys;
+}
 export function durationCoverage(
   models: readonly Pick<
     PricingReplaySource["models"][number],
@@ -71,8 +122,9 @@ export function durationCoverage(
   for (const { uid, price_facts, raw_price_facts } of models) {
     for (const fact of price_facts) {
       if (fact.derived || !fact.raw_unit) continue;
-      const unit = duration.exec(fact.raw_unit)?.[1]?.toLowerCase();
-      if (!unit) continue;
+      const match = duration.exec(fact.raw_unit);
+      if (!match) continue;
+      const unit = match[1]?.toLowerCase() ?? "second";
       const key = durationKey(
         uid,
         fact.source_ref,
@@ -116,8 +168,13 @@ export function auditSourcePrices(
   observedAt: string,
   catalog?: readonly ProviderModel[],
   priorRetail?: PricingReplaySource,
+  dashscopeGuide?: string,
 ) {
   const { required, normalized } = durationCoverage(result.models);
+  if (dashscopeGuide) {
+    const covered = new Set(normalized);
+    for (const key of guideAudioKeys(dashscopeGuide)) if (!covered.has(key)) required.push(key);
+  }
   if (required.length) report(contractExtensionEvidence(["/pricing/explicit_duration"]));
   const loss =
     priorRetail && catalog ? publicRetailLoss(result, observedAt, catalog, priorRetail) : undefined;

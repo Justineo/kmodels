@@ -89,7 +89,11 @@ fresh public consumer data.
 During a sharded refresh, compare the previous and candidate website packs by exact active
 model UID. Record `Incomplete`, `Unknown`, full or partial `Varies` and lost numeric columns in
 `pricing_review`. Compare the actual rendered summaries so an extractor or display change cannot
-rewrite its own baseline. A finding is a sampling hint. A regional range, an unavailable offer
+rewrite its own baseline. Include persistent cache-only prices and text generation prices
+missing an input or output alongside cache. Probe each mapped inference ID once using
+the same checks as `check-price-assets --list-inference-gaps`. Preserve affected IDs on their
+owning active variants even when the overview can show a reference rate. Ordinary missing
+selector choices alone are not a finding. A finding is a sampling hint. A regional range, an unavailable offer
 or a retired model gives no authority to invent a price.
 
 Use the existing refresh cycle. Give actionable repairs priority. When triage is idle and the
@@ -104,7 +108,11 @@ with independent discovery. Survey nominations still need fresh reproduction. Ex
 and deduplication rules apply.
 
 The trusted source audit runs on public inputs during collection and offline replay. It checks
-explicit duration cells interpreted as token prices. An unsupported operation can also qualify
+explicit duration cells interpreted as token prices. For DashScope it independently reads
+unqualified USD audio input prices per second in the Beijing and Singapore ASR tables,
+including abbreviated units. A dropped row must recover its exact model, input meter,
+amount, region and deployment scope. Estimates and mixed tariffs do not qualify.
+An unsupported operation can also qualify
 when a literal USD amount and denominator agree with the cell and the same source already
 normalizes that operation with that unit and a unique meter. Keep estimates, unclear applicability and new operations
 out of this automatic repair path. Inspect the native label and siblings before mapping a meter.
