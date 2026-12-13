@@ -291,6 +291,21 @@ it("bills the parent of an included modality and preserves separately priced aud
   ]);
 });
 
+it.each(["8K", "16K", "0.5K/1K/2K/4K/8K"])(
+  "keeps the output-token tariff when %s image equivalents follow",
+  (size) => {
+    const example = `$0.3402 per ${size} image`;
+    const output = (cell: string) =>
+      parse(html(cell, "Output price")).parsed.models[0]?.price_facts;
+    expect(output(`$30.00 (images)<br>and ${example}`)).toMatchObject([
+      { meter: "output_image", unit: "million_tokens", price: "30.00" },
+    ]);
+    expect(output(example)).toMatchObject([
+      { meter: "image_generation", unit: "image", price: "0.3402" },
+    ]);
+  },
+);
+
 it("keeps unqualified output on its own modality and excludes an adjacent equivalence", () => {
   const { parsed } = parse(
     html("$3.70 (text). $8.10 (audio). Equivalent to $0.002 per 10s audio", "Output price"),

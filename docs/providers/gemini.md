@@ -263,7 +263,9 @@ offer is established. Each grounding offer retains its own operation and pricing
 charge` cell becomes a zero rate. Standard/Flex/Priority and Batch remain execution dimensions. An
 adjacent per-image, per-minute, or explicit `Equivalent to` amount (including per-10-second TTS
 estimates) is treated as a usage equivalence when the same cell already
-publishes a primary token price; it is not a second charge. When a paid cell publishes successive
+publishes a primary token price. A per-image denominator can include a numeric K
+resolution or a slash-separated list of resolutions, including 8K. It does not
+inherit the token header. When a paid cell publishes successive
 `through` and `starting` prices, those dates remain applicability boundaries; the adjacent undated
 Free Tier cell remains continuous rather than inheriting the paid schedule.
 

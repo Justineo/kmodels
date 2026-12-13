@@ -796,12 +796,9 @@ function priceUnit(
   if (/\/\s*min\b|per minute/.test(value)) return "minute";
   if (/per second/.test(value)) return "second";
   if (/per frame/.test(value)) return "frame";
-  if (
-    /per (?:(?:0\.5k|1k|2k|4k)(?:\/(?:0\.5k|1k|2k|4k))* )?(?:resolution )?image|per song/.test(
-      value,
-    )
-  )
-    return value.includes("song") ? "request" : "image";
+  if (/per song\b/.test(value)) return "request";
+  if (/per (?:\d+(?:\.\d+)?k(?:\/\d+(?:\.\d+)?k)* )?(?:resolution )?image\b/.test(value))
+    return "image";
   if (/(?:1,000|1k) search queries/.test(value)) return "thousand_search_units";
   if (/(?:1,000|1k) grounded prompts/.test(value)) return "thousand_requests";
   if (/(?:1,000|1k) requests/.test(value)) return "thousand_requests";
