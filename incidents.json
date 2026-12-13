@@ -67,13 +67,13 @@
         "32e88728b3cc9f0d56fc0a9f4348b80216bbe17576ded7e99150aa170f155195",
         "9e8e13b1dc5e620cfd3fd86e7cc7ad90e6b459893c8d86d8e91f1114531cb39e"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T06:04:12.659Z",
       "run": "49075680784",
       "refresh": "49074736664",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "afe710643f707d7c753c7906160528bdd6a4e0354ca6aa966ae7555b3b0afd5e",
         "9e8e13b1dc5e620cfd3fd86e7cc7ad90e6b459893c8d86d8e91f1114531cb39e"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T06:04:12.659Z",
       "run": "49075680784",
       "refresh": "49074736664",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "d6c245c49a50774e1c3a2e973dfa99bbd1257364cdacaf3f88620ba366e4eb86",
         "9e8e13b1dc5e620cfd3fd86e7cc7ad90e6b459893c8d86d8e91f1114531cb39e"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T06:04:12.659Z",
       "run": "49075680784",
       "refresh": "49074736664",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -2840,7 +2840,12 @@
           "target": "published.0.description",
           "observation": "The official model parameter explicitly enumerates this API ID and says it has identical parameters to kimi-k2.7-code while generating approximately 180 tokens/s, up to 260 tokens/s in short-context scenarios. The public variant describes only availability and expected deprecation, so eligible users cannot see the documented performance distinction.",
           "counterevidence": "Variant-specific evidence that the speed claim was superseded or applies to a different API scope, or an exported field for this exact variant that already conveys the same performance information.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49075680784",
+            "at": "2026-12-13T06:16:25.389Z",
+            "strategy": 2
+          }
         },
         {
           "model_id": "kimi-k2.6",
@@ -2848,7 +2853,12 @@
           "target": "published.0.description",
           "observation": "The schema titled kimi-k2.6 says users who registered before November 1, 2026, can continue using it until planned retirement at the end of December 2026. The public description omits the year from the registration cutoff and calls the December event 'deprecation' even though the variant is already marked deprecated. Users may not know whether December marks planned loss of access or merely a status change.",
           "counterevidence": "An exported lifecycle field for this exact variant that gives the full eligibility cutoff and planned retirement, or newer variant-specific official documentation that changes either term.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49075680784",
+            "at": "2026-12-13T06:16:25.389Z",
+            "strategy": 2
+          }
         }
       ]
     }
