@@ -45,11 +45,86 @@ import type {
   UsageQuantityMethod,
   UsageSignal,
 } from "./pricing-schema.ts";
-import type { SourcePricingInputFact } from "./pricing-source.ts";
+import { decimalsEqual } from "./pricing.ts";
+import type { ParsedPricingSource } from "./pricing-adapter.ts";
+import {
+  sourcePriceFactKey,
+  type SourcePriceFact,
+  type SourcePricingInputFact,
+} from "./pricing-source.ts";
 import type { ProviderModel } from "./schema.ts";
 
 type PublishedModel = Pick<ProviderModel, "api_endpoints" | "model_id" | "tasks" | "uid">;
 type Mechanism = "sync" | "batch";
+
+// A Retail LongCo sibling alone says nothing about the unmarked price. Require
+// both distinct prices on the same Microsoft table, including region and tier.
+export function azureContextMatches(
+  sources: readonly ParsedPricingSource[],
+  models: ReadonlyMap<string, PublishedModel[]>,
+) {
+  const matches = new Map<SourcePriceFact, SourcePriceFact>();
+  const retail = sources.find(({ source }) => source.id === "azure-retail-prices");
+  const page = sources.find(({ source }) => source.id === "azure-public-pricing");
+  if (!retail || !page) return matches;
+  for (const model of page.models) {
+    const group = models.get(model.model_id);
+    if (
+      group?.length !== 1 ||
+      model.version !== undefined ||
+      !model.price_facts.some((f) => f.conditions.context_max_tokens !== undefined)
+    )
+      continue;
+    const exact = retail.models.find((m) => m.uid === group[0]?.uid);
+    if (!exact) continue;
+    const scopes = new Map<string, SourcePriceFact[]>();
+    for (const fact of [...model.price_facts, ...exact.price_facts]) {
+      const {
+        context_min_tokens: _min,
+        context_max_tokens: _max,
+        context_tier: _tier,
+        effective_from: _from,
+        ...conditions
+      } = fact.conditions;
+      if (conditions.service_tier !== "standard") continue;
+      const key = sourcePriceFactKey({ ...fact, conditions });
+      scopes.set(key, [...(scopes.get(key) ?? []), fact]);
+    }
+    for (const rates of scopes.values()) {
+      if (rates.length !== 4) continue;
+      const meters = rates.filter((f) => f.source_ref === retail.source.id);
+      const bands = rates.filter((f) => f.source_ref === page.source.id);
+      const base = meters.find((f) => f.conditions.context_tier === undefined);
+      const long = meters.find((f) => f.conditions.context_tier === "long_context");
+      const lower = bands.find((f) => f.conditions.context_max_tokens !== undefined);
+      const upper = bands.find((f) => f.conditions.context_min_tokens !== undefined);
+      if (
+        !base ||
+        !long ||
+        !lower ||
+        !upper ||
+        lower === upper ||
+        meters.some(
+          ({ conditions: c }) =>
+            c.context_min_tokens !== undefined || c.context_max_tokens !== undefined,
+        ) ||
+        bands.some(
+          ({ conditions: c }) => c.effective_from !== undefined || c.context_tier !== undefined,
+        ) ||
+        base.conditions.effective_from !== long.conditions.effective_from ||
+        // Strict <n and >n leave n itself unpriced.
+        Number(lower.conditions.context_max_tokens) + 2 !== upper.conditions.context_min_tokens ||
+        decimalsEqual(base.price, long.price) ||
+        !decimalsEqual(base.price, lower.price) ||
+        !decimalsEqual(long.price, upper.price)
+      )
+        continue;
+      matches.set(base, lower);
+      matches.set(long, upper);
+    }
+  }
+  return matches;
+}
 
 interface SignalSpec {
   signal: UsageSignal;

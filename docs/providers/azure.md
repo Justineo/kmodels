@@ -234,16 +234,20 @@ prices. Reviewed Azure accounting sources do not establish per-TTL response coun
 acquisition gap does not justify splitting terms or suppressing known prices.
 
 Explicit ShortCo/short-context and LongCo/long-context labels establish their respective native
-context classes. A quote without such a declaration stays unqualified; another long-context price
-cannot create a Standard or short-context selector on it. Unequal overlapping quotes retain their
-original evidence as bounded conflicts. A model's context window or a direct provider's threshold
-does not supply an Azure tariff bound.
+context classes. A LongCo sibling alone cannot qualify an unmarked Retail price. For a unique
+catalog version, the Azure OpenAI table can establish strict numeric bounds when both distinct
+Standard prices match the unmarked and LongCo meters for the same region, deployment, unit and
+meter with the same Retail start. Keep both observations and the Retail validity. The table's
+`<272k` and `>272k` exclude 272,000 itself. Unrecognized context-length labels enter pricing
+repair. Unmatched overlapping quotes stay conflicting. A model's context window or another
+provider's threshold does not supply an Azure tariff bound.
 
 The public price page's explicit Standard Pricing or Standard Processing header establishes
 `service_tier=standard` independently of the deployment's Global Standard or Data Zone Standard
 scope. On the Azure OpenAI page, the paired Pricing and Flex Pricing token columns establish
-Standard and Flex separately. Other unqualified price headers remain unqualified; a neighboring
-Priority column cannot supply their tier. Delegated Claude rows retain their own prompt-length annotations before model
+Standard and Flex separately. The explicit context-length rows place default processing under
+Pricing alongside Priority Processing. Other unqualified price headers remain unqualified.
+Delegated Claude rows retain their own prompt-length annotations before model
 name normalization, including the inclusive 100K short band and strictly greater long band.
 These boundaries count the full prompt, including cache reads and writes, as the owning pricing
 page defines it. Malformed or unreviewed annotations preserve the known quote as raw applicability

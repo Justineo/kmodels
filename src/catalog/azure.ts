@@ -2762,6 +2762,7 @@ export function parseAzurePublicPricing(input: Input): SourceParseResult {
         .get();
       const hasFlexColumn =
         page.name === "Azure OpenAI" && headers.includes("Flex Pricing (1M Tokens)");
+      const contextTable = page.name === "Azure OpenAI" && headers.includes("Pricing (1M Tokens)");
       for (const row of $(table).find("tbody tr").toArray()) {
         const cells = $(row).find("td").toArray();
         const priceCells = cells.map((cell) => $(cell).find("[data-amount]").toArray());
@@ -2779,15 +2780,32 @@ export function parseAzurePublicPricing(input: Input): SourceParseResult {
             productName: azurePublicProductName(page, qualifiedLabel),
             skuName: `${qualifiedLabel} ${tableLabel}`,
           });
+        const band =
+          contextTable &&
+          headers.includes("Priority Processing (1M Tokens)") &&
+          rowLabel.match(/ \(([<>])([1-9]\d{0,5})k context length\)(?= (?:Global|Data Zone)$)/);
+        if (baseRow && contextTable && /context length/i.test(rowLabel) && !band) {
+          input.onPricingReconciliation?.({
+            disposition: "unsupported",
+            reason_code: "pricing_context_scope_unresolved",
+            sample: azurePublicSample(page.name, tableLabel, rowLabel),
+          });
+          continue;
+        }
         const identity = baseRow
-          ? azurePublicIdentity(page, rowLabel, qualifiedLabel, catalogModels)
+          ? azurePublicIdentity(
+              page,
+              rowLabel,
+              band ? qualifiedLabel.replace(band[0], "") : qualifiedLabel,
+              catalogModels,
+            )
           : undefined;
         for (const [cellIndex, prices] of priceCells.entries()) {
           const header = headers[cellIndex] ?? "";
           const tier =
             hasFlexColumn && header === "Flex Pricing (1M Tokens)"
               ? "flex"
-              : hasFlexColumn && header === "Pricing (1M Tokens)"
+              : (hasFlexColumn || band) && header === "Pricing (1M Tokens)"
                 ? "standard"
                 : undefined;
           for (const priceElement of prices) {
@@ -2895,6 +2913,11 @@ export function parseAzurePublicPricing(input: Input): SourceParseResult {
                     sample: `${sample} / ${region}`.slice(0, 256),
                   });
                   return [];
+                }
+                if (band) {
+                  const boundary = Number(band[2]) * 1000;
+                  if (band[1] === "<") conditions.context_max_tokens = boundary - 1;
+                  else conditions.context_min_tokens = boundary + 1;
                 }
                 return [
                   {

@@ -1436,6 +1436,84 @@ describe("Azure adapters", () => {
     });
     expect(unknown.models).toEqual([]);
   });
+  it("requires both Azure context prices to agree with Retail in the same scope", () => {
+    const model = azurePricingModel("gpt-5.4", "2026-03-05");
+    const input = { provider: provider(manifest("azure")), observedAt, catalogModels: [model] };
+    const retail = azureRetailSource(1, 1);
+    const page = azurePublicPricingSource(1, 1);
+    const prices = ["54 Inp Std Gl", "54 LongCo Inp Std Gl"].map((skuName, i) => ({
+      skuName,
+      meterName: skuName + " 1M Tokens",
+      meterId: "rate-" + i,
+      currencyCode: "USD",
+      armRegionName: "eastus",
+      retailPrice: i ? 5 : 2.5,
+      productName: "Azure OpenAI GPT5",
+      serviceName: "Foundry Models",
+      unitOfMeasure: "1M",
+      type: "Consumption",
+      effectiveStartDate: "2026-03-01T00:00:00Z",
+    }));
+    const exact = parseSource({ ...input, source: retail, body: JSON.stringify({ prices }) });
+    const row = (op: string, amount: number, region: string) =>
+      `<tr><td>GPT-5.4 (${op}272k context length) Global</td>
+       <td>Input: <span data-amount='{"regional":{"${region}":${amount}}}'>$-</span></td><td>N/A</td></tr>`;
+    function assemble(amount: number, region = "us-east", catalog = [model]) {
+      const drift = new Set<string>();
+      const parsed = parseSource({
+        ...input,
+        source: page,
+        onPricingReconciliation: (entry) => drift.add(entry.reason_code),
+        body: JSON.stringify({
+          index: {
+            url: "https://azure.microsoft.com/en-us/pricing/details/azure-openai/",
+            body: `<table aria-label="GPT 5.4 Series">
+         <thead><tr><th>Model</th><th>Pricing (1M Tokens)</th><th>Priority Processing (1M Tokens)</th></tr></thead>
+         <tbody>${row("&lt;", 2.5, region)}${row("&gt;", amount, region)}${row("≈", 3, region)}</tbody></table>`,
+          },
+          documents: [],
+        }),
+      });
+      expect(drift).toContain("pricing_context_scope_unresolved");
+      const result = assembleParsedProviderPricing(
+        "azure",
+        observedAt,
+        [
+          { source: retail, ...exact },
+          { source: page, ...parsed },
+        ],
+        catalog,
+      );
+      const term = result?.books.find((b) => b.scope.model_refs.includes(model.uid))?.offers[0]
+        ?.terms[0];
+      if (term?.kind !== "rate") throw Error("Missing context prices");
+      return term;
+    }
+    const term = assemble(5);
+    expect(term.raw_variants).toEqual([]);
+    expect(term.variants).toHaveLength(2);
+    for (const variant of term.variants) {
+      expect(variant.observations.map((o) => o.source_ref).sort()).toEqual([page.id, retail.id]);
+      expect(variant.validity).toBeDefined();
+    }
+    const limits = term.variants.flatMap((v) =>
+      v.applicability.any_of.flatMap((c) =>
+        c.all_of.filter((a) => a.dimension.value === "context_tokens"),
+      ),
+    );
+    expect(limits).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ upper: { value: "271999", inclusive: true } }),
+        expect.objectContaining({ lower: { value: "272001", inclusive: true } }),
+      ]),
+    );
+    for (const conflict of [
+      assemble(6),
+      assemble(5, "us-west"),
+      assemble(5, "us-east", [model, azurePricingModel("gpt-5.4", "other")]),
+    ])
+      expect(conflict.raw_variants.some((v) => v.reason === "conflicting_values")).toBe(true);
+  });
   it("keeps Azure OpenAI Standard and Flex columns in separate commercial scopes", () => {
     const value = manifest("azure");
     const source = azurePublicPricingSource(1, 1);

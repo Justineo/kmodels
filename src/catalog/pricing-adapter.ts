@@ -41,7 +41,7 @@ import type {
 } from "./pricing-schema.ts";
 import type { PricingCategoricalLabel, SourceManifest } from "./manifests.ts";
 import { applyAnthropicCommercialTopology } from "./anthropic-commercial.ts";
-import { applyAzureCommercialTopology } from "./azure-pricing-commercial.ts";
+import { applyAzureCommercialTopology, azureContextMatches } from "./azure-pricing-commercial.ts";
 import { applyBedrockCommercialTopology } from "./bedrock-commercial.ts";
 import { applyCerebrasCommercialTopology } from "./cerebras-commercial.ts";
 import { applyCohereCommercialTopology } from "./cohere-commercial.ts";
@@ -157,6 +157,8 @@ export function assembleParsedProviderPricing(
   const publishedByUid = new Map(publishedModels.map((model) => [model.uid, model]));
   const publishedGroups = groupModelsById(publishedModels);
   const pricingSources = sources.filter(({ source }) => isPricingSource(source));
+  const contextMatches =
+    providerId === "azure" ? azureContextMatches(pricingSources, publishedGroups) : undefined;
   const numericAuthorityByModel = new Map<string, number>();
   const exactMeters = new Map<string, Set<SourcePriceFact["meter"]>>();
   for (const { source, models } of pricingSources) {
@@ -234,7 +236,7 @@ export function assembleParsedProviderPricing(
         continue;
       }
       const context = adapterContext(contexts, providerId, bookKey, bookName, atoms, labelIndex);
-      addPricing(context, source.id, pricing, modelRefs);
+      addPricing(context, source.id, pricing, modelRefs, undefined, contextMatches);
     }
   }
   const commercialFacts = pricingSources.flatMap(
@@ -449,8 +451,9 @@ function addPricing(
     name: string;
     billingMode: OfferBuilder["billingMode"];
   },
+  contextMatches?: ReadonlyMap<SourcePriceFact, SourcePriceFact>,
 ): void {
-  const rates = pricing.price_facts.map((rate) => sourcePriceFactSchema.parse(rate));
+  const rates = pricing.price_facts;
   const hasUsageRate = rates.some((rate) => rateMode(rate) === "usage");
   const state = pricing.pricing_state;
   const publishesState =
@@ -469,7 +472,22 @@ function addPricing(
     const offer = forcedOfferBuilder(context, forcedOffer, "usage");
     for (const modelRef of modelRefs) offer.modelRefs.add(modelRef);
   }
-  for (const rate of rates) addRate(context, sourceRef, pricing.uid, rate, forcedOffer);
+  for (const fact of rates) {
+    const rate = sourcePriceFactSchema.parse(fact);
+    const match = contextMatches?.get(fact);
+    if (!match) {
+      addRate(context, sourceRef, pricing.uid, rate, forcedOffer);
+      continue;
+    }
+    // Keep both original observations. Only the normalized tariff combines their scopes.
+    const scoped = {
+      ...rate,
+      conditions: { ...match.conditions, effective_from: rate.conditions.effective_from },
+    };
+    addScope(context, match.source_ref, modelRefs);
+    addRate(context, sourceRef, pricing.uid, scoped, forcedOffer, rate);
+    addRate(context, match.source_ref, pricing.uid, scoped, forcedOffer, match);
+  }
   for (const fact of pricing.raw_price_facts)
     addRaw(context, sourceRef, pricing.uid, fact, forcedOffer);
   for (const fact of pricing.state_facts ?? [])
@@ -802,13 +820,14 @@ function addRate(
   uid: string,
   sourceRate: SourcePriceFact,
   forcedOffer?: Parameters<typeof addPricing>[4],
+  observed = sourceRate,
 ): void {
   const mode = rateMode(sourceRate);
   for (const { dimension, value } of sourceRate.covered_categories ?? [])
     providerCategorical(context, { namespace: "kmodels", value: dimension }, value);
   const offer = forcedOfferBuilder(context, forcedOffer, mode);
-  const fact = rawFact(sourceRate);
-  const locator = rateLocator(uid, sourceRate);
+  const fact = rawFact(observed);
+  const locator = rateLocator(uid, observed);
   const meter = canonicalMeter(context, sourceRate);
   if (meter === undefined) {
     const term = rawTerm(
