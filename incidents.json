@@ -67,13 +67,13 @@
         "bafa96eba63d5c2e27d8a694421a335a79f1249d6b4653cb1c6042a579ae195d",
         "3e2f5d5064f9f1d803620e788c77a4c5ed2f0d67e0bc37012483162ea7f2c928"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T14:03:22.118Z",
       "run": "49120158131",
       "refresh": "49118961155",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "299adfc5a5fb1c1d603c317b3f0f424d74b6e1f6e85f24048b583ad378167e1e",
         "3e2f5d5064f9f1d803620e788c77a4c5ed2f0d67e0bc37012483162ea7f2c928"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T14:03:22.118Z",
       "run": "49120158131",
       "refresh": "49118961155",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "94ae59ee796e25893d592532d369c60965ebd28b6b4d62e7c3eaf481858a3e5d",
         "3e2f5d5064f9f1d803620e788c77a4c5ed2f0d67e0bc37012483162ea7f2c928"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-13T14:03:22.118Z",
       "run": "49120158131",
       "refresh": "49118961155",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3097,7 +3097,20 @@
           "target": "published.0.capabilities.reasoning",
           "observation": "The official excerpt says the exact model “keeps reasoning always on,” and the public description repeats that claim, but the structured reasoning capability is \"unknown\". Catalog clients filtering on confirmed reasoning support may omit the model.",
           "counterevidence": "An authoritative definition limiting this field to a separate API feature, such as returning reasoning traces, or exact-variant documentation showing that the always-on claim does not apply to the exported chat endpoint, would refute the finding.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49120158131",
+            "at": "2026-12-13T14:15:53.868Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-663f38bbe3e5ee6ec7c7",
+              "url": "https://docs.fireworks.ai/guides/reasoning.md",
+              "hash": "0ebb73c7c35da03d2fc925614d11b06d2b7d1385a0f2651c03e651018882f53d",
+              "excerpt": " ## Documentation Index > Fetch the complete documentation index at: https://docs.fireworks.ai/llms.txt > Use this file to discover all available pages before exploring further. # Reasoning > How to enable reasoning on Fireworks chat and completion APIs, including reasoning_effort, extracting reasoning traces, and tuning depth for supported models. For thinking/reasoning models, Fireworks provides access to the model's reasoning process through the `reasoning_content` field. This field contains the model's internal reasoning, which would otherwise appear in `<think></think>` tags within the content field. For some models, the reasoning content may instead be included directly in the content field itself. ### Prerequisites We recommend using the [Fireworks Python SDK](https://docs.fireworks"
+            }
+          ]
         },
         {
           "model_id": "accounts/fireworks/models/minimax-m3p1-flash",
@@ -3105,7 +3118,20 @@
           "target": "published.0.capabilities.effort_control",
           "observation": "The official excerpt begins the claim “with adjustable eff,” and the public description gives the full wording, “with adjustable effort from low to max.” The structured effort_control field is nevertheless \"unknown\", so clients relying on it cannot identify the model as supporting adjustable effort.",
           "counterevidence": "Exact-variant documentation showing that effort is adjustable only in Nexus, the playground, or another deployment surface, and not on the exported chat endpoint, would refute the finding.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49120158131",
+            "at": "2026-12-13T14:15:53.868Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-663f38bbe3e5ee6ec7c7",
+              "url": "https://docs.fireworks.ai/guides/reasoning.md",
+              "hash": "0ebb73c7c35da03d2fc925614d11b06d2b7d1385a0f2651c03e651018882f53d",
+              "excerpt": "eworks.ai/llms.txt > Use this file to discover all available pages before exploring further. # Reasoning > How to enable reasoning on Fireworks chat and completion APIs, including reasoning_effort, extracting reasoning traces, and tuning depth for supported models. For thinking/reasoning models, Fireworks provides access to the model's reasoning process through the `reasoning_content` field. This field contains the model's internal reasoning, which would otherwise appear in `<think></think>` tags within the content field. For some models, the reasoning content may instead be included directly in the content field itself. ### Prerequisites We recommend using the [Fireworks Python SDK](https://docs.fireworks.ai/tools-sdks/python-sdk.md) to work with reasoning, as it supports Fireworks-specif"
+            }
+          ]
         }
       ]
     }
