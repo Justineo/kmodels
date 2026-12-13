@@ -23,6 +23,7 @@ export const pricingReviewSchema = z.array(
       "Lost rate",
       "Missing direction",
       "Lookup gap",
+      "Estimate",
     ]),
     inference_ids: z.array(z.string()).optional(),
     lost: z.array(z.enum([...columns, "single"])),
@@ -120,6 +121,7 @@ export function pricingReview(
     if (label === "Unknown" || label === "Incomplete" || label === "Varies") issue = label;
     else if (varies) issue = "Varies";
     else if (lost.length) issue = "Lost rate";
+    else if (label?.startsWith("Est. ")) issue = "Estimate";
     else if (missing) issue = "Missing direction";
     else if (ids) issue = "Lookup gap";
     if (issue)

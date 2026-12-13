@@ -1307,6 +1307,9 @@ When no representative number exists, one dotted-underlined text status spans
 all three price columns and exposes its explanation through the shared tooltip:
 
 - an offer count when several model offers exist;
+- `Est.` with the published amount and unit for a sole, explicitly classified raw media
+  estimate. Retain the source's starting-price marker and name any quoted configuration
+  in the tooltip. It supplies neither an exact lookup result nor a calculable rate;
 - `Varies` for one context-dependent model offer;
 - `Free`, `Quote`, `Unpublished`, or `Incomplete` for one non-numeric model offer;
 - a base-rate count for one exact offer that cannot fit the three summary columns. Exact

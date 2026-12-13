@@ -6,6 +6,13 @@ import { togetherCatalogIds, togetherPriceCardTargets } from "../src/catalog/tog
 import { projectCatalogPair } from "../src/catalog/projections.ts";
 import { compressedAsset } from "../src/catalog/asset-pack.ts";
 import { websiteDetailChunkSchema } from "../src/catalog/website-schema.ts";
+import { websitePublication } from "../src/catalog/website-data.ts";
+import { parseWebsiteCatalog } from "../src/catalog/website-runtime.ts";
+import {
+  sourcePricingReconciliation,
+  type PricingReconciliationItem,
+} from "../src/catalog/pricing-reconciliation.ts";
+import { catalogRepairCandidates } from "../src/catalog/catalog-repair.ts";
 import { queryWebsiteInferencePrice } from "../src/catalog/inference-price-presentation.ts";
 import { restoreWebsiteInferenceDetail } from "./website-inference-detail.ts";
 import { parseSource } from "../src/catalog/adapters.ts";
@@ -163,6 +170,59 @@ function payload(body: string) {
 }
 
 describe("Together AI Serverless", () => {
+  it("isolates media estimates and sends changed quote formats to repair", () => {
+    const manifest = providerManifest("together");
+    const source = manifest.sources[0];
+    if (!source) throw Error("Missing source");
+    const findings: PricingReconciliationItem[] = [];
+    const { models } = parseSource({
+      provider: { ...manifest.provider, source_ids: [source.id] },
+      source,
+      observedAt,
+      body: togetherBundle(
+        togetherCatalog
+          .replace("Example/Image", "Example/Active")
+          .replace("$0.03+", "\\$0.134 at 1K or 2K")
+          .replace("$0.20", "$0.20 per frame"),
+      ),
+      onPricingReconciliation: (item) => findings.push(item),
+    });
+    const image = models.find((m) => m.model_id === "Example/Active");
+    expect(image?.price_facts).toEqual([]);
+    expect(image?.raw_price_facts[0]).toMatchObject({
+      term_key: "image_generation:estimate",
+      raw: { amount: "0.134", unit: "image", label: "1K or 2K" },
+    });
+    expect(
+      catalogRepairCandidates({
+        schema_version: 2,
+        generated_at: observedAt,
+        providers: [
+          {
+            provider_id: "together",
+            signals: [],
+            attempt: {
+              outcome: "accepted",
+              sources: [
+                {
+                  source_id: source.id,
+                  outcome: "unchanged",
+                  content_changed: false,
+                  pricing_reconciliation: sourcePricingReconciliation(models, findings, true),
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    ).toContainEqual(
+      expect.objectContaining({
+        trigger: "source_pricing_structure",
+        message: expect.stringContaining("Example/Video"),
+        reconciliation_reasons: expect.objectContaining({ public_price_label_unsupported: 1 }),
+      }),
+    );
+  });
   it("keeps listed models and prices when the catalog omits the three legacy sections", async () => {
     const body = await readFile(
       new URL("./fixtures/together/serverless-models-excerpt.txt", import.meta.url),
@@ -619,7 +679,17 @@ describe("Together AI Serverless", () => {
         ].join("\n"),
       );
       vi.mocked(fetchSource).mockImplementation(async ({ id }) =>
-        payload(id === "together-api" ? api : togetherBundle(catalog, true)),
+        payload(
+          id === "together-api"
+            ? api
+            : togetherBundle(
+                catalog.replace(
+                  "## Video models",
+                  "| Active | Example/Active | image | $0.03+ |\n## Video models",
+                ),
+                true,
+              ),
+        ),
       );
       const result = await collectProvider(
         providerManifest("together"),
@@ -674,6 +744,25 @@ describe("Together AI Serverless", () => {
         inference?.mapping,
       );
       const whisper = { provider_id: "together", model_id: "Example/ASR" };
+      const published = websitePublication(
+        candidate.catalog,
+        candidate.pricing.data,
+        "1".repeat(64),
+      );
+      const rows = parseWebsiteCatalog(published.catalog, published.pricing).models;
+      expect(rows.find((m) => m.model_id === "Example/Video")?.pricing.status).toMatchObject({
+        label: "Est. $0.20/video",
+        description: expect.stringContaining("720p / 5s"),
+      });
+      expect(rows.find((m) => m.model_id === "Example/Image")?.pricing.status?.label).toBe(
+        "Unknown",
+      );
+      expect(rows.find((m) => m.model_id === "Example/Active")?.pricing.status?.label).toBe(
+        "Est. $0.03+/image",
+      );
+      expect(lookup({ provider_id: "together", model_id: "Example/Video" }).status).not.toBe(
+        "matched",
+      );
       for (const execution_mode of ["request", "batch"] as const) {
         const selected = lookup({
           provider_id: "together",

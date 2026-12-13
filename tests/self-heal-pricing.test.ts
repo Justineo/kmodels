@@ -185,6 +185,22 @@ it("prioritizes lost slots on the same active version and includes an unflagged 
   expect(prioritizeReviewRows(rows, "other", hints)).toEqual(rows);
 });
 
+it("keeps estimates in review and detects a real rate replaced by one", () => {
+  const row = (label: string) => ({
+    provider_id: "a",
+    uid: "a/image",
+    model_id: "image",
+    tasks: [],
+    status: "active" as const,
+    pricing: { outcome: "offers" as const, status: { label, description: "Image" } },
+  });
+  const estimated = row("Est. $0.03+/image");
+  expect(pricingReview([], [estimated])).toMatchObject([{ issue: "Estimate", lost: [] }]);
+  expect(pricingReview([row("$0.03 / image")], [estimated])).toMatchObject([
+    { issue: "Lost rate", lost: ["single"] },
+  ]);
+});
+
 it("reviews persistent cache-only rates and exact inference IDs without counting a loss", () => {
   const cell = { amount: "$1", displayUnit: "1M tokens", accessibleText: "one dollar" };
   const row = (id: string, pricing: WebsitePricingSummary) => ({

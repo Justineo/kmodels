@@ -356,10 +356,11 @@ function hasStepPricing(body: string): boolean {
 function mediaPrice(
   model: ParsedProviderModel,
   row: Row,
-  sourceId: string,
+  input: SourceParseInput,
   task: "image_generation" | "video_generation",
   stepPricing: boolean,
 ): void {
+  const sourceId = input.source.id;
   const unit = task === "image_generation" ? cell(row, "Unit").replaceAll("\x60", "") : "video";
   const price = cell(row, task === "image_generation" ? "Price" : "Price per video");
   const amount = usdAmount(price.replace(/ at [1-9]\d* steps$/u, ""));
@@ -371,13 +372,44 @@ function mediaPrice(
     });
     return;
   }
+  const spec = task === "video_generation" ? row.get("Resolution / duration") : undefined;
+  const varies =
+    " ([varies](https://docs.together.ai/docs/serverless/overview.md#how-image-models-bill))";
+  const quote = price.endsWith(varies) ? price.slice(0, -varies.length) : price;
+  const image =
+    task === "image_generation" && unit === "image"
+      ? /^\\?\$((?:0|[1-9]\d*)(?:\.\d+)?)(\+| at (\d+×\d+|\d+K(?: or \d+K)?))$/u.exec(quote)
+      : undefined;
+  const video =
+    spec && price !== "Free" && /^(?:-|\d+[pk] \/ \d+s)$/iu.test(spec)
+      ? usdAmount(price)
+      : undefined;
+  const estimate = image?.[1] ?? video;
+  if (estimate !== undefined) {
+    const label = image?.[3] ?? (spec === "-" ? undefined : spec);
+    model.raw_price_facts.push(
+      rawPricingFact(sourceId, `${task}:estimate`, "base_price", "unknown_applicability", {
+        amount: estimate + (image?.[2] === "+" ? "+" : ""),
+        denomination: "USD",
+        unit,
+        ...(label && { label }),
+        fragment: price,
+      }),
+    );
+    return;
+  }
   model.raw_price_facts.push(
     rawPricingFact(sourceId, task, "base_price", "unknown_applicability", {
       amount: price,
       unit,
-      ...(row.has("Resolution / duration") ? { fragment: cell(row, "Resolution / duration") } : {}),
+      ...(spec && { fragment: spec }),
     }),
   );
+  input.onPricingReconciliation?.({
+    disposition: "unsupported",
+    reason_code: "public_price_label_unsupported",
+    sample: [model.model_id, unit, price, spec].filter(Boolean).join(" / ").slice(0, 256),
+  });
 }
 
 function audioModel(input: SourceParseInput, row: Row): ParsedProviderModel {
@@ -633,7 +665,7 @@ export function parseTogetherServerless(input: SourceParseInput): SourceParseRes
           model.price_facts.push(...usTokenRates(input, id, us));
         }
       } else if (isMedia) {
-        mediaPrice(model, row, input.source.id, task, stepPricing);
+        mediaPrice(model, row, input, task, stepPricing);
       }
       assertSourceConstraint(
         "Together catalog assigned one ID to multiple product tables",

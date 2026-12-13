@@ -299,7 +299,10 @@ function projectOffer(
   const states = offer.states.filter(include);
   return {
     ...offer,
-    state_summary: offer.state_summary === "Incomplete" ? "Incomplete" : stateSummary(states),
+    state_summary:
+      offer.state_summary === "Incomplete" || offer.state_summary === "Estimated"
+        ? offer.state_summary
+        : stateSummary(states),
     states,
     rates: offer.rates.filter(include),
     allowances: offer.allowances.filter(include),

@@ -537,6 +537,36 @@ function websitePricingCell(slot: PricingTableSlot | undefined): WebsitePricingS
   return slot.kind === "reference" ? { ...slot.cell, basis: slot.basis } : slot.cell;
 }
 
+// An indicative quote stays outside exact rate columns and the calculator.
+function mediaEstimate(offer: PricingOffer) {
+  const [term, other] = offer.terms;
+  if (other || term?.kind !== "raw" || offer.states.length || term.variants.length !== 1) return;
+  const variant = term.variants[0];
+  if (
+    variant?.impact !== "base_price" ||
+    variant.reason !== "unknown_applicability" ||
+    variant.validity ||
+    variant.possible_scope?.any_of.some((clause) => clause.all_of.length > 0) ||
+    variant.observations.length !== 1
+  )
+    return;
+  const raw = variant.observations[0]?.raw;
+  if (
+    !raw ||
+    (raw.unit !== "image" && raw.unit !== "video") ||
+    term.term_key !== `${raw.unit}_generation:estimate` ||
+    raw.denomination !== "USD" ||
+    !raw.amount ||
+    !/^\d+(?:\.\d+)?\+?$/.test(raw.amount)
+  )
+    return;
+  const spec = raw.label ? ` at ${raw.label}` : "";
+  return {
+    label: `Est. $${raw.amount}/${raw.unit}`,
+    description: `Provider estimate of USD ${raw.amount} per ${raw.unit}${spec}. Actual charges depend on the request. No exact unit rate is available.`,
+  };
+}
+
 function pricingStatus(
   view: ModelPricingView,
   modelRef: string,
@@ -611,6 +641,8 @@ function pricingStatus(
     };
 
   const offer = view.modelMechanisms[0]!;
+  const estimate = mediaEstimate(offer);
+  if (estimate) return estimate;
   const summary = offerStateSummary(offer, modelRef);
   if (summary === "Free")
     return {
@@ -1074,7 +1106,7 @@ function websiteOffer(
     ...(options.mechanismRefs === undefined ? {} : { mechanism_refs: [...options.mechanismRefs] }),
     billing_mode: billingMode(offer.billing_mode, atoms),
     ...(offer.relations.length === 0 ? {} : { composition: relationLabel(books, offer) }),
-    state_summary: offerStateSummary(offer, modelRef),
+    state_summary: mediaEstimate(offer) ? "Estimated" : offerStateSummary(offer, modelRef),
     selectors: pricingSelectors(offer, labels),
     states,
     rates: rateTerms.flatMap(({ rows }) => rows),

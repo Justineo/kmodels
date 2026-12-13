@@ -87,10 +87,11 @@ fresh public consumer data.
 ## Pricing review and repair
 
 During a sharded refresh, compare the previous and candidate website packs by exact active
-model UID. Record `Incomplete`, `Unknown`, full or partial `Varies` and lost numeric columns in
+model UID. Record `Incomplete`, `Unknown`, indicative media estimates, full or partial `Varies` and lost numeric columns in
 `pricing_review`. Compare the actual rendered summaries so an extractor or display change cannot
 rewrite its own baseline. Include persistent cache-only prices and text generation prices
-missing an input or output alongside cache. Probe each mapped inference ID once using
+missing an input or output alongside cache. Replacing an exact rate with an estimate counts as a loss.
+Probe each mapped inference ID once using
 the same checks as `check-price-assets --list-inference-gaps`. Preserve affected IDs on their
 owning active variants even when the overview can show a reference rate. Ordinary missing
 selector choices alone are not a finding. A finding is a sampling hint. A regional range, an unavailable offer
