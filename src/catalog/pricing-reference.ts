@@ -212,23 +212,24 @@ function tableOffer(view: ModelPricingView, model: PricingModel) {
   return paid;
 }
 
-// Unknown boundaries stay in the projection and block the affected price.
-// Keep even empty terms so their raw base-price guards cannot disappear.
+// Apply the same snapshot date to rates and raw blockers. Ambiguous boundaries
+// stay in scope, including raw variants attached to otherwise empty terms.
 function ratesAtObservation(offer: PricingOffer, observedAt: string | undefined) {
   let asOf: string | undefined;
   if (!observedAt) return { offer, asOf };
+  const inScope = ({ validity }: { validity?: PublishedValidity | undefined }) => {
+    if (!validity) return true;
+    const status = publishedValidityStatus(validity, observedAt);
+    const inactive = status === "upcoming" || status === "expired";
+    if (inactive || validity.until) asOf = observedAt;
+    return !inactive;
+  };
   const terms = offer.terms.map((term) => {
-    if (!isRateTerm(term) || !term.variants.some((variant) => variant.validity)) return term;
-    return {
-      ...term,
-      variants: term.variants.filter(({ validity }) => {
-        if (!validity) return true;
-        const status = publishedValidityStatus(validity, observedAt);
-        const inactive = status === "upcoming" || status === "expired";
-        if (inactive || validity.until) asOf = observedAt;
-        return !inactive;
-      }),
-    };
+    if (term.kind === "raw") return { ...term, variants: term.variants.filter(inScope) };
+    const raw_variants = term.raw_variants.filter(inScope);
+    return isRateTerm(term)
+      ? { ...term, variants: term.variants.filter(inScope), raw_variants }
+      : { ...term, raw_variants };
   });
   return { offer: asOf ? { ...offer, terms } : offer, asOf };
 }

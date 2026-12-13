@@ -264,9 +264,15 @@ function pricingTableContext($: LoadedDocument, table: Selection): PricingTableC
     if (location === "") location = undefined;
     const label = location?.toLowerCase();
     if (
-      ["standard model", "standard", "priority", "batch", "flex/batch", "deferred"].includes(
-        label ?? "",
-      )
+      [
+        "standard model",
+        "standard",
+        "priority",
+        "batch",
+        "flex/batch",
+        "deferred",
+        "batch / deferred",
+      ].includes(label ?? "")
     ) {
       processingTier = label === "standard model" ? "standard" : label;
       location = "";
@@ -1270,13 +1276,13 @@ function applyEmbeddingReference(models: Map<string, Evidence>, body: string): v
   });
 }
 
-function meters(descriptor: string, cached: boolean): SourcePriceFact["meter"][] {
+function meters(descriptor: string, cache?: "read" | "write"): SourcePriceFact["meter"][] {
   const value = descriptor.toLowerCase();
   if (/\bcache write\b/.test(value)) return ["cache_write_text"];
   if (/\bcache (?:hit|read)\b|\bcached input\b/.test(value)) return ["cache_read_text"];
   const input = /\binput\b/.test(value);
   const output = /\boutput\b|response|reasoning/.test(value);
-  if (!cached && !input && !output) return [];
+  if (!cache && !input && !output) return [];
   const pricedModalities: ("text" | "image" | "audio" | "video")[] = [
     "text",
     "image",
@@ -1286,14 +1292,9 @@ function meters(descriptor: string, cached: boolean): SourcePriceFact["meter"][]
   const modalities = pricedModalities.filter((modality) =>
     new RegExp(`\\b${modality}\\b`).test(value),
   );
-  const observed = modalities.length > 0 ? modalities : ["text"];
-  return observed.map((modality) => {
-    if (cached && !output) {
-      if (modality === "audio") return "cache_read_audio";
-      if (modality === "image") return "cache_read_image";
-      if (modality === "video") return "cache_read_video";
-      return "cache_read_text";
-    }
+  if (!modalities.length) modalities.push("text");
+  return modalities.map((modality) => {
+    if (cache && !output) return `cache_${cache}_${modality}` as const;
     if (modality === "audio") return input ? "input_audio" : "output_audio";
     if (modality === "image") return input ? "input_image" : "output_image";
     if (modality === "video") return input ? "input_video" : "output_video";
@@ -1491,6 +1492,7 @@ function tiers(
   const value = processingTier ?? text(table.prevAll("h3,h4").first().text()).toLowerCase();
   if (["standard", "priority", "batch", "deferred"].includes(value)) return [value];
   if (value === "flex/batch") return ["flex", "batch"];
+  if (value === "batch / deferred") return ["batch", "deferred"];
   return [undefined];
 }
 
@@ -1638,6 +1640,14 @@ function modelQuoteIssue(label: string, notes: readonly string[]): PriceQuoteIss
   return "account_credit";
 }
 
+function validPriceDate(value: string | undefined) {
+  const date = value === undefined ? undefined : modelDate(value);
+  if (date === undefined) return;
+  const parsed = new Date(`${date}T00:00:00.000Z`);
+  if (Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date)
+    return parsed;
+}
+
 function postPreviewValidity(
   label: string,
   notes: readonly string[],
@@ -1649,10 +1659,8 @@ function postPreviewValidity(
   const value = owned[0]?.match(
     /^\*+ Available at no charge until ([A-Z][a-z]{2,8} \d{1,2}, \d{4})\.$/,
   )?.[1];
-  const date = value === undefined ? undefined : modelDate(value);
-  if (date === undefined) return;
-  const parsed = new Date(`${date}T00:00:00.000Z`);
-  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) return;
+  const parsed = validPriceDate(value);
+  if (!parsed) return;
   // "Until" does not establish the cutover day's inclusivity. Admit the listed paid tariff
   // only from the following calendar date, preserving date precision and leaving that day open.
   parsed.setUTCDate(parsed.getUTCDate() + 1);
@@ -1806,6 +1814,41 @@ function abbreviatedTokenTable(headers: string[], section: string): boolean {
   );
 }
 
+function cacheWriteStart(raw: string, notes: readonly string[]) {
+  const marker = raw.match(/(\*+)$/)?.[1];
+  if (!marker) return;
+  const owned = notes.filter((note) => note.match(/^\*+/)?.[0] === marker);
+  if (owned.length !== 1) return;
+  const date = owned[0]?.match(
+    /^\*+ Pricing for cache write effective ([A-Z][a-z]+ \d{1,2}, \d{4})\.?$/,
+  )?.[1];
+  return validPriceDate(date)?.toISOString().slice(0, 10);
+}
+
+function deferredEligibility(context: PricingTableContext, reconcile?: Reconcile) {
+  const ids = new Set<string>();
+  if (context.processingTier !== "batch / deferred") return ids;
+  const notes = context.notes.filter((note) => note.startsWith("On Gemini 4, the Deferred tier"));
+  const names =
+    notes.length === 1 &&
+    notes[0]?.match(
+      /^On Gemini 4, the Deferred tier supports Global endpoints for Gemini 4 (.+?)\. Non-global endpoints /,
+    )?.[1];
+  if (names) {
+    const items = names.split(/, (?:and )?/);
+    if (items.every((name) => /^[A-Z][a-z]+(?: Cyber Permissive)?$/.test(name))) {
+      for (const name of items) ids.add("gemini-4-" + name.toLowerCase().replaceAll(" ", "-"));
+      return ids;
+    }
+  }
+  reconcile?.({
+    disposition: "unsupported",
+    reason_code: "pricing_model_scope_unresolved",
+    sample: "Batch / Deferred: missing or ambiguous Global model list",
+  });
+  return ids;
+}
+
 function tokenTables(
   models: Map<string, Evidence>,
   sourceId: string,
@@ -1842,6 +1885,7 @@ function tokenTables(
     const regionIndex = headers.findIndex((header) => /^Region$/i.test(header));
     const requestTypeIndex = headers.findIndex((header) => /^Request Type$/i.test(header));
     const tableContext = tableContexts.get(tableElement) ?? pricingTableContext($, table);
+    const deferredModels = deferredEligibility(tableContext, reconcile);
     let current: ModelPriceQuote[] = [];
     let descriptor = "";
     table
@@ -1901,7 +1945,11 @@ function tokenTables(
             return;
           const header = headers[logicalIndex] ?? "";
           const context = contextTokenBounds(header, tableContext.notes);
-          const cached = /cached/i.test(header);
+          const cache = /cache write$/i.test(header)
+            ? "write"
+            : /\bcached\b|cache read$/i.test(header)
+              ? "read"
+              : undefined;
           const raw = cellText($(cell));
           // Preserve the partner table's literal Type in the evidence below.
           const grokInput =
@@ -1909,18 +1957,22 @@ function tokenTables(
             modelLabel === "Grok 4.6" &&
             direct.length === 1 &&
             direct[0]?.model.model_id === "grok-4.6";
-          const rateMeters = meters(grokInput ? "Input" : descriptor, cached);
+          const unknownCache = !cache && /cache/i.test(header);
+          const rateMeters = unknownCache ? [] : meters(grokInput ? "Input" : descriptor, cache);
           if (!rateMeters.length) {
             if (
-              modelLabel &&
-              descriptor &&
+              (unknownCache || (modelLabel && descriptor)) &&
               /1M tokens|million tokens/i.test(header) &&
               money(raw).length
             )
               reconcile?.({
                 disposition: "unsupported",
                 reason_code: "public_price_label_unsupported",
-                sample: `${modelLabel}: ${descriptor}: ${header}: ${raw}`.slice(0, 256),
+                sample:
+                  `${modelLabel || current[0]?.label}: ${descriptor}: ${header}: ${raw}`.slice(
+                    0,
+                    256,
+                  ),
               });
             return;
           }
@@ -1939,6 +1991,15 @@ function tokenTables(
                   reason_code: "pricing_cell_not_available",
                   sample: `${target.model_id}: ${rateMeter}`,
                 });
+          const write = rateMeters.some((m) => m.startsWith("cache_write_")) && cache === "write";
+          const start = write ? cacheWriteStart(raw, tableContext.notes) : undefined;
+          const columnIssue = !scope
+            ? "location"
+            : !context
+              ? "context"
+              : write && !start
+                ? "model"
+                : undefined;
           for (const item of prices)
             for (const serviceTier of item.serviceTier === undefined
               ? tiers(
@@ -1952,6 +2013,13 @@ function tokenTables(
               : [item.serviceTier])
               for (const { model: target, label, conditions: validity, issue } of current)
                 for (const rateMeter of rateMeters) {
+                  if (
+                    serviceTier === "deferred" &&
+                    tableContext.processingTier === "batch / deferred" &&
+                    (scope?.conditions.deployment_scope !== "global" ||
+                      !deferredModels.has(target.model_id))
+                  )
+                    continue;
                   const conditions = {
                     ...scope?.conditions,
                     ...context?.conditions,
@@ -1959,6 +2027,9 @@ function tokenTables(
                     ...(/\b5m\b/i.test(descriptor) ? { cache_ttl_seconds: 300 } : {}),
                     ...(/\b1h\b/i.test(descriptor) ? { cache_ttl_seconds: 3600 } : {}),
                     ...validity,
+                    ...(start && (!validity.effective_from || start > validity.effective_from)
+                      ? { effective_from: start }
+                      : {}),
                   };
                   addPriceQuote(
                     target,
@@ -1977,7 +2048,7 @@ function tokenTables(
                       },
                     ),
                     `${label}; ${raw}`,
-                    scope === undefined ? "location" : context === undefined ? "context" : issue,
+                    columnIssue ?? issue,
                     tableContext,
                     reconcile,
                     context?.disputed,
@@ -2570,7 +2641,7 @@ function inlineUnitTables(
         }
         if (current.length === 0) return;
         const descriptor = text(cells.eq(0).text());
-        const rateMeters = meters(descriptor, false);
+        const rateMeters = meters(descriptor);
         if (rateMeters.length === 0) return;
         const raw = cellText(cells.last());
         const matches = [...raw.matchAll(/\$(\d+(?:\.\d+)?)/g)];

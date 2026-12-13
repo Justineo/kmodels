@@ -1036,6 +1036,32 @@ describe("projectPricingTableSummary", () => {
     });
   });
 
+  it.each(["2026-11-30", "2026-12-06", "2027-01-01"])(
+    "respects raw price expiry at the observation date (%s)",
+    (value) => {
+      const raw = {
+        impact: "base_price" as const,
+        reason: "unsupported_structure" as const,
+        validity: { until: { precision: "date" as const, value } },
+        observations: [sourceObservation],
+      };
+      for (const separate of [true, false]) {
+        const offer = makeOffer("public", [
+          rateTerm("input", "input_text", [{ price: usdPerMillion("4") }], separate ? [] : [raw]),
+        ]);
+        if (separate)
+          offer.terms.push({
+            kind: "raw",
+            id: "old",
+            term_key: "prior",
+            source_refs: [sourceRef],
+            variants: [raw],
+          });
+        expect(projectOffer(offer).representative).toBe(value === "2026-11-30");
+      }
+    },
+  );
+
   it("keeps ambiguous calendar boundaries unresolved", () => {
     const offer = makeOffer("public", [
       rateTerm("input", "input_text", [

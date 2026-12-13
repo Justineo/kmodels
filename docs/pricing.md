@@ -1303,6 +1303,10 @@ decimal whose accessible copy says `approximately`; it is not used for
 comparison or calculation. Display arithmetic never uses binary floating
 point. USD uses `$` in visible copy and retains `USD` in accessible copy.
 
+The reference comparison checks the snapshot date on both rates and raw base-price
+evidence, including raw variants attached to a rate. A definitely expired or upcoming
+conflict cannot suppress a current price. Uncertain dates still block the comparison.
+
 When no representative number exists, one dotted-underlined text status spans
 all three price columns and exposes its explanation through the shared tooltip:
 

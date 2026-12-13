@@ -104,6 +104,69 @@ it("reads the Grok 4.6 partner input label without changing other models or sour
   );
 });
 
+it("keeps cache columns, effective dates and global Deferred eligibility separate", () => {
+  const panel = (
+    tier: string,
+  ) => `<button role="tab" id="${tier}">${tier}</button><div role="tabpanel" aria-labelledby="${tier}">
+    <table><tr><th>Model</th><th>Type</th><th>Region</th><th>Price (/1M tokens)</th>
+    <th>Price (/1M tokens) *<p>Cache read</p></th><th>Price (/1M tokens)<p>Cache write</p></th></tr>
+    <tr><td>Gemini 4 Argon</td><td>Input (text, image, video, audio)</td><td>Global</td><td>$4</td><td>$0.20</td><td>$5 ***</td></tr>
+    <tr><td></td><td></td><td>Non-global</td><td>$4.4</td><td>$0.22</td><td>N/A</td></tr>
+    <tr><td></td><td>Text output</td><td>Global</td><td>$20</td><td>$20</td><td>$20</td></tr></table>
+    <p>On Gemini 4, the Deferred tier supports Global endpoints for Gemini 4 Carbon, and Argon. Non-global endpoints are excluded.</p>
+    <p>*** Pricing for cache write effective January 12, 2027</p></div>`;
+  const body = panel("Standard Model") + panel("Batch / Deferred");
+  const result = parse(body);
+  const rows = result.models[0]?.price_facts ?? [];
+  expect(
+    rows
+      .filter((r) => r.meter === "input_text" && r.conditions.deployment_scope === "global")
+      .map((r) => r.conditions.service_tier ?? "")
+      .sort(),
+  ).toEqual(["batch", "deferred", "standard"]);
+  expect(
+    rows.some(
+      (r) =>
+        r.conditions.service_tier === "deferred" && r.conditions.deployment_scope === "non-global",
+    ),
+  ).toBe(false);
+  expect(rows.filter((r) => r.meter === "output_text")).toHaveLength(3);
+  expect(rows.some((r) => r.meter === "cache_read_audio" && r.price === "0.20")).toBe(true);
+  expect(rows.filter((r) => r.meter.startsWith("cache_write_"))).toHaveLength(12);
+  expect(
+    rows
+      .filter((r) => r.meter.startsWith("cache_write_"))
+      .every((r) => r.conditions.effective_from === "2027-01-12"),
+  ).toBe(true);
+  expect(
+    result.findings.filter(
+      (f) =>
+        f.reason_code === "pricing_model_scope_unresolved" ||
+        f.reason_code === "public_price_label_unsupported",
+    ),
+  ).toEqual([]);
+  const changed = parse(
+    panel("Standard Model")
+      .replace("January 12", "February 30")
+      .replace("Cache read", "Cache adjustment"),
+  );
+  expect(
+    changed.models[0]?.price_facts
+      .filter((f) => f.meter === "input_text")
+      .map((f) => f.price)
+      .sort(),
+  ).toEqual(["4", "4.4"]);
+  expect(changed.models[0]?.raw_price_facts[0]?.raw.amount).toBe("5");
+  expect(repairCandidates(changed)).toContainEqual(
+    expect.objectContaining({
+      reconciliation_reasons: expect.objectContaining({
+        public_price_label_unsupported: 3,
+        pricing_model_scope_unresolved: 4,
+      }),
+    }),
+  );
+});
+
 it("retains owned cache storage schedules and isolates an unreviewed denominator", async () => {
   const body = await readFile(
     new URL("./fixtures/vertex/cache-storage.html", import.meta.url),

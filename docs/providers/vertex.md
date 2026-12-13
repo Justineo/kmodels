@@ -239,7 +239,12 @@ from source collection and mapping implementation.
   The shared query retains unresolved validity near the date and excludes clearly future or
   expired schedules. A cache tariff alone does not establish
   a managed partner model's cache quantity binding.
-- An output row under the cached-input price column still prices output tokens. It cannot create
+- A combined Batch / Deferred panel establishes Batch rates. Only the named Global models in
+  the panel's own eligibility note also receive the Deferred tier. A missing or ambiguous
+  list enters scope repair. Cache read and write columns qualify the input row's modalities.
+  A marked write price needs its own dated footnote. Missing or invalid dates keep the
+  write quote raw and enter repair. No cache-write counter is inferred from a cache hit.
+- An output row under a cache price column still prices output tokens. It cannot create
   a cache-read charge. Identical output observations converge to one canonical price; inconsistent
   output amounts remain conflicting evidence rather than being added together.
 - Cached audio, image and video prices retain their provider-owned meters. Google's token binding
