@@ -3511,8 +3511,18 @@
       "evidence": "38db4eb055f60211bc58f84d1fbd496190990460eb0e445d56f7b67cb5deecfd",
       "sample": "430af15ce0e604aef8203bf61ddbbed4bb8646688ddbc9f2e6d648d4d39ae4f2",
       "reserved_usd": 0.07808,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.006884,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "indiejoseph/bert-base-cantonese",
+          "source": "inferenceProviderMapping.hf-inference.task",
+          "target": "published.0.tasks",
+          "observation": "The excerpt shows a live hf-inference mapping whose providerId is exactly indiejoseph/bert-base-cantonese and whose task is \"fill-mask\". The public variant lists only \"text_generation\". Masked-token prediction is not free-form text generation; clients relying on the export may choose the wrong request format or fail to discover the fill-mask model.",
+          "counterevidence": "A documented catalog taxonomy that intentionally includes fill-mask under text_generation, with a separate discoverable API contract for masked-token requests, would refute the loss. A verified exact-variant record showing that the live mapping is stale or outside the exported scope would also undermine the comparison. No associated first-party documents were supplied.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
