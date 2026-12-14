@@ -63,18 +63,17 @@
         "index_relocation"
       ],
       "evidence": [
-        "9685b8fda0995a4f777bfefe615e73573611e2fb2dcef83582202349d7cedf28",
-        "ec639e8662deb7ddb0f942b9db50869bb839b677538db34c8388afb82d09857a",
-        "6ab44e62a23651903ad0c220839dc79714db1a83f9e970275a78120463217caa"
+        "1ea7be3d6b4ea55c30c11a01fbf5eda5fbe40a80ce8253eeea1d17f1be69f094",
+        "fa915dfcb2a2d4c82966be87d68abd0209601e1667f6ab6a607e66c018045587",
+        "f1d97c80ae8076c48b71d2a0e28bcda149253beb3551004f8ca50976b88ea442"
       ],
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
-      "at": "2026-12-14T18:03:53.345Z",
-      "run": "49359146078",
-      "refresh": "49355409041",
-      "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "49359146078"
+      "at": "2026-12-14T19:02:04.179Z",
+      "run": "49370942196",
+      "refresh": "49367414360",
+      "state": "awaiting_publication",
+      "blocker": "published_consumer_unverified",
+      "next": "Verify the recovered catalog and public exports."
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -84,18 +83,17 @@
         "index_relocation"
       ],
       "evidence": [
-        "80f6402b9557945f64a4709058851f15f43769b4077800af14a667bbf8e556da",
-        "908daaabe83d1f5e65ffaf0eaff98061fc6a9f6e283819fcdc6759a06c454535",
-        "6ab44e62a23651903ad0c220839dc79714db1a83f9e970275a78120463217caa"
+        "e73077d93350c8e5ccc9661ab7ff04c8394153a121a4b89096e82823a18db7d3",
+        "0b981f128ac236c16ab0deaacf7211a6632aeeeb60f53883c0cfdc06be195bb8",
+        "f1d97c80ae8076c48b71d2a0e28bcda149253beb3551004f8ca50976b88ea442"
       ],
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
-      "at": "2026-12-14T18:03:53.345Z",
-      "run": "49359146078",
-      "refresh": "49355409041",
-      "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "49359146078"
+      "at": "2026-12-14T19:02:04.179Z",
+      "run": "49370942196",
+      "refresh": "49367414360",
+      "state": "awaiting_publication",
+      "blocker": "published_consumer_unverified",
+      "next": "Verify the recovered catalog and public exports."
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -105,18 +103,17 @@
         "index_relocation"
       ],
       "evidence": [
-        "3ad1c08499ae1cafa5ff1b123e89c1f2f18decdfe5b8137a7a683de35288d4d9",
-        "a7bfa1d16f40e4a8c788eb1ca7f06197211fafbebad4a529616699a73a39b09c",
-        "6ab44e62a23651903ad0c220839dc79714db1a83f9e970275a78120463217caa"
+        "0952e27f66eddf92758ec77b98a82c9faf5c08e108a03e3950a1e1d329c47121",
+        "cbdd5c39f4365c3780acab8c53386b744b7267b22ba1777bae709857b34daba4",
+        "f1d97c80ae8076c48b71d2a0e28bcda149253beb3551004f8ca50976b88ea442"
       ],
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
-      "at": "2026-12-14T18:03:53.345Z",
-      "run": "49359146078",
-      "refresh": "49355409041",
-      "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "49359146078"
+      "at": "2026-12-14T19:02:04.179Z",
+      "run": "49370942196",
+      "refresh": "49367414360",
+      "state": "awaiting_publication",
+      "blocker": "published_consumer_unverified",
+      "next": "Verify the recovered catalog and public exports."
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -569,47 +566,23 @@
       "findings": [
         {
           "subject": "openai-pricing",
-          "message": "Missing reviewed source contracts: public_price_shape_unsupported: 19. Model | Details | Input | Output | Estimated cost; Model | Details | Input | Output | Estimated cost; Model | Details | Input | Output | Estimated cost; Model | Details | Input | Output | Estimated cost; Model | Details | Input | Output | Estimated cost; Model | Details | Input | Output | Estimated cost; Model | Details | Input | Output | Estimated cost",
+          "message": "Missing reviewed source contracts: public_price_shape_unsupported: 18. Model | Use case | Audio input | Text input | Text output | Estimated cost; Model | Use case | Audio input | Text input | Text output | Estimated cost; Model | Use case | Audio input | Text input | Text output | Estimated cost; Model | Use case | Audio input | Text input | Text output | Estimated cost; Model | Use case | Audio input | Text input | Text output | Estimated cost; Model | Use case | Audio input | Text input | Text output | Estimated cost; Model | Use case | Audio input | Text input | Text output | Estimated cost",
           "paths": []
         }
       ],
       "evidence": [
-        "5e03dea27c922164f343b7cfb08e00163a797d8338d5ac88d8e3bd7559c056fc",
-        "5df54b0914a118e93d9edf1802d1c7078a768f104404874c4ad953e939d2ebab",
-        "98252003596ed53cf158ffe1a0ed602055931370afa2092ba103870df9e12ccc"
+        "d4a0e06e8f730a28101d974a95dd57450c4e5111d623bbd7c556165361a991ca",
+        "701ffb2fff8c2f156e5d450d2d31ba76df50e57ea6ac65cb703caa7dfc26beab",
+        "3f7c0cfed5daaeacec4482b247012aedaea0bd03e0b740254fdd5693109a7f70"
       ],
-      "blocker": "none",
+      "blocker": "selected",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "The current source and its published exports recovered. Reopen on recurrence.",
-      "at": "2026-12-11T19:02:53.118Z",
-      "run": "48856996693",
-      "refresh": "48853877487",
+      "next": "Run offline repair and verify the published consumer.",
+      "at": "2026-12-14T19:02:04.179Z",
+      "run": "49370942196",
+      "refresh": "49367414360",
       "refresh_attempt": 1,
-      "state": "verified",
-      "proof": "48994832321",
-      "published_after": "2026-12-11T19:35:03.585Z",
-      "recovery": {
-        "kind": "source_recovery",
-        "id": "e78df986ae98f8a60115a6c241cf0a57ea736ff806dc262d120e9b3c0dd34f97",
-        "observation": "48856996693",
-        "run": "48994832321",
-        "at": "2026-12-12T15:02:18.586Z",
-        "source": "openai-pricing",
-        "provider": "openai",
-        "catalog_version": "6d9d8fa25559a1aff7714e5b30b406800388329c90c415765191cebb3a5d769e",
-        "source_hash": "83e2a488c68b54d57b1f781fc81fc6872f38c4e9ec1c2f4b5996a167511e6c7b",
-        "repair": {
-          "run": "48856138061",
-          "revision": "5b32d7139ae8298ca577c09f5cfdb3074cd543e5",
-          "patch": "c4bc99d11a1de8467b6cb9f29fd9037efc97d7893b912b44cc2e43ed141476a5"
-        },
-        "assets": [
-          "4cb0610c68758b3349387b9e346a508cd64003c8209dd0995bee5a6c48f78e23",
-          "065718c1b2b9ad41143f7e2c32cdec4e4dfaecdaa6f8364f59e6d57e45822b2d",
-          "459604f481c7939b33ce05b93f2ecd8714ab7dd45daab024bd4696c16a2dba6c",
-          "857bdbacc2863a49d2bde179133bf4d9dccb459c858aa6f98323ff57a926c3aa"
-        ]
-      }
+      "state": "open"
     },
     "e47558f0fd122cd7eeb3c450b173e9bc093fb20f20fac4d307893b98c1b31225": {
       "id": "e47558f0fd122cd7eeb3c450b173e9bc093fb20f20fac4d307893b98c1b31225",
