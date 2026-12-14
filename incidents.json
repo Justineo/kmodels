@@ -67,13 +67,13 @@
         "d536a8a39d54fa8c2d1a397be20869ca377634a9068d5ef756a3bdd68c33407e",
         "c51d0fa31ba4b2c39b53ae9ee555248c9b1672b0018bcbc86b7686f2b35faf38"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T00:07:32.689Z",
       "run": "49184997534",
       "refresh": "49182862250",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "82ca92c0fdd76ee93f8055532527d35e03cb58735613287de105928f3acba136",
         "c51d0fa31ba4b2c39b53ae9ee555248c9b1672b0018bcbc86b7686f2b35faf38"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T00:07:32.689Z",
       "run": "49184997534",
       "refresh": "49182862250",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "31c0495ad8ad72c8746600314550e9c21824dab17e477885d71569783c477a1b",
         "c51d0fa31ba4b2c39b53ae9ee555248c9b1672b0018bcbc86b7686f2b35faf38"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T00:07:32.689Z",
       "run": "49184997534",
       "refresh": "49182862250",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3295,7 +3295,20 @@
           "target": "published.0.modalities.input",
           "observation": "The provider text says the model \"accepts text and image inputs and generates text,\" but the public variant exports an empty input list. Users filtering for text or image inputs may miss this model.",
           "counterevidence": "Variant-specific documentation showing that neither input modality is accepted on this exact API variant, or that the quoted sentence describes a different model.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49184997534",
+            "at": "2026-12-14T00:27:42.948Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-c693b608094f5998467e",
+              "url": "https://docs.databricks.com/notebooks/widgets.md",
+              "hash": "4ee0c6fa4f0443baddc3b0474c0cc9dfa46d2b3b7976602b292b83ab82a7e4d6",
+              "excerpt": "--- title: Databricks widgets description: Add parameters to Databricks notebooks and dashboards with input widgets. Create text, dropdown, combobox, and multiselect widgets in the UI or widget API. canonical_url: https://docs.databricks.com/aws/en/notebooks/widgets --- # Databricks widgets Input widgets allow you to add parameters to your notebooks and dashboards. You can add a widget from the Databricks UI or using the widget API. To add or edit a widget, you must have CAN EDIT [permissions on the notebook](https://docs.databricks.com/aws/en/notebooks/notebooks-collaborate.md#notebook-permissions). If you are running Databricks Runtime 11.3 LTS or above, you can also use [ipywidgets in Databricks notebooks](https://docs.databricks.com/aws/en/notebooks/ipywidgets.md). Databricks widgets a"
+            }
+          ]
         },
         {
           "model_id": "databricks-claude-fable-5-2",
@@ -3303,7 +3316,20 @@
           "target": "published.0.description",
           "observation": "The public description contains only the usage-policy notice. The provider excerpt describes a multimodal reasoning model with function calling and adaptive thinking. Reasoning and tool calling are represented elsewhere in the export, but users reading the description see no explanation of what the model does.",
           "counterevidence": "Evidence that the excerpt's model description refers to a different variant, or that catalog users receive a separate model summary and this field is specifically reserved for compliance notices.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49184997534",
+            "at": "2026-12-14T00:27:42.948Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-91da35625d49ed6e58ed",
+              "url": "https://docs.databricks.com/discover/index.md",
+              "hash": "7cf35856f7cb00c35af923cdd3c98afc420894291ce08fdfe08be21b2f2cf149",
+              "excerpt": "--- title: Discover data description: Learn how to find datasets, list files, explore data descriptions, and discover tables on Databricks. canonical_url: https://docs.databricks.com/aws/en/discover/ --- # Discover data Databricks provides a suite of tools and products that simplify the discovery of data assets that are accessible through the Databricks Data + AI Platform. This article provides an opinionated overview of how you can discover and preview data that has already been configured for access in your workspace. * To connect to data sources, see [Connect to data sources and external services](https://docs.databricks.com/aws/en/connect/index.md). * For information about gaining access to data in the Databricks Marketplace, see [What is Databricks Marketplace?](https://docs.databrick"
+            }
+          ]
         },
         {
           "model_id": "databricks-gemini-4-neon",
@@ -3311,7 +3337,20 @@
           "target": "published.0.description",
           "observation": "The provider says the model is \"available only through Unity Gateway\" and instructs users to \"Use the model service name in your requests,\" listing `system.ai.gemini-4-neon`. The public variant omits that restriction and service name; it lists no API endpoints or aliases either. Users may mistake the exported `databricks-gemini-4-neon` API ID for the identifier to send.",
           "counterevidence": "Evidence that `databricks-gemini-4-neon` is accepted directly for this exact variant, or that the catalog separately exposes the Unity Gateway requirement and request identifier.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49184997534",
+            "at": "2026-12-14T00:27:42.948Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-91da35625d49ed6e58ed",
+              "url": "https://docs.databricks.com/discover/index.md",
+              "hash": "7cf35856f7cb00c35af923cdd3c98afc420894291ce08fdfe08be21b2f2cf149",
+              "excerpt": "--- title: Discover data description: Learn how to find datasets, list files, explore data descriptions, and discover tables on Databricks. canonical_url: https://docs.databricks.com/aws/en/discover/ --- # Discover data Databricks provides a suite of tools and products that simplify the discovery of data assets that are accessible through the Databricks Data + AI Platform. This article provides an opinionated overview of how you can discover and preview data that has already been configured for access in your workspace. * To connect to data sources, see [Connect to data sources and external services](https://docs.databricks.com/aws/en/connect/index.md). * For information about gaining access to data in the Databricks Marketplace, see [What is Databricks Marketplace?](https://docs.databrick"
+            }
+          ]
         }
       ]
     }
