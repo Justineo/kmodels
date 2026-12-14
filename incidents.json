@@ -67,13 +67,13 @@
         "979e44e9f3b4883cedfed3f98e9ac1caf2ed1c8bbe36373aa96fc7103ac7e83b",
         "a815a2188e484dc4ae59898875e6b6adf3756e8e8c34f4bf843b7cd41e87d711"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T15:03:32.343Z",
       "run": "49324639540",
       "refresh": "49316583265",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "95ad556f80be3c1a3a6943d95a13983f70863495cc4802e3957cd5a1f36bd986",
         "a815a2188e484dc4ae59898875e6b6adf3756e8e8c34f4bf843b7cd41e87d711"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T15:03:32.343Z",
       "run": "49324639540",
       "refresh": "49316583265",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "97474ba2f07a522bf3fd98923884dcfe115662f4ba5b48fdf2a6123188d81779",
         "a815a2188e484dc4ae59898875e6b6adf3756e8e8c34f4bf843b7cd41e87d711"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T15:03:32.343Z",
       "run": "49324639540",
       "refresh": "49316583265",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3588,7 +3588,20 @@
           "target": "published[0].limits",
           "observation": "The native row lists a maximum request size of 4,000 characters. The public variant that exposes the image-generation endpoint has an empty limits object, as does the dated variant. Users cannot discover this character limit from either export.",
           "counterevidence": "First-party documentation showing that the 4,000-character limit applies only to a different interface or deployment scope, or an exported field that exposes the same limit for the image-generation endpoint.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49324639540",
+            "at": "2026-12-14T15:41:26.515Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-cc8e534135229db7660c",
+              "url": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/limits-quotas-regions",
+              "hash": "228c1e2c44882de2bd776d323e11b3bb49007fc090e53ac2edcf96a25ce68cfa",
+              "excerpt": "is page requires authorization. You can try signing in or changing directories. Access to this page requires authorization. You can try changing directories. Foundry Agent Service limits, quotas, and regional support Feedback Summarize this article for me Foundry Agent Service enforces quotas and limits on agent artifacts, file uploads, messages, and tool registrations. Understanding these limits helps you design applications that scale without hitting service boundaries. This article lists default limits, supported regions, compatible models, and guidance for handling limit errors. Note Foundry Agent Service is generally available (GA). Some sub-features are in public preview and might have different constraints. Voice-based agents support real-time spoken conversations. For model configu"
+            }
+          ]
         },
         {
           "model_id": "Qwen3-32B",
@@ -3596,7 +3609,20 @@
           "target": "published[0].capabilities.fine_tuning",
           "observation": "The native row supports managed supervised fine-tuning (SFT) but explicitly excludes programmed training. The export reports only fine_tuning=true. That flag is accurate as a summary, but it drops the supported training approach and leaves users unable to distinguish managed SFT from unsupported programmed training.",
           "counterevidence": "An exported training-options field that preserves the managed SFT and programmed-training distinction, or first-party documentation showing that these labels apply to a different offering rather than this model variant.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49324639540",
+            "at": "2026-12-14T15:41:26.515Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-bafaa0b20eb08c0aad73",
+              "url": "https://learn.microsoft.com/en-us/azure/foundry/fine-tuning/overview",
+              "hash": "9c469822361a79054448e2195e9f8bbc2221443909ef86e2357465ad243d17c0",
+              "excerpt": "erverless: ❌Managed compute: ✅ Llama-3.3-70B-Instruct Managed Training: ✅ (SFT)Programmed Training: ❌ Standard: ❌Data zone: ✅Global: ✅Developer: ❌ Serverless: ✅1Managed compute: ❌ Qwen3-32B Managed Training: ✅ (SFT)Programmed Training: ❌ Standard: ❌Data zone: ✅Global: ✅Developer: ❌ Serverless: ✅1Managed compute: ❌ Qwen3.6-35B-A3B(preview) Managed Training: ✅ (SFT, RFT)Programmed Training: ✅ Standard: ❌Data zone: ❌Global: ✅Developer: ✅ Serverless: ❌Managed compute: ✅ Qwen3.8-27B(preview) Managed Training: ✅ (SFT, RFT)Programmed Training: ✅ Standard: ❌Data zone: ❌Global: ✅Developer: ✅ Serverless: ❌Managed compute: ✅ gpt-oss-20b Managed Training: ✅ (SFT)Programmed Training: ✅ Standard: ❌Data zone: ✅Global: ✅Developer: ❌ Serverless: ✅1Managed compute: ❌ gpt-oss-120b(preview) Managed Training: "
+            }
+          ]
         }
       ]
     }
