@@ -67,13 +67,13 @@
         "5f750a48de4e6e80cd3d8269bc0d48ef076eef1a7334b2708233408ac3603c9d",
         "8cee29b100f0389d309b25266a8470fa36c460821abacc74f7189c5c445d9d86"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T17:03:20.554Z",
       "run": "49345750216",
       "refresh": "49342649116",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "8b62f9a6b43f0fc005a70805560f3c59c16a1f03ecc994df7ea44346b9b22cb1",
         "8cee29b100f0389d309b25266a8470fa36c460821abacc74f7189c5c445d9d86"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T17:03:20.554Z",
       "run": "49345750216",
       "refresh": "49342649116",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "d00acb2f188d138659d17c646e0f012beda4bf73ebf3564edd8b6f2aa9b8ef40",
         "8cee29b100f0389d309b25266a8470fa36c460821abacc74f7189c5c445d9d86"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T17:03:20.554Z",
       "run": "49345750216",
       "refresh": "49342649116",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3274,11 +3274,17 @@
               "url": "https://docs.typesafe.ai/concepts/state.md",
               "hash": "6c3ba2fbdfea28f72c54a3d9e083a4b5a05fd70923d1aa9d3df38641279c3480",
               "excerpt": "typesafe.ai/llms.txt > Use this file to discover all available pages before exploring further. # State > What state is, how to structure it, and how to give a System One model the context it needs. **State** is the content you ask a System One model to evaluate. It could be a support message, a passage of text, a photo, or the current state of your application. You pass it in the `state` field of an API request, alongside the questions you want answered. Each request evaluates one state against one or more questions. All questions see the same state and are evaluated independently. You can mix [Choice](https://docs.typesafe.ai/primitives/choice.md), [Score](https://docs.typesafe.ai/primitives/score.md), [Noul](https://docs.typesafe.ai/primitives/noul.md), and [Box](https://docs.typesafe.ai"
+            },
+            {
+              "key": "link-c5bf53b5fd72fdde9acf",
+              "url": "https://docs.typesafe.ai/cookbooks/citation_check.md",
+              "hash": "972ed7d5b1b3aadcc7decc6d2cf7c33109c9800def46b94a37f817bb22e0b37d",
+              "excerpt": "ore exploring further. # Double-checking citations > Catch wrong or hallucinated citations by checking against the source document. One Choice question decides whether the quote's context supports the claim. An LLM answers a question and attaches citations: for each claim, a section of a source document and the quote it rests on. Some of those citations are wrong or hallucinated: the quote can be missing from the document altogether, or sit in it word for word while its context says the opposite of the claim. Checking one by hand is slow: find the document, find the quote inside it, then read enough of its context to tell whether it backs the claim up. To automate that check, we first look for missing quotes with an ordinary string match, and then we use a `Choice` question to read each su"
             }
           ],
           "followup": {
-            "run": "49132641840",
-            "at": "2026-12-13T16:14:39.447Z",
+            "run": "49345750216",
+            "at": "2026-12-14T17:18:44.490Z",
             "strategy": 2
           }
         },
@@ -3295,11 +3301,17 @@
               "url": "https://docs.typesafe.ai/concepts/state.md",
               "hash": "6c3ba2fbdfea28f72c54a3d9e083a4b5a05fd70923d1aa9d3df38641279c3480",
               "excerpt": "typesafe.ai/llms.txt > Use this file to discover all available pages before exploring further. # State > What state is, how to structure it, and how to give a System One model the context it needs. **State** is the content you ask a System One model to evaluate. It could be a support message, a passage of text, a photo, or the current state of your application. You pass it in the `state` field of an API request, alongside the questions you want answered. Each request evaluates one state against one or more questions. All questions see the same state and are evaluated independently. You can mix [Choice](https://docs.typesafe.ai/primitives/choice.md), [Score](https://docs.typesafe.ai/primitives/score.md), [Noul](https://docs.typesafe.ai/primitives/noul.md), and [Box](https://docs.typesafe.ai"
+            },
+            {
+              "key": "link-c5bf53b5fd72fdde9acf",
+              "url": "https://docs.typesafe.ai/cookbooks/citation_check.md",
+              "hash": "972ed7d5b1b3aadcc7decc6d2cf7c33109c9800def46b94a37f817bb22e0b37d",
+              "excerpt": "ode replays saved answers, so it runs as published without an API key. To change a request, set `TYPESAFE_API_KEY`; in Colab, add it in the Secrets panel. Numbers below came from `jev-1.14.0` on 2026-11-03. ```python expandable theme={null} import json import os import re import urllib.request from pathlib import Path from time import perf_counter from cooksafe import JsonCache, make_playground_link from IPython.display import Markdown, display from typesafe_sdk import Choice, TypeSafeClient TYPESAFE_MODEL = \"jev-1.14.0\" # the page's model; \"jev-latest\" runs the newest, live AUTO_ACCEPT = 0.8 # start high for more human review as you build trust in the model # The keys this cookbook uses. In Colab, keys saved in the Secrets panel are copied in here. KEYS = [\"TYPESAFE_API_KEY\"] try: from go"
             }
           ],
           "followup": {
-            "run": "49132641840",
-            "at": "2026-12-13T16:14:39.447Z",
+            "run": "49345750216",
+            "at": "2026-12-14T17:18:44.490Z",
             "strategy": 2
           }
         }
