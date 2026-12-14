@@ -67,13 +67,13 @@
         "a72f417a19e593f36e7cc189dd45a02f02ede12aa7898793da9ed74da99864bd",
         "b841f3c6a1f1cdb99b966c675d3572efb3bacf062eb857a7c7ea8d34e90fb1e9"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T13:03:53.259Z",
       "run": "49294725577",
       "refresh": "49292578477",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "0eefbc79201596094a90f625f27d7b233e6ef5e7e791b3b1347c3df73a660de1",
         "b841f3c6a1f1cdb99b966c675d3572efb3bacf062eb857a7c7ea8d34e90fb1e9"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T13:03:53.259Z",
       "run": "49294725577",
       "refresh": "49292578477",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "c35cf6fbdcba724eddace78632d547636be6454fd90e511cd2c1fe9df39b1dbe",
         "b841f3c6a1f1cdb99b966c675d3572efb3bacf062eb857a7c7ea8d34e90fb1e9"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T13:03:53.259Z",
       "run": "49294725577",
       "refresh": "49292578477",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3136,11 +3136,17 @@
               "url": "https://docs.together.ai/docs/dedicated-endpoints/pricing.md",
               "hash": "72582c89e406154b43b4fa1293c12d3ce8bffd481aad089b11acb389332d7c3a",
               "excerpt": "t when you create a deployment. ## How scaling affects cost Billing is proportional to the number of ready replicas across all deployments in your project, which you can track as `status.readyReplicas` when you [poll deployment status](https://docs.together.ai/docs/dedicated-endpoints/manage.md#poll-deployment-status). For a given deployment, you control how much it costs with its [replica bounds](https://docs.together.ai/docs/dedicated-endpoints/scaling.md#replica-bounds), and by stopping it when you don't need it: * **`minReplicas`:** This sets the floor for a deployment's cost. These replicas will run and bill continuously, so set it to the lowest count that meets your latency target. * **`maxReplicas`:** This sets the ceiling for a deployment's cost. The deployment never bills for more"
+            },
+            {
+              "key": "link-5d861afd640eb00607c2",
+              "url": "https://docs.together.ai/docs/fine-tuning/pricing.md",
+              "hash": "cd3efd6a2ec7f56204be34ce62450f13415230d3166917a0423414ff72227ff2",
+              "excerpt": "chs: 3, training_method: { method: \"sft\" }, training_type: { type: \"Lora\", lora_r: 8 }, }); console.log(estimate); ``` > [!NOTE] > > The cost estimate is only available after your input datasets pass [server-side validation](https://docs.together.ai/docs/fine-tuning/data-preparation.md#wait-for-server-side-validation). ## Cancelled and early-stopped jobs When a running job is cancelled or [stopped early](https://docs.together.ai/docs/fine-tuning/early-stopping.md), you pay for completed steps only. To check how many steps a job completed, retrieve it and read `steps_completed`: ```bash theme={null} tg fine-tuning retrieve <job_id> --json | jq '.steps_completed' ``` ## Failed jobs If a job fails, for example due to an invalid input or an internal Together AI-side error, all charges are full"
             }
           ],
           "followup": {
-            "run": "49108406237",
-            "at": "2026-12-13T12:17:40.952Z",
+            "run": "49294725577",
+            "at": "2026-12-14T13:16:10.074Z",
             "strategy": 2
           }
         },
@@ -3157,11 +3163,17 @@
               "url": "https://docs.together.ai/docs/dedicated-endpoints/pricing.md",
               "hash": "72582c89e406154b43b4fa1293c12d3ce8bffd481aad089b11acb389332d7c3a",
               "excerpt": "t when you create a deployment. ## How scaling affects cost Billing is proportional to the number of ready replicas across all deployments in your project, which you can track as `status.readyReplicas` when you [poll deployment status](https://docs.together.ai/docs/dedicated-endpoints/manage.md#poll-deployment-status). For a given deployment, you control how much it costs with its [replica bounds](https://docs.together.ai/docs/dedicated-endpoints/scaling.md#replica-bounds), and by stopping it when you don't need it: * **`minReplicas`:** This sets the floor for a deployment's cost. These replicas will run and bill continuously, so set it to the lowest count that meets your latency target. * **`maxReplicas`:** This sets the ceiling for a deployment's cost. The deployment never bills for more"
+            },
+            {
+              "key": "link-5d861afd640eb00607c2",
+              "url": "https://docs.together.ai/docs/fine-tuning/pricing.md",
+              "hash": "cd3efd6a2ec7f56204be34ce62450f13415230d3166917a0423414ff72227ff2",
+              "excerpt": "> ## Documentation Index > Fetch the complete documentation index at: https://docs.together.ai/llms.txt > Use this file to discover all available pages before exploring further. # Pricing > Fine-tuning is billed per token processed at per-model rates for each training method and type. Together AI bills fine-tuning by the total number of tokens processed across training and validation. Each model has its own per-token rates, which depend on the training method (supervised or DPO) and on whether you train a low-rank adapter (LoRA) or run full fine-tuning. For current rates, see [together.ai/pricing](https://www.together.ai/pricing#fine-tuning). After training, hosting on a [dedicated endpoint](https://docs.together.ai/docs/fine-tuning/deployment.md) is billed separately by the minute. ## How"
             }
           ],
           "followup": {
-            "run": "49108406237",
-            "at": "2026-12-13T12:17:40.952Z",
+            "run": "49294725577",
+            "at": "2026-12-14T13:16:10.074Z",
             "strategy": 2
           }
         }
