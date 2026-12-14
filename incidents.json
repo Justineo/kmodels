@@ -3579,8 +3579,26 @@
       "evidence": "8a5459e5c36a199465e4c94a919dea4686ecbaa99cdb206e7da3efe555782602",
       "sample": "fe7bf21bd017a4190cbde213223a530d07501219fb0baa81da20473b24e8f725",
       "reserved_usd": 0.09135,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.009002,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "gpt-image-2.5-flare",
+          "source": "official.Max request (characters)",
+          "target": "published[0].limits",
+          "observation": "The native row lists a maximum request size of 4,000 characters. The public variant that exposes the image-generation endpoint has an empty limits object, as does the dated variant. Users cannot discover this character limit from either export.",
+          "counterevidence": "First-party documentation showing that the 4,000-character limit applies only to a different interface or deployment scope, or an exported field that exposes the same limit for the image-generation endpoint.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "Qwen3-32B",
+          "source": "official.Approach",
+          "target": "published[0].capabilities.fine_tuning",
+          "observation": "The native row supports managed supervised fine-tuning (SFT) but explicitly excludes programmed training. The export reports only fine_tuning=true. That flag is accurate as a summary, but it drops the supported training approach and leaves users unable to distinguish managed SFT from unsupported programmed training.",
+          "counterevidence": "An exported training-options field that preserves the managed SFT and programmed-training distinction, or first-party documentation showing that these labels apply to a different offering rather than this model variant.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
