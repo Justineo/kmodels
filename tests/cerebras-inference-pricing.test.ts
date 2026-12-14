@@ -31,6 +31,8 @@ import { yamlBlock } from "../src/catalog/yaml.ts";
 import * as publicAudit from "../src/catalog/cerebras-price-audit.ts";
 import * as pricing from "../src/catalog/pricing.ts";
 import { checkCerebras } from "../scripts/audit-publication.ts";
+import { discoverWitnesses, pairedPricing } from "../scripts/independent-evidence.ts";
+import { corroborate, crossChecks } from "../scripts/corroboration.ts";
 import { parseCerebrasPublic } from "../src/catalog/cerebras.ts";
 import { readCerebrasReferences } from "../src/catalog/cerebras-accounting.ts";
 
@@ -123,6 +125,71 @@ function lookup(candidate: CatalogPairCandidate) {
     candidate.inference?.mapping,
   );
 }
+
+it("replays corroborated ordinary quotes against the exact deployed unit and scope", async () => {
+  const kind = "catalog_cerebras",
+    id = "gpt-oss-120b";
+  const guide = [
+    "# Chat models",
+    "All prices are in USD.",
+    "| Model ID | Input pricing (per 1M tokens) | Output pricing (per 1M tokens) |",
+    "|---|---|---|",
+    "| gpt-oss-120b | $0.35 | $0.75 |",
+    "",
+    "[gpt-oss-120b](/models/sheet.md)",
+  ].join("\n");
+  const rows = [{ model_id: id, variants: [{ id_kind: "api_id", status: "active" }] }];
+  const raw = await fixture("inference-current-public.json");
+  const secondary = await discoverWitnesses(kind, guide, async (s) =>
+    s.format === "json" ? raw : "",
+  );
+  const candidate = await collect(undefined, undefined, true);
+  const rates = lookup(candidate);
+  const snapshot = { generatedAt: at, coreCatalogVersion: candidate.catalog.catalog_version };
+  const claims = corroborate(kind, guide, secondary);
+  const check = (query: typeof rates, evidence = claims) =>
+    crossChecks(kind, evidence, [pairedPricing], rows, snapshot, query);
+  expect(check(rates).map((c) => c.ok)).toEqual([true, true]);
+  const wrong: typeof rates = (q) => {
+    const r = structuredClone(rates(q));
+    if (q.meter?.value === "input_text")
+      for (const t of r.candidates[0]?.offer.terms ?? [])
+        if (t.kind === "rate") for (const v of t.variants) v.price.value.numerator = "123";
+    return r;
+  };
+  expect(check(wrong).filter((c) => !c.ok)).toMatchObject([
+    { path: "/corroborated/gpt-oss-120b/input_text/request" },
+  ]);
+  const noCurrency = guide.replace("All prices are in USD.", "");
+  const card =
+    "Model ID: `gpt-oss-120b`.\n### Pricing\nper million tokens\nInput\n$0.35\nOutput\n$0.75";
+  const docs = await discoverWitnesses(kind, noCurrency, async (s) =>
+    s.format === "json" ? raw : s.url.endsWith("/sheet.md") ? card : "",
+  );
+  const relative = corroborate(kind, noCurrency, docs);
+  expect(relative.pricing).toEqual([]);
+  expect(check(rates, relative)).toMatchObject([
+    { path: "/corroborated/gpt-oss-120b/output_input_ratio/request", ok: true },
+  ]);
+  expect(check(wrong, relative)).toMatchObject([{ ok: false }]);
+  expect(
+    crossChecks(
+      kind,
+      claims,
+      [pairedPricing],
+      rows,
+      { ...snapshot, generatedAt: "2026-10-31T00:00:00.000Z" },
+      rates,
+    ),
+  ).toEqual([]);
+  expect(corroborate(kind, guide.replace("$0.35", "$9"), secondary).uncertain).toMatchObject([
+    { target: "input_text", reason: "conflict" },
+  ]);
+  expect(corroborate(kind, guide.replace("USD", "CAD"), secondary).pricing).toEqual([]);
+  expect(
+    corroborate(kind, guide.replace("Chat models", "Batch only chat models"), secondary).pricing,
+  ).toEqual([]);
+});
 
 it("finds one mispriced public quote through collection and the published lookup", async () => {
   const body = await fixture("inference-current-public.json");

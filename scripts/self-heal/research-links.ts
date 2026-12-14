@@ -13,7 +13,7 @@ import { sha256 } from "../../src/catalog/io.ts";
 import { manifests, type SourceManifest } from "../../src/catalog/manifests.ts";
 
 // Publishers serve the same reference page as HTML or Markdown. Keep the actual URL on the receipt.
-function documentKey(url: string) {
+export function documentKey(url: string) {
   const page = new URL(url);
   page.pathname = page.pathname.replace(/\/(?:index\.(?:html?|md))$|\.(?:html?|md)$|\/$/i, "");
   page.hash = "";

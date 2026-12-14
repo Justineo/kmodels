@@ -36,24 +36,32 @@ import { nativeFacts, nativeRows, semanticChecks } from "./semantic-contract.ts"
 import { captureOperations, expectedInputs } from "./nvidia-retrieval-contract.ts";
 import { isCatalogReview } from "./review-registry.ts";
 import { bindingChecks, declaredFacts, fieldBinding } from "./catalog-review.ts";
+import {
+  discoverWitnesses,
+  pairedPricing,
+  pairedRule,
+  readCrossCheck,
+  verifyWitnesses,
+} from "./independent-evidence.ts";
+import { corroborate, crossChecks } from "./corroboration.ts";
 const site = "https://kmodels.void.app/";
-function sources(kind: AuditKind): Record<string, string> {
+function sources(kind: AuditKind, rules: readonly string[]): Record<string, string> {
   const { provider, guide } = auditCase(kind);
-  return !priceAudit(kind)
-    ? {
-        guide,
-        models: site + "providers/" + provider + "/models/index.json",
-        provider: site + "providers/" + provider + "/index.json",
-      }
-    : {
-        guide,
-        prices: site + "pricing/lookup/providers/" + provider + ".json",
-        mapping: site + "pricing/inference.json",
-      };
+  return {
+    guide,
+    ...(!priceAudit(kind) && {
+      models: site + "providers/" + provider + "/models/index.json",
+      provider: site + "providers/" + provider + "/index.json",
+    }),
+    ...((priceAudit(kind) || rules.includes(pairedPricing)) && {
+      prices: site + "pricing/lookup/providers/" + provider + ".json",
+      mapping: site + "pricing/inference.json",
+    }),
+  };
 }
 export async function capture(dir: string, kind: AuditKind, rules: readonly string[] = []) {
   await mkdir(dir, { recursive: true });
-  const urls = sources(kind);
+  const urls = sources(kind, rules);
   const spec = auditCase(kind);
   const official = researchPublicSource(
     kind === "nvidia_embed_qa" ? "nvidia-nim-cards" : spec.source,
@@ -66,7 +74,10 @@ export async function capture(dir: string, kind: AuditKind, rules: readonly stri
       isCatalogReview(kind) || kind === "nvidia_embed_qa" || kind === "regional_audio"
         ? official.format
         : "json";
-    return (await fetchSource({ ...official, format })).body;
+    const { body: guide } = await fetchSource({ ...official, format });
+    if (isCatalogReview(kind) && rules.some(pairedRule))
+      return JSON.stringify({ guide, witnesses: await discoverWitnesses(kind, guide) });
+    return guide;
   }
   const entries = await Promise.all(
     Object.entries(urls).map(async ([name, url]) => {
@@ -231,7 +242,20 @@ export function confirmProducerGuide(
       !rules.length
     )
       throw Error("Unbound declaration source");
+    if (rules.some(pairedRule)) {
+      const sample = readCrossCheck(kind, guide);
+      guide = sample.guide;
+      const expected = corroborate(kind, guide, sample.witnesses);
+      const captured = corroborate(
+        kind,
+        producer.body,
+        verifyWitnesses(kind, producer.body, sample.witnesses),
+      );
+      if (!isDeepStrictEqual(expected, captured))
+        throw Error("Independent declarations changed before replay");
+    }
     for (const raw of rules) {
+      if (pairedRule(raw)) continue;
       const b = fieldBinding.parse(JSON.parse(raw)),
         expected = declaredFacts(kind, guide, b);
       if (!expected.length || !isDeepStrictEqual(expected, declaredFacts(kind, producer.body, b)))
@@ -280,6 +304,7 @@ export function modelConsumer(
   generatedAt: string,
   version: string,
   rules: readonly string[] = [],
+  lookup?: ReturnType<typeof createInferencePriceLookup>,
 ) {
   const index = identity
     .extend({
@@ -312,11 +337,31 @@ export function modelConsumer(
         i.catalog_version === version,
     ) && info.provider.coverage.status === "fresh";
   if (isCatalogReview(kind)) {
-    const result = bindingChecks(kind, guide, rules, index.models);
+    const sample = rules.some(pairedRule) ? readCrossCheck(kind, guide) : undefined;
+    const result = bindingChecks(
+      kind,
+      sample?.guide ?? guide,
+      rules.filter((r) => !pairedRule(r)),
+      index.models,
+    );
+    const paired = sample
+      ? crossChecks(
+          kind,
+          corroborate(kind, sample.guide, sample.witnesses),
+          rules,
+          index.models,
+          { generatedAt, coreCatalogVersion: version },
+          lookup,
+        )
+      : [];
     return {
-      complete: fresh && result.complete && index.models.length > 0,
+      complete:
+        fresh &&
+        result.complete &&
+        index.models.length > 0 &&
+        rules.filter(pairedRule).every((rule) => paired.some((c) => c.rule === rule)),
       checks: rules.length
-        ? result.checks
+        ? [...result.checks, ...paired]
         : [{ path: "/discovery/" + providerId, ok: fresh && index.models.length > 0 }],
     };
   }
@@ -449,7 +494,28 @@ export async function verify(dir: string, kind: AuditKind, rules: readonly strin
       : checks.every((c) => c.ok)
         ? "verified"
         : "mismatch";
+  async function loadPricing() {
+    const published = inferencePriceMappingSchema.parse(JSON.parse(await load("mapping")));
+    const pinned = inferencePriceMappingSchema.parse(
+      JSON.parse(await readFile("data/inference-pricing.json", "utf8")),
+    );
+    if (
+      pinned.core_catalog_version !== published.core_catalog_version ||
+      pinned.pricing_data_version !== published.pricing_data_version
+    )
+      throw new Error("Site and checked-out snapshot differ");
+    const lookup = createInferencePriceLookup(JSON.parse(await load("prices")), {
+      ...published,
+      rules: published.rules.filter((r) => r.provider_id === provider),
+    });
+    const fresh =
+      current?.pricing_publication === "accepted" &&
+      attempt?.pricing?.outcome === "accepted" &&
+      published.core_catalog_version === snapshot.coreCatalogVersion;
+    return { lookup, fresh, pricingDataVersion: published.pricing_data_version };
+  }
   if (!priceAudit(kind)) {
+    const pricing = rules.includes(pairedPricing) ? await loadPricing() : undefined;
     const { complete, checks } = modelConsumer(
       kind,
       guide,
@@ -458,13 +524,16 @@ export async function verify(dir: string, kind: AuditKind, rules: readonly strin
       snapshot.generatedAt,
       snapshot.coreCatalogVersion,
       rules,
+      pricing?.fresh ? pricing.lookup : undefined,
     );
     if (kind !== "nvidia_embed_qa")
       return {
         ...meta,
         rules,
         source: auditCase(kind).guide,
-        snapshot,
+        snapshot: pricing
+          ? { ...snapshot, pricingDataVersion: pricing.pricingDataVersion }
+          : snapshot,
         status: status(complete, checks),
         checks,
       };
@@ -489,29 +558,15 @@ export async function verify(dir: string, kind: AuditKind, rules: readonly strin
       checks,
     };
   }
-  const published = inferencePriceMappingSchema.parse(JSON.parse(await load("mapping")));
-  const pinned = inferencePriceMappingSchema.parse(
-    JSON.parse(await readFile("data/inference-pricing.json", "utf8")),
-  );
-  if (
-    pinned.core_catalog_version !== published.core_catalog_version ||
-    pinned.pricing_data_version !== published.pricing_data_version
-  )
-    throw new Error("Site and checked-out snapshot differ");
-  const lookup = createInferencePriceLookup(JSON.parse(await load("prices")), {
-    ...published,
-    rules: published.rules.filter((r) => r.provider_id === provider),
-  });
+  const pricing = await loadPricing();
+  const { lookup, pricingDataVersion } = pricing;
   const result = checkPrices(kind, lookup, guide);
   const fresh =
-    current?.pricing_publication === "accepted" &&
-    attempt?.pricing?.outcome === "accepted" &&
-    published.core_catalog_version === snapshot.coreCatalogVersion &&
-    result.checks.every((c) => c.snapshot.generatedAt === snapshot.generatedAt);
+    pricing.fresh && result.checks.every((c) => c.snapshot.generatedAt === snapshot.generatedAt);
   return {
     ...meta,
     source: auditCase(kind).guide,
-    snapshot: { ...snapshot, pricingDataVersion: published.pricing_data_version },
+    snapshot: { ...snapshot, pricingDataVersion },
     status: status(fresh && result.complete, result.checks),
     checks: result.checks,
   };

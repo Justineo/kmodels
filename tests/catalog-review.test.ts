@@ -11,6 +11,14 @@ import {
 import { catalogCase, catalogKinds } from "../scripts/review-registry.ts";
 import { sha256 } from "../src/catalog/io.ts";
 import {
+  discoverWitnesses,
+  pairedCatalog,
+  verifyWitnesses,
+  witnessSamples,
+} from "../scripts/independent-evidence.ts";
+import { corroborate } from "../scripts/corroboration.ts";
+import { confirmProducerGuide, modelConsumer } from "../scripts/audit-publication.ts";
+import {
   followLinkedEvidence,
   readLinkedEvidence,
   differentOperation,
@@ -40,6 +48,89 @@ it("derives discovery coverage and public source ownership from every registered
   );
   for (const k of catalogKinds)
     expect(reviewedPublicSource(catalogCase(k).source).access).toBe("public");
+});
+it("discovers new links and cross-checks an unseen field without any correct baseline row", async () => {
+  const guide = [
+    "# Chat models",
+    "| Model ID | wireFeature |",
+    "|---|---|",
+    "| never-seen | Yes |",
+    "",
+    "| Field | Meaning |",
+    "|---|---|",
+    "| wireFeature | Function calling |",
+    "",
+    "[never-seen](/models/new-card.md) [Copy](/models/new-card.html) [Untrusted](https://bad.invalid/models/new-card.md)",
+  ].join("\n");
+  const body = JSON.stringify({ rows: [{ object: "model", id: "never-seen", tool_call: true }] });
+  for (const k of ["catalog_together", "catalog_meta"] as const) {
+    const spec = catalogCase(k);
+    const url = new URL("/models/new-card.md", spec.guide).href;
+    const docs = await discoverWitnesses(k, guide, async (s) => {
+      if (s.url === url) return body;
+      throw Error("Unavailable optional document");
+    });
+    expect(docs.map((d) => d.url)).toEqual([url]);
+    expect(witnessSamples(docs, ["never-seen", "never"]).size).toBe(1);
+    const meta = {
+      provider_id: spec.provider,
+      catalog_version: "d".repeat(64),
+      generated_at: "2026-12-14T01:00:00.000Z",
+    };
+    const evidence = JSON.stringify({ guide, witnesses: docs });
+    const check = (capabilities: Record<string, boolean>) =>
+      modelConsumer(
+        k,
+        evidence,
+        {
+          ...meta,
+          models: [
+            {
+              model_id: "never-seen",
+              variants: [{ id_kind: "api_id", status: "active", capabilities }],
+            },
+          ],
+        },
+        { ...meta, provider: { coverage: { status: "fresh" } } },
+        meta.generated_at,
+        meta.catalog_version,
+        [pairedCatalog],
+      );
+    expect(check({}).checks.filter((c) => !c.ok)).toMatchObject([
+      { path: "/corroborated/never-seen/capabilities.tool_call/true" },
+    ]);
+    expect(check({ tool_call: true }).checks.every((c) => c.ok)).toBe(true);
+    const source = reviewedPublicSource(spec.source);
+    confirmProducerGuide(k, source, guide, evidence, [pairedCatalog]);
+    expect(() =>
+      confirmProducerGuide(k, source, guide.replace("Yes", "No"), evidence, [pairedCatalog]),
+    ).toThrow();
+    expect(() =>
+      verifyWitnesses(
+        k,
+        guide,
+        docs.map((d) => ({ ...d, body: "changed" })),
+      ),
+    ).toThrow();
+    expect(() =>
+      verifyWitnesses(
+        k,
+        guide,
+        docs.map((d) => ({ ...d, url: "https://bad.invalid/models/new-card.md" })),
+      ),
+    ).toThrow();
+    expect(
+      verifyWitnesses(
+        k,
+        guide,
+        docs.map((d) => ({ ...d, body: guide, hash: sha256(guide) })),
+      ),
+    ).toEqual([]);
+    expect(corroborate(k, guide, []).catalog).toEqual([]);
+    expect(
+      corroborate(k, guide.replace("# Chat models", "# Regional models"), docs).catalog,
+    ).toEqual([]);
+  }
 });
 it("learns an unseen dictionary and envelope from two controls, then detects a third model's omission", () => {
   const learned = learnDeclarations(kind, data, models);

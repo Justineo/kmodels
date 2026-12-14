@@ -151,9 +151,40 @@ from a newer timestamp alone.
 
 ## Blind semantic review
 
-A healthy triage rotates blind comparisons across the provider registry. Each comparison pairs an official public source with API variants from an accepted main deployment. The baseline must match both the deployed catalog version and the refresh timestamp. Structured rows take priority over mentions. If the index has no matching model IDs, discovery follows up to two model links on its registered origin and seals their contents for replay. Each resulting suggestion retains the exact card URL and digest. Card excerpts alone cannot activate a publication rule. A mention can prompt investigation but cannot prove an identity or a discrepancy. The reviewer sees bounded samples and can nominate up to three hypotheses with counterevidence. It has no repository access.
+### Independent first-party evidence
 
-The weekly **Survey public catalog declarations** workflow captures all registered providers with three concurrent workers and no model calls. Its report distinguishes captured, unavailable, sampleable and independently checked evidence. A second job replays the captures offline. It can learn declarative field mappings from model inventories, documentation tables and their data dictionaries. The source must own the field globally, the value must be unqualified and each subject must have a unique API variant. Learning requires two matching model IDs and a counterfactual in which removing the selected exported field fails the check. The ledger retains the first evidence run for each mapping. New mappings trigger a deployment audit against fresh official and public data. A reproduced discrepancy enters the normal repair workflow. A survey with inaccessible providers or no paired sample for a registered provider reports incomplete coverage even if independently verified mappings from other providers were retained.
+The weekly survey and on-demand discovery start from every registered public catalog. They look
+for relevant model and pricing references even when the catalog already contains a matching price
+or identity. Each search considers public sibling sources, reviewed companions, same-origin links
+from the actual index and the provider documentation URL on a reviewed host. It reads at most four
+additional documents of up to 1 MiB each. New links need no provider code. Discovery does not
+expand the collector's trust boundary or add dependencies to the hourly refresh.
+
+The offline verifier rebuilds the allowed document list, verifies the captured hashes and rejects
+duplicate bodies and alternate editions of the same URL. A mention may supply context for a blind
+review. Only unambiguous, independently repeated facts can activate automatic checks without
+matching historical examples. For a globally owned, exact catalog ID, compare model identity,
+literal limits, modalities and capabilities by meaning, including native fields defined by a
+publisher dictionary. Duplicate identities and scoped claims are ineligible.
+
+For ordinary text pricing, require independent agreement by direction and an explicit USD tariff
+before testing an absolute amount. A model feed's numeric prompt/completion pair can corroborate
+the scale of a separate per-million table or card. When the numbers agree but the currency is
+unclear, only the dimensionless output/input ratio is testable. Both directions must be positive
+and supported by the same two documents. Conflicts remain in the report. The published lookup
+must be fresh, match the exact deployment and have one ordinary, source-bound rate per tested
+direction. A different scope or missing evidence cannot authorize a correction.
+
+The journal records the check category. Each deployment rediscovers the applicable facts and
+checks the current public variants. A mismatch follows the existing independent investigation,
+provider replay, repair and deployment verification path. A candidate cannot pass by dropping an
+obligation. The report separates documents, IDs mentioned, matched checks and unresolved evidence.
+
+### Blind nominations and field mappings
+
+A healthy triage rotates blind comparisons across the provider registry. Each comparison pairs an official public source with API variants from an accepted main deployment. The baseline must match both the deployed catalog version and the refresh timestamp. Structured rows take priority over mentions. If neither the index nor its supporting documents match exported IDs, discovery follows up to two model links on its registered origin and seals their contents for replay. Each resulting suggestion retains the exact card URL and digest. Card excerpts alone cannot activate a publication rule. A mention can prompt investigation but cannot prove an identity or a discrepancy. The reviewer sees bounded samples and can nominate up to three hypotheses with counterevidence. It has no repository access.
+
+The weekly **Survey public catalog declarations** workflow captures all registered providers with three concurrent workers and no model calls. Its report distinguishes captured, unavailable, sampleable and independently checked evidence. A second job replays the captures offline. It can learn declarative field mappings from model inventories, documentation tables and their data dictionaries. The source must own the field globally, the value must be unqualified and each subject must have a unique API variant. Single-document learning requires two matching model IDs and a counterfactual in which removing the selected exported field fails the check. The ledger retains the first evidence run for each mapping. New mappings trigger a deployment audit against fresh official and public data. A reproduced discrepancy enters the normal repair workflow. A survey with inaccessible providers or no paired sample for a registered provider reports incomplete coverage even if independently verified mappings from other providers were retained.
 
 For blind nominations the scheduler reuses immutable evidence from a successful main survey for up to eight days. It records that survey run on the review. This also works while the latest refresh is awaiting deployment. Without a recent survey, on-demand acquisition requires the deployed and checked-out snapshots to agree. A historical sample cannot fund or close a repair without fresh reproduction and publication evidence.
 

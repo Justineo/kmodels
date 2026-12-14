@@ -5,7 +5,7 @@ import { incidentLedger, applyEvent, observations } from "../scripts/self-heal/i
 import { pendingConsumerAudits } from "../scripts/self-heal/investigate-consumers.ts";
 import { selectSelfHealTarget } from "../scripts/self-heal/triage.ts";
 import { evaluateBeforeAfterReplay } from "../scripts/self-heal/gate.ts";
-import { cases } from "../scripts/publication-audits.ts";
+import { auditCase } from "../scripts/publication-audits.ts";
 
 it("checks declared Gateway delivery on the same API variant and keeps untagged speech independent", () => {
   const meta = {
@@ -84,13 +84,15 @@ it("discovers an unlisted API identity and requires an unambiguous, current publ
 const rates = [
   ["cerebras_token_rates", "prompt", "completion"],
   ["anthropic_token_rates", "request/input_text", "batch/input_text"],
+  ["catalog_together", "capabilities.tool_call/true", "model_id/m"],
 ] as const;
 it.each(rates)("checks %s through recovery", (kind, field, other) => {
-  const { provider, source } = cases[kind];
+  const { provider, source } = auditCase(kind);
   const at = "2026-12-09T00:00:00.000Z",
     later = "2026-12-10T00:00:00.000Z";
-  const failed = "/public_token_rates/m/" + field,
-    sibling = "/public_token_rates/m/" + other,
+  const prefix = kind === "catalog_together" ? "/corroborated/m/" : "/public_token_rates/m/";
+  const failed = prefix + field,
+    sibling = prefix + other,
     paths = [failed, sibling];
   const hash = "a".repeat(64),
     id = "provider-" + provider;

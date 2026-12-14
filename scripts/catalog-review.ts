@@ -20,6 +20,7 @@ const identityKeys = new Set([
   "model id",
   "api model id",
   "api model string",
+  "model string",
   "api id",
   "model identifier",
   "id",
@@ -29,6 +30,11 @@ const scoped =
 type Row = { id: string; fields: Record<string, unknown>; context: string };
 export function isScoped(row: Row) {
   return scoped.test(row.context) || Object.keys(row.fields).some((k) => scoped.test(key(k)));
+}
+export function uniqueGlobalRows(rows: readonly Row[]) {
+  const counts = new Map<string, number>();
+  for (const row of rows) counts.set(row.id, (counts.get(row.id) ?? 0) + 1);
+  return rows.filter((row) => counts.get(row.id) === 1 && !isScoped(row));
 }
 export function documentRows(body: string) {
   const rows: Row[] = [];
@@ -244,12 +250,13 @@ function literal(value: unknown, target: FieldBinding["target"]) {
 export function declaredFacts(kind: CatalogReview, body: string, binding: FieldBinding) {
   return ownedFacts(kind, documentRows(body), binding);
 }
-function ownedFacts(
+export function ownedFacts(
   kind: CatalogReview,
   { rows, definitions }: ReturnType<typeof documentRows>,
   binding: FieldBinding,
+  sourceId = catalogCase(kind).source,
 ) {
-  const source = reviewedPublicSource(catalogCase(kind).source);
+  const source = reviewedPublicSource(sourceId);
   const group = binding.target.startsWith("limits.")
     ? "limits"
     : binding.target.startsWith("capabilities.")
@@ -261,17 +268,25 @@ function ownedFacts(
   if (explicit && (explicit.size !== 1 || meaning([...explicit][0] ?? "") !== binding.target))
     return [];
   if (native !== binding.target && (native || !explicit)) return [];
-  const seen = new Map<string, number>();
-  for (const r of rows) seen.set(r.id, (seen.get(r.id) ?? 0) + 1);
-  return rows
+  return uniqueGlobalRows(rows)
     .flatMap((r) => {
-      if (seen.get(r.id) !== 1 || isScoped(r)) return [];
       const values = literal(r.fields[binding.field], binding.target);
       return values.length ? [{ id: r.id, values }] : [];
     })
     .sort((a, b) => a.id.localeCompare(b.id));
 }
-type Models = readonly { model_id: string; variants: readonly Record<string, unknown>[] }[];
+export type Models = readonly { model_id: string; variants: readonly Record<string, unknown>[] }[];
+export function matchesDeclaration(
+  variant: Record<string, unknown>,
+  target: FieldBinding["target"],
+  value: string,
+) {
+  const [group, name] = target.split(".");
+  if (!group || !name) return;
+  const v = record.safeParse(variant[group]).data?.[name];
+  if (group === "capabilities" && v === false) return;
+  return literal(v, target).includes(value);
+}
 export function bindingChecks(
   kind: CatalogReview,
   guide: string,
@@ -297,17 +312,15 @@ function checkBindings(
     for (const { id, values } of facts) {
       const vs = subjects.get(id)?.filter((v) => v.id_kind === "api_id") ?? [];
       if (vs.length !== 1 || !vs[0]) continue;
-      const [group, name] = binding.target.split(".");
-      if (!group || !name) continue;
-      const v = record.safeParse(vs[0][group]).data?.[name],
-        actual = literal(v, binding.target);
-      if (group === "capabilities" && v === false) continue;
-      for (const value of values)
+      for (const value of values) {
+        const ok = matchesDeclaration(vs[0], binding.target, value);
+        if (ok === undefined) continue;
         checks.push({
           id,
           path: "/declarations/" + id + "/" + binding.target + "/" + value,
-          ok: actual.includes(value),
+          ok,
         });
+      }
     }
     if (checks.length === before) complete = false;
   }
@@ -327,15 +340,18 @@ export function proposalBinding(source: string, target: string) {
   )
     return stableCompactJson(binding);
 }
-export function learnDeclarations(kind: CatalogReview, guide: string, models: Models) {
-  const learned = [];
-  const parsed = documentRows(guide),
-    { rows, definitions } = parsed;
+export function* nativeBindings({ rows, definitions }: ReturnType<typeof documentRows>) {
   const keys = new Set(rows.flatMap((r) => Object.keys(r.fields)));
   for (const field of keys) {
     const def = definitions.get(field),
       target = meaning(field) ?? (def?.size === 1 ? meaning([...def][0] ?? "") : undefined);
-    if (!target) continue;
+    if (target && field.length <= 100) yield { field, target };
+  }
+}
+export function learnDeclarations(kind: CatalogReview, guide: string, models: Models) {
+  const learned = [];
+  const parsed = documentRows(guide);
+  for (const { field, target } of nativeBindings(parsed)) {
     const binding = stableCompactJson({ field, target }),
       rule = [binding];
     const { complete, checks } = checkBindings(kind, parsed, rule, models);

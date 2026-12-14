@@ -75,7 +75,10 @@ jobs:
           bash scripts/self-heal/incident-journal.sh read "$history"
           node="$(vp node -p process.execPath)"
           sudo unshare --net -- sudo -u "$(id -un)" -- env GITHUB_RUN_ID="$GITHUB_RUN_ID" EVIDENCE_RUN="$EVIDENCE_RUN" "$node" scripts/self-heal/semantic-review.ts attest "$root/baseline" "$root" "$history" > "$RUNNER_TEMP/report.json"
-          jq -r '.[] | [.kind,.status,(.reason // ""),(.sampleable // 0),(.linked_documents // 0),((.declarations // [])|length)]|@tsv' "$RUNNER_TEMP/report.json" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '(["Provider","Status","Reason","Sampleable","Cards","Declarations","Other documents","IDs mentioned","Corroborated checks","Uncertain","Mismatches"],
+            (.[] | [.kind,.status,(.reason // ""),(.sampleable // 0),(.linked_documents // 0),(.declarations|length),
+             (.independent_documents|length),(.supported_ids // 0),(.corroboration.checks|length),
+             (.corroboration.uncertain|length),([.corroboration.checks[]? | select(.ok == false)]|length)])) | @tsv' "$RUNNER_TEMP/report.json" >> "$GITHUB_STEP_SUMMARY"
           jq '[.[].event|select(. != null)]' "$RUNNER_TEMP/report.json" > "$RUNNER_TEMP/events.json"
           if jq -e 'length > 0' "$RUNNER_TEMP/events.json" >/dev/null; then
             bash scripts/self-heal/incident-journal.sh update "$RUNNER_TEMP/events.json"

@@ -8,6 +8,7 @@ import { emptyPricingCatalog } from "../src/catalog/pricing-schema.ts";
 import { createInferencePriceLookup } from "../src/pricing/inference.ts";
 import { modelConsumer, checkPrices } from "./audit-publication.ts";
 import { auditKind, auditCase, priceAudit } from "./publication-audits.ts";
+import { pairedPricing } from "./independent-evidence.ts";
 
 export function checkAssembledConsumer(
   result: ProviderResult,
@@ -42,8 +43,12 @@ export function checkAssembledConsumer(
         at,
         core.catalog_version,
         input.rules,
+        input.rules?.includes(pairedPricing) ? replayLookup() : undefined,
       );
     }
+    return checkPrices(kind, replayLookup(), input.guide);
+  }
+  function replayLookup() {
     if (!result.pricing) throw Error("Missing fresh provider pricing for consumer replay");
     const composed = composeCatalogPair(undefined, core, emptyPricingCatalog(), [
       { kind: "fresh", partition: result.pricing },
@@ -52,13 +57,9 @@ export function checkAssembledConsumer(
       prepareCatalogPair(composed.catalog, composed.pricing),
       result.inferencePriceSources ?? [],
     );
-    return checkPrices(
-      kind,
-      createInferencePriceLookup(
-        priceDataExport(pair.catalog, pair.pricing),
-        pair.inference?.mapping,
-      ),
-      input.guide,
+    return createInferencePriceLookup(
+      priceDataExport(pair.catalog, pair.pricing),
+      pair.inference?.mapping,
     );
   }
   const { checks, complete } = check();

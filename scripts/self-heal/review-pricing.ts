@@ -22,7 +22,10 @@ export function priceLookup(provider: string, prices: string, mapping: string) {
 export function tokenQuote(guide: string, id: string) {
   const rows = documentRows(guide).rows.filter((r) => r.id === id);
   const row = rows.length === 1 ? rows[0] : undefined;
-  if (!row || isScoped(row) || !/\b(?:chat|text|language)\b/i.test(row.context)) return;
+  return row && rowQuote(guide, row);
+}
+export function rowQuote(guide: string, row: Parameters<typeof isScoped>[0]) {
+  if (isScoped(row) || !/\b(?:chat|text|language)\b/i.test(row.context)) return;
   const rates = [];
   for (const [direction, meter] of [
     ["input", "input_text"],
