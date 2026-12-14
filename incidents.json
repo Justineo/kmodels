@@ -3749,8 +3749,26 @@
       "evidence": "2eaae8e38b233857fe49ae4befa4ba4c5d0e5da7447190e41eb5654da4bf3f58",
       "sample": "e1d6a17a28c514c956762eff41975a8250595577124593b2cb43f2c0b0a1b20e",
       "reserved_usd": 0.08265,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.008262,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "qwen-3.8-27b",
+          "source": "official.limits.max_context_length",
+          "target": "published.0.limits.context_tokens",
+          "observation": "The provider row reports 65536 context tokens for qwen-3.8-27b, but the published global-catalog API variant reports 131072. If both describe the same deployment and count tokens the same way, users may submit requests that exceed the actual context limit.",
+          "counterevidence": "First-party documentation showing that the published API variant supports 131072 tokens and that 65536 applies to a different deployment, effective date, or token-counting scope would resolve the discrepancy.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "qwen-3.8-27b",
+          "source": "official.limits.max_completion_tokens",
+          "target": "published.0.limits.max_output_tokens",
+          "observation": "The provider row caps completions at 32768 tokens, while the published global-catalog API variant advertises 40960 output tokens. If these are equivalent limits for the same deployment, users could configure output budgets that the API rejects or cannot honor.",
+          "counterevidence": "First-party documentation establishing that 40960 applies to the exported variant, or that completion tokens and output tokens count different token classes here, would refute the apparent contradiction.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
