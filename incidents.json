@@ -3660,8 +3660,18 @@
       "evidence": "cdc823fc44b0da7f11ce640c89b269ce8f16012931f8a2ea65bfd56d868f8851",
       "sample": "10159a61fcda9e452c688aad83b582913fa918fcae050af80d90cce56bcd64a1",
       "reserved_usd": 0.098835,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.008579,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "kimi-k2.7-code-highspeed",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.description",
+          "observation": "The API schema says the high-speed variant has parameters identical to kimi-k2.7-code and outputs at approximately 180 tokens/s, up to 260 tokens/s in short-context scenarios. The public description only covers availability and planned deprecation, leaving eligible users without the documented performance distinction between the two variants.",
+          "counterevidence": "An equivalent throughput disclosure elsewhere on the same public variant, or first-party evidence that the quoted speeds apply only to a different deployment, would refute the omission.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
