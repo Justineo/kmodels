@@ -40,7 +40,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-14T20:03:24.594Z",
       "evidence": [
         "5ca3d451544ac872683296825613b6ae4b7d949e4f305825538d6722369d9613",
         "8d439e09267ee707dd9ca2e2f7a5e8deb707f09bb055c687fc4975639b83e9a5",
@@ -52,7 +51,8 @@
       "audit": "nvidia_embed_qa",
       "at": "2026-12-14T20:17:36.903Z",
       "run": "49382855478",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-14T20:03:24.594Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -66,13 +66,13 @@
         "90baf7d4bc6348251016f5de86ab7f54a075e9b4e7bfeb885e14644254e80da9",
         "91e789b0043b688db8fe223a1dd6591cfd6859d34fa05fd811f059fd88c61e0c"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T20:03:24.594Z",
       "run": "49382855478",
       "refresh": "49379977435",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -86,13 +86,13 @@
         "f83d50e517702cce8dce181c62a3b0001e166753396b6c62c6457115985393e2",
         "91e789b0043b688db8fe223a1dd6591cfd6859d34fa05fd811f059fd88c61e0c"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T20:03:24.594Z",
       "run": "49382855478",
       "refresh": "49379977435",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -106,13 +106,13 @@
         "e2b807ae658998c56c9a3b209b721948651d4dc2b35cd625aeafba2cb29dedf6",
         "91e789b0043b688db8fe223a1dd6591cfd6859d34fa05fd811f059fd88c61e0c"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T20:03:24.594Z",
       "run": "49382855478",
       "refresh": "49379977435",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -130,7 +130,6 @@
           ]
         }
       ],
-      "audited_snapshot_at": "2026-12-14T20:03:24.594Z",
       "evidence": [
         "ed7942adbf4186047f736ffca72861bde5237eb79e4e12dd32d935e8400b134e",
         "9c7d4898e2f1add5d1bca53d0af53b7703570623adc6b80efc9dd72848edf08e",
@@ -141,7 +140,8 @@
       "audit": "vercel_inventory",
       "at": "2026-12-14T20:17:38.585Z",
       "run": "49382855478",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-14T20:03:24.594Z"
     },
     "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906": {
       "id": "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906",
@@ -3327,11 +3327,17 @@
               "url": "https://docs.aws.amazon.com/agent-registry/latest/APIReference/Welcome.md",
               "hash": "ef9426b7376056a998fa2fd81135cb202c6d15d2faa753ed3b06ca5d157cca8c",
               "excerpt": " # Welcome AWS Agent Registry is a managed catalog for publishing and discovering resources such as Model Context Protocol (MCP) servers, agents, and agent skills. The Agent Registry API is its data-plane interface for discovering, searching, and retrieving the approved records published to a registry. The companion Agent Registry Control API provides registry and record management operations. This document was last published on December 12, 2026. "
+            },
+            {
+              "key": "link-74c163377738cc301665",
+              "url": "https://docs.aws.amazon.com/amplify-admin-ui/latest/APIReference/what-is-admin-ui.md",
+              "hash": "cd59a1f29ba555efc86554c4105d3eb3b0bc847f62ab568ecbcd85b40e2249ff",
+              "excerpt": "sources created in Amplify Studio generate infrastructure as code and integrate with the Amplify CLI. Once your app is launched, use Amplify Studio to update app content with rich text editing features and manage users and groups, without relying on your developers to push updates. Amplify Studio is available for all your app environments and provides access to team members without an AWS account. Now developers and non-developers can access the data they need to develop and manage apps more efficiently. ## Getting started with Amplify Studio <a name=\"get-started\"></a> For more information on getting started with Amplify Studio, see [Getting started](https://docs.amplify.aws/console/adminui/start) in the *Amplify Docs*."
             }
           ],
           "followup": {
-            "run": "49151781375",
-            "at": "2026-12-13T19:14:36.273Z",
+            "run": "49382855478",
+            "at": "2026-12-14T20:18:37.779Z",
             "strategy": 2
           }
         }
