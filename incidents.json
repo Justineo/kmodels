@@ -3370,8 +3370,18 @@
       "evidence": "1bf030cdf78d4e1bf94cf77cca9e1f0b0ffa3c727d435c1190ad6d70bf4f5f95",
       "sample": "0538b2156860307c6135a1c9136ac601ee7ac6f20446183d9c076dde7d5c2194",
       "reserved_usd": 0.062385,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.005592,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "grok-4.7",
+          "source": "documents.1.excerpt",
+          "target": "catalog_overview",
+          "observation": "The provider lists billable USD rates per 1M tokens for two context tiers. Standard rates are $2.00 input, $0.50 cached input, and $6.00 output; at ≥200K context tokens, the rates are $4.00, $1.00, and $12.00 respectively. The supplied public variant exports a 500,000-token context limit but no pricing or tier threshold. If the overview does not supply these rates separately, users cannot see that the unit rates double at the 200K threshold.",
+          "counterevidence": "An exact-variant catalog overview or linked pricing representation that shows both billable tiers, their threshold, and the three matching meters would refute the omission.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
