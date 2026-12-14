@@ -3,7 +3,15 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { usdPerToken, matchesTokenAmount } from "./token-rate.ts";
 import { load as loadHtml } from "cheerio";
-import { auditKind, auditCase, cases, priceAudit, type AuditKind } from "./publication-audits.ts";
+import {
+  auditKind,
+  auditCase,
+  cases,
+  priceAudit,
+  type AuditKind,
+  type PriceAudit,
+} from "./publication-audits.ts";
+import { anthropicQuotes, captureAnthropicPrices } from "./anthropic-price-contract.ts";
 
 import { isDeepStrictEqual } from "node:util";
 import { linkedBundleSchema } from "../src/catalog/bundle.ts";
@@ -51,28 +59,29 @@ export async function capture(dir: string, kind: AuditKind, rules: readonly stri
     kind === "nvidia_embed_qa" ? "nvidia-nim-cards" : spec.source,
     spec.guide,
   );
+  async function captureGuide() {
+    if (kind === "nvidia_retrieval_inputs") return JSON.stringify(await captureOperations(rules));
+    if (kind === "anthropic_token_rates") return captureAnthropicPrices();
+    const format =
+      isCatalogReview(kind) || kind === "nvidia_embed_qa" || kind === "regional_audio"
+        ? official.format
+        : "json";
+    return (await fetchSource({ ...official, format })).body;
+  }
   const entries = await Promise.all(
     Object.entries(urls).map(async ([name, url]) => {
-      const request =
-        name === "guide"
-          ? {
-              ...official,
-              format:
-                isCatalogReview(kind) || kind === "nvidia_embed_qa" || kind === "regional_audio"
-                  ? official.format
-                  : ("json" as const),
-            }
-          : {
-              ...official,
-              url,
-              allowedHosts: ["kmodels.void.app"],
-              format: "json" as const,
-              maxResponseBytes: 16 * 1024 * 1024,
-            };
       const body =
-        name === "guide" && kind === "nvidia_retrieval_inputs"
-          ? JSON.stringify(await captureOperations(rules))
-          : (await fetchSource(request)).body;
+        name === "guide"
+          ? await captureGuide()
+          : (
+              await fetchSource({
+                ...official,
+                url,
+                allowedHosts: ["kmodels.void.app"],
+                format: "json",
+                maxResponseBytes: 16 * 1024 * 1024,
+              })
+            ).body;
       await writeFile(join(dir, name), body, { flag: "wx" });
       return [name, sha256(body)];
     }),
@@ -87,11 +96,15 @@ export async function capture(dir: string, kind: AuditKind, rules: readonly stri
     { flag: "wx" },
   );
 }
-function select(dimension: "region" | "deployment_scope", value: string): Selector {
+function select(
+  provider: string,
+  dimension: "region" | "deployment_scope" | "speed" | "inference_geo",
+  value: string,
+): Selector {
   return {
     kind: "categorical",
     dimension: { namespace: "kmodels", value: dimension },
-    value: { namespace: "provider", provider_id: "dashscope", value },
+    value: { namespace: "provider", provider_id: provider, value },
   };
 }
 
@@ -99,8 +112,9 @@ export function checkConsumer(
   lookup: ReturnType<typeof createInferencePriceLookup>,
   quote: RegionalQuote,
 ) {
-  const selectors = [select("region", quote.region)];
-  if (quote.region === "Singapore") selectors.push(select("deployment_scope", "International"));
+  const selectors = [select("dashscope", "region", quote.region)];
+  if (quote.region === "Singapore")
+    selectors.push(select("dashscope", "deployment_scope", "International"));
   const result = lookup({
     provider_id: "dashscope",
     model_id: audioModel,
@@ -151,9 +165,7 @@ function checkedRate(
                     c.dimension.namespace === "kmodels" &&
                     c.dimension.value === s.dimension.value &&
                     c.values.length === 1 &&
-                    c.values[0]?.namespace === "provider" &&
-                    c.values[0].provider_id === result.query.provider_id &&
-                    c.values[0].value === s.value.value,
+                    isDeepStrictEqual(c.values[0], s.value),
                 ),
             ),
         )
@@ -238,6 +250,16 @@ export function confirmProducerGuide(
     return;
   }
   if (kind === "nvidia_embed_qa") return; // The Build card independently corroborates the NGC lifecycle record.
+  if (kind === "anthropic_token_rates") {
+    const expected = anthropicQuotes(guide);
+    if (
+      source.id !== cases[kind].source ||
+      !expected.length ||
+      !isDeepStrictEqual(expected, anthropicQuotes(body))
+    )
+      throw Error("Anthropic price evidence changed before replay");
+    return;
+  }
   const index = source.transport
     ? linkedBundleSchema.pick({ index: true }).parse(JSON.parse(body)).index
     : { url: source.url, body };
@@ -251,7 +273,7 @@ export function confirmProducerGuide(
 }
 
 export function modelConsumer(
-  kind: Exclude<AuditKind, "regional_audio" | "cerebras_token_rates">,
+  kind: Exclude<AuditKind, PriceAudit>,
   guide: string,
   models: unknown,
   provider: unknown,
@@ -496,11 +518,43 @@ export async function verify(dir: string, kind: AuditKind, rules: readonly strin
 }
 
 export function checkPrices(
-  kind: "regional_audio" | "cerebras_token_rates",
+  kind: PriceAudit,
   lookup: ReturnType<typeof createInferencePriceLookup>,
   guide: string,
 ) {
   if (kind === "cerebras_token_rates") return checkCerebras(lookup, JSON.parse(guide));
+  if (kind === "anthropic_token_rates") {
+    const { provider, source } = cases[kind];
+    const checks = anthropicQuotes(guide).map((q) => {
+      const selectors = [select(provider, "inference_geo", "global")];
+      if (q.mode === "request") selectors.push(select(provider, "speed", "standard"));
+      const result = lookup({
+        provider_id: provider,
+        model_id: q.model_id,
+        execution_mode: q.mode,
+        selectors,
+        meter: { namespace: "kmodels", value: q.meter },
+      });
+      const rate = checkedRate(result, q.meter, q.amount, 1_000_000n, source, [
+        ...selectors,
+        {
+          kind: "categorical",
+          dimension: { namespace: "kmodels", value: "execution" },
+          value: { namespace: "kmodels", value: q.mode },
+        },
+      ]);
+      return {
+        ...q,
+        ...rate,
+        ok:
+          rate.ok &&
+          result.candidates.length === 1 &&
+          result.candidates[0]?.model_ref === provider + "/" + q.model_id,
+        path: "/public_token_rates/" + q.model_id + "/" + q.mode + "/" + q.meter,
+      };
+    });
+    return { checks, complete: checks.length > 0 };
+  }
   const checks = regionalQuotes({ url: pricingGuide, body: guide }).map((q) =>
     checkConsumer(lookup, q),
   );

@@ -65,9 +65,14 @@ artifact. Only its ID and the discrepancy flag pass through workflow outputs.
   Streaming speech, realtime voice, and realtime transcription have distinct source evidence.
   Vercel documents its streaming speech and dialogue examples in [ElevenLabs on AI Gateway](https://vercel.com/blog/elevenlabs-on-ai-gateway).
   The live inventory supplies the current model IDs and tags.
-- DashScope checks the audio input and text output rates for one model in Beijing and Singapore.
+- Price audits query the deployed lookup and verify amount, currency, unit, scope and source.
+  They run even on first publication, with no history or blind nomination required.
+  DashScope checks the audio input and text output rates for one model in Beijing and Singapore.
 - Cerebras checks the two native per-token quotes for each exact ID in its public model feed.
-  Both price checks exercise the public lookup, including currency, unit, scope and source.
+- Anthropic checks direct API rates independently corroborated by the
+  [overview and detailed tariff](providers/anthropic.md#independent-price-audit).
+  Both documents are sealed together. Their agreed facts must survive a new provider capture
+  before the same consumer checks can authorize a repair.
 - NVIDIA checks the official Build card, the fresh collection receipt for the retired
   `nvidia/embed-qa-4` endpoint and the exact public catalog variant. It closes only the
   corresponding missing operation incident.

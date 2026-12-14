@@ -9,9 +9,10 @@ export function consumerFingerprint(check: { kind: string; failed: string[] }) {
   return assemblyFingerprint(check.kind, JSON.stringify(check.failed.toSorted()));
 }
 
+const priceAudits = ["regional_audio", "cerebras_token_rates", "anthropic_token_rates"] as const;
+export type PriceAudit = (typeof priceAudits)[number];
 export const auditKind = z.enum([
-  "regional_audio",
-  "cerebras_token_rates",
+  ...priceAudits,
   "nvidia_embed_qa",
   "nvidia_retrieval_inputs",
   "cerebras_inventory",
@@ -19,8 +20,8 @@ export const auditKind = z.enum([
   "vercel_inventory",
   ...catalogKinds,
 ]);
-export function priceAudit(kind: AuditKind): kind is "regional_audio" | "cerebras_token_rates" {
-  return kind === "regional_audio" || kind === "cerebras_token_rates";
+export function priceAudit(kind: AuditKind): kind is PriceAudit {
+  return priceAudits.some((k) => k === kind);
 }
 export type AuditKind = z.infer<typeof auditKind>;
 
@@ -49,6 +50,11 @@ export const cases = {
   },
   regional_audio: { provider: "dashscope", source: "dashscope-pricing", guide: pricingGuide },
   cerebras_token_rates: { provider: "cerebras", source: "cerebras-models", guide: cerebrasGuide },
+  anthropic_token_rates: {
+    provider: "anthropic",
+    source: "anthropic-models",
+    guide: "https://platform.claude.com/docs/en/models/overview.md",
+  },
   nvidia_embed_qa: {
     provider: "nvidia",
     source: "nvidia-nim-retrieval",

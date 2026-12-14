@@ -1,6 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 import { expect, it, vi } from "vite-plus/test";
+import { checkPrices, confirmProducerGuide } from "../scripts/audit-publication.ts";
+import { reviewedPublicSource } from "../src/catalog/public-evidence.ts";
+import * as priceRows from "../src/catalog/anthropic-price-row.ts";
 import { anthropicBundle, anthropicCardsBundle } from "./anthropic-fixture.ts";
 import { collectProvider } from "../src/catalog/collector.ts";
 import { fetchSource } from "../src/catalog/fetch.ts";
@@ -124,6 +127,111 @@ function offer(candidate: CatalogPairCandidate, key: string) {
   if (!found) throw new Error(`Missing ${key} offer`);
   return found.id;
 }
+const kind = "anthropic_token_rates";
+const source = reviewedPublicSource("anthropic-models");
+const guide = JSON.stringify({
+  index: {
+    url: source.url,
+    body: [
+      "## Latest models",
+      "| Feature | Claude Opus 4.7 | Claude Future 6 |",
+      "|---|---|---|",
+      "| Claude API ID | `claude-opus-4-7` | `claude-future-6` |",
+      "| [Pricing](https://platform.claude.com/docs/en/about-claude/pricing) | $5 / input MTok, $25 / output MTok | From $1 / input MTok, $2 / output MTok |",
+      "Base price per million tokens. Batch API requests are 50% off.",
+    ].join("\n"),
+  },
+  documents: [
+    {
+      url: "https://platform.claude.com/docs/en/about-claude/pricing.md",
+      body: [
+        "All prices are in USD.",
+        "## Model pricing",
+        "| Model | Output tokens | New field | Base input tokens |",
+        "|---|---|---|---|",
+        "| Claude Opus 4.7 | $25 / MTok | $99 / MTok | $5.00 / MTok |",
+        "| Claude Future 6 | $2 / MTok | $99 / MTok | $1 / MTok |",
+        "### Data residency pricing",
+        "For Claude 4.6 and later models, Global routing (the default) uses standard pricing.",
+        "### Batch processing",
+        "| Model | Batch input | Batch output |",
+        "|---|---|---|",
+        "| Claude Opus 4.7 | $2.50 / MTok | $12.50 / MTok |",
+      ].join("\n"),
+    },
+  ],
+});
+function failures(result: ReturnType<typeof checkPrices>) {
+  return result.checks.filter((c) => !c.ok).map((c) => c.path);
+}
+
+it("checks new direct prices and withholds conflicting, conditional or ambiguous evidence", async () => {
+  const original = lookup(await collect());
+  const check = (body: string) => checkPrices(kind, original, body);
+  const control = check(guide);
+  expect(control.checks).toHaveLength(4);
+  expect(control.checks.every((c) => c.ok)).toBe(true);
+  expect(failures(check(guide.replace("From $1", "$1")))).toEqual([
+    "/public_token_rates/claude-future-6/request/input_text",
+    "/public_token_rates/claude-future-6/request/output_text",
+  ]);
+  const conflict = guide.replace("$5.00", "$99");
+  expect(check(conflict).checks.map((c) => c.path)).toEqual([
+    "/public_token_rates/claude-opus-4-7/request/output_text",
+    "/public_token_rates/claude-opus-4-7/batch/output_text",
+  ]);
+  expect(() => confirmProducerGuide(kind, source, conflict, guide)).toThrow("changed");
+  expect(check(guide.replace("Claude API ID", "Amazon Bedrock ID")).complete).toBe(false);
+  expect(check(guide.replace("in USD", "in EUR")).complete).toBe(false);
+  expect(check(guide.replace("4.6 and later", "4.8 and later")).complete).toBe(false);
+  expect(check(guide.replace("claude-future-6", "claude-opus-4-7")).complete).toBe(false);
+});
+
+it("detects a missing speed condition even when the published price is unchanged", async () => {
+  const original = lookup(await collect());
+  const missingScope = checkPrices(
+    kind,
+    (query) => {
+      const result = structuredClone(original(query));
+      if (query.meter?.value === "input_text" && query.execution_mode === "request") {
+        for (const term of result.candidates[0]?.offer.terms ?? []) {
+          if (term.kind !== "rate") continue;
+          for (const rate of term.variants)
+            for (const scope of rate.applicability.any_of)
+              scope.all_of = scope.all_of.filter((c) => c.dimension.value !== "speed");
+        }
+      }
+      return result;
+    },
+    guide,
+  );
+  expect(failures(missingScope)).toEqual([
+    "/public_token_rates/claude-opus-4-7/request/input_text",
+  ]);
+});
+
+it("finds a first-publication rate inversion without relying on the production parser", async () => {
+  const parse = priceRows.anthropicPriceRow;
+  const fault = vi.spyOn(priceRows, "anthropicPriceRow").mockImplementation((...args) => {
+    const row = parse(...args);
+    if (args[0] === "base")
+      for (const rate of row.rates) {
+        if (rate.meter === "input_text") rate.meter = "output_text";
+        else if (rate.meter === "output_text") rate.meter = "input_text";
+      }
+    return row;
+  });
+  try {
+    const broken = lookup(await collect());
+    expect(failures(checkPrices(kind, broken, guide))).toEqual([
+      "/public_token_rates/claude-opus-4-7/request/input_text",
+      "/public_token_rates/claude-opus-4-7/request/output_text",
+    ]);
+  } finally {
+    fault.mockRestore();
+  }
+});
+
 it("publishes direct ID/alias prices and distinguishes Messages from Batch without assuming a plan", async () => {
   const candidate = await collect();
   const query = lookup(candidate);

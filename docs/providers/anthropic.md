@@ -42,6 +42,19 @@ Web Fetch has no marginal service rate beyond returned model tokens, so it does 
 price book. Client tools and remote MCP servers likewise have no Anthropic price unless Anthropic
 publishes a separately metered provider service.
 
+## Independent price audit
+
+The deployment audit reads the latest-model comparison and detailed pricing tables independently
+of the collector. The comparison owns the direct Claude API ID and states both base rates per
+million tokens. The detailed tariff must agree for the exact model name, direction, USD amount
+and unit. Check global routing only for models covered by its documented generation threshold.
+Check standard speed for requests. For Batch, require the overview discount and the matching
+explicit Batch rate, with no speed selector.
+
+New columns are eligible immediately. Starting prices, ambiguous identities and disagreements
+cannot establish an expected price. Only corroborated paths can trigger or close a repair.
+These checks do not supply rates to the collector.
+
 ## Official sources
 
 The public catalog root is the official [model overview](https://platform.claude.com/docs/en/models/overview).

@@ -5,6 +5,7 @@ import { incidentLedger, applyEvent, observations } from "../scripts/self-heal/i
 import { pendingConsumerAudits } from "../scripts/self-heal/investigate-consumers.ts";
 import { selectSelfHealTarget } from "../scripts/self-heal/triage.ts";
 import { evaluateBeforeAfterReplay } from "../scripts/self-heal/gate.ts";
+import { cases } from "../scripts/publication-audits.ts";
 
 it("checks declared Gateway delivery on the same API variant and keeps untagged speech independent", () => {
   const meta = {
@@ -80,15 +81,19 @@ it("discovers an unlisted API identity and requires an unambiguous, current publ
   );
 });
 
-it("investigates a silent live mismatch on a green refresh and requires the same consumer to recover", () => {
+const rates = [
+  ["cerebras_token_rates", "prompt", "completion"],
+  ["anthropic_token_rates", "request/input_text", "batch/input_text"],
+] as const;
+it.each(rates)("checks %s through recovery", (kind, field, other) => {
+  const { provider, source } = cases[kind];
   const at = "2026-12-09T00:00:00.000Z",
     later = "2026-12-10T00:00:00.000Z";
-  const failed = "/public_token_rates/m/input",
-    sibling = "/public_token_rates/m/output",
+  const failed = "/public_token_rates/m/" + field,
+    sibling = "/public_token_rates/m/" + other,
     paths = [failed, sibling];
-  const kind = "cerebras_token_rates",
-    hash = "a".repeat(64),
-    id = "provider-cerebras";
+  const hash = "a".repeat(64),
+    id = "provider-" + provider;
   const ledger = incidentLedger.parse({ incidents: {}, attempts: {} });
   const audit = {
     kind,
@@ -107,11 +112,11 @@ it("investigates a silent live mismatch on a green refresh and requires the same
     generated_at: at,
     providers: [
       {
-        provider_id: "cerebras",
+        provider_id: provider,
         signals: [],
         attempt: {
           outcome: "accepted",
-          sources: [{ source_id: "cerebras-models", outcome: "unchanged" }],
+          sources: [{ source_id: source, outcome: "unchanged" }],
         },
       },
     ],
@@ -144,7 +149,7 @@ it("investigates a silent live mismatch on a green refresh and requires the same
       stage: "parse",
       source_id: id,
       source_hash: hash,
-      models: [{ uid: "cerebras/m" }],
+      models: [{ uid: provider + "/m" }],
       assembly: {
         outcome: "accepted",
         pricing: "accepted",
