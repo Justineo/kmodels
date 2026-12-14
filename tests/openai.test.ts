@@ -179,6 +179,28 @@ describe("OpenAI adapters", () => {
     );
     expect(model?.capability_details).toBeUndefined();
   });
+  it("reads an explicit maximum input separately and leaves conflicting values unknown", async () => {
+    const read = async (lines: string) => {
+      const rows = await parsed("openai", "openai/catalog.json", "openai-models", (body) => {
+        const bundle = linkedBundle(body);
+        for (const page of bundle.documents)
+          page.body = page.body.replace(
+            "- 128,000 max output tokens",
+            lines + "\n- 128,000 max output tokens",
+          );
+        return JSON.stringify(bundle);
+      });
+      return rows.find((m) => m.model_id === "gpt-5.4")?.limits;
+    };
+    const line = "- Maximum input tokens: 922,000";
+    expect(await read(line + "\n- Notes about the context window and max output tokens")).toEqual({
+      context_tokens: 1050000,
+      max_input_tokens: 922000,
+      max_output_tokens: 128000,
+    });
+    expect((await read(line + "\n- Maximum input tokens: 10"))?.max_input_tokens).toBeUndefined();
+  });
+
   it("joins cache mode semantics only to the exact documented Responses example", async () => {
     const guide = await fixture("openai/cache-modes.md");
     const parse = (content: string) =>

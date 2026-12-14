@@ -67,6 +67,14 @@ export const recurringTimeScheduleSchema = z.discriminatedUnion("kind", [
     kind: z.literal("weekly_time_windows"),
     time_zone: z.literal("UTC"),
     days: recurringWeekdaysSchema,
+    // A named public-holiday calendar qualifies these windows. Consumers
+    // without that calendar must still ask for the published category.
+    exclude_public_holidays: z
+      .strictObject({
+        country_code: z.string().regex(/^[A-Z]{2}$/),
+        time_zone: z.string().regex(/^[A-Za-z_]+(?:\/[A-Za-z_+-]+)+$/),
+      })
+      .optional(),
     windows: dailyTimeWindowsSchema,
   }),
   z.strictObject({

@@ -256,6 +256,21 @@
                                   "$ref": "#/$defs/__schema12"
                                 }
                               },
+                              "exclude_public_holidays": {
+                                "type": "object",
+                                "properties": {
+                                  "country_code": {
+                                    "type": "string",
+                                    "pattern": "^[A-Z]{2}$"
+                                  },
+                                  "time_zone": {
+                                    "type": "string",
+                                    "pattern": "^[A-Za-z_]+(?:\\/[A-Za-z_+-]+)+$"
+                                  }
+                                },
+                                "required": ["country_code", "time_zone"],
+                                "additionalProperties": false
+                              },
                               "windows": {
                                 "$ref": "#/$defs/__schema9"
                               }

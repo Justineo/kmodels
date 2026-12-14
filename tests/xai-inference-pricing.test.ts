@@ -2,6 +2,7 @@ import { gunzipSync } from "node:zlib";
 import { readFile } from "node:fs/promises";
 import { expect, it, vi } from "vite-plus/test";
 import type { LinkedBundle } from "../src/catalog/bundle.ts";
+import { lookupReview } from "../src/catalog/pricing-review.ts";
 import { collectProvider } from "../src/catalog/collector.ts";
 import { fetchSource } from "../src/catalog/fetch.ts";
 import { manifests } from "../src/catalog/manifests.ts";
@@ -232,64 +233,112 @@ it("maps exact structured IDs and declared aliases to the same canonical offers"
     expect(query({ provider_id: "xai", model_id }).reason).toBe("unreviewed_id");
 });
 
-it("selects regional Standard, realized Priority, and Batch prices without guessing a tier", async () => {
-  const { candidate } = await collect();
-  const query = lookup(candidate);
-  const args = { provider_id: "xai", model_id: "grok-4.7" };
-  for (const [region, tier, key, numerator, denominator] of [
-    ["https://api.x.ai/v1", "default", "sync", "1", "500000"],
-    ["https://us.api.x.ai/v1", "default", "sync", "11", "5000000"],
-    ["https://api.x.ai/v1", "priority", "sync", "1", "250000"],
-    ["https://us.api.x.ai/v1", "priority", "sync", "11", "2500000"],
-    ["https://api.x.ai/v1", "", "batch", "1", "625000"],
-  ]) {
-    if (!region || tier === undefined || !key) throw new Error("Missing test condition");
-    const selectors = [
-      context,
-      categorical("endpoint", region),
-      ...(tier ? [categorical("served_service_tier", tier)] : []),
-    ];
-    const result = query({
-      ...args,
-      offer_ref: offerRef(query, args.model_id, key),
-      execution_mode: key === "batch" ? "batch" : "request",
-      selectors,
+it.each(["legacy", "sentence"])(
+  "selects regional Standard, realized Priority, and Batch prices without guessing a tier (%s)",
+  async (style) => {
+    const { candidate } = await collect((bundle) => {
+      if (style === "legacy") return;
+      for (const doc of bundle.documents)
+        doc.body = doc.body
+          .replace("## Batch API Pricing", "## Batch API pricing")
+          .replace("## Priority Processing Pricing", "## Priority processing pricing")
+          .replace("## US Regional Endpoint Pricing", "## US regional endpoint pricing");
     });
-    expect(result.status).toBe("matched");
-    expect(
-      result.candidates.flatMap(({ offer }) =>
-        offer.terms.flatMap((term) =>
-          term.kind === "rate" && term.meter.value === "input_text"
-            ? term.variants.map(({ price }) => price.value)
-            : [],
-        ),
-      ),
-    ).toEqual([{ numerator, denominator }]);
-  }
-  const sync = offerRef(query, args.model_id, "sync");
-  expect(
-    query({
-      ...args,
-      offer_ref: sync,
-      execution_mode: "request",
-      selectors: [context, categorical("endpoint", "https://api.x.ai/v1")],
-    }),
-  ).toMatchObject({
-    status: "candidates",
-    missing_conditions: [{ namespace: "kmodels", value: "served_service_tier" }],
-  });
-  expect(
-    query({
-      ...args,
-      offer_ref: offerRef(query, args.model_id, "batch"),
-      execution_mode: "batch",
-      selectors: [
+    const query = lookup(candidate);
+    const args = { provider_id: "xai", model_id: "grok-4.7" };
+    for (const [region, tier, key, numerator, denominator] of [
+      ["https://api.x.ai/v1", "default", "sync", "1", "500000"],
+      ["https://us.api.x.ai/v1", "default", "sync", "11", "5000000"],
+      ["https://api.x.ai/v1", "priority", "sync", "1", "250000"],
+      ["https://us.api.x.ai/v1", "priority", "sync", "11", "2500000"],
+      ["https://api.x.ai/v1", "", "batch", "1", "625000"],
+    ]) {
+      if (!region || tier === undefined || !key) throw new Error("Missing test condition");
+      const selectors = [
         context,
-        categorical("endpoint", "https://us.api.x.ai/v1"),
-        categorical("served_service_tier", "default"),
-      ],
-    }),
-  ).toMatchObject({ status: "unknown", reason: "no_applicable_price", candidates: [] });
+        categorical("endpoint", region),
+        ...(tier ? [categorical("served_service_tier", tier)] : []),
+      ];
+      const result = query({
+        ...args,
+        offer_ref: offerRef(query, args.model_id, key),
+        execution_mode: key === "batch" ? "batch" : "request",
+        selectors,
+      });
+      expect(result.status).toBe("matched");
+      expect(
+        result.candidates.flatMap(({ offer }) =>
+          offer.terms.flatMap((term) =>
+            term.kind === "rate" && term.meter.value === "input_text"
+              ? term.variants.map(({ price }) => price.value)
+              : [],
+          ),
+        ),
+      ).toEqual([{ numerator, denominator }]);
+    }
+    const sync = offerRef(query, args.model_id, "sync");
+    expect(
+      query({
+        ...args,
+        offer_ref: sync,
+        execution_mode: "request",
+        selectors: [context, categorical("endpoint", "https://api.x.ai/v1")],
+      }),
+    ).toMatchObject({
+      status: "candidates",
+      missing_conditions: [{ namespace: "kmodels", value: "served_service_tier" }],
+    });
+    expect(
+      query({
+        ...args,
+        offer_ref: offerRef(query, args.model_id, "batch"),
+        execution_mode: "batch",
+        selectors: [
+          context,
+          categorical("endpoint", "https://us.api.x.ai/v1"),
+          categorical("served_service_tier", "default"),
+        ],
+      }),
+    ).toMatchObject({ status: "unknown", reason: "no_applicable_price", candidates: [] });
+  },
+);
+
+it("flags lost direct IDs when a duplicate endpoint section withdraws a whole set of mappings", async () => {
+  const before = (await collect()).candidate;
+  const after = (
+    await collect((bundle) => {
+      for (const doc of bundle.documents)
+        doc.body = doc.body.replace(
+          "## US Regional Endpoint Pricing",
+          "## US regional endpoint pricing\n\n## US Regional Endpoint Pricing",
+        );
+    })
+  ).candidate;
+  const active = after.catalog.models.find((m) => m.model_id === "grok-4.7");
+  if (!active) throw Error("Missing model");
+  expect(lookup(after)({ provider_id: "xai", model_id: "grok-4.7" }).reason).toBe("unreviewed_id");
+  expect(lookupReview(after, before.inference?.mapping.rules).get(active.uid)).toEqual([
+    "grok-4.7",
+  ]);
+  expect(lookupReview(after).has(active.uid)).toBe(false);
+  const direct = before.inference?.mapping.rules.filter((r) => r.model_ref === active.uid);
+  const withoutMapping = { catalog: after.catalog, pricing: after.pricing };
+  expect(lookupReview(withoutMapping, direct).get(active.uid)).toEqual(["grok-4.7"]);
+  expect(
+    lookupReview(
+      withoutMapping,
+      direct?.map((rule) => ({ ...rule, model_id: "alias" })),
+    ).size,
+  ).toBe(0);
+  expect(
+    lookupReview(
+      {
+        ...withoutMapping,
+        catalog: { ...after.catalog, models: [{ ...active, status: "retired" }] },
+      },
+      direct,
+    ).size,
+  ).toBe(0);
 });
 
 it("maps media and realtime IDs to the documented global tariff without a cluster selector", async () => {
@@ -442,6 +491,14 @@ it("prices both November image redirects at Low on direct requests", async () =>
   }
 });
 
+it("does not force the redirect quality onto a still-listed, independently priced version", async () => {
+  const { candidate } = await collect(undefined, undefined, "2026-11-03T00:00:00.000Z");
+  const query = lookup(candidate);
+  for (const model_id of ["grok-imagine-image-pro", "grok-imagine-image-quality"])
+    expect(query({ provider_id: "xai", model_id }).reason).toBe("ambiguous_identity");
+  expect(query({ provider_id: "xai", model_id: "grok-4.7" }).status).toBe("candidates");
+});
+
 it("keeps May text redirects priced when the old image target and November billing claim disappear", async () => {
   const { candidate } = await collect(
     (bundle) => {
@@ -553,6 +610,28 @@ it("withdraws endpoint associations when their owned commercial scope disappears
   );
 });
 
+it("limits the newer global media statement to image and video", async () => {
+  const { candidate } = await collect((bundle) => {
+    for (const document of bundle.documents)
+      document.body = document.body
+        .replaceAll(
+          "The image generation, video generation, and voice APIs are not served",
+          "The image generation and video generation APIs are not served",
+        )
+        .replace("### Tool Invocation Costs", "### Tool invocation costs");
+  });
+  const query = lookup(candidate);
+  expect(
+    query({
+      provider_id: "xai",
+      model_id: "grok-imagine-video",
+      execution_mode: "request",
+      selectors: [categorical("resolution", "480p")],
+    }).status,
+  ).toBe("matched");
+  expect(query({ provider_id: "xai", model_id: "grok-voice-latest" }).reason).toBe("unreviewed_id");
+});
+
 it("withdraws media scope independently of text pricing when the regional guide changes", async () => {
   const { candidate: previous } = await collect();
   const { candidate } = await collect((bundle) => {
@@ -568,6 +647,41 @@ it("withdraws media scope independently of text pricing when the regional guide 
   );
   expect(query({ provider_id: "xai", model_id: "grok-voice-latest" }).reason).toBe("unreviewed_id");
   expect(query({ provider_id: "xai", model_id: "grok-4.7" }).status).toBe("candidates");
+});
+
+it("keeps a completed shutdown separate from redirects and unrelated live models", async () => {
+  const { candidate } = await collect(
+    (bundle) => {
+      removeRetiredImage(bundle);
+      for (const doc of bundle.documents)
+        doc.body = doc.body.replace(
+          "# Release Notes\n\n## October",
+          [
+            "# Release Notes",
+            "## November",
+            "### grok-past end of life",
+            "`grok-past` reached end of life on November 19, 2026 and is no longer served on the API.",
+            "### grok-unrelated end of life",
+            "`grok-other` reached end of life on November 19, 2026 and is no longer served on the API.",
+            "## October",
+          ].join("\n\n"),
+        );
+    },
+    undefined,
+    "2026-12-14T00:00:00.000Z",
+  );
+  expect(candidate.catalog.models.find((m) => m.model_id === "grok-past")).toMatchObject({
+    status: "retired",
+    retired_at: "2026-11-19",
+  });
+  expect(
+    candidate.catalog.models.some(
+      (m) => m.model_id === "grok-unrelated" || m.model_id === "grok-other",
+    ),
+  ).toBe(false);
+  expect(lookup(candidate)({ provider_id: "xai", model_id: "grok-past" }).reason).toBe(
+    "unreviewed_id",
+  );
 });
 
 it("uses the exact Grok Build table rows and keeps unproved Batch availability unknown", async () => {

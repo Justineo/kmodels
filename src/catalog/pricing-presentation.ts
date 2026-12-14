@@ -884,9 +884,12 @@ export function formatRecurringTimeSchedule(schedule: RecurringTimeSchedule): st
   if (schedule.kind === "daily_time_remainder" || schedule.kind === "weekly_time_remainder")
     return "All other times";
   const windows = schedule.windows.map(({ from, until }) => `${from}–${until}`).join(", ");
-  return schedule.kind === "weekly_time_windows"
-    ? `${formatRecurringDays(schedule.days)} · ${windows}`
-    : windows;
+  if (schedule.kind !== "weekly_time_windows") return windows;
+  const holidays = schedule.exclude_public_holidays;
+  const exception = holidays
+    ? ` · excluding ${holidays.country_code} public holidays (${holidays.time_zone})`
+    : "";
+  return `${formatRecurringDays(schedule.days)} · ${windows}${exception}`;
 }
 
 function formatRecurringDays(days: readonly (typeof recurringWeekdays)[number][]): string {

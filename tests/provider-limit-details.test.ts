@@ -228,9 +228,20 @@ it("binds a model-wide release-note output claim only to the named model and ove
     expect.objectContaining({ kind: "no_separate_cap", quantity: "text_output_tokens" }),
   ]);
   expect(get()?.limits.max_output_tokens).toBeUndefined();
-  doc.body = doc.body.replace(
+  const original = doc.body;
+  doc.body = original.replace(
     "[Grok 4.6 overview](/developers/grok-4-6)",
     "[Grok 4.7 overview](/developers/grok-4-7)",
+  );
+  expect(get()?.limit_details).toBeUndefined();
+  doc.body = original.replace(
+    "[Grok 4.6 overview](/developers/grok-4-6)",
+    "[Grok 4.6 model page](/developers/models/grok-4.6)",
+  );
+  expect(get()?.limit_details?.[0]?.claim).toBe("launch_output_limit");
+  doc.body = doc.body.replace(
+    "[Grok 4.6 model page](/developers/models/grok-4.6)",
+    "[Grok 4.6 model page](/developers/models/grok-4.7)",
   );
   expect(get()?.limit_details).toBeUndefined();
 });

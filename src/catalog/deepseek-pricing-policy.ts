@@ -69,18 +69,23 @@ function billingPeriodAtom(key: string, policy: DeepseekBillingPolicy): Provider
     label,
     definition: `${label} billing period. ${deepseekBillingDefinitions[policy]}`,
   };
-  if (policy !== "daily" && policy !== "weekly")
+  if (policy === "weekend_transition")
     return {
       ...defined,
       definition: `${defined.definition} The caller supplies the applicable billing period.`,
     };
-  const weekendsAreOffPeak = policy === "weekly";
+  const weekendsAreOffPeak = policy !== "daily";
+  if (policy === "holiday")
+    defined.definition += " The caller supplies the applicable billing period.";
   if (key === "peak")
     return {
       ...defined,
       schedule: weekendsAreOffPeak
         ? {
             kind: "weekly_time_windows",
+            ...(policy === "holiday"
+              ? { exclude_public_holidays: { country_code: "CN", time_zone: "Asia/Shanghai" } }
+              : {}),
             time_zone: "UTC",
             days: ["monday", "tuesday", "wednesday", "thursday", "friday"],
             windows: [

@@ -8,6 +8,8 @@ export const cerebrasGuide = "https://api.cerebras.ai/public/v1/models";
 const row = z.object({
   object: z.literal("model"),
   id: modelIdSchema,
+  preview: z.unknown().optional(),
+  name: z.unknown().optional(),
   pricing: z.object({ prompt: z.unknown(), completion: z.unknown() }),
 });
 const amount = z.string().regex(/^(?:0|[1-9]\d{0,11})(?:\.\d{1,18})?$/);
@@ -18,13 +20,19 @@ export function cerebrasQuotes(raw: unknown) {
   const quotes = [];
   let complete = feed.success;
   const ids = new Set<string>();
-  for (const item of feed.data?.data ?? []) {
-    const r = row.safeParse(item);
+  const rows = feed.data?.data.map((item) => row.safeParse(item)) ?? [];
+  for (const r of rows) {
     if (!r.success || ids.has(r.data.id)) {
       complete = false;
       continue;
     }
     ids.add(r.data.id);
+    const { name } = r.data;
+    const previewName =
+      typeof name === "string" &&
+      !rows.some((other) => other !== r && other.success && other.data.name === name)
+        ? name
+        : "";
     for (const [field, meter] of [
       ["prompt", "input_text"],
       ["completion", "output_text"],
@@ -34,7 +42,15 @@ export function cerebrasQuotes(raw: unknown) {
         complete = false;
         continue;
       }
-      quotes.push({ model_id: r.data.id, meter, field, amount: value.data });
+      const previewZero = r.data.preview === true && decimalsEqual(value.data, "0");
+      if (previewZero && !previewName) complete = false;
+      quotes.push({
+        model_id: r.data.id,
+        meter,
+        field,
+        amount: value.data,
+        ...(previewZero ? { previewName } : {}),
+      });
     }
   }
   return { quotes, complete };

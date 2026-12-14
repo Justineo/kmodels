@@ -2,7 +2,7 @@ import { load } from "cheerio";
 import { z } from "zod";
 import { linkedBundleSchema } from "./bundle.ts";
 import { extractVertexPricingInputs } from "./vertex-accounting.ts";
-import { vertexInferencePrices } from "./vertex-inference-pricing.ts";
+import { managedClaudeRows, vertexInferencePrices } from "./vertex-inference-pricing.ts";
 import { claudeContextSkuPair, vertexPricingSkus, vertexSkuSource } from "./vertex-pricing-skus.ts";
 import { extractVertexCommercialFacts } from "./vertex-commercial-source.ts";
 import {
@@ -3149,7 +3149,31 @@ export function parseVertexCatalog(input: Input): SourceParseResult {
     extractor.minModelDocuments,
     extractor.maxModelDocuments,
   );
-  return { models: values, inference_prices: vertexInferencePrices(input, bundle, values) };
+  const inference_prices = vertexInferencePrices(input, bundle, values);
+  if (input.source.id === "vertex-partner-models") {
+    // The publisher's Google-managed table can identify restricted and historical
+    // request spellings, but cannot grant a regional route or a Google price.
+    for (const { id, label } of managedClaudeRows(input, bundle)) {
+      const [base] = id.split("@");
+      if (!base || models.has(base)) continue;
+      const match = /^(Claude [\w. ]+) \((limited availability|deprecated)\)$/.exec(label);
+      if (!match?.[1] || !match[2]) continue;
+      values.push({
+        ...baseModel({
+          providerId: input.provider.id,
+          id,
+          name: match[1],
+          sourceId: input.source.id,
+          observedAt: input.observedAt,
+        }),
+        scope: "regional_catalog",
+        model_card: { access: match[2] },
+        status: match[2] === "deprecated" ? "deprecated" : "unknown",
+      });
+    }
+    values.sort((a, b) => a.model_id.localeCompare(b.model_id));
+  }
+  return { models: values, inference_prices };
 }
 
 export function parseVertexPricing(input: Input): SourceParseResult {

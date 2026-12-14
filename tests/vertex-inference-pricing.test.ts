@@ -94,6 +94,31 @@ async function collect(
     previous,
   );
 }
+it("lists qualified Google-managed spellings without inventing an active route or price", async () => {
+  const candidate = await collect((bundles) => {
+    const partners = bundles.get("vertex-partner-models");
+    if (!partners) throw Error("Missing partners");
+    partners.documents.push({
+      url: vertexClaudeIdSource,
+      body: `<table><thead><tr><th>Model</th><th>Agent Platform API model ID</th></tr></thead><tbody>
+      <tr><td>Claude Mythos 5.2 (<a>limited availability<span class="sr-only">(opens in new tab)</span></a>)</td><td>claude-mythos-5-2</td></tr>
+      <tr><td>Claude Legacy (deprecated)</td><td>claude-legacy@20250514</td></tr>
+      <tr><td>Claude Example</td><td>claude-example</td></tr>
+    </tbody></table>`,
+    });
+  });
+  const get = (id: string) => candidate.catalog.models.find((m) => m.model_id === id);
+  expect(get("claude-mythos-5-2")).toMatchObject({
+    status: "unknown",
+    model_card: { access: "limited availability" },
+  });
+  expect(get("claude-legacy@20250514")?.status).toBe("deprecated");
+  expect(get("claude-example")).toBeUndefined();
+  expect(lookup(candidate)({ provider_id: "vertex", model_id: "claude-mythos-5-2" }).reason).toBe(
+    "unreviewed_id",
+  );
+}, 15000);
+
 let baseline: CatalogPairCandidate;
 let queryBaseline: ReturnType<typeof lookup>;
 beforeAll(async () => {

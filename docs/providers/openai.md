@@ -82,6 +82,9 @@ or rates, and missing accounting fields do not stall the required pricing-page p
 
 ## Identity and catalog extraction
 
+A separately labeled `Maximum input tokens` value owns the input limit. Context window and
+maximum output are independent claims. Never derive a missing input limit by subtraction.
+
 ### Inference model ID pricing
 
 The producer emits direct ID-to-offer associations from each successfully parsed card's explicit
@@ -331,6 +334,10 @@ The normalized selectors are source-backed dimensions shared with other provider
 
 Both `Fast` and the older `Fast mode` heading select the same tier. The Ultrafast promotion and list
 tables bind their own explicit USD amounts for the exact models named in the dated declaration.
+The combined panel instead quotes the promotion and declares a future Standard-rate multiple.
+Resolve each future meter against a unique Standard amount at the same context and cache
+retention after collecting all panels. The current promotional quote is independent of the
+future multiplier. Keep the base amount and declaration with each derived rate.
 For GPT-6.2 Astra and GPT-6.2 Sol, the promotion ends exclusively and the list rates begin at
 midnight Pacific time on March 1, 2027 (`2027-03-01T08:00:00Z`). The preceding date and the
 declared time zone must agree with the transition. The two schedules retain both context bands

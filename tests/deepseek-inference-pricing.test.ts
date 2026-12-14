@@ -140,6 +140,20 @@ it("matches public and explicitly accepted legacy request IDs to their current c
 
 it("requires explicit currency and billing period without choosing either from the ID or current clock", async () => {
   const candidate = await collect();
+  const portable = priceDataExport(candidate.catalog, candidate.pricing).providers[0]?.vocabulary;
+  const periods = portable?.atoms.filter(
+    (atom) => atom.kind === "categorical_value" && atom.dimension.value === "billing_period",
+  );
+  expect(periods).toHaveLength(2);
+  for (const value of periods ?? []) {
+    expect(value).not.toHaveProperty("schedule");
+    expect(value.definition).toContain("Chinese public holidays");
+  }
+  expect(
+    candidate.pricing.data.provider_vocabularies[0]?.atoms.find((a) => a.key === "peak"),
+  ).toMatchObject({
+    schedule: { exclude_public_holidays: { country_code: "CN", time_zone: "Asia/Shanghai" } },
+  });
   const query = lookup(candidate);
   const args = { provider_id: "deepseek", model_id: "deepseek-flash" };
   const pending = query(args);

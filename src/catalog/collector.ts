@@ -1926,7 +1926,7 @@ export async function collectProviders(
 export function collect(options: CollectionOptions = {}): Promise<Catalog> {
   // End ownership of the old pair and collection replay inputs before projection.
   return prepareCollection(options).then(async (prepared) => {
-    const { candidate, catalog, summary, operational, lostScopes } = prepared;
+    const { candidate, catalog, summary, operational, lostScopes, lookups } = prepared;
     const directory = join(rootDirectory, "data");
     const previous =
       options.loadCollected && summary.previous_catalog_version
@@ -1939,7 +1939,7 @@ export function collect(options: CollectionOptions = {}): Promise<Catalog> {
           pricing_review: pricingReview(
             previous,
             await overviewRows(directory),
-            lookupReview(candidate),
+            lookups,
             lostScopes,
           ),
         }
@@ -1981,7 +1981,15 @@ async function prepareCollection(options: CollectionOptions) {
     pricingCompilationEntries(candidate, results, explicitProviders, previousPricingCompilation),
   );
   await writePricingCompilationSnapshot(pricingCompilation);
-  return { candidate, catalog: composed.catalog, summary, operational, lostScopes };
+  const lookups = options.loadCollected
+    ? lookupReview(
+        candidate,
+        inferenceBaseline?.inference?.mapping.rules.filter(
+          (rule) => !explicitProviders.has(rule.provider_id),
+        ),
+      )
+    : undefined;
+  return { candidate, catalog: composed.catalog, summary, operational, lostScopes, lookups };
 }
 
 async function prepareCollectionInputs(options: CollectionOptions) {

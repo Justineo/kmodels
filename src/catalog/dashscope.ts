@@ -23,6 +23,11 @@ import { uniqueCanonicalValues } from "./canonical-value.ts";
 import { apiEndpointKey, baseModel } from "./model.ts";
 import { orderedTasks } from "./task.ts";
 import { markdownProse } from "./markdown.ts";
+import {
+  addLimitDetailGroup,
+  limitTokenCount,
+  modelDocumentEvidence,
+} from "./source-model-details.ts";
 import type { SourceManifest } from "./manifests.ts";
 import { decimalsEqual, multiplyDecimal, publishedRate, scaleDecimal } from "./pricing.ts";
 import type { SourceParseInput as ParseInput, SourceParseResult } from "./source-parse.ts";
@@ -708,7 +713,7 @@ export function parseDashscopeCatalog(input: ParseInput): SourceParseResult {
   for (const [tableIndex, table] of tables(body, { precedingHeadings: true }).entries()) {
     if (
       !table.headings.some((heading) =>
-        /^(?:Recommended models|All models|Legacy models)$/.test(heading),
+        /^(?:Recommended models|Featured Models|All models|Legacy models)$/.test(heading),
       )
     )
       continue;
@@ -736,7 +741,11 @@ export function parseDashscopeCatalog(input: ParseInput): SourceParseResult {
       for (const id of rowIds) {
         const realtime = /WebSocket|realtime/i.test(api ?? "");
         const context = tokenCount(value(table, row, /^Context(?:$| \/)/i));
-        const output = tokenCount(value(table, row, /^Max output(?:$| \/)/i));
+        const outputCell = value(table, row, /^Max(?:imum)? output(?:$| \/)/i);
+        const modes = outputCell?.match(
+          /^([\d,]+) \(non-thinking\); ([\d,]+) \(thinking \+ output\)$/,
+        );
+        const output = limitTokenCount(modes?.[1] ?? outputCell ?? "");
         const dimensionLimits = dimensions(value(table, row, /^Dimension(?:$| \/)/i));
         const embeddingTokens = tokenCount(value(table, row, /^Max tokens(?:$| \/)/i));
         const model = baseModel({
@@ -789,6 +798,38 @@ export function parseDashscopeCatalog(input: ParseInput): SourceParseResult {
           },
           (field) => findings.push(`/tables/${tableIndex}/rows/${rowIndex}/${field}`),
         );
+        if (modes && output && extractor.category === "text") {
+          const combined = limitTokenCount(modes[2] ?? "");
+          const target = models.get(id);
+          if (combined && target)
+            addLimitDetailGroup(input, target, {
+              claim: "output_by_mode",
+              statements: [
+                {
+                  quantity: "output_tokens",
+                  kind: "maximum",
+                  measurement: "per_response",
+                  tokens: output,
+                  scope: "Non-thinking output",
+                },
+                {
+                  quantity: "output_tokens",
+                  kind: "maximum",
+                  measurement: "per_response",
+                  tokens: combined,
+                  scope: "Thinking and output combined",
+                },
+              ],
+              evidence: [
+                modelDocumentEvidence(
+                  input,
+                  { url: input.source.url, body: input.body },
+                  id + " / Maximum output",
+                  modes[0],
+                ),
+              ],
+            });
+        }
       }
     }
     assertCoverage("DashScope catalog model rows", coveredRows, observedRows, 1, [
@@ -3317,8 +3358,8 @@ function chinaLifecycleStage(table: Table): "deprecated" | "retired" | undefined
   return undefined;
 }
 
-function chinaLifecycleIds(list: string, onUnknown: () => void): string[] {
-  const ids: string[] = [];
+function chinaLifecycleIds(list: string, completed: boolean, onUnknown: () => void) {
+  const ids: { id: string; redirect?: string }[] = [];
   let unknown = false;
   for (const entry of list.split("、")) {
     const match = entry.trim().match(/^([^（]+)(?:（(.+)）)?$/);
@@ -3330,7 +3371,11 @@ function chinaLifecycleIds(list: string, onUnknown: () => void): string[] {
       note === undefined ||
       /^(?:(?:三方直供，)?推理和微调同步下线|微调不受影响)$/.test(note)
     ) {
-      ids.push(id);
+      ids.push({ id });
+    } else if (completed && note.startsWith("Token Plan 中使用原模型 ID 的请求自动路由至 ")) {
+      const redirect = exactId(note.slice("Token Plan 中使用原模型 ID 的请求自动路由至 ".length));
+      if (redirect && redirect !== id) ids.push({ id, redirect });
+      else unknown = true;
     } else if (
       !/^(?:仅美东（弗吉尼亚）的美国部署模式|仅停止新调用，已调用该模型的应用和服务不受影响|(?:Token Plan 中使用)?原模型 ID 的请求自动路由至 [a-z0-9][a-z0-9._:/-]*)$/i.test(
         note,
@@ -3378,11 +3423,13 @@ export function parseDashscopeLifecycle(input: ParseInput): SourceParseResult {
         }
         const ids =
           summaryStage === undefined
-            ? cellIds(row[modelColumn])
-            : chinaLifecycleIds(row[modelColumn]?.text ?? "", () => findings.push(`${path}/model`));
+            ? cellIds(row[modelColumn]).map((id) => ({ id, redirect: undefined }))
+            : chinaLifecycleIds(row[modelColumn]?.text ?? "", summaryStage === "retired", () =>
+                findings.push(`${path}/model`),
+              );
         if (summaryStage === undefined && ids.length === 0) findings.push(`${path}/model`);
         const replacements = replacementColumn === undefined ? [] : cellIds(row[replacementColumn]);
-        for (const id of ids) {
+        for (const { id, redirect } of ids) {
           const model = baseModel({
             providerId: input.provider.id,
             id,
@@ -3393,12 +3440,14 @@ export function parseDashscopeLifecycle(input: ParseInput): SourceParseResult {
           add(models, {
             ...model,
             tasks: lifecycleOperations(category, id),
-            status:
-              summaryStage ??
-              (retiredAt <= input.observedAt.slice(0, 10) ? "retired" : "deprecated"),
-            retired_at: retiredAt,
-            replacement_model_ids: replacements,
-            pricing_state: "unknown",
+            status: redirect
+              ? "legacy"
+              : (summaryStage ??
+                (retiredAt <= input.observedAt.slice(0, 10) ? "retired" : "deprecated")),
+            replacement_model_ids: redirect ? [redirect] : replacements,
+            ...(redirect
+              ? { model_card: { access: "Token Plan redirect" } }
+              : { retired_at: retiredAt }),
             scope: "regional_catalog",
           });
         }

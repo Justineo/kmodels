@@ -21,7 +21,7 @@ import { markdownProse, markdownSection } from "./markdown.ts";
 import type { SourceParseInput as Input, SourceParseResult } from "./source-parse.ts";
 import { baseModel } from "./model.ts";
 import { classifyModelTasks, orderedTasks } from "./task.ts";
-import { publishedRate } from "./pricing.ts";
+import { multiplyDecimal, publishedRate } from "./pricing.ts";
 import type { PricingReconciliationItem } from "./pricing-reconciliation.ts";
 import {
   sourceRawPricingFactKey,
@@ -241,7 +241,7 @@ function modelLimits(cell: Selection | undefined): ProviderModel["limits"] {
   if (cell === undefined) return {};
   const value = text(cell.text());
   const parts = value.split(
-    /\b(Input token limit|Input context window|Context window(?: \(unified input and output token limit\))?|Output token limit|Max output|Output dimension size|Output video|Recommended:)\s*/i,
+    /\b(Input token limit|Input context window|Context window(?: \(unified input and output token limit\))?|Output token limit|Audio duration limit|Session duration limit|Maximum session duration|Client inactivity timeout|Max output|Output dimension size|Output video|Recommended:)\s*/i,
   );
   const declarations = new Map<string, string[]>();
   for (let index = 1; index < parts.length; index += 2) {
@@ -458,7 +458,7 @@ export function geminiStudioMarkdown(body: string): string | undefined {
 
 function studioSection(markdown: string, heading: string, depth = 2): string | undefined {
   return markdownSection(
-    markdown.replace(/^(#{2,3} .+?)[ \t]+\{% id="[^"]+" %\}[ \t]*$/gm, "$1"),
+    markdown.replace(/^(#{2,3} .+?)[ \t]+\{(?:% id="[^"]+" %|#[\w-]+)\}[ \t]*$/gm, "$1"),
     depth,
     heading,
   );
@@ -501,8 +501,8 @@ function studioMarkup(body: string, changelog = false): string {
   };
   const title = body.match(/^# (.+)$/m)?.[1] ?? "";
   let retired = false;
-  const parts = body.split(
-    /({% table[^%]*%}[\s\S]*?{% \/table %}|(?:^\|[^\n]*\n)+|^#{2,3} [^\n]*)/m,
+  const parts = markdownProse(body).split(
+    /(<table>[\s\S]*?<\/table>|{% table[^%]*%}[\s\S]*?{% \/table %}|(?:^\|[^\n]*\n)+|^#{2,3} [^\n]*)/m,
   );
   const rendered = parts.map((part) => {
     const heading = part.match(/^(#{2,3}) (.+)$/);
@@ -510,6 +510,29 @@ function studioMarkup(body: string, changelog = false): string {
       const level = heading[1]?.length ?? 2;
       if (level === 2) retired = /^Deprecated (?:models|agents)\b/i.test(heading[2]);
       return `<h${level}>${inline(heading[2])}</h${level}>`;
+    }
+    if (part.startsWith("<table>")) {
+      // The noscript export also embeds Markdown cells in plain HTML tables.
+      // Decode only rows and cells, then escape their contents through the same renderer.
+      const table = load(part);
+      const rows = table("tr")
+        .toArray()
+        .map((row) =>
+          table(row)
+            .children("td, th")
+            .toArray()
+            .map((cell) =>
+              table(cell)
+                .text()
+                .trim()
+                .replace(
+                  /^\[\*\*([^\n*]+)\*\*]\([^)]+\)\s*\n\s*(supported|not-supported|experimental)(?: \([^\n]*\))?[ \t]*$/gim,
+                  (_text, label: string, status: string) =>
+                    `{% section %}**${label}** {% badge type="${status.toLowerCase()}" /%}{% /section %}`,
+                ),
+            ),
+        );
+      return renderTable(rows, retired);
     }
     if (part.startsWith("{% table")) {
       const content = part.replace(/^{% table[^%]*%}|{% \/table %}$/g, "");
@@ -1296,8 +1319,8 @@ function addRates(
 export function studioPriceMarkup(body: string): string {
   const $ = load('<div class="devsite-article-body"></div>');
   const article = $(".devsite-article-body");
-  for (const section of body.split(/^## /m).slice(1)) {
-    const header = section.split(/{% hr \/%}|{% (?:tabs|table)\b/)[0] ?? "";
+  for (const section of markdownProse(body).split(/^## /m).slice(1)) {
+    const header = section.split(/{% hr \/%}|{% (?:tabs|table)\b|<table>/)[0] ?? "";
     const ids = unique(
       [
         ...header.matchAll(
@@ -1309,11 +1332,16 @@ export function studioPriceMarkup(body: string): string {
     const group = $('<div class="models-section"><div class="heading-group"></div></div>');
     for (const id of ids) group.children().append($("<code></code>").text(id));
     article.append(group);
-    const tabs = [...section.matchAll(/{% tab title="([^"]+)" %}([\s\S]*?){% \/tab %}/g)];
-    const blocks =
-      tabs.length === 0
-        ? [["", section] as const]
-        : tabs.map((tab) => [tab[1] ?? "", tab[2] ?? ""] as const);
+    // Normalize the flat export to the same tier blocks as the template.
+    const scoped = section.replace(
+      /^(Standard|Batch|Flex|Priority|Contributor)[ \t]*\r?\n\s*((?:>[^\n]*\n\s*)*<table>[\s\S]*?<\/table>)/gm,
+      (_match, tier: string, table: string) =>
+        `{% tab title="${tier}" %}${table.replace(/^> ?/gm, "")}{% /tab %}`,
+    );
+    const tabs = [...scoped.matchAll(/{% tab title="([^"]+)" %}([\s\S]*?){% \/tab %}/g)];
+    const blocks = tabs.length
+      ? tabs.map((tab) => [tab[1] ?? "", tab[2] ?? ""] as const)
+      : [["", section] as const];
     const searchNote = section.match(
       /A customer-submitted request to Gemini may result in one or\s+more queries to Google Search\. You will be charged for each individual search\s+query performed\./,
     )?.[0];
@@ -1335,15 +1363,106 @@ export function studioPriceMarkup(body: string): string {
   return $.html();
 }
 
+function scheduledCacheWrites(
+  models: Map<string, ProviderModel>,
+  pricing: string | undefined,
+  bundle: z.infer<typeof linkedBundleSchema>,
+  input: Input,
+) {
+  if (!pricing?.includes("cache writes on all Gemini")) return;
+  const guides = bundle.documents.filter(
+    (d) => d.url === "https://aistudio.google.com/docs/caching",
+  );
+  const guide = guides.length === 1 && guides[0] ? geminiStudioMarkdown(guides[0].body) : undefined;
+  const announcement =
+    /Starting ([A-Z][a-z]+ \d{1,2}, \d{4}), cache writes on all Gemini 4 models cost ([1-9]\d?(?:\.\d{1,6})?)x your service tier's base input rate\b/g;
+  const [notice, other] = [...markdownProse(pricing).matchAll(announcement)];
+  const date = z.iso.date().safeParse(notice?.[1] && modelDate(notice[1])).data;
+  const factor = notice?.[2];
+  const prose = markdownProse(guide ?? "").replace(/^> ?/gm, "");
+  const eligible = studioSection(prose, "Implicit caching");
+  const update = studioSection(prose, "Upcoming Gemini 4 caching and pricing changes");
+  const terms = notice?.[1] && studioSection(update ?? "", "What changes on " + notice[1], 3);
+  const changes = studioSection(update ?? "", "What stays the same", 3);
+  const counts = new Map<string, number>();
+  for (const [, id] of (eligible ?? "").matchAll(
+    /^\| Gemini 4 [^|\n]+ \(\x60(gemini-4-[\w.-]+)\x60\) \|/gm,
+  )) {
+    if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  if (
+    !date ||
+    !factor ||
+    !notice ||
+    other ||
+    !prose.includes(notice[0]) ||
+    !counts.size ||
+    !changes?.includes("Batch jobs are not part of this change") ||
+    !changes.includes("no cache-write charges") ||
+    !terms?.includes(
+      `Tokens written to the cache are billed at ${factor}x your service tier's base input rate.`,
+    )
+  ) {
+    input.onPricingReconciliation?.({
+      disposition: "unsupported",
+      reason_code: "cache_pricing_policy_drift",
+      sample: "Gemini 4 cache writes",
+    });
+    return;
+  }
+  for (const [id, count] of counts) {
+    const model = models.get(id);
+    if (!model || count !== 1) continue;
+    for (const tier of ["standard", "priority", "flex"]) {
+      const bases = model.price_facts.filter(
+        (f) =>
+          f.meter === "input_text" &&
+          f.currency === "USD" &&
+          f.unit === "million_tokens" &&
+          f.conditions.account_eligibility === "paid_tier" &&
+          f.conditions.service_tier === tier &&
+          Object.keys(f.conditions).length === 2,
+      );
+      const base = bases[0];
+      if (
+        !base ||
+        bases.length !== 1 ||
+        model.price_facts.some(
+          (f) => f.meter === "cache_write_text" && f.conditions.service_tier === tier,
+        )
+      )
+        continue;
+      model.price_facts.push({
+        ...publishedRate(
+          "cache_write_text",
+          multiplyDecimal(base.price, factor),
+          "million_tokens",
+          input.source.id,
+          "Paid Tier USD per 1M written tokens",
+          { ...base.conditions, effective_from: date },
+        ),
+        source_locator: { kind: "fragment", value: notice[0] },
+        raw_price: base.price,
+        raw_validity: notice[1],
+        derived: true,
+        derivation:
+          "Cache writes only, replacing base input on written tokens at " +
+          factor +
+          "x the same tier. Batch excluded.",
+      });
+    }
+  }
+}
+
 function applyPricing(
   models: Map<string, ProviderModel>,
   sourceId: string,
   body: string,
+  markdown: string | undefined,
   onPricingReconciliation: Input["onPricingReconciliation"],
   mapsBilling: MapsGroundingBilling,
   searchBilling: SearchGroundingBilling | undefined,
 ): { claims: GeminiGroundingClaim[]; ids: Map<string, string> } {
-  const markdown = geminiStudioMarkdown(body);
   const $ = load(markdown === undefined ? body : studioPriceMarkup(markdown));
   const claims: GeminiGroundingClaim[] = [];
   const ids = new Map<string, string>();
@@ -2482,14 +2601,17 @@ export function parseGeminiPricing(input: Input): SourceParseResult {
   );
   if (searchGuides.length > 1)
     input.onContractFinding?.(contractExtensionEvidence(["/pricing/search/billing/duplicate"]));
+  const markdown = geminiStudioMarkdown(bundle.index.body);
   const { claims, ids } = applyPricing(
     models,
     input.source.id,
     bundle.index.body,
+    markdown,
     input.onPricingReconciliation,
     mapsBilling,
     searchBilling,
   );
+  scheduledCacheWrites(models, markdown, bundle, input);
   const commercial = geminiGroundingAllowances(
     extractGeminiCommercialFacts(models, input.source.id, claims),
     claims,

@@ -746,7 +746,11 @@ function openAiPricingTables(
       }
       if (heading === "Ultrafast pricing data" && panel !== undefined && "period" in panel)
         panel = undefined;
-      if (panel === undefined && line.startsWith("For GPT-") && line.includes(", Ultrafast costs "))
+      if (
+        panel === undefined &&
+        ((line.startsWith("For GPT-") && line.includes(", Ultrafast costs ")) ||
+          line.startsWith("Promotional Ultrafast pricing for "))
+      )
         ultrafastDeclarations.add(line);
     }
     if (line === "Our latest models" || line === "Multimodal models") continue;
@@ -890,28 +894,49 @@ function backgroundWindowPolicy(body: string, guide: string) {
   return { models, windows };
 }
 
-function openAiUltrafastSchedule(declarations: ReadonlySet<string>) {
+const combinedUltrafastPrefix = /^Promotional Ultrafast pricing for (GPT-[\w.]+) (\w+) and (\w+)\b/;
+
+// Keep the named models even if the transition date is malformed. Their
+// undated rows must stay raw without disabling unrelated Ultrafast models.
+function combinedUltrafastModels(declarations: ReadonlySet<string>) {
+  const models = new Set<string>();
+  for (const declaration of declarations) {
+    const names = combinedUltrafastPrefix.exec(declaration);
+    if (names)
+      for (const name of names.slice(2)) models.add(openAiPricingModelId(names[1] + " " + name));
+  }
+  return models;
+}
+
+function openAiUltrafastSchedule(declarations: ReadonlySet<string>, combined: ReadonlySet<string>) {
   const [declaration] = declarations;
-  if (declarations.size !== 1 || declaration === undefined) return;
-  const match =
-    /^For (GPT-[\w.]+ \w+) and (GPT-[\w.]+ \w+), Ultrafast costs \d+ times the Standard rate through (.+), and \d+ times the Standard rate starting (.+) \(Pacific time\)\.$/.exec(
-      declaration,
-    );
-  if (
-    match?.[1] === undefined ||
-    match[2] === undefined ||
-    match[3] === undefined ||
-    match[4] === undefined
-  )
-    return;
-  const lastDay = openAiShutdownDate(match[3]);
-  const firstDay = openAiShutdownDate(match[4]);
-  if (
-    lastDay === undefined ||
-    firstDay === undefined ||
-    Date.parse(firstDay) - Date.parse(lastDay) !== 86_400_000
-  )
-    return;
+  if (declarations.size !== 1 || !declaration) return;
+  let models = combined;
+  let lastDay: string | undefined;
+  let firstDay: string | undefined;
+  let multiplier: string | undefined;
+  if (combined.size) {
+    const transition =
+      /^ ends ([A-Z][a-z]+ \d{1,2}, \d{4}) \(Pacific time\)\. Starting ([A-Z][a-z]+ \d{1,2}), Ultrafast costs ([1-9]\d?(?:\.\d+)?)× the Standard rate for these models\.$/.exec(
+        declaration.replace(combinedUltrafastPrefix, ""),
+      );
+    if (combined.size !== 2 || !transition?.[1] || !transition[2] || !transition[3]) return;
+    lastDay = openAiShutdownDate(transition[1]);
+    if (!lastDay) return;
+    const next = new Date(Date.parse(lastDay) + 86_400_000).toISOString().slice(0, 10);
+    firstDay = openAiShutdownDate(transition[2] + ", " + next.slice(0, 4));
+    multiplier = transition[3];
+  } else {
+    const match =
+      /^For (GPT-[\w.]+ \w+) and (GPT-[\w.]+ \w+), Ultrafast costs \d+ times the Standard rate through (.+), and \d+ times the Standard rate starting (.+) \(Pacific time\)\.$/.exec(
+        declaration,
+      );
+    if (!match?.[1] || !match[2] || !match[3] || !match[4]) return;
+    models = new Set([openAiPricingModelId(match[1]), openAiPricingModelId(match[2])]);
+    lastDay = openAiShutdownDate(match[3]);
+    firstDay = openAiShutdownDate(match[4]);
+  }
+  if (!lastDay || !firstDay || Date.parse(firstDay) - Date.parse(lastDay) !== 86_400_000) return;
   const pacific = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "America/Los_Angeles",
     year: "numeric",
@@ -924,11 +949,7 @@ function openAiUltrafastSchedule(declarations: ReadonlySet<string>) {
   const cutoff = [`${firstDay}T07:00:00Z`, `${firstDay}T08:00:00Z`].find(
     (instant) => pacific.format(new Date(instant)) === `${firstDay} 00:00`,
   );
-  if (cutoff !== undefined)
-    return {
-      cutoff,
-      models: new Set([openAiPricingModelId(match[1]), openAiPricingModelId(match[2])]),
-    };
+  if (cutoff) return { cutoff, models, multiplier, declaration };
 }
 
 function addUniqueModelIndex<T extends { model_id: string }>(
@@ -1383,7 +1404,8 @@ export function parseOpenAiPricing(input: ParseInput): SourceParseResult {
   const background = backgroundWindowPolicy(input.body, backgroundGuide);
   if (!background && input.body.includes("[eligible background requests]"))
     record({ disposition: "unresolved", reason_code: "background_window_policy_unresolved" });
-  const ultrafastSchedule = openAiUltrafastSchedule(ultrafastDeclarations);
+  const combinedModels = combinedUltrafastModels(ultrafastDeclarations);
+  const ultrafastSchedule = openAiUltrafastSchedule(ultrafastDeclarations, combinedModels);
   const missingUltrafastRows = new Map<OpenAiUltrafastPeriod, Set<string>>();
   if (ultrafastSchedule !== undefined) {
     if (Date.parse(input.observedAt) < Date.parse(ultrafastSchedule.cutoff))
@@ -1457,11 +1479,6 @@ export function parseOpenAiPricing(input: ParseInput): SourceParseResult {
         });
       continue;
     }
-    const period = table.ultrafastPeriod;
-    const validityLabel =
-      period === undefined
-        ? undefined
-        : [`Ultrafast ${period} pricing data`, ...ultrafastDeclarations].join(". ");
     for (const row of table.rows) {
       const rawId = (row[modelIndex] ?? "").replace(
         / \((?:<272K context length|legacy|data sharing|short context|long context)\)$/,
@@ -1491,6 +1508,17 @@ export function parseOpenAiPricing(input: ParseInput): SourceParseResult {
       }
       const cutoff =
         ultrafastSchedule?.models.has(rawId) === true ? ultrafastSchedule.cutoff : undefined;
+      const period =
+        table.ultrafastPeriod ??
+        (table.section === "Flagship models" &&
+        table.tier === "ultrafast" &&
+        combinedModels.has(rawId)
+          ? "promotion"
+          : undefined);
+      const validityLabel =
+        period === undefined
+          ? undefined
+          : [`Ultrafast ${period} pricing data`, ...ultrafastDeclarations].join(". ");
       const validity =
         validityLabel === undefined
           ? undefined
@@ -1586,6 +1614,49 @@ export function parseOpenAiPricing(input: ParseInput): SourceParseResult {
           }
         }
         track(target.model_id, claim);
+      }
+    }
+  }
+  // Resolve the declared multiple after both tables have been collected.
+  // A promotional quote never supplies the future base price.
+  if (ultrafastSchedule?.multiplier) {
+    const { cutoff, multiplier, declaration } = ultrafastSchedule;
+    for (const id of combinedModels) {
+      const rows = [...(rates.get(id)?.values() ?? [])];
+      for (const promotion of rows) {
+        const { effective_until, effective_until_exclusive, ...scope } = promotion.conditions;
+        if (
+          scope.service_tier !== "ultrafast" ||
+          effective_until !== cutoff ||
+          !effective_until_exclusive
+        )
+          continue;
+        const key = sourcePriceFactKey({
+          ...promotion,
+          conditions: { ...scope, service_tier: "standard" },
+        });
+        const [base, duplicate] = rows.filter((row) => sourcePriceFactKey(row) === key);
+        if (!base || duplicate) {
+          record({
+            disposition: "unsupported",
+            reason_code: "public_price_shape_unsupported",
+            sample: `${id} Ultrafast: missing or ambiguous Standard amount for ${promotion.meter}`,
+          });
+          continue;
+        }
+        missingUltrafastRows.get("list")?.delete(id);
+        track(id, {
+          rate: {
+            ...base,
+            conditions: { ...scope, effective_from: cutoff },
+            price: multiplyDecimal(base.price, multiplier),
+            raw_price: base.price,
+            raw_validity: declaration,
+            derived: true,
+            derivation: `Standard ${base.meter} at the same context and retention × ${multiplier}`,
+          },
+          item: { disposition: "normalized", reason_code: "pricing_cell_bound", sample: id },
+        });
       }
     }
   }
@@ -2000,10 +2071,16 @@ function openAiModalitiesFromDetails(
 
 function openAiLimit(
   details: string,
-  label: "context window" | "max output tokens",
+  label: "context window" | "max output tokens" | "Maximum input tokens",
 ): number | undefined {
-  const match = details.match(new RegExp(`^- ([\\d,]+) ${label}$`, "m"));
-  return match?.[1] === undefined ? undefined : Number(match[1].replaceAll(",", ""));
+  const pattern = new RegExp(
+    label === "Maximum input tokens" ? `^- ${label}: (.+)$` : `^- (\\S+) ${label}$`,
+    "gm",
+  );
+  const [line, other] = details.matchAll(pattern);
+  const count = line?.[1];
+  if (other || !count || !/^[1-9]\d{0,2}(?:,\d{3})+$|^[1-9]\d*$/.test(count)) return;
+  return limitTokenCount(count);
 }
 
 function openAiListSection(body: string, heading: string): Set<string> | undefined {
@@ -2151,6 +2228,7 @@ function openAiMarkdownModel(
     },
     limits: {
       context_tokens: openAiLimit(details, "context window"),
+      max_input_tokens: openAiLimit(details, "Maximum input tokens"),
       max_output_tokens: openAiLimit(details, "max output tokens"),
     },
     ...lifecycle,

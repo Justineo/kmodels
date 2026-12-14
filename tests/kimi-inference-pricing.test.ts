@@ -95,6 +95,43 @@ function lookup(candidate: CatalogPairCandidate) {
   );
 }
 
+it("joins exact Kimi series windows to current regional price rows only", async () => {
+  const candidate = await collect((bundle, source) => {
+    const cn = source === "kimi-pricing";
+    const declarations = cn
+      ? [
+          "K3 系列模型均支持 1,048,576 tokens 上下文窗口。",
+          "K2 系列模型均支持 262,144 tokens 上下文窗口。",
+        ]
+      : [
+          "All K3 series models support a 1,048,576-token context window.",
+          "All K2 series models support a 262,144-token context window.",
+        ];
+    bundle.index.body = bundle.index.body.replace(
+      "<main>",
+      "<main>" +
+        declarations.map((s) => "<p>" + s + "</p>").join("") +
+        "<p>1 MTok = 1,000,000 tokens</p>",
+    );
+  });
+  const window = (id: string) =>
+    candidate.catalog.models.find((m) => m.model_id === id)?.limits.context_tokens;
+  expect(window("kimi-k3")).toBe(1048576);
+  expect(window("kimi-k2.7-code")).toBe(262144);
+  const alternate = await collect((bundle) => {
+    bundle.index.body = bundle.index.body.replace(
+      "<main>",
+      "<main><p>All K3 series models support a 524288-token context window.</p><p>All K2 series models support a 512K-token context window.</p>",
+    );
+  });
+  expect(
+    alternate.catalog.models.find((m) => m.model_id === "kimi-k3")?.limits.context_tokens,
+  ).toBe(524288);
+  expect(
+    alternate.catalog.models.find((m) => m.model_id === "kimi-k2.7-code")?.limits.context_tokens,
+  ).toBeUndefined();
+});
+
 it.each(["owned", "agree-list", "foreign", "duplicate", "conflicting-list"])(
   "binds regional Batch result usage through its owned price-table delegation (%s)",
   async (witness) => {

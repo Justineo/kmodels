@@ -793,10 +793,11 @@ recurrence kind and requires at least one window value and exactly one remainder
 rules such as Peak and Off-peak without selecting a value from collection time or the viewer's
 clock.
 
-Rules with holiday exceptions that cannot be expressed by this bounded schedule retain categorical
-choices, exact definitions and source evidence without schedule metadata. The caller supplies the
-applicable category. Publishing a price book does not require maintaining a holiday calendar or
-evaluating a request timestamp.
+A weekly window can carry `exclude_public_holidays` with a country code and the time zone in
+which calendar dates apply. The excluded dates fall in the remainder. The exception is part of
+the window. Consumers without that calendar must keep the explicit selection. Other exceptions
+remain categorical with their exact definitions and source evidence. The catalog supplies no
+annual calendar and does not evaluate a request timestamp.
 
 Partial UI evaluation is three-valued:
 

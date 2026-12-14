@@ -5116,7 +5116,7 @@ describe("Databricks adapters", () => {
 
   it("classifies fixed companions by claim and pricing dependency", () => {
     const source = manifest("databricks").sources.find(({ id }) => id === "databricks-models");
-    expect(source?.extractorVersion).toBe("databricks-catalog-v27");
+    expect(source?.extractorVersion).toBe("databricks-catalog-v28");
     expect(source?.fields).toEqual(expect.arrayContaining(["pricing", "pricing_inputs"]));
     const companions = new Map(
       source?.linkedDocuments?.documents?.map((document) => [document.id, document]),
@@ -7056,24 +7056,27 @@ describe("xAI adapter", () => {
     expect(publishedValidityStatus(validity, "2026-05-15T19:00:00.000Z")).toBe("current");
   });
 
-  it("admits only owned transcription engine IDs without duplicating the provider STT tariff", async () => {
-    const selection =
-      "\n## Model Selection\n\nPass `model` on the REST form or as a WebSocket query parameter.\n\n| Model | Description |\n|-------|-------------|\n| `grok-voice-transcribe-2.0` | Our best transcription model. |\n\n## Other\n| `unrelated-model` | Not a selection. |\n";
-    const edit = (body: string) =>
-      body +
-      "\n\n===/developers/model-capabilities/audio/speech-to-text===\nhttps://api.x.ai/v1/stt\n" +
-      selection;
-    const result = await xaiCatalogResult("xai/models-voice-services.txt", undefined, edit);
-    expect(
-      result.models.find(({ model_id }) => model_id === "grok-voice-transcribe-2.0"),
-    ).toMatchObject({
-      tasks: ["transcription"],
-      modalities: { input: ["audio"], output: ["text"] },
-      price_facts: [],
-      pricing_state: "unknown",
-    });
-    expect(result.models.some(({ model_id }) => model_id === "unrelated-model")).toBe(false);
-  });
+  it.each(["Model Selection", "Model selection"])(
+    "admits only owned transcription engine IDs from %s without duplicating the provider STT tariff",
+    async (heading) => {
+      const selection =
+        "\n## Model Selection\n\nPass `model` on the REST form or as a WebSocket query parameter.\n\n| Model | Description |\n|-------|-------------|\n| `grok-voice-transcribe-2.0` | Our best transcription model. |\n\n## Other\n| `unrelated-model` | Not a selection. |\n";
+      const edit = (body: string) =>
+        body +
+        "\n\n===/developers/model-capabilities/audio/speech-to-text===\nhttps://api.x.ai/v1/stt\n" +
+        selection.replace("Model Selection", heading);
+      const result = await xaiCatalogResult("xai/models-voice-services.txt", undefined, edit);
+      expect(
+        result.models.find(({ model_id }) => model_id === "grok-voice-transcribe-2.0"),
+      ).toMatchObject({
+        tasks: ["transcription"],
+        modalities: { input: ["audio"], output: ["text"] },
+        price_facts: [],
+        pricing_state: "unknown",
+      });
+      expect(result.models.some(({ model_id }) => model_id === "unrelated-model")).toBe(false);
+    },
+  );
 
   it("applies a documented dated voice-alias transition at observation time", async () => {
     const models = await xaiCatalog(
@@ -7602,7 +7605,7 @@ describe("xAI adapter", () => {
 
   it("cross-checks official prices independently of unused model API reference fields", async () => {
     const value = manifest("xai");
-    expect(value.sources[0]?.extractorVersion).toBe("xai-catalog-v33");
+    expect(value.sources[0]?.extractorVersion).toBe("xai-catalog-v34");
     expect(value.sources[0]?.linkedDocuments?.documents?.map(({ url }) => url)).toEqual([
       "https://docs.x.ai/llms-full.txt",
     ]);
@@ -9763,7 +9766,7 @@ describe("Cerebras adapter", () => {
 
   it("extracts field-local response, terminal-stream, and Batch result inputs", async () => {
     expect(source("cerebras-catalog")).toMatchObject({
-      extractorVersion: "cerebras-catalog-v22",
+      extractorVersion: "cerebras-catalog-v23",
       fields: expect.arrayContaining(["pricing", "pricing_inputs"]),
     });
     const result = await catalogSource();
@@ -10420,6 +10423,29 @@ describe("DashScope adapters", () => {
     });
   });
 
+  it("reads the featured feature matrix without turning recommendations into API IDs", () => {
+    const models = parse(
+      source("dashscope-text"),
+      `## Select Model
+
+Use qwen-unlisted for other tasks.
+
+## Featured Models <span id="featured" />
+
+### Feature support
+
+<table><thead><tr><th>Model ID</th><th>Context</th><th>Thinking mode</th><th>Function Calling</th><th>Structured output</th></tr></thead>
+<tbody><tr><td><code>qwen4-max</code></td><td>1M</td><td>Supported</td><td>Supported</td><td>Supported</td></tr></tbody></table>`,
+    );
+    expect(models).toMatchObject([
+      {
+        model_id: "qwen4-max",
+        limits: { context_tokens: 1_000_000 },
+        capabilities: { reasoning: true, tool_call: true, structured_output: true },
+      },
+    ]);
+  });
+
   it("reads flat official HTML task tables whose headings are page siblings", () => {
     const models = parse(
       source("dashscope-text"),
@@ -10449,6 +10475,25 @@ describe("DashScope adapters", () => {
           <tr><td>qwen3.8-max</td><td>1M</td></tr></table></article>`,
       ),
     ).toThrow("count_outside_bounds");
+  });
+
+  it("distinguishes ordinary output tokens from a combined thinking budget in a featured table", () => {
+    const models = parse(
+      source("dashscope-text"),
+      `<h2>Featured Models</h2><table>
+      <tr><th>Model ID</th><th>Maximum output</th></tr>
+      <tr><td>qwen-simple</td><td>128k</td></tr>
+      <tr><td>qwen-modes</td><td>131,072 (non-thinking); 262,144 (thinking + output)</td></tr>
+      <tr><td>qwen-unknown</td><td>up to 2 hours</td></tr></table>`,
+    );
+    const get = (id: string) => models.find((m) => m.model_id === id);
+    expect(get("qwen-simple")?.limits.max_output_tokens).toBe(128_000);
+    expect(get("qwen-modes")?.limits.max_output_tokens).toBe(131_072);
+    expect(get("qwen-modes")?.limit_details?.[0]?.statements.map((s) => s.scope)).toEqual([
+      "Non-thinking output",
+      "Thinking and output combined",
+    ]);
+    expect(get("qwen-unknown")?.limits.max_output_tokens).toBeUndefined();
   });
 
   it("validates current task-table coverage independently of historical inventory size", () => {
@@ -12218,6 +12263,20 @@ describe("DashScope adapters", () => {
     }
 
     const { models, findings } = parseSummary(article);
+    const redirect = models.find((m) => m.model_id === "qwen4-max-preview");
+    expect(redirect).toMatchObject({
+      status: "legacy",
+      model_card: { access: "Token Plan redirect" },
+      replacement_model_ids: ["qwen4-max"],
+      price_facts: [],
+    });
+    expect(redirect?.retired_at).toBeUndefined();
+    const mixed = parseSummary(article.replace("qwen4-max-preview", "other-id、new-slug"));
+    expect(mixed.models.find((m) => m.model_id === "new-slug")).toMatchObject({
+      status: "legacy",
+      replacement_model_ids: ["qwen4-max"],
+    });
+    expect(mixed.models.find((m) => m.model_id === "other-id")?.status).toBe("retired");
     expect(findings).toEqual([]);
     expect(
       models.map(({ model_id, status, retired_at }) => [model_id, status, retired_at]),
@@ -12228,8 +12287,9 @@ describe("DashScope adapters", () => {
       ["qwen-vl-max-2024-02-01", "retired", "2025-05-08"],
       ["qwen3.5-plus", "deprecated", "2027-01-19"],
       ["qwen3.5-plus-2026-02-15", "deprecated", "2027-01-19"],
+      ["qwen4-max-preview", "legacy", undefined],
     ]);
-    for (const model of models) {
+    for (const model of models.filter((m) => m !== redirect)) {
       expect(model).toMatchObject({
         pricing_state: "unknown",
         price_facts: [],
@@ -12374,7 +12434,7 @@ describe("DashScope adapters", () => {
     expect(catalogSources.length).toBeGreaterThan(0);
     expect(
       catalogSources.every(({ format, extractorVersion }) => {
-        return format === "html" && extractorVersion === "dashscope-catalog-v9";
+        return format === "html" && extractorVersion === "dashscope-catalog-v10";
       }),
     ).toBe(true);
     const markdownSources = value.sources.filter(
@@ -12430,7 +12490,7 @@ describe("DashScope adapters", () => {
     expect(source("dashscope-lifecycle")).toMatchObject({
       url: "https://www.alibabacloud.com/help/en/model-studio/model-depreciation",
       format: "html",
-      extractorVersion: "dashscope-lifecycle-v4",
+      extractorVersion: "dashscope-lifecycle-v5",
       optional: true,
       retainOmittedFacts: true,
       linkedDocuments: {
@@ -12564,7 +12624,7 @@ describe("Kimi adapters", () => {
       url: "https://platform.kimi.ai/docs/pricing/chat",
       scope: "region",
       extractor: { minModels: 4 },
-      extractorVersion: "kimi-pricing-v21",
+      extractorVersion: "kimi-pricing-v22",
       fields: expect.arrayContaining(["pricing", "pricing_inputs"]),
     });
     expect(source("kimi-releases")).toMatchObject({

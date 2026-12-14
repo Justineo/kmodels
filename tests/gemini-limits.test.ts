@@ -58,6 +58,24 @@ function htmlPage(limits: string): string {
     </table></div>`;
 }
 
+it("keeps output tokens separate from audio duration and session timeout fields in both card layouts", () => {
+  const value =
+    "Input token limit 1,048,576 Output token limit 262,144 Audio duration limit Up to 8 hours";
+  expect(parsePage(htmlPage(value)).limits.max_output_tokens).toBe(262144);
+  const card =
+    "> ## AI Agent Context\n> https://aistudio.google.com/llms.txt\n\n# Transcription\n\n<table>\n" +
+    "<thead><tr><th>Property</th><th>Description</th></tr></thead><tbody>" +
+    "<tr><th>Model code</th><th>`limit-probe`</th></tr><tr><td>Token and session limits</td>" +
+    "<td>**Input token limit**\n16,384\n\n**Output token limit**\n32,768\n\n**Maximum session duration** 60 minutes\n\n**Client inactivity timeout** 120 seconds</td></tr></tbody></table>";
+  expect(parsePage(card).limits).toMatchObject({
+    max_input_tokens: 16384,
+    max_output_tokens: 32768,
+  });
+  expect(
+    parsePage(card.replace("32,768", "32,768 conditional")).limits.max_output_tokens,
+  ).toBeUndefined();
+});
+
 function inventory(limits: { inputTokenLimit?: number; outputTokenLimit?: number }) {
   return parseSource({
     provider,

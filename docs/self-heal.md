@@ -68,7 +68,8 @@ artifact. Only its ID and the discrepancy flag pass through workflow outputs.
 - Price audits query the deployed lookup and verify amount, currency, unit, scope and source.
   They run even on first publication, with no history or blind nomination required.
   DashScope checks the audio input and text output rates for one model in Beijing and Singapore.
-- Cerebras checks the two native per-token quotes for each exact ID in its public model feed.
+- Cerebras checks both directions for each exact public ID. For preview zeros capture and verify
+  the independent [Developer price witness](providers/cerebras.md#published-rates).
 - Anthropic checks direct API rates independently corroborated by the
   [overview and detailed tariff](providers/anthropic.md#independent-price-audit).
   Both documents are sealed together. Their agreed facts must survive a new provider capture
@@ -105,6 +106,9 @@ expired, future and unresolved validity. Separately flag a `Changed quote` when 
 summary changes, including the unit and reference basis. Ignore the moving observation time
 but retain published boundaries. An ordinary price update can also trigger review.
 
+Compare previous direct mappings with the same active model identities on fresh automatic
+refreshes. A lost direct ID is a review hint even if all of its rules disappeared. Exclude
+aliases, newly unreviewed IDs, retained partitions and explicit provider replacements.
 Probe each mapped inference ID once using
 the same checks as `check-price-assets --list-inference-gaps`. Preserve affected IDs on their
 owning active variants even when the overview can show a reference rate. Ordinary missing

@@ -112,13 +112,18 @@ pricing joins remain required.
 
 ## Identity and model facts
 
-- Callable identity comes only from a labeled `Endpoint name:` in the official supported-model
+- A Foundation Model API endpoint requires a labeled `Endpoint name:` in the official supported-model
   page. The current page groups level-three model headings under the level-two
   **Foundation Model APIs model details** heading; historical captures use flat level-two
   model headings. Each model uses only the labels in its own section, in paragraphs or list
-  items. A model service name alone, an out-of-group example, or pricing cannot create a row.
-- An omitted `Supported inputs:` field leaves input modalities unknown without discarding the
-  endpoint or independent description and price evidence. An unrecognized published modality
+  items. A labeled `Model service name:` with an exact `system.ai.` name identifies a separate
+  address on a paired card or a grouped card explicitly naming Unity Gateway. A Gateway-only
+  card or an explicit serving-endpoint prohibition assigns the commercial join to the service.
+  Retain the unsupported endpoint as an annotated identity with unknown status, without a
+  route or rate. For ordinary paired cards the endpoint owns the label-based join. Keep
+  lifecycle, supplemental limits and usage counters scoped to their proven addresses.
+- A missing `Supported inputs:` field still permits an explicit same-card statement that the model
+  accepts text and image inputs and generates text. Otherwise input modalities stay unknown. An unrecognized published modality
   label still fails the catalog contract.
 - General-purpose and Embeddings route rows retain the exact
   `POST /serving-endpoints/{name}/invocations` API contract. Repeated IDs, ambiguous joins, or an
@@ -127,10 +132,13 @@ pricing joins remain required.
   and prices, but gets no route or streaming claim from that matrix.
 - The overview may describe serving capacity without a regional model matrix. That omission
   signals a missing Batch-support claim and leaves Batch capability unknown; it does not reject
-  independent model or pricing evidence. A present matrix still validates its completeness and IDs.
+  independent model or pricing evidence. A present matrix validates its completeness and exact IDs
+  across endpoints and services. Only the AI Functions column establishes Batch support.
 - Lifecycle affects this catalog only when the official row publishes a pay-per-token date. A
   provisioned-throughput-only retirement does not retire the callable pay-per-token endpoint.
-  Documented redirects keep the old ID deprecated through the redirect interval.
+  Documented redirects keep the old ID deprecated through the redirect interval. Prefer a
+  replacement within the same address family. A Gateway-only successor supplies its service
+  name even when the original ID is a serving endpoint.
 - Release-feed links may supply exact dates. Unity Gateway launch entries can be level-two
   headings or level-three headings grouped by month. A launch date requires a dated
   model-availability announcement and a link to that same model’s supported-model section
@@ -200,8 +208,8 @@ pricing joins remain required.
 - An exact model-qualified Priority DBU row is sufficient price evidence even when the support page
   has not yet listed that endpoint. In that case Kmodels retains only the published
   `service_tier=priority` condition; it does not invent region, routing, or fallback conditions.
-- The Priority support table can also list system model services for Unity Gateway. Rows explicitly
-  scoped to Unity Gateway do not extend the Foundation Model API endpoint contract.
+- A Priority row explicitly scoped to Unity Gateway applies only to its exact catalog service.
+  It supplies no endpoint membership or numeric premium.
 - Reviewed combined-table promotion percentages, validity dates, launch targets, and referenced
   Standard-rate families are parsed from first-party footnotes. Tiered tables also recognize
   explicit discounts, post-promotion percentages, and the documented two-times list-price rule.
@@ -232,11 +240,10 @@ text tokens. No currency conversion, additive charge or executable rate follows 
 
 ### Inference model ID lookup
 
-The producer associates each literal `Endpoint name:` with its existing `pay-per-token` offer
-when that exact catalog model has numeric or raw price evidence. This relation uses the labeled
-public endpoint and the reviewed unique price-row join; it does not derive an endpoint from the
-display name, an upstream ID, a regional prefix or a similar private deployment name. It preserves
-the full original endpoint string, including the `databricks-` prefix. A freshly withdrawn tariff
+The producer associates a literal supported endpoint or service with its `pay-per-token` offer
+when that exact catalog model has numeric or raw price evidence. Preserve the full address,
+including the `databricks-` or `system.ai.` prefix. A display name, upstream ID, regional prefix
+or similar private deployment name cannot establish another address. A freshly withdrawn tariff
 row withdraws its association unless independent price evidence still establishes one.
 
 The public lookup and website use the shared matcher. Served tier, regional processing, context, and

@@ -157,7 +157,12 @@ it("publishes API and public-guide capabilities with owned launch dates and unch
       (m) => m.model_id === "databricks-claude-sonnet-5-5",
     );
     const sol = candidate.catalog.models.find((m) => m.model_id === "databricks-gpt-6-1-sol");
-    expect(candidate.catalog.models).toHaveLength(69);
+    expect(
+      candidate.catalog.models.filter((m) => m.model_id.startsWith("databricks-")),
+    ).toHaveLength(69);
+    expect(
+      candidate.catalog.models.filter((m) => m.model_id.startsWith("system.ai.")),
+    ).toHaveLength(69);
     expect(sonnet).toMatchObject({
       capabilities: { tool_call: true },
       modalities: { input: expect.arrayContaining(["image"]) },
@@ -221,6 +226,98 @@ it("publishes endpoint IDs and prices from the grouped model details", async () 
     expect.objectContaining({ value: { numerator: "1", denominator: "1000000" } }),
   ]);
 });
+it("honors an explicit Unity-only request address even when an older table still lists the endpoint", async () => {
+  const old = "databricks-gpt-oss-20b";
+  const service = "system.ai.gpt-oss-20b";
+  const candidate = await collect(({ index, documents }) => {
+    const regions = documents.find((d) => d.url.endsWith("/model-region-availability"));
+    const lifecycle = documents.find((d) => d.url.endsWith("/retired-models-policy"));
+    if (!regions || !lifecycle) throw new Error("Missing regional or lifecycle matrix");
+    regions.body = regions.body.replace(
+      "</main>",
+      `<table>
+      <thead><tr><th>Region</th><th>pay-per-token</th><th>AI Functions</th></tr></thead>
+      <tbody><tr><td>us-east-1</td><td><code>${service}</code><code>system.ai.gpt-oss-120b</code></td>
+      <td><code>${service}</code></td></tr></tbody></table></main>`,
+    );
+    lifecycle.body = lifecycle.body.replace(
+      "</main>",
+      `<table>
+      <thead><tr><th>Open model</th><th>Retirement</th><th>Replacement</th></tr></thead>
+      <tbody><tr><td>OpenAI GPT OSS 120B</td><td>Pay-per-token: January 1, 2027</td>
+      <td>OpenAI GPT OSS 20B</td></tr></tbody></table></main>`,
+    );
+    const $ = load(index.body);
+    const heading = $("main h2").filter((_, item) => $(item).nextUntil("h2").text().includes(old));
+    expect(heading).toHaveLength(1);
+    heading.after(
+      `<p>This model is available only through Unity Gateway. Use the model service name ${service} in your requests. Queries to the ${old} serving endpoint are not supported.</p>`,
+    );
+    index.body = $.html();
+  });
+  const query = lookup(candidate);
+  const endpoint = candidate.catalog.models.find((m) => m.model_id === old);
+  expect(endpoint?.status).toBe("unknown");
+  expect(endpoint?.api_endpoints).toBeUndefined();
+  expect(endpoint?.capabilities.batch).toBe("unknown");
+  expect(candidate.catalog.models.find((m) => m.model_id === service)?.capabilities.batch).toBe(
+    true,
+  );
+  expect(
+    candidate.catalog.models.find((m) => m.model_id === "system.ai.gpt-oss-120b"),
+  ).toMatchObject({
+    capabilities: { batch: false },
+    replacement_model_ids: [service],
+    status: "deprecated",
+  });
+  expect(query({ provider_id: "databricks", model_id: old }).reason).toBe("unreviewed_id");
+  const request = { provider_id: "databricks", model_id: service, selectors: [standard] };
+  expect(query(request).status).toBe("matched");
+  expect(prices(query(request), "input_text")).toEqual(
+    prices(lookup()({ ...request, model_id: old }), "input_text"),
+  );
+  expect(lookup()(request).reason).toBe("unreviewed_id");
+  expect(
+    candidate.catalog.models.find((m) => m.model_id === service)?.api_endpoints,
+  ).toBeUndefined();
+});
+
+it("publishes only scoped system services and separates their addresses from legacy pricing", async () => {
+  const candidate = await collect(({ index }) => {
+    const $ = load(index.body);
+    const headings = $("main h2").not("#additional-resources");
+    headings.first()
+      .before(`<h2 id="foundation-model-apis-model-details">Foundation Model APIs model details</h2>
+      <h3>GPT-6.3 Astra</h3><p>Model service name: system.ai.gpt-6-3-astra</p><p>Supported inputs: text, image</p><p>GPT-6.3 Astra is a reasoning model available only through Unity Gateway.</p>
+      <h3>Private example</h3><p>Model service name: main.private.example</p><p>Only through Unity Gateway</p>
+      <h3>Claude Fable 5.2</h3><p>Model service name: system.ai.claude-fable-5-2</p><p>Endpoint name: databricks-claude-fable-5-2</p>
+      <p>Claude Fable 5.2 is a multimodal reasoning model that accepts text and image inputs and generates text.</p>`);
+    headings.each((_, node) => {
+      const h = $(node);
+      h.replaceWith(
+        $("<h3>")
+          .attr(h.attr() ?? {})
+          .append(h.contents()),
+      );
+    });
+    index.body = $.html();
+  });
+  const get = (id: string) => candidate.catalog.models.find((m) => m.model_id === id);
+  for (const id of [
+    "system.ai.gpt-6-3-astra",
+    "system.ai.claude-fable-5-2",
+    "databricks-claude-fable-5-2",
+  ])
+    expect(get(id)).toMatchObject({
+      modalities: { input: ["text", "image"], output: ["text"] },
+      capabilities: { reasoning: true },
+    });
+  expect(get("main.private.example")).toBeUndefined();
+  expect(
+    lookup(candidate)({ provider_id: "databricks", model_id: "system.ai.claude-fable-5-2" }).reason,
+  ).toBe("unreviewed_id");
+});
+
 it("publishes exact endpoint IDs and preserves DBU prices, including the input-only partner table", () => {
   expect(baseline.inference?.mapping.rules).toHaveLength(69);
   for (const [model_id, numerator, denominator] of [

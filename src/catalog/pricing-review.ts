@@ -111,10 +111,30 @@ export function* inferenceGaps(
   }
 }
 
-export function lookupReview({ catalog, pricing, inference }: CatalogPairData) {
+export function lookupReview(
+  { catalog, pricing, inference }: CatalogPairData,
+  previous: readonly InferencePriceRule[] = [],
+) {
   const affected = new Map<string, string[]>();
-  if (!inference) return affected;
-  const { mapping } = inference;
+  const mapping = inference?.mapping;
+  // Iterating current mappings alone cannot see a disappearing direct ID.
+  const fresh = new Set(
+    pricing.data.provider_snapshots
+      .filter((p) => p.publication === "fresh")
+      .map((p) => p.provider_id),
+  );
+  const direct = new Map(
+    catalog.models
+      .filter((m) => m.status === "active" && fresh.has(m.provider_id))
+      .map((m) => [m.uid, m.model_id]),
+  );
+  const retained = new Set(
+    mapping?.rules.filter((r) => direct.get(r.model_ref) === r.model_id).map((r) => r.model_ref),
+  );
+  for (const { model_ref, model_id } of previous)
+    if (direct.get(model_ref) === model_id && !retained.has(model_ref))
+      affected.set(model_ref, [model_id]);
+  if (!mapping) return affected;
   for (const provider of new Set(mapping.rules.map((r) => r.provider_id))) {
     const rules = mapping.rules.filter((r) => r.provider_id === provider);
     const lookup = createInferencePriceLookup(priceDataExport(catalog, pricing, [provider]), {

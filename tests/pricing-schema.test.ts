@@ -15,6 +15,9 @@ import {
   usageQuantityCalculationSchema,
 } from "../src/catalog/pricing-schema.ts";
 
+import { formatRecurringTimeSchedule } from "../src/catalog/pricing-presentation.ts";
+import { recurringTimeScheduleSchema } from "../src/catalog/pricing-temporal.ts";
+
 const unconditional = { any_of: [{ all_of: [] }] };
 
 describe("canonical pricing wire schema", () => {
@@ -255,6 +258,31 @@ describe("canonical pricing wire schema", () => {
       },
     };
     expect(providerAtomRegistryEntrySchema.parse(weekly)).toEqual(weekly);
+    const exception = { country_code: "CN", time_zone: "Asia/Shanghai" };
+    const schedule = recurringTimeScheduleSchema.parse({
+      ...weekly.schedule,
+      exclude_public_holidays: exception,
+    });
+    expect(formatRecurringTimeSchedule(schedule)).toContain(
+      "excluding CN public holidays (Asia/Shanghai)",
+    );
+    for (const invalid of [
+      { country_code: "CN" },
+      { ...exception, country_code: "cn" },
+      { ...exception, time_zone: "UTC+8" },
+    ])
+      expect(
+        recurringTimeScheduleSchema.safeParse({
+          ...weekly.schedule,
+          exclude_public_holidays: invalid,
+        }).success,
+      ).toBe(false);
+    expect(
+      recurringTimeScheduleSchema.safeParse({
+        ...atom.schedule,
+        exclude_public_holidays: exception,
+      }).success,
+    ).toBe(false);
     expect(() =>
       providerAtomRegistryEntrySchema.parse({
         ...weekly,

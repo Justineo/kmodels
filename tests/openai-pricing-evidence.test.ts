@@ -225,6 +225,44 @@ it("keeps dated quotes raw when the owned transition disagrees with the promotio
   ).toHaveLength(10);
 });
 
+it("keeps a broken combined promotion local to its named models and affected meters", async () => {
+  const body = await readFile(
+    new URL("./fixtures/openai/ultrafast-combined-pricing.md", import.meta.url),
+    "utf8",
+  );
+  const invalid = parseDatedPricing(body.replace("Starting March 1", "Starting March 3"));
+  const sol = invalid.models.find((m) => m.model_id === "gpt-6.2-sol");
+  expect(sol?.price_facts.map((f) => f.conditions.service_tier)).toEqual(
+    Array(10).fill("standard"),
+  );
+  expect(sol?.raw_price_facts).toHaveLength(10);
+  expect(invalid.models.find((m) => m.model_id === "gpt-6.1-sol")?.price_facts).toHaveLength(10);
+  expect(repairCandidates(invalid)[0]?.message).toContain("Unresolved Ultrafast transition");
+  const missing = parseDatedPricing(body.replace("gpt-6.2-astra | $8.00", "gpt-6.2-astra | -"));
+  const astra = missing.models.find((m) => m.model_id === "gpt-6.2-astra");
+  expect(astra?.price_facts.filter((f) => f.conditions.effective_from)).toHaveLength(9);
+  expect(repairCandidates(missing)[0]?.message).toContain("Standard amount");
+
+  const start = body.indexOf("\nStandard\n");
+  const ultra = body.indexOf("\nUltrafast\n");
+  const end = body.indexOf("Regional processing");
+  const swapped =
+    body.slice(0, start) + body.slice(ultra, end) + body.slice(start, ultra) + body.slice(end);
+  const changed = parseDatedPricing(
+    swapped.replace("gpt-6.2-astra | $24.00", "gpt-6.2-astra | $25.00").replace("6×", "5×"),
+  );
+  const input = changed.models
+    .find((m) => m.model_id === "gpt-6.2-astra")
+    ?.price_facts.filter(
+      (f) =>
+        f.meter === "input_text" &&
+        f.conditions.context_max_tokens === 272000 &&
+        f.conditions.service_tier === "ultrafast",
+    );
+  expect(input?.map((f) => Number(f.price)).sort((a, b) => a - b)).toEqual([25, 40]);
+  expect(repairCandidates(changed)).toEqual([]);
+});
+
 it("routes a missing active or upcoming Ultrafast panel or model row to one repair", async () => {
   const body = await readDatedPricing();
   const withoutPromotion = body.replace(

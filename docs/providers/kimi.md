@@ -87,8 +87,10 @@ column label and a linked model cell is the model ID. The current overview publi
 labels `输入` / `输出` / `缓存命中` / `缓存写入（5min）` / `缓存写入（1h）` and no per-row unit or
 context column. The international overview also uses `Cached Input`, `5m writes`, and `1h writes`;
 these map to the same cache-read and lifetime-specific write meters as the longer reviewed English
-labels. Those tables omit `context_tokens` instead of inventing a value; the ` / MTok`
-suffix on a price cell supplies the reviewed `1M tokens` unit. Tables that still carry `计费单位`
+labels. In the absence of a context column, one explicit English or Chinese series-wide token
+count in the same synchronous overview supplies `context_tokens` for matching series members.
+Duplicate, rounded and cross-series declarations supply no exact count. The ` / MTok` suffix on
+a price cell supplies the reviewed `1M tokens` unit. Tables that still carry `计费单位`
 and `上下文窗口` keep their explicit unit and context validation. The canonical overview replaces
 the individual K3, K2.7 and K2.6 redirects. Historical bundles still deduplicate identical price
 documents within each mechanism. K2.5 and Moonshot V1 now redirect to the model catalog.

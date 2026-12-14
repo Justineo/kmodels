@@ -148,6 +148,91 @@ const context: Selector = {
 const paid = condition("account_eligibility", "paid_tier");
 const standard = condition("served_service_tier", "standard");
 
+it("derives dated text write rates only for corroborated paid online tiers", async () => {
+  const reference = await readFile(
+    new URL("./fixtures/gemini/pricing-current-programs.txt", import.meta.url),
+    "utf8",
+  );
+  const transition =
+    "Starting January 12, 2027, cache writes on all Gemini 4 models cost 1.25x your service tier's base input rate";
+  const intro = "> ## AI Agent Context\n> https://aistudio.google.com/llms.txt\n\n";
+  const build = (excludeBatch: boolean, factor = "1.25") =>
+    collect((bundle) => {
+      const table = (tier: string, amount: string) =>
+        tier +
+        "\n\n<table><thead><tr><th>Feature</th><th>Free Tier</th><th>Paid Tier, per 1M tokens in USD</th></tr></thead><tbody><tr><th>Input price</th><th>Not available</th><th>$" +
+        amount +
+        "</th></tr></tbody></table>";
+      bundle.index.body =
+        intro +
+        "# Pricing\n\n> " +
+        transition +
+        ".\n\n## Gemini 4 Argon {#gemini-4-argon}\n\n*[`gemini-4-argon`](/docs/models/gemini-4-argon)*\n\n" +
+        [
+          table("Standard", "4.00"),
+          table("Priority", "7.20"),
+          table("Flex", "2.00"),
+          table("Batch", "2.00"),
+        ].join("\n\n") +
+        "\n\n" +
+        reference.slice(reference.indexOf("## Gemini 3 Flash Preview"));
+      bundle.documents.push({
+        url: "https://aistudio.google.com/docs/caching",
+        body:
+          intro +
+          "## Implicit caching\n\n" +
+          transition +
+          ".\n\n| Gemini 4 Argon (`gemini-4-argon`) | 4,096 | 95% (all tiers) | None |\n\n" +
+          "## Upcoming Gemini 4 caching and pricing changes\n\n### What changes on January 12, 2027\n\n" +
+          "* Paid cache writes: Tokens written to the cache are billed at 1.25x your service tier's base input rate. You can turn off cache writes on any request.\n\n### What stays the same\n\n" +
+          (excludeBatch
+            ? "Batch jobs are not part of this change and continue with no cache-write charges."
+            : ""),
+      });
+      for (const page of [bundle.index, ...bundle.documents]) {
+        page.body = page.body
+          .replaceAll("1.25x", factor + "x")
+          .replace("95% (all tiers)", "90% (all tiers)");
+      }
+    });
+  const candidate = await build(true);
+  const query = lookup(candidate);
+  const price = (tier: string, day: string, run = query) =>
+    run({
+      provider_id: "gemini",
+      model_id: "gemini-4-argon",
+      execution_mode: tier === "batch" ? "batch" : "request",
+      evaluated_at: day + "T12:00:00.000Z",
+      meter: { namespace: "kmodels", value: "cache_write_text" },
+      selectors: tier === "batch" ? [paid] : [paid, condition("served_service_tier", tier)],
+    });
+  for (const [tier, denominator] of [
+    ["standard", "200000"],
+    ["flex", "400000"],
+  ] as const) {
+    expect(rates(price(tier, "2027-01-14"), "cache_write_text")).toEqual([
+      { numerator: "1", denominator },
+    ]);
+    expect(price(tier, "2027-01-10").status).not.toBe("matched");
+    expect(price(tier, "2027-01-12").status).toBe("candidates");
+  }
+  expect(rates(price("priority", "2027-01-14"), "cache_write_text")).toEqual([
+    { numerator: "9", denominator: "1000000" },
+  ]);
+  const changed = lookup(await build(true, "1.5"));
+  expect(rates(price("standard", "2027-01-14", changed), "cache_write_text")).toEqual([
+    { numerator: "3", denominator: "500000" },
+  ]);
+  expect(rates(price("batch", "2027-01-14", changed), "cache_write_text")).toEqual([]);
+  const noProof = await build(false);
+  expect(rates(price("standard", "2027-01-14", lookup(noProof)), "cache_write_text")).toEqual([]);
+  expect(
+    noProof.pricing.data.books.flatMap((b) =>
+      b.offers.flatMap((o) => o.terms.filter((t) => t.term_key === "cache_write_text")),
+    ),
+  ).toHaveLength(0);
+}, 20000);
+
 it("exports model-qualified cache storage with a token-time denominator independently of invocation", () => {
   const data = priceDataExport(baseline.catalog, baseline.pricing);
   const book = data.providers[0]?.books.find(

@@ -83,7 +83,9 @@ dynamic product documentation as a refresh dependency.
   Language models with different fixed-point prices across public clusters retain one identity.
   Cluster observations alone do not establish a caller-selectable billing location or a mapping
   from an API hostname to that cluster. The reviewed endpoint tariff described below owns current
-  text prices. Older or unreviewed layouts retain their cluster-qualified observations without
+  text prices. A cluster's prompt image token quote cannot supply a public endpoint price.
+  The long-context text input amount cannot supply an image quote either.
+  Older or unreviewed layouts retain their cluster-qualified observations without
   admitting a direct inference-ID price association. Batch flags are cluster observations and do
   not split model identity.
   Conflicting intrinsic identity/capability fields across regions, or competing prices within the
@@ -114,8 +116,8 @@ endpoint. The inspector can annotate Maximum output while the finite context win
 independent. Ordinary request defaults, including the Responses reference's visible-output
 default, are not emitted as model maxima. In the absence of a model table, a model-specific
 API launch can independently establish the absence of a separate text-output cap. Match the
-exact launch heading, availability statement, output claim and corresponding model overview
-link. That statement has model scope and no endpoint attribution. Omitted limits remain unknown.
+exact launch heading, availability statement, output claim and corresponding overview or
+model-page link. That statement has model scope and no endpoint attribution. Omitted limits remain unknown.
 
 Evidence identifies the actual Models page and complete `llms-full.txt` body with its exact native
 section locator and original observation clock. It does not label the full-document hash with an
@@ -124,13 +126,17 @@ claim observation; identity, ordinary metadata and independently known tariffs s
 not enable source-wide omitted-fact retention.
 
 Preserve the structured `version` as identity. Dated aliases are evaluated at the
-observation time. Exact retired IDs that still redirect remain separate legacy rows. Each
+observation time. A dated release-note statement of completed shutdown must match its exact
+slug heading and month. An absent slug can then remain as retired with no inferred version or
+current tariff. Live inventory and explicit redirects take precedence over this fallback.
+Exact retired IDs that still redirect remain separate legacy rows. Each
 redirect resolves independently, so an unresolved target affects only its own legacy row.
 The [November image retirement guide](https://docs.x.ai/developers/migration/imagine-image-quality-nov-2)
 establishes `grok-imagine-image-quality` and the existing `grok-imagine-image-pro` redirect to
 `grok-imagine-image-2.0` at Low quality on the direct image generation and edit routes.
-The lookup fixes Low and the global endpoint, preserves resolution and input-image charges,
-and requires separate evidence for Batch. The guide publishes a date without a time zone.
+Only the legacy redirect binds Low and the global endpoint. A concurrent active version
+retains its own price conditions. Preserve resolution and input-image charges and require
+separate evidence for Batch. The guide publishes a date without a time zone.
 Collection admits the new prices from observations after that UTC calendar date as current
 snapshot evidence. Historical lookup still requires a verified start instant.
 The model inventory admits the public
@@ -180,6 +186,8 @@ retirement redirects retain their own legacy identity and effective date. Compet
 alias and redirect identities remain ambiguous, including when only one identity has a reviewed
 endpoint tariff; selecting an offer cannot resolve that identity conflict.
 
+Regional, Batch, Priority and tool-cost headings allow changes in capitalization. Each heading
+must still be unique at its expected depth and its contents must establish the same contract.
 The dedicated Pricing page's **US Regional Endpoint Pricing** section owns the billing endpoints,
 eligible model IDs, and premium. Global text amounts come from its exact model/context rows.
 The US endpoint applies the independently published multiplier to those token prices, including
@@ -193,11 +201,10 @@ and the published discount rules. US Batch applicability has not been establishe
 candidate. Requested Priority is not a substitute for the realized response tier. Context length
 and endpoint remain separate conditions; none is inferred from a model ID without an owned rule.
 
-The Regional Endpoints guide explicitly assigns image, video, and voice APIs to the global
-endpoint. Their model-specific tariffs retain resolution, quality, input-media, and Batch
-conditions, but internal cluster duplication does not become a billing-region choice. Their
-associations fix the documented global endpoint; an incompatible supplied endpoint has no
-applicable price. This claim refreshes independently of the text endpoint premium. Speech to
+The Regional Endpoints guide explicitly assigns image and video APIs to the global endpoint.
+Only captures that also name the voice API establish that assignment for Speech to Speech.
+The model tariffs retain resolution, quality, input-media and Batch conditions. Cluster duplicates
+collapse under the documented global endpoint. An incompatible endpoint has no applicable price. This claim refreshes independently of the text endpoint premium. Speech to
 Speech exposes its audio-duration and text-input-event tariffs together: the event identifies the
 billable quantity and does not require an operation selector to view its rate.
 

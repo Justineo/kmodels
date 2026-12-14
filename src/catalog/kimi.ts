@@ -1238,6 +1238,20 @@ function displayNames(body: string): string[] {
   return [...new Set(names)];
 }
 
+function seriesContext(body: string, id: string): number | undefined {
+  const series = /^kimi-(k\d+)(?:[.-]|$)/.exec(id)?.[1]?.toUpperCase();
+  if (!series) return;
+  const claims = [
+    ...markdownProse(body).matchAll(
+      /^(?:All (K\d+) series models support a ([\d,]+)-token context window\.|(K\d+) 系列模型均支持 ([\d,]+) tokens 上下文窗口。)$/gm,
+    ),
+  ].filter((match) => (match[1] ?? match[3]) === series);
+  const amount = claims[0]?.[2] ?? claims[0]?.[4];
+  if (claims.length !== 1 || !amount || !/^[1-9](?:\d*|\d{0,2}(?:,\d{3})+)$/.test(amount)) return;
+  const value = Number(amount.replaceAll(",", ""));
+  return Number.isSafeInteger(value) ? value : undefined;
+}
+
 function pricingModel(
   input: Input,
   extractor: PricingExtractor,
@@ -1258,7 +1272,8 @@ function pricingModel(
     throw new Error(`Kimi pricing columns disagree with the row for ${id}`);
   const contextColumn = columns.indexOf("context");
   const context = contextColumn === -1 ? undefined : row[contextColumn];
-  const contextTokens = context === undefined ? undefined : tokenCount(context);
+  const contextTokens =
+    context === undefined ? (batch ? undefined : seriesContext(body, id)) : tokenCount(context);
   if (contextColumn !== -1 && contextTokens === undefined)
     throw new Error(`Kimi pricing omitted context for ${id}`);
   const conditions: SourcePriceFact["conditions"] = {

@@ -379,6 +379,74 @@ it("uses a flattened card's exact price when the public model omits that quote",
   ).toEqual([{ name: "Completions", path: "v1/completions" }]);
 });
 
+it("checks Developer rates independently when preview inventory has zero placeholders", async () => {
+  const inventory = inventorySchema.parse(
+    JSON.parse(await fixture("inference-current-public.json")),
+  );
+  const sample = inventory.data[0];
+  if (!sample) throw Error("Missing inventory model");
+  inventory.data.push({
+    ...sample,
+    id: "inkling-2-small",
+    name: "Inkling 2 Small",
+    preview: true,
+    pricing: { prompt: "0", completion: "0" },
+  });
+  const candidate = await collect((input) => {
+    input.inventory = inventory;
+    const { catalog } = input;
+    catalog.index.body = catalog.index.body.replace(
+      "| [OpenAI GPT OSS]",
+      "| [Inkling 2 Small](/models/inkling-2-small.md) **Preview** | `inkling-2-small` | 594 billion | 64K / 256K | 1500 |\n| [OpenAI GPT OSS]",
+    );
+    catalog.documents.push({
+      url: "https://inference-docs.cerebras.ai/models/inkling-2-small.md",
+      body: [
+        "# Inkling 2 Small",
+        "Model ID: `inkling-2-small`. Developer tier (Pay as You Go) pricing: $0.19 per million input tokens and $1.50 per million output tokens.",
+        "Model ID",
+        "`inkling-2-small`",
+        "### Pricing",
+        "per million tokens",
+        "Input",
+        "$0.19",
+        "Output",
+        "$1.50",
+      ].join("\n\n"),
+    });
+  });
+  const lookupRate = lookup(candidate);
+  const page =
+    '"text":"Developer Tier Pricing","rows":[{"cells":["Model","Speed","Input","Output"]},{"cells":["[TML]Inkling 2 Small","1500","$$0.19/M tokens","$$1.50/M tokens"]}]}';
+  const audit = checkCerebras(lookupRate, inventory, page);
+  expect(audit.complete).toBe(true);
+  expect(audit.checks.map((q) => q.ok)).toEqual([true, true, true, true, true, true]);
+  expect(
+    checkCerebras(lookupRate, inventory, page.replace("0.19", "0.29")).checks.filter((q) => !q.ok),
+  ).toHaveLength(1);
+  expect(checkCerebras(lookupRate, inventory).complete).toBe(false);
+  for (const invalid of [
+    page.replace('"Input","Output"', '"Output","Input"'),
+    page.replace(',"rows"', ',"_type":"block","rows"'),
+    page.replace("$$0.19/M tokens", "$$0.19/token"),
+    page + page,
+  ])
+    expect(checkCerebras(lookupRate, inventory, invalid).complete).toBe(false);
+  const collision = structuredClone(inventory);
+  collision.data.push({ ...sample, id: "not-the-preview", name: "Inkling 2 Small" });
+  expect(checkCerebras(lookupRate, collision, page).complete).toBe(false);
+  const only = await collect(
+    (input) => {
+      input.inventory = inventory;
+    },
+    undefined,
+    true,
+  );
+  expect(lookup(only)({ provider_id: "cerebras", model_id: "inkling-2-small" }).status).not.toBe(
+    "matched",
+  );
+});
+
 it("matches current public API IDs and rates without a protocol or commercial selector", async () => {
   const candidate = await collect();
   const query = lookup(candidate);

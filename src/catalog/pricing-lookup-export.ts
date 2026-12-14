@@ -66,6 +66,33 @@ function selectProviderIds(
   return selected;
 }
 
+// Published 3.0 readers reject extra schedule fields. Omit the entire affected
+// partition of times so neither a bare weekday rule nor an orphan remainder leaks.
+function portableVocabulary(vocabulary: PriceDataProvider["vocabulary"]) {
+  const omitted = new Set<string>();
+  for (const atom of vocabulary.atoms)
+    if (
+      atom.kind === "categorical_value" &&
+      atom.schedule?.kind === "weekly_time_windows" &&
+      atom.schedule.exclude_public_holidays
+    )
+      omitted.add(canonicalJson(atom.dimension));
+  if (!omitted.size) return vocabulary;
+  return {
+    ...vocabulary,
+    atoms: vocabulary.atoms.map((atom) => {
+      if (
+        atom.kind !== "categorical_value" ||
+        !atom.schedule ||
+        !omitted.has(canonicalJson(atom.dimension))
+      )
+        return atom;
+      const { schedule: _schedule, ...value } = atom;
+      return value;
+    }),
+  };
+}
+
 function exportProvider(
   catalog: Catalog,
   pricing: PricingCatalogEnvelope,
@@ -102,7 +129,7 @@ function exportProvider(
             publication: snapshot.publication,
             refresh_failure: snapshot.refresh_failure,
           },
-    vocabulary,
+    vocabulary: portableVocabulary(vocabulary),
     applicabilities,
     books: books.map((book) => exportBook(book, intern)),
     models: models.map((model) => ({

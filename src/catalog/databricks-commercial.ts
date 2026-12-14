@@ -67,6 +67,8 @@ function modelBook(
   const [modelRef] = book.scope.model_refs;
   const model =
     book.scope.model_refs.length === 1 && modelRef !== undefined ? models.get(modelRef) : undefined;
+  // The serving-endpoint reference does not establish Unity response counters.
+  const inputs = model?.model_id.startsWith("system.ai.") ? indexPricingInputs([]) : inputIndex;
   const offers = book.offers.flatMap((offer) => {
     if (offer.offer_key !== "usage") return [];
     const states = offer.states.flatMap((state) => {
@@ -83,7 +85,7 @@ function modelBook(
     });
     const rateMeters = offer.terms.flatMap((term) => (term.kind === "rate" ? [term.meter] : []));
     const terms = offer.terms.flatMap((term) =>
-      inferenceTerm(term, model, inputIndex, rateMeters, input),
+      inferenceTerm(term, model, inputs, rateMeters, input),
     );
     if (states.length + terms.length === 0) return [];
     return [

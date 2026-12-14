@@ -664,7 +664,7 @@ function endpointPrices(
   batchMultipliers: Map<string, string> | undefined,
   priorityMultiplier: string | undefined,
 ): ProviderModel[] {
-  const regional = markdownSection(pricing, 2, "US Regional Endpoint Pricing");
+  const regional = pricingSection(pricing, "US Regional Endpoint Pricing");
   if (regional === undefined) throw new Error("xAI endpoint pricing scope is unavailable");
   const endpointRow = regional.match(/^\| Base URL \| `([^`]+)` \| `([^`]+)` \|$/m);
   const modelRow = regional.match(
@@ -741,6 +741,10 @@ function endpointPrices(
   });
 }
 
+function pricingSection(pricing: string, name: string): string | undefined {
+  return markdownSection(pricing, 2, name, { ignoreCase: true });
+}
+
 function isMediaModel(model: ProviderModel): boolean {
   return model.tasks.some(
     (task) =>
@@ -750,15 +754,20 @@ function isMediaModel(model: ProviderModel): boolean {
 
 function globalMediaPrices(llms: string, models: ProviderModel[]): ProviderModel[] {
   const regions = markdownProse(section(llms, "/developers/advanced-api-usage/regions"));
+  const includesVoice = regions.includes(
+    "The image generation, video generation, and voice APIs are not served by the US endpoint; use the global endpoint for those.",
+  );
   if (
     !regions.includes("`https://api.x.ai` is the global endpoint.") ||
-    !regions.includes(
-      "The image generation, video generation, and voice APIs are not served by the US endpoint; use the global endpoint for those.",
-    )
+    (!includesVoice &&
+      !regions.includes(
+        "The image generation and video generation APIs are not served by the US endpoint; use the global endpoint for those.",
+      ))
   )
     throw new Error("xAI global media endpoint scope changed");
   return models.map((model) => {
-    if (!isMediaModel(model)) return model;
+    if (!isMediaModel(model) || (!includesVoice && model.tasks.includes("speech_to_speech")))
+      return model;
     const prices = model.price_facts.map((rate) => {
       const { region: _cluster, ...conditions } = rate.conditions;
       return { ...rate, conditions: { ...conditions, endpoint: "https://api.x.ai/v1" } };
@@ -1346,10 +1355,7 @@ function batchPricingMultipliers(
   pricing: string,
   models: { name: string; aliases: string[] }[],
 ): Map<string, string> {
-  const batch = pricing.slice(
-    pricing.indexOf("## Batch API Pricing"),
-    pricing.indexOf("## Priority Processing Pricing"),
-  );
+  const batch = pricingSection(pricing, "Batch API Pricing") ?? "";
   const groups = [...batch.matchAll(/^\*\*(\d+)% off standard rates\*\*\n+((?:- [^\n]+\n?)+)/gm)];
   const batchMultipliers = new Map<string, string>();
   for (const match of groups) {
@@ -1378,7 +1384,7 @@ function batchPricingMultipliers(
 }
 
 function priorityPricingMultiplier(pricing: string): string {
-  const priority = pricing.slice(pricing.indexOf("## Priority Processing Pricing"));
+  const priority = pricingSection(pricing, "Priority Processing Pricing") ?? "";
   const multiplier = priority.match(/billed at a \*\*([\d.]+)x\*\* premium/)?.[1];
   if (
     multiplier === undefined ||
@@ -1782,7 +1788,7 @@ function commercialEvidence(
   });
   const imageGenerationPricing =
     reviewClaim(input, "image_generation_tool_pricing_drift", () => {
-      const costs = markdownSection(pricing, 3, "Tool Invocation Costs");
+      const costs = markdownSection(pricing, 3, "Tool Invocation Costs", { ignoreCase: true });
       const lines = markdownProse(costs ?? "")
         .split("\n")
         .map((line) => line.trim());
@@ -2102,7 +2108,7 @@ function currentModels(
     pricing === undefined
       ? undefined
       : reviewClaim(input, "batch_media_pricing_terms_contract_drift", () => {
-          const batch = markdownSection(pricing, 2, "Batch API Pricing");
+          const batch = pricingSection(pricing, "Batch API Pricing");
           if (
             batch === undefined ||
             !markdownProse(batch).includes(
@@ -2487,7 +2493,7 @@ function fallbackVoiceModels(
 
 function transcriptionModels(input: ParseInput, llms: string): ProviderModel[] {
   const guide = section(llms, "/developers/model-capabilities/audio/speech-to-text");
-  const selection = markdownSection(guide, 2, "Model Selection");
+  const selection = markdownSection(guide, 2, "Model Selection", { ignoreCase: true });
   if (selection === undefined) throw new Error("xAI transcription model selection was not found");
   const prose = markdownProse(selection);
   if (!prose.includes("| Model | Description |") || !guide.includes("https://api.x.ai/v1/stt"))
@@ -2507,7 +2513,11 @@ function transcriptionModels(input: ParseInput, llms: string): ProviderModel[] {
   );
 }
 
-function lifecycleModels(input: ParseInput, llms: string): ProviderModel[] {
+function lifecycleModels(
+  input: ParseInput,
+  llms: string,
+  releases: ReleaseSection[],
+): ProviderModel[] {
   const lifecycle = section(llms, "/developers/migration/may-15-retirement");
   const dateMatch = lifecycle.match(/Effective (May) (\d{1,2}), (\d{4}) at 12:00 PM PT/);
   if (dateMatch?.[2] === undefined || dateMatch[3] === undefined)
@@ -2547,10 +2557,6 @@ function lifecycleModels(input: ParseInput, llms: string): ProviderModel[] {
   )
     throw new Error("xAI redirect model and replacement evidence changed");
   const isLegacy = Date.parse(input.observedAt) >= Date.parse(instant);
-  const releases =
-    reviewClaim(input, "lifecycle_release_notes_contract_drift", () =>
-      releaseSections(section(llms, "/developers/release-notes")),
-    ) ?? [];
   return redirected.map((id) =>
     model(input, id, {
       release_date: releaseDate(releases, id, id),
@@ -2758,11 +2764,38 @@ export function parseXaiCatalog(input: ParseInput): SourceParseResult {
   const catalog = embeddedModels(input, bundle.index.body);
   const current = currentModels(input, catalog, bundle.index.body, llms);
   const lifecycle =
-    reviewClaim(input, "lifecycle_contract_drift", () => lifecycleModels(input, llms)) ?? [];
+    reviewClaim(input, "lifecycle_contract_drift", () =>
+      lifecycleModels(input, llms, current.releases),
+    ) ?? [];
   const transcription =
     reviewClaim(input, "transcription_model_contract_drift", () =>
       transcriptionModels(input, llms),
     ) ?? [];
+  // A completed shutdown owns the slug only. Redirects and live versions
+  // cannot be retired from an end-of-life heading alone.
+  const listed = [...current.models, ...lifecycle, ...transcription];
+  for (const { date, body } of current.releases) {
+    for (const [, id, month, day, year] of body.matchAll(
+      /^### ([a-z0-9.-]+) end of life\n+\x60\1\x60 reached end of life on ([A-Z][a-z]+) (\d{1,2}), (\d{4}) and is no longer served on the API\.$/gm,
+    )) {
+      if (
+        !id ||
+        !month ||
+        !day ||
+        !modelIdSchema.safeParse(id).success ||
+        listed.some((m) => m.model_id === id || m.aliases.includes(id))
+      )
+        continue;
+      if (
+        year !== date.slice(0, 4) ||
+        monthNumber.get(month.toLowerCase()) !== Number(date.slice(5))
+      )
+        continue;
+      const end = z.iso.date().safeParse(date + "-" + day.padStart(2, "0"));
+      if (end.success && end.data <= input.observedAt.slice(0, 10))
+        lifecycle.push(model(input, id, { status: "retired", retired_at: end.data }));
+    }
+  }
   const imageRedirect = imageRetirement(input, llms);
   const fixedLowIds = new Set<string>();
   if (imageRedirect !== undefined) {
@@ -2826,7 +2859,7 @@ export function parseXaiCatalog(input: ParseInput): SourceParseResult {
     commercial_facts: extractXaiCommercialFacts(models, input.source.id, current.evidence),
     pricing_inputs: pricingInputs,
     inference_prices: models.flatMap((model) => {
-      const fixedLow = fixedLowIds.has(model.model_id);
+      const fixedLow = model.status === "legacy" && fixedLowIds.has(model.model_id);
       const offers = fixedLow ? (["direct"] as const) : xaiModelOfferKeys(model);
       const fixed_selectors = [
         ...(isMediaModel(model) ? [fixedSelector("endpoint", "https://api.x.ai/v1")] : []),

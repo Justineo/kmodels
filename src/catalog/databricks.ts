@@ -158,6 +158,7 @@ function parseModels(input: Input) {
     throw new Error("Databricks partner-model limit boundary changed");
   const models: ProviderModel[] = [];
   const anchors = new Map<string, string>();
+  const alternate: ProviderModel[] = [];
   const details = $("main h2#foundation-model-apis-model-details");
   const headings = details.length > 0 ? details.nextUntil("h2").filter("h3") : $("main h2");
   headings.each((_index, element) => {
@@ -169,14 +170,33 @@ function parseModels(input: Input) {
       .add(section.find("p, li"))
       .map((_paragraphIndex, paragraph) => text($(paragraph).text()))
       .get();
-    const id = paragraphs
-      .find((value) => value.startsWith("Endpoint name:"))
-      ?.slice("Endpoint name:".length)
-      .trim();
-    if (id === undefined || !modelIdSchema.safeParse(id).success) return;
+    const endpoints = paragraphs.filter((p) => p.startsWith("Endpoint name:"));
+    const names = paragraphs.filter((p) => p.startsWith("Model service name:"));
+    if (endpoints.length > 1 || names.length > 1)
+      throw new Error("Databricks repeated a labeled address in one model section");
+    const id = endpoints[0]?.slice("Endpoint name:".length).trim();
+    const service = /^Model service name:\s*(system\.ai\.[a-z0-9-]+)$/.exec(names[0] ?? "")?.[1];
+    const unityOnly = content.includes("available only through Unity Gateway");
+    const blocked =
+      id &&
+      (unityOnly || content.includes(`Queries to the ${id} serving endpoint are not supported`));
+    const gateway =
+      service &&
+      (unityOnly ||
+        content.includes(
+          `Query this model through Unity Gateway using the model service name ${service}`,
+        ));
+    if (!id && !(details.length === 1 && gateway)) return;
+    const primary = id && !blocked ? id : service;
+    if (
+      !primary ||
+      !modelIdSchema.safeParse(primary).success ||
+      (id && !modelIdSchema.safeParse(id).success)
+    )
+      return;
     for (const element of heading.add(heading.find("a[id]")).toArray()) {
       const anchor = $(element).attr("id");
-      if (anchor) anchors.set(anchor, id);
+      if (anchor) anchors.set(anchor, primary);
     }
     const name = text(heading.text());
     const inputText = paragraphs
@@ -184,20 +204,24 @@ function parseModels(input: Input) {
       ?.slice("Supported inputs:".length)
       .trim();
     if (name === "") throw new Error(`Databricks model section omitted labeled fields for ${id}`);
-    const inputModalities = inputText === undefined ? [] : modalities(inputText);
+    const generation = paragraphs.find((value) =>
+      value.includes("accepts text and image inputs and generates text"),
+    );
+    const inputModalities =
+      inputText !== undefined ? modalities(inputText) : generation ? modalities("text, image") : [];
     if (inputText !== undefined && inputModalities.length === 0)
       throw new Error(`Databricks model section omitted modalities for ${id}`);
-    const summary = description(paragraphs);
+    const summary = generation ?? description(paragraphs);
     const outputModalities: Modality[] = /generated images alongside text|image output/i.test(
       content,
     )
       ? ["text", "image"]
-      : /embedding/i.test(`${id} ${name} ${content}`)
+      : /embedding/i.test(`${primary} ${name} ${content}`)
         ? ["embedding"]
         : ["text"];
     const modelModalities = { input: inputModalities, output: outputModalities };
     const tasks = classifyModelTasks({
-      modelId: id,
+      modelId: primary,
       name,
       rawType: undefined,
       modalities: modelModalities,
@@ -210,10 +234,10 @@ function parseModels(input: Input) {
     const contextTokens = contextLimit(content);
     const maxOutputTokens = outputLimit(content);
     const embeddingDimensions = dimensions(content);
-    models.push({
+    const address = (modelId: string): ProviderModel => ({
       ...baseModel({
         providerId: input.provider.id,
-        id,
+        id: modelId,
         name,
         sourceId: input.source.id,
         observedAt: input.observedAt,
@@ -247,6 +271,18 @@ function parseModels(input: Input) {
       release_stage: preview ? "preview" : "unknown",
       scope: "regional_catalog",
     });
+    // Match each commercial label once. A second address on a card proves
+    // identity only and must not inherit a route or a tariff.
+    models.push(address(primary));
+    if (id && service) {
+      if (blocked)
+        alternate.push({
+          ...address(id),
+          status: "unknown",
+          model_card: { access: "Serving endpoint not supported" },
+        });
+      else alternate.push(address(service));
+    }
   });
   const extractor = input.source.extractor;
   if (extractor.kind !== "databricks-catalog") throw new Error("Wrong Databricks extractor");
@@ -256,9 +292,14 @@ function parseModels(input: Input) {
     extractor.minModels,
     extractor.maxModels,
   );
-  const ids = new Set(models.map((model) => model.model_id));
-  if (ids.size !== models.length) throw new Error("Databricks catalog repeated an endpoint ID");
-  return { models: models.sort((left, right) => left.uid.localeCompare(right.uid)), anchors };
+  const ids = new Set([...models, ...alternate].map((m) => m.model_id));
+  if (ids.size !== models.length + alternate.length)
+    throw new Error("Databricks catalog repeated an endpoint ID");
+  return {
+    models: models.sort((left, right) => left.uid.localeCompare(right.uid)),
+    anchors,
+    alternate,
+  };
 }
 
 function document(bundle: z.infer<typeof linkedBundleSchema>, path: string): string | undefined {
@@ -267,14 +308,22 @@ function document(bundle: z.infer<typeof linkedBundleSchema>, path: string): str
   return matches[0]?.body;
 }
 
-function endpointIds($: Document, selection: Selection): string[] {
+function addressIds(
+  $: Document,
+  selection: Selection,
+  scope: "endpoint" | "regional" = "endpoint",
+): string[] {
   return [
     ...new Set(
       selection
         .find("code")
         .map((_index, element) => text($(element).text()))
         .get()
-        .filter((value) => /^databricks-[a-z0-9._-]+$/i.test(value)),
+        .filter(
+          (value) =>
+            /^databricks-[a-z0-9._-]+$/i.test(value) ||
+            (scope === "regional" && /^system\.ai\.[a-z0-9-]+$/.test(value)),
+        ),
     ),
   ];
 }
@@ -319,7 +368,7 @@ function applyApiSupport(models: ProviderModel[], tasksBody: string, referenceBo
         const cells = $(row).children("td");
         const task = text(cells.eq(0).text());
         if (task !== "General purpose" && task !== "Embeddings") return;
-        const ids = endpointIds($, cells.eq(2)).sort();
+        const ids = addressIds($, cells.eq(2)).sort();
         const previous = tasks.get(task);
         if (ids.length === 0 || (previous !== undefined && previous.join() !== ids.join()))
           throw new Error(`Databricks ${task} task matrix changed`);
@@ -339,7 +388,7 @@ function applyApiSupport(models: ProviderModel[], tasksBody: string, referenceBo
   const generalIds = new Set(general);
   const embeddingIds = new Set(embeddings);
   for (const model of models) {
-    if (!assigned.has(model.model_id)) continue;
+    if (model.status === "unknown" || !assigned.has(model.model_id)) continue;
     const taskOperations: ProviderModel["tasks"] = [];
     if (generalIds.has(model.model_id)) taskOperations.push("text_generation");
     if (embeddingIds.has(model.model_id)) taskOperations.push("embeddings");
@@ -417,8 +466,8 @@ function applyBatch(models: ProviderModel[], body: string, input: Input): void {
         const cells = $(row).children("td");
         const payCell = cells.eq(pay);
         const batchCell = cells.eq(aiFunctions);
-        for (const id of endpointIds($, payCell)) payPerToken.add(id);
-        for (const id of endpointIds($, batchCell)) batch.add(id);
+        for (const id of addressIds($, payCell, "regional")) payPerToken.add(id);
+        for (const id of addressIds($, batchCell, "regional")) batch.add(id);
       });
   });
   if (!hasMatrix) {
@@ -435,11 +484,12 @@ function applyBatch(models: ProviderModel[], body: string, input: Input): void {
     if (!catalog.has(id))
       throw new Error(`Databricks regional matrix named unknown catalog model ${id}`);
   for (const model of models)
-    model.capabilities.batch = batch.has(model.model_id)
-      ? true
-      : payPerToken.has(model.model_id)
-        ? false
-        : "unknown";
+    if (model.status !== "unknown")
+      model.capabilities.batch = batch.has(model.model_id)
+        ? true
+        : payPerToken.has(model.model_id)
+          ? false
+          : "unknown";
 }
 
 const ignoredIdentityTokens = new Set([
@@ -1333,14 +1383,17 @@ function priorityModels(
       .find("tbody tr")
       .each((_rowIndex, row) => {
         const cells = $(row).children("td");
-        const ids = endpointIds($, cells.eq(2));
+        const ids = addressIds($, cells.eq(2));
         const note = text(cells.eq(3).text());
+        const service = text(cells.eq(2).text());
         if (
-          ids.length === 0 &&
-          /^system\.ai\.[a-z0-9-]+$/u.test(text(cells.eq(2).text())) &&
+          !ids.length &&
+          /^system\.ai\.[a-z0-9-]+$/u.test(service) &&
           note === "Query through Unity Gateway."
-        )
-          return;
+        ) {
+          if (!catalog.has(service)) return;
+          ids.push(service);
+        }
         if (ids.length !== 1) throw new Error("Databricks priority row omitted its endpoint ID");
         const id = ids[0];
         if (id === undefined || !catalog.has(id))
@@ -1526,6 +1579,10 @@ function applyImagePassThroughPricing(
 
 function applyLifecycle(models: ProviderModel[], body: string, observedAt: string): void {
   const $ = load(body);
+  const endpoints = models.filter(
+    (m) => m.status !== "unknown" && !m.model_id.startsWith("system.ai."),
+  );
+  const services = models.filter((m) => m.model_id.startsWith("system.ai."));
   const seen = new Set<string>();
   $("main table").each((_tableIndex, table) => {
     const headers = $(table)
@@ -1558,14 +1615,18 @@ function applyLifecycle(models: ProviderModel[], body: string, observedAt: strin
         if (redirectDate !== undefined && redirectEnd === undefined)
           throw new Error(`Databricks lifecycle contains an invalid redirect date for ${label}`);
         const retiredAt = redirectEnd ?? announcedRetirement;
-        const replacements = (values[2] ?? "")
-          .replace(/\. To allow.*$/i, "")
-          .split(/\s+or\s+/i)
-          .flatMap((value) => matched(models, value, false).map((model) => model.model_id));
-        for (const model of matched(models, label, false)) {
-          model.retired_at = retiredAt;
-          model.status = retiredAt <= observedAt.slice(0, 10) ? "retired" : "deprecated";
-          model.replacement_model_ids = [...new Set(replacements)].sort();
+        const replacements = (values[2] ?? "").replace(/\. To allow.*$/i, "").split(/\s+or\s+/i);
+        for (const family of [endpoints, services]) {
+          for (const model of matched(family, label, false)) {
+            model.retired_at = retiredAt;
+            model.status = retiredAt <= observedAt.slice(0, 10) ? "retired" : "deprecated";
+            const targets = replacements.flatMap((value) => {
+              const same = matched(family, value, false);
+              // A Gateway-only successor has no usable serving endpoint.
+              return same.length || family === services ? same : matched(services, value, false);
+            });
+            model.replacement_model_ids = [...new Set(targets.map((t) => t.model_id))].sort();
+          }
         }
       });
   });
@@ -1661,7 +1722,8 @@ export function parseDatabricksCatalog(input: Input): SourceParseResult {
     bundle,
     "/aws/en/machine-learning/foundation-model-apis/api-reference",
   );
-  const { models, anchors } = parseModels({ ...input, body: bundle.index.body });
+  const { models, anchors, alternate } = parseModels({ ...input, body: bundle.index.body });
+  const addresses = [...models, ...alternate];
   try {
     const calling = document(bundle, "/aws/en/machine-learning/model-serving/function-calling");
     if (calling !== undefined) applyFunctionCalling(models, calling);
@@ -1674,7 +1736,7 @@ export function parseDatabricksCatalog(input: Input): SourceParseResult {
   );
   if (apiReference !== undefined && modelTypes !== undefined) {
     try {
-      applyApiSupport(models, modelTypes, apiReference);
+      applyApiSupport(addresses, modelTypes, apiReference);
     } catch {
       input.onContractFinding?.(contractExtensionEvidence(["/documents/api-support"]));
     }
@@ -1682,9 +1744,9 @@ export function parseDatabricksCatalog(input: Input): SourceParseResult {
   const regions =
     document(bundle, "/aws/en/unity-gateway/model-region-availability") ??
     document(bundle, "/aws/en/machine-learning/model-serving/foundation-model-overview");
-  if (regions !== undefined) applyBatch(models, regions, input);
+  if (regions !== undefined) applyBatch(addresses, regions, input);
   const lifecycle = document(bundle, "/aws/en/machine-learning/retired-models-policy");
-  if (lifecycle !== undefined) applyLifecycle(models, lifecycle, input.observedAt);
+  if (lifecycle !== undefined) applyLifecycle(addresses, lifecycle, input.observedAt);
   const limits = document(bundle, "/aws/en/machine-learning/foundation-model-apis/limits");
   if (limits !== undefined) applyOutputLimits(models, limits);
   const releases = document(bundle, "/aws/en/feed.xml");
@@ -1799,7 +1861,7 @@ export function parseDatabricksCatalog(input: Input): SourceParseResult {
           input.onPricingReconciliation,
         );
   return {
-    models: result,
+    models: [...result, ...alternate].sort((a, b) => a.uid.localeCompare(b.uid)),
     pricing_inputs: pricingInputs,
     inference_prices: result
       .filter((model) => model.price_facts.length + model.raw_price_facts.length > 0)
@@ -1812,7 +1874,10 @@ export function parseDatabricksCatalog(input: Input): SourceParseResult {
         evidence: [
           {
             source_ref: input.source.id,
-            locator: { kind: "provider_key" as const, value: `Endpoint name: ${model.model_id}` },
+            locator: {
+              kind: "provider_key" as const,
+              value: `${model.model_id.startsWith("system.ai.") ? "Model service name" : "Endpoint name"}: ${model.model_id}`,
+            },
           },
         ],
       })),

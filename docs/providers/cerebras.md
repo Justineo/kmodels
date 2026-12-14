@@ -79,13 +79,21 @@ No protocol graph, authentication contract or account discovery is required for 
 ### Published rates
 
 Public model rates are USD per million tokens. The native per-token API values are scaled with exact
-decimal arithmetic. Its exact-scope quotes take precedence over conflicting model-card quotes;
-the shared resolver preserves superseded card evidence. A structured model-card rate is independent
+decimal arithmetic. Its qualified quotes take precedence over conflicting model-card quotes.
+The shared resolver preserves superseded card evidence. A structured model-card rate is independent
 supporting evidence and supplies a missing API quote. Narrative duplicates are not additional rates.
 Collection checks each readable public quote against that source's exact model, meter and rate.
 After deployment the audit reads the entire public feed again and compares its native per-token
 values with fresh, unqualified USD token prices returned by the public lookup. An empty list,
 duplicate identity or unreadable quote cannot verify a deployment.
+
+The public feed's unqualified zero on a preview model is informational evidence. It cannot
+establish a Developer rate. The catalog accepts the exact Preview badge after a model link.
+A labeled card amount must agree with its explicit Developer summary when present. Without a
+paid quote, that direction remains unknown. For such zeros the independent deployment audit
+requires a unique row in the [Developer Tier Pricing table](https://www.cerebras.ai/pricing)
+bound by a display name unique in the public inventory. Preserve the original inventory and this companion in
+the same audit capture. A missing or ambiguous witness leaves verification incomplete.
 
 Flattened Markdown cards use the labeled Model ID and title to corroborate the exact catalog row.
 The owned Pricing section publishes independent Input and Output quotes per million tokens. These
@@ -105,7 +113,7 @@ same model card's paid-tier summary own its PAYG context and output limits. Roun
 Free Trial-only counts do not establish a larger paid limit. The public model API's unqualified
 limits fill missing metadata; they do not override these explicitly qualified card facts. This
 also preserves card-owned capabilities and maturity while admitting exact API-only identities.
-Canonical pricing still reads each source's independent rates and gives the native API quote
+Canonical pricing still reads each source's independent rates and gives a qualified native API quote
 precedence over a conflicting card amount, regardless of the merged model's intermediate prices.
 
 The default public API format owns the native prompt/completion quotes. Compatibility serializer

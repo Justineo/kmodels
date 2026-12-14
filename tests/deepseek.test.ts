@@ -783,7 +783,7 @@ describe("DeepSeek adapters", () => {
     expect(manifest("deepseek")).not.toHaveProperty("supersededModelIds");
     const catalogSource = source("deepseek-catalog");
     expect(catalogSource).toMatchObject({
-      extractorVersion: "deepseek-catalog-v32",
+      extractorVersion: "deepseek-catalog-v33",
       fields: expect.arrayContaining(["api_endpoints", "pricing_inputs"]),
       linkedDocuments: {
         minDocuments: 0,
@@ -1446,7 +1446,16 @@ describe("DeepSeek adapters", () => {
       ) ?? [];
     expect(periods.map(({ key }) => key).sort()).toEqual(["off_peak", "peak"]);
     for (const atom of periods) {
-      expect(atom).not.toHaveProperty("schedule");
+      expect(atom).toMatchObject({
+        schedule:
+          atom.key === "peak"
+            ? {
+                kind: "weekly_time_windows",
+                time_zone: "UTC",
+                exclude_public_holidays: { country_code: "CN", time_zone: "Asia/Shanghai" },
+              }
+            : { kind: "weekly_time_remainder" },
+      });
       expect(atom.definition).toContain(rule);
       expect(atom.definition).toContain("caller supplies");
     }

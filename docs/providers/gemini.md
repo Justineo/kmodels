@@ -64,8 +64,10 @@ unknown.
 
 `gemini-models` starts at the [Google AI Studio model index](https://aistudio.google.com/docs/models)
 and follows official model cards. The migration serves template Markdown directly or in a single
-HTML no-script fallback. Decode its owned model tables and lifecycle rows while keeping legacy
-HTML bundles replayable. Fixed
+HTML no-script fallback. Decode template tables and Markdown cells in embedded HTML rows.
+Read the linked capability label and its adjacent support status together. Duration and timeout
+labels delimit token declarations without supplying token limits. Legacy HTML bundles remain
+replayable. Fixed
 first-party companions provide lifecycle, changelog, Gemma identity, and Interactions routes. This
 source owns model identity and does not depend on the pricing page.
 
@@ -245,6 +247,15 @@ Gemma's explicit free storage declaration is one unqualified zero rate. Storage 
 generation execution choices or token-usage counters. Resource lookup and model details expose it
 independently of online/Batch model rates. An unsupported storage cell remains raw on that service
 and cannot make independently known generation rates unknown.
+
+For AI Studio pricing, a plain tier heading immediately above an embedded table carries the
+same scope as its corresponding template tab. The pricing notice and the
+[caching guide](https://aistudio.google.com/docs/caching) must agree on the start date and
+multiplier for Gemini 4 writes. A unique implicit-cache row identifies the exact model
+independently of the read discount. Use the
+paid tier's matching text input rate for written tokens only. Standard, Priority and Flex stay
+separate. Batch, reads, ordinary input and storage retain their own rules. Keep the published
+date precision and require an explicit observation time to resolve a future rate.
 
 The source publishes up to two invocation contexts, combined under the account relationships above:
 

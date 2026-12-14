@@ -8,7 +8,7 @@ import { addLimitDetailGroup, modelDocumentEvidence } from "./source-model-detai
 import type { LimitStatement } from "./model-limit-details.ts";
 import type { SourceManifest } from "./manifests.ts";
 import { apiEndpointKey, baseModel } from "./model.ts";
-import { publishedRate, scaleDecimal } from "./pricing.ts";
+import { decimalsEqual, publishedRate, rawPricingFact, scaleDecimal } from "./pricing.ts";
 import type { PricingReconciliationItem } from "./pricing-reconciliation.ts";
 import type { ParsedProviderModel as ProviderModel, SourcePriceFact } from "./pricing-source.ts";
 import {
@@ -242,6 +242,31 @@ export function parseCerebrasPublic(input: Input): SourceParseResult {
     items.map((item) => publicModel(input, item)),
   );
   verifyCerebrasRates(raw, result);
+  // Preview inventory mixes Free Trial and Developer availability. A bare zero
+  // in that feed cannot establish the price of a paid request.
+  for (const model of result) {
+    if (model.release_stage !== "preview") continue;
+    model.price_facts = model.price_facts.filter((rate) => {
+      if (!decimalsEqual(rate.price, "0")) return true;
+      model.raw_price_facts.push(
+        rawPricingFact(input.source.id, rate.meter, "informational", "unknown_applicability", {
+          label: "Preview inventory without a Developer tier qualification",
+          amount: rate.raw_price ?? rate.price,
+          meter: rate.meter,
+          unit: "token",
+          denomination: "USD",
+        }),
+      );
+      diagnostic(
+        input,
+        "unbound",
+        "preview_zero_requires_paid_quote",
+        model.model_id + ":" + rate.meter,
+      );
+      return false;
+    });
+    if (!model.price_facts.length) model.pricing_state = "unknown";
+  }
   reconcileRates(input, result);
   return { models: result, inference_prices: inferencePrices(input, result) };
 }
@@ -612,7 +637,12 @@ function catalogRows(input: Input, body: string): CatalogRow[] {
         (): CatalogRow => {
           if (rawName === undefined || rawId === undefined)
             throw new Error("model table omitted a value");
-          return { id: exactCode(rawId), ...modelLink(rawName), releaseStage };
+          const preview = rawName.endsWith(" **Preview**");
+          return {
+            id: exactCode(rawId),
+            ...modelLink(rawName.replace(/ \*\*Preview\*\*$/, "")),
+            releaseStage: preview ? "preview" : releaseStage,
+          };
         },
       );
       return parsed === undefined ? [] : [parsed];
@@ -677,6 +707,11 @@ function catalogCard(
     );
   if (structuredId === undefined) {
     const pricing = markdownSection(prose, 3, "Pricing");
+    const developer = [
+      ...prose.matchAll(
+        /^Model ID: \x60([^\x60]+)\x60\.[^\r\n]*?Developer tier \(Pay as You Go\) pricing: \$([\d.]+) per million input tokens and \$([\d.]+) per million output tokens\./gm,
+      ),
+    ];
     const rates = (
       [
         ["Input", "input_text"],
@@ -699,6 +734,17 @@ function catalogCard(
           amount === undefined
         )
           throw new Error(`Invalid Cerebras model card ${label} price`);
+        if (prose.includes("Developer tier (Pay as You Go) pricing:")) {
+          const paid = developer[0]?.[label === "Input" ? 2 : 3];
+          if (
+            developer.length !== 1 ||
+            developer[0]?.[1] !== row.id ||
+            !paid ||
+            !decimalSchema.safeParse(paid).success ||
+            !decimalsEqual(paid, amount)
+          )
+            throw new Error("Cerebras Developer price disagrees with its card");
+        }
         return amount;
       });
       return price === undefined

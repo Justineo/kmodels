@@ -31,6 +31,12 @@ exports omit retired accounting/unused fields and preserve evidence references, 
 commercial selection claims, interned scopes, validity and relationships. Known unit prices remain
 usable independently of accounting metadata.
 
+The audit envelope and website preserve structured weekly public-holiday exclusions. The
+portable 3.0 writer keeps the categorical values and definitions, omitting all schedules on
+that dimension when an exclusion is required. Existing strict readers reject the extra field,
+and dropping just the exception would misstate weekday applicability. Callers explicitly
+select the billing period.
+
 ## Queries and results
 
 Inference lookup accepts a provider and exact model ID. Commercial lookup additionally accepts a

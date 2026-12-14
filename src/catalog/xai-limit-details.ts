@@ -140,8 +140,10 @@ export function applyXaiLimitDetails(
       !announcement.includes(
         "text and image inputs with text-only output, and no text output limit.",
       ) ||
-      !announcement.includes(
-        `[${title} overview](/developers/${model.model_id.replaceAll(".", "-")})`,
+      !(
+        announcement.includes(
+          `[${title} overview](/developers/${model.model_id.replaceAll(".", "-")})`,
+        ) || announcement.includes(`[${title} model page](/developers/models/${model.model_id})`)
       )
     )
       continue;

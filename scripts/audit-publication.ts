@@ -75,6 +75,15 @@ export async function capture(dir: string, kind: AuditKind, rules: readonly stri
         ? official.format
         : "json";
     const { body: guide } = await fetchSource({ ...official, format });
+    if (
+      kind === "cerebras_token_rates" &&
+      cerebrasQuotes(JSON.parse(guide)).quotes.some((q) => q.previewName !== undefined)
+    ) {
+      const developer = await fetchSource(
+        researchPublicSource("cerebras-catalog", "https://www.cerebras.ai/pricing"),
+      );
+      return JSON.stringify({ inventory: guide, developer: developer.body });
+    }
     if (isCatalogReview(kind) && rules.some(pairedRule))
       return JSON.stringify({ guide, witnesses: await discoverWitnesses(kind, guide) });
     return guide;
@@ -288,7 +297,7 @@ export function confirmProducerGuide(
     ? linkedBundleSchema.pick({ index: true }).parse(JSON.parse(body)).index
     : { url: source.url, body };
   const facts = (text: string) => {
-    if (kind === "cerebras_token_rates") return cerebrasQuotes(JSON.parse(text));
+    if (kind === "cerebras_token_rates") return cerebrasQuotes(cerebrasGuideData(text).inventory);
     if (kind === "regional_audio") return regionalQuotes({ url: index.url, body: text });
     return publicInventory(kind, text, rules);
   };
@@ -577,7 +586,10 @@ export function checkPrices(
   lookup: ReturnType<typeof createInferencePriceLookup>,
   guide: string,
 ) {
-  if (kind === "cerebras_token_rates") return checkCerebras(lookup, JSON.parse(guide));
+  if (kind === "cerebras_token_rates") {
+    const { inventory, developer } = cerebrasGuideData(guide);
+    return checkCerebras(lookup, inventory, developer);
+  }
   if (kind === "anthropic_token_rates") {
     const { provider, source } = cases[kind];
     const checks = anthropicQuotes(guide).map((q) => {
@@ -623,9 +635,57 @@ export function checkPrices(
   };
 }
 
-export function checkCerebras(lookup: ReturnType<typeof createInferencePriceLookup>, raw: unknown) {
+function cerebrasGuideData(text: string) {
+  const raw: unknown = JSON.parse(text);
+  const capture = z.strictObject({ inventory: z.string(), developer: z.string() }).safeParse(raw);
+  if (!capture.success) return { inventory: raw, developer: undefined };
+  const inventory: unknown = JSON.parse(capture.data.inventory);
+  return { inventory, developer: capture.data.developer };
+}
+
+// Independently check Developer prices in the publisher's embedded table. The public
+// inventory binds the exact display name to the API ID but cannot attest a preview zero.
+function developerPrices(page: string) {
+  const sections = page.replaceAll('\\"', '"').split('"text":"Developer Tier Pricing"');
+  if (sections.length !== 2) return;
+  // Stop before the next content block so another tier cannot supply the row.
+  const section = sections[1]?.split('"_type":"block"', 1)[0];
+  const table = section?.match(/"rows":(\[\{.*?\}\])\}/)?.[1];
+  if (!table) return;
+  try {
+    const [header, ...rows] = z
+      .array(z.object({ cells: z.array(z.string()).length(4) }))
+      .parse(JSON.parse(table));
+    if (!isDeepStrictEqual(header?.cells, ["Model", "Speed", "Input", "Output"])) return;
+    return (name: string, field: string) => {
+      if (!name) return;
+      const matches = rows.filter(({ cells }) => cells[0]?.replace(/^\[[^\]]+\]/, "") === name);
+      if (matches.length !== 1) return;
+      return matches[0]?.cells[field === "prompt" ? 2 : 3]?.match(
+        /^\$\$((?:0|[1-9]\d{0,11})(?:\.\d{1,18})?)\/M tokens$/,
+      )?.[1];
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+export function checkCerebras(
+  lookup: ReturnType<typeof createInferencePriceLookup>,
+  raw: unknown,
+  developer?: string,
+) {
   const { complete, quotes } = cerebrasQuotes(raw);
-  const checks = quotes.map((q) => {
+  const prices = developerPrices(developer ?? "");
+  let verified = complete;
+  const checks = quotes.flatMap((q) => {
+    const { previewName } = q;
+    const preview = previewName !== undefined;
+    const expected = preview ? prices?.(previewName, q.field) : q.amount;
+    if (expected === undefined) {
+      verified = false;
+      return [];
+    }
     const result = lookup({
       provider_id: "cerebras",
       model_id: q.model_id,
@@ -633,11 +693,19 @@ export function checkCerebras(lookup: ReturnType<typeof createInferencePriceLook
     });
     return {
       ...q,
-      ...checkedRate(result, q.meter, q.amount, 1n, "cerebras-models", []),
+      ...checkedRate(
+        result,
+        q.meter,
+        expected,
+        preview ? 1_000_000n : 1n,
+        preview ? "cerebras-catalog" : "cerebras-models",
+        [],
+      ),
+      ...(preview ? { developer_per_million: expected } : {}),
       path: "/public_token_rates/" + q.model_id + "/" + q.field,
     };
   });
-  return { complete, checks };
+  return { complete: verified, checks };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -44,6 +44,12 @@ async function publicModels(body = guide, findings: SourceContractEvidence[] = [
     onContractFinding: (f) => findings.push(f),
   });
 }
+function checkPairedAddresses(models: Awaited<ReturnType<typeof publicModels>>["models"]) {
+  const services = models.filter((m) => m.model_id.startsWith("system.ai."));
+  expect(services).toHaveLength(69);
+  expect(models.length - services.length).toBe(69);
+  expect(services.flatMap((m) => [...m.price_facts, ...m.raw_price_facts])).toEqual([]);
+}
 function inventory(endpoints: unknown, findings: SourceContractEvidence[] = []) {
   if (!manifest || !api) throw new Error("Missing API source");
   return parseSource({
@@ -111,7 +117,7 @@ describe("Databricks first-party capabilities", () => {
   });
   it("uses only the owned Foundation Model API support rows", async () => {
     const parsed = await publicModels();
-    expect(parsed.models).toHaveLength(69);
+    checkPairedAddresses(parsed.models);
     for (const id of ["databricks-gpt-6-astra", "databricks-gemma-3-12b"])
       expect(parsed.models.find((m) => m.model_id === id)?.capabilities.tool_call, id).toBe(true);
     expect(parsed.models.some((m) => m.model_id === "gpt-4o")).toBe(false);
@@ -146,7 +152,7 @@ describe("Databricks first-party capabilities", () => {
       guide.replace("supported-models", "unowned-models"),
       findings,
     );
-    expect(parsed.models).toHaveLength(69);
+    checkPairedAddresses(parsed.models);
     expect(
       parsed.models.find((m) => m.model_id === "databricks-gpt-6-astra")?.capabilities.tool_call,
     ).toBe("unknown");

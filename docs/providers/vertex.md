@@ -157,6 +157,11 @@ establishes the exact online request spelling. Join the documented base componen
 Anthropic publisher record and retain the full request ID, including any date suffix, in the
 association. Catalog model-card IDs alone establish no Claude request association. Missing or
 unrecognized table evidence leaves Claude online request lookup unknown while preserving catalog prices.
+The same table can separately identify an otherwise absent request ID with an explicit
+`limited availability` or `deprecated` label. Preserve the full ID and access note. Restricted
+IDs keep unknown status. Deprecation supplies no shutdown date. These records acquire no
+regional availability, prices or lookup rules from that table alone.
+
 The optional [Google Cloud Claude batch guide](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/claude/batch)
 establishes the batch resource spelling through its request template and supported model-card
 links. Associate those resource IDs with Batch execution conditions in the public relationship for the listed Claude models.

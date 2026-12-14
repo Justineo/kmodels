@@ -9,6 +9,47 @@ export const vertexClaudeIdSource =
 export const vertexClaudeBatchSource =
   "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/claude/batch";
 
+export function managedClaudeRows(input: SourceParseInput, bundle: LinkedBundle) {
+  const claudeDocs = bundle.documents.filter(({ url }) => url === vertexClaudeIdSource);
+  if (claudeDocs.length === 1 && claudeDocs[0] !== undefined) {
+    const $ = load(claudeDocs[0].body);
+    const table = $("table").filter((_index, element) => {
+      const headers = $(element)
+        .find("thead th")
+        .map((_index, header) => $(header).text().trim())
+        .get();
+      return (
+        headers.length === 2 &&
+        headers[0] === "Model" &&
+        headers[1] === "Agent Platform API model ID"
+      );
+    });
+    const rows = table
+      .find("tbody tr")
+      .toArray()
+      .map((row) => {
+        const cells = $(row).children("td");
+        cells.eq(0).find(".sr-only").remove();
+        return {
+          id: cells.eq(1).text().trim(),
+          label: cells.eq(0).text().replace(/\s+/g, " ").trim(),
+        };
+      });
+    const ids = rows.map((row) => row.id);
+    if (
+      table.length === 1 &&
+      ids.length > 0 &&
+      new Set(ids).size === ids.length &&
+      ids.every((id) => /^claude-[a-z0-9-]+(?:@[0-9]{8})?$/.test(id))
+    ) {
+      return rows;
+    }
+  }
+  if (claudeDocs.length)
+    input.onContractFinding?.(contractExtensionEvidence(["/claude/api-model-ids"]));
+  return [];
+}
+
 export function vertexInferencePrices(
   input: SourceParseInput,
   bundle: LinkedBundle,
@@ -40,44 +81,15 @@ export function vertexInferencePrices(
     if (!claudeModels.includes(model) && !model.model_id.startsWith("claude-"))
       add(model, model.model_id, input.source.url, ["sync", "batch"]);
 
-  const claudeDocs = bundle.documents.filter(({ url }) => url === vertexClaudeIdSource);
-  if (claudeDocs.length === 1 && claudeDocs[0] !== undefined) {
-    const $ = load(claudeDocs[0].body);
-    const table = $("table").filter((_index, element) => {
-      const headers = $(element)
-        .find("thead th")
-        .map((_index, header) => $(header).text().trim())
-        .get();
-      return (
-        headers.length === 2 &&
-        headers[0] === "Model" &&
-        headers[1] === "Agent Platform API model ID"
-      );
-    });
-    const ids = table
-      .find("tbody tr")
-      .map((_index, row) => $(row).children("td").eq(1).text().trim())
-      .get();
-    if (
-      table.length === 1 &&
-      ids.length > 0 &&
-      new Set(ids).size === ids.length &&
-      ids.every((id) => /^claude-[a-z0-9-]+(?:@[0-9]{8})?$/.test(id))
-    ) {
-      for (const id of ids) {
-        // The official table owns the literal request spelling. Its base component joins
-        // to an existing Google-managed Claude record and never creates a catalog row.
-        const [base, date] = id.split("@");
-        const [model, duplicate] = claudeModels.filter(
-          ({ model_id, version }) =>
-            model_id === base && (version === undefined || version === date),
-        );
-        if (model !== undefined && duplicate === undefined)
-          add(model, id, vertexClaudeIdSource, ["sync"]);
-      }
-    } else input.onContractFinding?.(contractExtensionEvidence(["/claude/api-model-ids"]));
-  } else if (claudeDocs.length > 1) {
-    input.onContractFinding?.(contractExtensionEvidence(["/claude/api-model-ids"]));
+  for (const { id } of input.source.id === "vertex-pricing"
+    ? managedClaudeRows(input, bundle)
+    : []) {
+    // The dated spelling can resolve only to a uniquely established publisher model.
+    const [base, date] = id.split("@");
+    const [model, duplicate] = claudeModels.filter(
+      ({ model_id, version }) => model_id === base && (version === undefined || version === date),
+    );
+    if (model && !duplicate) add(model, id, vertexClaudeIdSource, ["sync"]);
   }
 
   for (const document of bundle.documents) {

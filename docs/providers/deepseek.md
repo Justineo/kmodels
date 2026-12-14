@@ -130,10 +130,11 @@ The current price tables publish Peak and Off-peak rows directly inside the mode
 `billing_period=peak|off_peak` variants. The current rule defines Peak as UTC `01:00–04:00` and
 `06:00–10:00`, Monday through Friday excluding Chinese public holidays. All other hours, weekends
 and Chinese public holidays are Off-peak. The Chinese table independently establishes the matching
-Beijing-time windows. Both categories preserve the exact source definition and informational
-evidence; callers supply the applicable category. Kmodels neither maintains annual holiday dates
-nor evaluates make-up workdays or the current clock. A plain weekly schedule would misrepresent
-the holiday exception, so the current categories deliberately omit executable schedule metadata.
+Beijing-time windows. Peak carries the UTC weekdays and windows with an explicit
+`exclude_public_holidays` reference to CN in Asia/Shanghai. Off-peak is the remainder.
+Both categories retain the exact definition. The [portable 3.0 export](../price-lookup.md#contract-and-distribution)
+omits the schedule pair for compatibility. Callers supply the applicable category. Kmodels
+neither maintains annual holiday dates nor evaluates make-up workdays or the current clock.
 Historical fixtures retain their independently reviewed daily or weekly rules. Those schedules
 come from parsed source evidence, never from the later compilation date. A source with a future
 daily-to-weekly transition preserves both rules and the exact Beijing-time change as a caller-selected

@@ -254,7 +254,7 @@ Production collection uses only Alibaba Cloud first-party sources:
   and nine task catalogs discover public model identities and capabilities. The task catalogs now
   answer with the rendered HTML page even when the manifest requests the `.md` representation, so
   each one is fetched as `format: "html"` and its tables are read from the document itself. Their
-  `Recommended models`/`All models`/`Legacy models` ownership is declared by heading elements that
+  `Recommended models`/`Featured Models`/`All models`/`Legacy models` ownership is declared by heading elements that
   are page siblings of the tables rather than enclosing sections, so catalog extraction resolves
   each table's heading outline from its preceding siblings before applying the reviewed section
   filter. The speech catalogs publish their inventory as Markdown component lists rather than
@@ -384,7 +384,7 @@ malformed card or link, unknown route or console region, or route/region contrad
 only that item and records a contract finding; valid siblings survive.
 
 Task pages are non-exhaustive curated catalogs. Completeness is measured against each current
-table under Recommended models, All models, or Legacy models: every table must expose a reviewed
+table under Recommended models, Featured Models, All models, or Legacy models. Each table must expose a reviewed
 model column and every non-divider row must yield an exact ID. Empty tables, missing sections,
 unrecognized identity columns, and unparsed model rows reject the source. Nonempty output and the
 existing upper resource budgets remain required. Historical inventory floors are inappropriate:
@@ -394,14 +394,18 @@ The ID column may mix rendered HTML code elements and literal Markdown backtick 
 multiple snapshot IDs in one cell. Explicit space-delimited slash lists split into exact IDs;
 slashes within an ID remain intact. Numeric JSX row/column spans use the same table expansion
 as HTML attributes; full-width divider rows carry no identity. Specification tables and prose outside the reviewed model
-sections cannot create identities.
+sections cannot create identities. `Max output` and `Maximum output` can supply an exact
+output count. For an explicit two-mode cell, retain the non-thinking output limit and show
+the combined thinking and output budget separately. Unrecognized qualifiers stay unknown.
 
 Lifecycle pages are structured table sources. The China summary's scheduled and completed
 retirement tables delimit exact IDs with `、`. Their headings determine lifecycle status; a
 scheduled date does not promote an entry to retired. The bound accommodates hundreds of
 historical IDs. Notes about fine-tuning do not override inference retirement. Region-only
 retirements and notes that the original ID redirects or remains callable do not establish a
-model-wide retirement. Malformed dates and unrecognized IDs or qualifiers are reported without
+model-wide retirement. Evaluate each entry in a mixed list independently. A completed Token
+Plan redirect with one exact target preserves the legacy ID, channel and replacement. It establishes neither global access nor a shared tariff.
+Malformed dates and unrecognized IDs or qualifiers are reported without
 erasing valid siblings. Notice-only summaries are valid empty non-exhaustive observations and
 retain the last accepted lifecycle facts. The collector never guesses IDs or replacements from
 notice titles or depends on unstable announcement DOM or OCR.
