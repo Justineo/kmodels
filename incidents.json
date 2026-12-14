@@ -67,13 +67,13 @@
         "dfc0b1e5ae0b04f9d5bfa23346a82acc818397f953c6f39544071c742a0c63c2",
         "56e53b3224228c0ad12e1d23f3d70a9c212625b193680cf9be3cc9ec5b28a815"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T09:04:08.858Z",
       "run": "49251979298",
       "refresh": "49250223188",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "e6c9c6aeb628c4e88197331e64c3a9a43d616a0c4b3c812cc26a973d6ff16108",
         "56e53b3224228c0ad12e1d23f3d70a9c212625b193680cf9be3cc9ec5b28a815"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T09:04:08.858Z",
       "run": "49251979298",
       "refresh": "49250223188",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "0b4c1a0889313d45e3be642b5ba8eb7fc93a50d665ee012609055fdf69b95fcf",
         "56e53b3224228c0ad12e1d23f3d70a9c212625b193680cf9be3cc9ec5b28a815"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T09:04:08.858Z",
       "run": "49251979298",
       "refresh": "49250223188",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3021,8 +3021,8 @@
           "counterevidence": "A tier-specific public representation that exposes the free limit and identifies 131072 as the paid limit, or provider evidence that the free tier also supports 131072.",
           "decision": "needs_evidence",
           "followup": {
-            "run": "49080825606",
-            "at": "2026-12-13T07:16:34.403Z",
+            "run": "49251979298",
+            "at": "2026-12-14T09:15:18.754Z",
             "strategy": 2
           }
         },
@@ -3039,11 +3039,17 @@
               "url": "https://inference-docs.cerebras.ai/models/qwen-3.8-27b",
               "hash": "034c6d4d5673e9967d1d99bde9806dd92ecc27c1a7441d2c91bc66551d730610",
               "excerpt": " long-running workflows. It accepts text and image inputs and supports configurable reasoning. Qwen 3.8 27B is available through both Shared Inference and Dedicated Inference. Use qwen-3.8-27b with Shared Inference or your assigned endpoint ID with Dedicated Inference. Was this page helpful?YesNo⌘I"
+            },
+            {
+              "key": "link-4ba95eb4b5dd436b44c6",
+              "url": "https://inference-docs.cerebras.ai/capabilities/metrics.md",
+              "hash": "10e3b2102a0669e6033c3b24716d36409414381d02e60a08aa765065c6ddc6a1",
+              "excerpt": "t > Use this file to discover all available pages before exploring further. # Metrics > Monitor your dedicated inference endpoints with Prometheus-compatible metrics for requests, tokens, latency, and endpoint health. The Metrics API is designed for [Dedicated Inference](https://inference-docs.cerebras.ai/dedicated/overview.md) customers who need granular observability into their inference workloads. The API groups metrics by stable endpoint ID. * Aggregated at the minute level - Data represents the last complete minute * Pull-based - Your monitoring system queries the API on demand * Rate-limited - Up to 6 requests per minute For complete API details including request format, authentication, and error codes, see the [Metrics API reference](https://inference-docs.cerebras.ai/api-reference/"
             }
           ],
           "followup": {
-            "run": "49080825606",
-            "at": "2026-12-13T07:16:34.403Z",
+            "run": "49251979298",
+            "at": "2026-12-14T09:15:18.754Z",
             "strategy": 2
           }
         }
