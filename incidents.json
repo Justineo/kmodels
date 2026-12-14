@@ -67,13 +67,13 @@
         "950c39e2304ffaaa7d9ad32d6d4da7072a24ae95e8d75bf13b45c09b32ebf123",
         "2e37851247b2767fac21f111f9b4fcad2efb6be9644f8b8773da64c2b8006cc2"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T04:03:49.629Z",
       "run": "49212083441",
       "refresh": "49209568367",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "75420459f7f11733c6b1b4e03eaea0b963d2486c109f892789b2866cd6885503",
         "2e37851247b2767fac21f111f9b4fcad2efb6be9644f8b8773da64c2b8006cc2"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T04:03:49.629Z",
       "run": "49212083441",
       "refresh": "49209568367",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "de6f566eeab2f9d1347b0efcdf4f4e04e0f88e44a440a0de37d3556f0e412234",
         "2e37851247b2767fac21f111f9b4fcad2efb6be9644f8b8773da64c2b8006cc2"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T04:03:49.629Z",
       "run": "49212083441",
       "refresh": "49209568367",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -1410,58 +1410,6 @@
     "version": 1,
     "entries": [
       {
-        "run_id": "46256066809",
-        "run_attempt": 1,
-        "provider_id": "dashscope",
-        "incident_fingerprint": "e595d195b3b09d29a64ab76f28c7ef0939b6501f2806fa60fc83bdc21f1cf605",
-        "recorded_at": "2026-11-29T11:32:08.517Z",
-        "usage_known": true,
-        "input_tokens": 3874784,
-        "output_tokens": 37866,
-        "estimated_usd": 1.753568,
-        "observed_usd": 1.753568,
-        "outcome": "rejected"
-      },
-      {
-        "run_id": "46305344578",
-        "run_attempt": 1,
-        "provider_id": "dashscope",
-        "incident_fingerprint": "42f9e49f8f10cb2b771026981ab873b5a21facc2a57943dbca05518f103ade21",
-        "recorded_at": "2026-11-29T20:26:00.186Z",
-        "usage_known": true,
-        "input_tokens": 3862367,
-        "output_tokens": 32420,
-        "estimated_usd": 1.710211,
-        "observed_usd": 1.710211,
-        "outcome": "budget_rejected"
-      },
-      {
-        "run_id": "46333848111",
-        "run_attempt": 1,
-        "provider_id": "anthropic",
-        "incident_fingerprint": "97e6f4e2f3165333e546e8fd8812f5444feebf50c3c35511b851d0d89c4b0552",
-        "recorded_at": "2026-11-30T01:26:24.870Z",
-        "usage_known": true,
-        "input_tokens": 1014227,
-        "output_tokens": 8803,
-        "estimated_usd": 0.442086,
-        "observed_usd": 0.442086,
-        "outcome": "auto_push"
-      },
-      {
-        "run_id": "46340646566",
-        "run_attempt": 1,
-        "provider_id": "dashscope",
-        "incident_fingerprint": "049964a38ed0000d447753d973b8e230ef05f99a439e8c78aa4ad02747fbca77",
-        "recorded_at": "2026-11-30T02:48:14.979Z",
-        "usage_known": true,
-        "input_tokens": 3450973,
-        "output_tokens": 35901,
-        "estimated_usd": 1.683169,
-        "observed_usd": 1.683169,
-        "outcome": "draft_pr"
-      },
-      {
         "run_id": "46407679050",
         "run_attempt": 1,
         "provider_id": "deepseek",
@@ -2112,6 +2060,19 @@
         "estimated_usd": 0.57645,
         "observed_usd": 0.57645,
         "outcome": "publish_failed"
+      },
+      {
+        "run_id": "49212083441",
+        "run_attempt": 1,
+        "provider_id": "gemini",
+        "continuation_identity": "6cb8f8cef824268edac033af29735c4efdbac45be6ca3de2581d8daa928fb1d0",
+        "incident_fingerprint": "b61f761d82659426ad0327ab9ebd888bbf8ac5af524eba5f90ca860bebf1805f",
+        "recorded_at": "2026-12-14T04:25:30.601Z",
+        "usage_known": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "estimated_usd": 2,
+        "outcome": "reserved"
       }
     ]
   },
