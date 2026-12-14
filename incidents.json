@@ -40,7 +40,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-14T21:03:14.414Z",
       "evidence": [
         "9bba733ce82b0f54810e43d7a9db397eac8f7909ac0ea5c1c26ab8965f923525",
         "64e03c8764e9a209fd2267a04a83aa3e384effcafdde88d942b604e7e1a58359",
@@ -52,7 +51,8 @@
       "audit": "nvidia_embed_qa",
       "at": "2026-12-14T21:18:37.648Z",
       "run": "49395117153",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-14T21:03:14.414Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -66,13 +66,13 @@
         "1c03b6cb7345ce4b0a75ac8632db0d7c5b915cc9396b78b1fa36f4553eae2483",
         "74a04fd7f583a2ada32a017989e8a27a63fde704441fcc0dd0f841e210931033"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T21:03:14.414Z",
       "run": "49395117153",
       "refresh": "49392094948",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -86,13 +86,13 @@
         "8b8301cf07f0d1a48a1348946b3ce32bef21ccf417f89066e06123d82a2ce06e",
         "74a04fd7f583a2ada32a017989e8a27a63fde704441fcc0dd0f841e210931033"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T21:03:14.414Z",
       "run": "49395117153",
       "refresh": "49392094948",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -106,13 +106,13 @@
         "547232104ec41b69a24845c1112d359647d3b732e253492a17900ac407568ed4",
         "74a04fd7f583a2ada32a017989e8a27a63fde704441fcc0dd0f841e210931033"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T21:03:14.414Z",
       "run": "49395117153",
       "refresh": "49392094948",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -2173,6 +2173,19 @@
         "estimated_usd": 0.965089,
         "observed_usd": 0.965089,
         "outcome": "auto_push"
+      },
+      {
+        "run_id": "49395117153",
+        "run_attempt": 1,
+        "provider_id": "vercel",
+        "continuation_identity": "bad79468eba201e20da670816e8d950b1fe454f1d85896cef7e575af5e2318ff",
+        "incident_fingerprint": "f20f81fa545d68142558a82cc66b44f45f0d245464e4c1b8e72d0e39377dde26",
+        "recorded_at": "2026-12-14T21:19:14.523Z",
+        "usage_known": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "estimated_usd": 2,
+        "outcome": "reserved"
       }
     ]
   },
