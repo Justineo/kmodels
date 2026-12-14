@@ -67,13 +67,13 @@
         "15c7f56dd8b6137eba9e99544d56eba0d20b5cd9c27f3509f2fd53084ff18fd5",
         "75b4b925e4401c089030a2e00a3f41538a4de1329d95e307ee1bbbe6b276d9cc"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T16:03:51.224Z",
       "run": "49332379897",
       "refresh": "49329725098",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "68a6b12ff9c20adc0a1b37410f4022353ab8c34e492584ce1b267aaf6bc718d0",
         "75b4b925e4401c089030a2e00a3f41538a4de1329d95e307ee1bbbe6b276d9cc"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T16:03:51.224Z",
       "run": "49332379897",
       "refresh": "49329725098",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "f3b545c576db7ce7b4cd3477cbdbaa4684be9d97b7c428f789b09e8823a75136",
         "75b4b925e4401c089030a2e00a3f41538a4de1329d95e307ee1bbbe6b276d9cc"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-14T16:03:51.224Z",
       "run": "49332379897",
       "refresh": "49329725098",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3205,11 +3205,17 @@
               "url": "https://docs.fireworks.ai/guides/reasoning.md",
               "hash": "0ebb73c7c35da03d2fc925614d11b06d2b7d1385a0f2651c03e651018882f53d",
               "excerpt": " ## Documentation Index > Fetch the complete documentation index at: https://docs.fireworks.ai/llms.txt > Use this file to discover all available pages before exploring further. # Reasoning > How to enable reasoning on Fireworks chat and completion APIs, including reasoning_effort, extracting reasoning traces, and tuning depth for supported models. For thinking/reasoning models, Fireworks provides access to the model's reasoning process through the `reasoning_content` field. This field contains the model's internal reasoning, which would otherwise appear in `<think></think>` tags within the content field. For some models, the reasoning content may instead be included directly in the content field itself. ### Prerequisites We recommend using the [Fireworks Python SDK](https://docs.fireworks"
+            },
+            {
+              "key": "link-e046e44fd92ca7bcc855",
+              "url": "https://docs.fireworks.ai/fine-tuning/thinking-history.md",
+              "hash": "a67df8c9c1f1fc234bf66f9177810e2fb4e2fadcaac41d1d71040aa133fe5f9e",
+              "excerpt": "te documentation index at: https://docs.fireworks.ai/llms.txt > Use this file to discover all available pages before exploring further. # Thinking history in training > Choose how reasoning from earlier turns appears in Fireworks training data, with the thinking_trace_history_mode recipe setting, so a fine-tuned thinking model matches how you serve it. Thinking models can store an assistant turn's reasoning in `reasoning_content`. A thinking-history mode controls whether that existing reasoning remains visible in the context of later turns. This setting does **not** enable or disable thinking generation. It only controls how reasoning already present in the dataset is rendered. Thinking enablement, context-length splitting, and truncation are separate concerns. ## Interleaved and Preserved"
             }
           ],
           "followup": {
-            "run": "49120158131",
-            "at": "2026-12-13T14:15:53.868Z",
+            "run": "49332379897",
+            "at": "2026-12-14T16:17:04.913Z",
             "strategy": 2
           }
         },
@@ -3226,11 +3232,17 @@
               "url": "https://docs.fireworks.ai/guides/reasoning.md",
               "hash": "0ebb73c7c35da03d2fc925614d11b06d2b7d1385a0f2651c03e651018882f53d",
               "excerpt": "eworks.ai/llms.txt > Use this file to discover all available pages before exploring further. # Reasoning > How to enable reasoning on Fireworks chat and completion APIs, including reasoning_effort, extracting reasoning traces, and tuning depth for supported models. For thinking/reasoning models, Fireworks provides access to the model's reasoning process through the `reasoning_content` field. This field contains the model's internal reasoning, which would otherwise appear in `<think></think>` tags within the content field. For some models, the reasoning content may instead be included directly in the content field itself. ### Prerequisites We recommend using the [Fireworks Python SDK](https://docs.fireworks.ai/tools-sdks/python-sdk.md) to work with reasoning, as it supports Fireworks-specif"
+            },
+            {
+              "key": "link-11284cf23a4e0b8aea44",
+              "url": "https://docs.fireworks.ai/nexus/orchestration-preferences.md",
+              "hash": "abd22cc765992d1538512e6cf61c2af35b03f216dc6e8cbb57e228936cb9186a",
+              "excerpt": " ## Documentation Index > Fetch the complete documentation index at: https://docs.fireworks.ai/llms.txt > Use this file to discover all available pages before exploring further. # Effort > Set effort in your coding harness. Nexus Auto uses that when it picks a model. Higher effort asks for a more thorough attempt. Lower effort asks for a lighter one. ## Claude Code In [Claude Code](https://docs.fireworks.ai/nexus/harnesses/claude-code.md), open `/model`. Effort appears under the model list, for example **High effort**. Use the left and right arrow keys to change it, then press Enter to save it as the default, or press `s` to apply it to this session only. ## Codex and the ChatGPT desktop app Open the model picker and choose the effort. In the [Codex](https://docs.fireworks.ai/nexus/harness"
             }
           ],
           "followup": {
-            "run": "49120158131",
-            "at": "2026-12-13T14:15:53.868Z",
+            "run": "49332379897",
+            "at": "2026-12-14T16:17:04.913Z",
             "strategy": 2
           }
         }
