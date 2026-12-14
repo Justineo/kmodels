@@ -299,41 +299,57 @@ export function openAiModelPriceCells(
       make("Cached input", "cache_read_audio", "million_tokens", scope),
     ];
   }
-  if (
-    table.section === "Speech and transcription" &&
-    hasColumns("Model", "Details", "Input", "Output", "Estimated cost")
-  ) {
-    const details = cell("Details");
-    const transcription = [
-      "Live translation",
-      "Live transcription",
-      "Transcription",
-      "Transcription + diarization",
-    ].includes(details);
-    const native = !missing(cell("Input")) || !missing(cell("Output"));
-    const estimate = make("Estimated cost", transcription ? "input_audio" : undefined, "minute");
-    if (native && !missing(estimate.value)) estimate.excluded = "price_estimate_not_billing_basis";
-    if (!estimate.value.endsWith(" / minute")) {
-      delete estimate.unit;
-      estimate.rawUnit = estimate.label;
-    }
-    const rates = (["Input", "Output"] as const).map((header) => {
-      if (details === "Text") {
-        if (header === "Input" && cell(header).endsWith(" / 1M characters"))
-          return make(header, "output_audio", "million_characters");
-        return {
-          ...make(header, header === "Input" ? "input_text" : "output_text"),
-          textTokens: true,
-        };
+  if (table.section === "Speech and transcription") {
+    const split = hasColumns(
+      "Model",
+      "Use case",
+      "Audio input",
+      "Text input",
+      "Text output",
+      "Estimated cost",
+    );
+    const modality = hasColumns("Model", "Modality", "Input", "Output", "Estimated cost");
+    if (split || modality || hasColumns("Model", "Details", "Input", "Output", "Estimated cost")) {
+      const details = cell(split ? "Use case" : modality ? "Modality" : "Details");
+      const transcription =
+        !modality &&
+        [
+          "Live translation",
+          "Live transcription",
+          "Transcription",
+          "Transcription + diarization",
+        ].includes(details);
+      const rates = split
+        ? [
+            make("Audio input", "input_audio"),
+            { ...make("Text input", "input_text"), textTokens: true },
+            { ...make("Text output", "output_text"), textTokens: true },
+          ]
+        : (["Input", "Output"] as const).map((header) => {
+            if (details === "Text") {
+              if (header === "Input" && cell(header).endsWith(" / 1M characters"))
+                return make(header, "output_audio", "million_characters");
+              return {
+                ...make(header, header === "Input" ? "input_text" : "output_text"),
+                textTokens: true,
+              };
+            }
+            if (details === "Audio")
+              return make(header, header === "Input" ? "input_audio" : "output_audio");
+            const quote = make(header, undefined);
+            if (details !== "") quote.label = `${details}: ${header}`;
+            if (transcription) quote.tokenModalityUnspecified = true;
+            return quote;
+          });
+      const estimate = make("Estimated cost", transcription ? "input_audio" : undefined, "minute");
+      if (!modality && rates.some(({ value }) => !missing(value)) && !missing(estimate.value))
+        estimate.excluded = "price_estimate_not_billing_basis";
+      if (!estimate.value.endsWith(" / minute")) {
+        delete estimate.unit;
+        estimate.rawUnit = estimate.label;
       }
-      if (details === "Audio")
-        return make(header, header === "Input" ? "input_audio" : "output_audio");
-      const quote = make(header, undefined);
-      if (details !== "") quote.label = `${details}: ${header}`;
-      if (transcription) quote.tokenModalityUnspecified = true;
-      return quote;
-    });
-    return [...rates, estimate];
+      return [...rates, estimate];
+    }
   }
   if (headers === "Model|Use case|Input|Output|Estimated cost") {
     const native = !missing(cell("Input")) || !missing(cell("Output"));

@@ -70,7 +70,11 @@ function fixtureSource(id = "openai-pricing") {
     provider: { ...manifest.provider, source_ids: manifest.sources.map(({ id }) => id) },
   };
 }
-function parse(body: string, at = observedAt) {
+function parse(
+  body: string,
+  at = observedAt,
+  additionalModels: ReturnType<typeof baseModel>[] = [],
+) {
   const { provider, source } = fixtureSource();
   const items: PricingReconciliationItem[] = [];
   const result = parseSource({
@@ -86,6 +90,7 @@ function parse(body: string, at = observedAt) {
         sourceId: "openai-models",
         observedAt: at,
       }),
+      ...additionalModels,
     ],
     onPricingReconciliation: (item) => items.push(item),
   });
@@ -425,45 +430,156 @@ async function parseCards(change: (body: string) => string) {
 }
 
 describe("OpenAI speech and audio pricing tables", () => {
-  const speechTable = (...rows: string[]) =>
+  const speechPricing = (header: string, ...rows: string[]) =>
     [
       "Speech and transcription",
       "",
       "### Grouped Pricing Table data",
-      "| Model | Details | Input | Output | Estimated cost |",
-      "| --- | --- | --- | --- | --- |",
+      header,
+      header.replace(/[^|]+/g, " --- "),
       ...rows,
     ].join("\n");
+  const speechTable = (...rows: string[]) =>
+    speechPricing("| Model | Details | Input | Output | Estimated cost |", ...rows);
+  const splitSpeechHeader =
+    "| Model | Use case | Audio input | Text input | Text output | Estimated cost |";
 
-  it("binds explicit modalities and character rates without filling unquoted cells", () => {
+  it.each(["Details", "Modality"])(
+    "binds %s speech rates without filling unquoted cells",
+    (label) => {
+      const result = parse(
+        speechPricing(
+          `| Model | ${label} | Input | Output | Estimated cost |`,
+          "| gpt-audio-mini | Audio | $10.00 | $20.00 | - |",
+          "| gpt-audio-mini | Text | $0.60 | $2.40 | - |",
+          "| gpt-4o-mini-tts | Audio | - | $12.00 | - |",
+          "| gpt-4o-mini-tts | Text | $0.60 | - | - |",
+          "| tts-1 | Text | $15.00 / 1M characters | - | - |",
+        ),
+      );
+      const rates = (id: string) =>
+        result.models
+          .find(({ model_id }) => model_id === id)
+          ?.price_facts.map(({ meter, price, unit }) => [meter, price, unit])
+          .sort();
+      expect(rates("gpt-audio-mini")).toEqual([
+        ["input_audio", "10.00", "million_tokens"],
+        ["input_text", "0.60", "million_tokens"],
+        ["output_audio", "20.00", "million_tokens"],
+        ["output_text", "2.40", "million_tokens"],
+      ]);
+      expect(rates("gpt-4o-mini-tts")).toEqual([
+        ["input_text", "0.60", "million_tokens"],
+        ["output_audio", "12.00", "million_tokens"],
+      ]);
+      expect(rates("tts-1")).toEqual([["output_audio", "15.00", "million_characters"]]);
+      expect(result.report.reason_counts).toEqual({
+        pricing_cell_bound: 7,
+        pricing_cell_not_quoted: 8,
+      });
+    },
+  );
+
+  it("binds split transcription columns and keeps mixed-row estimates informational", () => {
+    const body = speechPricing(
+      splitSpeechHeader,
+      "| gpt-realtime-translate | Live translation | - | - | - | $0.034 / minute |",
+      "| gpt-4o-mini-transcribe | Transcription | $3.00 | $1.25 | $5.00 | $0.003 / minute |",
+      "| Whisper | Transcription | - | - | - | $0.006 / minute |",
+    );
+    const result = parse(body, observedAt, [
+      baseModel({
+        providerId: "openai",
+        id: "whisper-1",
+        name: "Whisper",
+        sourceId: "openai-models",
+        observedAt,
+      }),
+    ]);
+    const model = (id: string) => result.models.find(({ model_id }) => model_id === id);
+    const conditions = { service_tier: "standard" };
+    const rate = (meter: string, price: string, unit: string, raw_unit: string) =>
+      expect.objectContaining({
+        meter,
+        price,
+        unit,
+        raw_price: price,
+        raw_unit,
+        currency: "USD",
+        conditions,
+        source_ref: "openai-pricing",
+      });
+    const mini = model("gpt-4o-mini-transcribe");
+    expect(mini?.price_facts).toEqual([
+      rate("input_audio", "3.00", "million_tokens", "per 1M tokens"),
+      rate("input_text", "1.25", "million_tokens", "per 1M tokens"),
+      rate("output_text", "5.00", "million_tokens", "per 1M tokens"),
+    ]);
+    expect(mini?.price_facts.map(({ charge_binding }) => charge_binding?.signal.value)).toEqual([
+      undefined,
+      "uncached_input_text_tokens",
+      "output_text_tokens",
+    ]);
+    expect(mini?.raw_price_facts).toEqual([
+      {
+        term_key: "transcription:estimate",
+        impact: "informational",
+        reason: "unknown_applicability",
+        source_ref: "openai-pricing",
+        conditions,
+        raw: {
+          label: "Estimated cost",
+          fragment: "$0.003 / minute",
+          amount: "0.003",
+          unit: "minute",
+          denomination: "USD",
+        },
+      },
+    ]);
+    expect(model("gpt-realtime-translate")?.price_facts).toEqual([
+      rate("input_audio", "0.034", "minute", "per minute"),
+    ]);
+    expect(model("whisper-1")?.price_facts).toEqual([
+      rate("input_audio", "0.006", "minute", "per minute"),
+    ]);
+    const partition = validatedPricing(result, result.source);
+    const translation = partition.books.find(({ scope }) =>
+      scope.model_refs.includes("openai/gpt-realtime-translate"),
+    );
+    expect(translation?.offers.flatMap(({ terms }) => terms)).toContainEqual(
+      expect.objectContaining({
+        kind: "rate",
+        term_key: "transcription",
+        variants: [
+          expect.objectContaining({
+            price: {
+              value: { numerator: "17", denominator: "30000" },
+              denomination: { kind: "fiat", currency: "USD" },
+              per: { factors: [{ unit: { namespace: "kmodels", value: "second" }, power: 1 }] },
+            },
+          }),
+        ],
+      }),
+    );
+    expect(repairCandidates(result)).toEqual([]);
+    expect(() => parse(body.replace("Speech and transcription", "Audio understanding"))).toThrow(
+      "OpenAI pricing contained no admitted facts",
+    );
+  });
+
+  it("does not infer split-row duration pricing from malformed native cells or ambiguous estimates", () => {
     const result = parse(
-      speechTable(
-        "| gpt-audio-mini | Audio | $10.00 | $20.00 | - |",
-        "| gpt-audio-mini | Text | $0.60 | $2.40 | - |",
-        "| gpt-4o-mini-tts | Audio | - | $12.00 | - |",
-        "| gpt-4o-mini-tts | Text | $0.60 | - | - |",
-        "| tts-1 | Text | $15.00 / 1M characters | - | - |",
+      speechPricing(
+        splitSpeechHeader,
+        "| gpt-4o-transcribe | Transcription | $6.00 / minute | - | - | $0.006 / minute |",
+        "| gpt-transcribe | Transcription | - | - | - | $0.0045 |",
+        "| gpt-live-transcribe | Unreviewed | - | - | - | $0.017 / minute |",
       ),
     );
-    const rates = (id: string) =>
-      result.models
-        .find(({ model_id }) => model_id === id)
-        ?.price_facts.map(({ meter, price, unit }) => [meter, price, unit])
-        .sort();
-    expect(rates("gpt-audio-mini")).toEqual([
-      ["input_audio", "10.00", "million_tokens"],
-      ["input_text", "0.60", "million_tokens"],
-      ["output_audio", "20.00", "million_tokens"],
-      ["output_text", "2.40", "million_tokens"],
-    ]);
-    expect(rates("gpt-4o-mini-tts")).toEqual([
-      ["input_text", "0.60", "million_tokens"],
-      ["output_audio", "12.00", "million_tokens"],
-    ]);
-    expect(rates("tts-1")).toEqual([["output_audio", "15.00", "million_characters"]]);
-    expect(result.report.reason_counts).toEqual({
-      pricing_cell_bound: 7,
-      pricing_cell_not_quoted: 8,
+    expect(result.models.flatMap(({ price_facts }) => price_facts)).toEqual([]);
+    expect(result.report.reason_counts).toMatchObject({
+      unsupported_pricing_cell_preserved: 3,
+      price_estimate_not_billing_basis: 1,
     });
   });
 

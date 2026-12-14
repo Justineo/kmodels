@@ -243,15 +243,19 @@ write | 12h write` with the context band on the model cell (`(short context)` or
 it uses the same band, cache-write and embedding rules as the other reviewed tables. The GPT-Live
 session table is recognized under `GPT-Live` and the earlier `GPT-Live sessions` heading.
 
-The Speech and transcription table binds token rates from explicit `Text` and `Audio` details.
-A speech synthesis quote per million characters remains an output-audio character rate even
-when listed under Input. For duration-only translation and transcription rows, bind the explicit
-per-minute quote. When either native price is present, Estimated cost is not a billing basis,
-even if the native cell cannot be parsed. Transcription token quotes without an explicit
-modality stay raw: a token unit and an Input or Output column do not identify a billed modality.
-When both native token quotes are present, a separate Standard estimate per minute may be
-shown as `Est.` with the original token quotes retained. It is informational only. A change
-to the amount syntax does not supply a duration rate.
+Under Speech and transcription, the Use case table binds Audio input, Text input and Text output
+as separate per-million-token rates. The sibling Modality table binds Input and Output using the
+row's explicit `Text` or `Audio` label, as does the earlier Details layout. A speech synthesis
+quote per million characters remains an output-audio character rate even when listed under Input.
+Unquoted cells do not establish a rate.
+
+In the Use case and Details layouts, bind Estimated cost for duration-only translation and
+transcription rows only when it explicitly quotes a per-minute amount. When any native price is
+present, Estimated cost is not a billing basis, even if that native cell cannot be parsed. A
+Standard per-minute estimate alongside native quotes is retained as informational evidence. In the
+earlier Details layout, transcription token quotes without an explicit modality stay raw: a token
+unit and an Input or Output column do not identify a billed modality.
+
 The Audio understanding table binds audio input and cached input only, scoped to Standard and
 short context by the adjacent per-million-token pricing note. It does not establish output,
 long-context, or duration rates.
@@ -387,10 +391,11 @@ The current official OpenAPI establishes all 26 reviewed fields; the
 establishes the total-minus-cache-read-minus-cache-write quantity equation. Cache writes form their
 own input partition rather than an additional charge on ordinary input.
 
-Native `Text` modality rows and model-card `Text tokens` groups retain explicit text quantities
-before commercial assembly. Their input, cache-read, cache-write and output signals stay distinct
-from audio quantities even when a peer quote is missing. A derived text cache-write price retains
-the cache-write quantity rather than copying the uncached-input signal.
+Native `Text` modality rows, explicitly labeled speech text columns and model-card `Text tokens`
+groups retain explicit text quantities before commercial assembly. Their input, cache-read,
+cache-write and output signals stay distinct from audio quantities even when a peer quote is
+missing. A derived text cache-write price retains the cache-write quantity rather than copying the
+uncached-input signal.
 The owned Chat Completions response supplies separate text/audio output counters through
 `usage.completion_tokens_details`. These map only to a model with the exact Chat Completions
 endpoint, at synchronous request scope. The input breakdown lacks per-modality cached partitions,
