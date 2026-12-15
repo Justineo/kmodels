@@ -40,19 +40,19 @@
           "paths": []
         }
       ],
+      "audited_snapshot_at": "2026-12-15T21:03:21.616Z",
       "evidence": [
-        "f79fda2a72856575399c6f8c9dd0fbb9fb350d560b1a3225dd10c2ae12510435",
-        "6f7c28049428aaca0ab7a97db6d31c8b5cd35124fbfb91e8701629208cef9fb4",
-        "1e6225271862466637645a67b48e3d17fd974afa4a66cdd86eba6aabe130d16b",
+        "5028a8aa213533d652a285ee670be750bb1b9eae5e85b15220757e8f6e9e6906",
+        "2218793cc36f457947eda75d162d06b1630afdc20dd11e0f3259733e6be94252",
+        "0a0d4341569186043d2cf35674e84eeff2b82c17a386f307d34ba50f27fc2d0e",
         "8874a799e2dd25c7bc9cac8d898cb34a10ec33c1bfd837ee96e2ee657961f93a"
       ],
       "blocker": "inconclusive",
       "next": "Recapture official evidence and replay the published consumer check.",
       "audit": "nvidia_embed_qa",
-      "at": "2026-12-15T21:15:27.482Z",
-      "run": "49649068336",
-      "state": "open",
-      "audited_snapshot_at": "2026-12-15T21:03:21.616Z"
+      "at": "2026-12-15T21:19:31.071Z",
+      "run": "49649046331",
+      "state": "open"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -66,13 +66,14 @@
         "dac3e00afd14909c22ac0579b22ef1d342050b694ef6ccb74c9019be3c469797",
         "ecfed7d78f8b3df8ea8625429466ef8adbb8350490f168bbc7829cc357e90e8f"
       ],
-      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
-      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T21:03:21.616Z",
-      "run": "49649068336",
+      "run": "49649046331",
       "refresh": "49646726263",
-      "state": "awaiting_publication"
+      "state": "verified",
+      "blocker": "none",
+      "next": "Reopen on a newer observation.",
+      "proof": "49649046331"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -86,13 +87,14 @@
         "f10b3485ae177ae669f8a448f7aff32a36a079949a8d2d660621879644000047",
         "ecfed7d78f8b3df8ea8625429466ef8adbb8350490f168bbc7829cc357e90e8f"
       ],
-      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
-      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T21:03:21.616Z",
-      "run": "49649068336",
+      "run": "49649046331",
       "refresh": "49646726263",
-      "state": "awaiting_publication"
+      "state": "verified",
+      "blocker": "none",
+      "next": "Reopen on a newer observation.",
+      "proof": "49649046331"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -106,13 +108,14 @@
         "8206798992ead1d86f8b66d8a41587cb92119f9774a88bb2012a80b2e759454d",
         "ecfed7d78f8b3df8ea8625429466ef8adbb8350490f168bbc7829cc357e90e8f"
       ],
-      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
-      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T21:03:21.616Z",
-      "run": "49649068336",
+      "run": "49649046331",
       "refresh": "49646726263",
-      "state": "awaiting_publication"
+      "state": "verified",
+      "blocker": "none",
+      "next": "Reopen on a newer observation.",
+      "proof": "49649046331"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -141,7 +144,7 @@
       "at": "2026-12-14T22:14:59.363Z",
       "run": "49406247899",
       "state": "verified",
-      "proof": "49637112884",
+      "proof": "49649046331",
       "audited_snapshot_at": "2026-12-14T22:02:21.790Z"
     },
     "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906": {
@@ -178,7 +181,7 @@
       "refresh": "48469044085",
       "refresh_attempt": 1,
       "state": "verified",
-      "proof": "49637112884",
+      "proof": "49649046331",
       "published_after": "2026-12-10T05:28:53.964Z"
     },
     "53fed912cf0ffd277b10f60a2f5630d786ba66b37a592f0ba690ae90bd510f7f": {
@@ -208,7 +211,7 @@
       "at": "2026-12-10T09:58:57.583Z",
       "run": "48517651447",
       "state": "verified",
-      "proof": "49637112884",
+      "proof": "49649046331",
       "audited_snapshot_at": "2026-12-10T08:04:05.941Z"
     },
     "26a63e85b7668d12e42909d51ad937ed01ed96381095daa86a0f075d9857965f": {
@@ -239,7 +242,7 @@
       "refresh": "48510618911",
       "refresh_attempt": 1,
       "state": "verified",
-      "proof": "49637112884",
+      "proof": "49649046331",
       "published_after": "2026-12-10T09:57:49.046Z"
     },
     "952368438112b55ba0740ebeeffde700990e5f587ec29f07faa1fd281d01cc5b": {
@@ -518,7 +521,7 @@
       "at": "2026-12-11T17:13:46.190Z",
       "run": "48833766051",
       "state": "verified",
-      "proof": "49637112884",
+      "proof": "49649046331",
       "audited_snapshot_at": "2026-12-11T17:02:55.573Z"
     },
     "34a523840d6f87f9aaaa077cbcacddb31f5bbd797f1efc820bb6fcf680662b7a": {
@@ -549,7 +552,7 @@
       "at": "2026-12-14T05:05:21.106Z",
       "run": "49216719865",
       "state": "verified",
-      "proof": "49637112884",
+      "proof": "49649046331",
       "audited_snapshot_at": "2026-12-14T04:03:49.629Z"
     },
     "e78df986ae98f8a60115a6c241cf0a57ea736ff806dc262d120e9b3c0dd34f97": {
@@ -1282,7 +1285,7 @@
       "at": "2026-12-12T18:16:31.037Z",
       "run": "49008639339",
       "state": "verified",
-      "proof": "49637112884",
+      "proof": "49649046331",
       "audited_snapshot_at": "2026-12-12T17:02:00.591Z"
     },
     "30e0f7b6d9228bd49ec8eb0a9c9e346c147192a0fa94e7d28a439fbc4fbd3f68": {
@@ -1658,7 +1661,7 @@
       "at": "2026-12-15T04:27:55.389Z",
       "run": "49462376158",
       "state": "verified",
-      "proof": "49637112884",
+      "proof": "49649046331",
       "audited_snapshot_at": "2026-12-15T04:03:45.349Z"
     },
     "bb9e5ac62fec01bc425965e770db0d244cee8c6a51258bc195a90e500cf1e996": {
@@ -1824,7 +1827,7 @@
       "at": "2026-12-15T17:17:03.020Z",
       "run": "49600135855",
       "state": "verified",
-      "proof": "49637112884",
+      "proof": "49649046331",
       "audited_snapshot_at": "2026-12-15T17:02:01.619Z"
     },
     "d8cf94e89ff63e51fc24313b160789caab685b0385a7924857eda431f1df6662": {
@@ -4705,16 +4708,16 @@
         "/regional_prices/qwen-audio-3.1-understanding/China (Beijing)/output_text"
       ],
       "failed_paths": [],
-      "at": "2026-12-15T20:19:33.933Z",
-      "run": "49637112884",
-      "generated_at": "2026-12-15T20:03:43.902Z",
-      "catalog_version": "68e1cf386ee4857f326b8c041ff4cc56919753189d3a785bd72d6448c9b5b66d",
-      "pricing_data_version": "afac471dc1dd08f5e177b040e10d5a046523ee90fe7d9fdfe036aabac91d6a83",
+      "at": "2026-12-15T21:19:13.896Z",
+      "run": "49649046331",
+      "generated_at": "2026-12-15T21:03:21.616Z",
+      "catalog_version": "ecfed7d78f8b3df8ea8625429466ef8adbb8350490f168bbc7829cc357e90e8f",
+      "pricing_data_version": "302e53abc9ba7ffc18a5c71f921542ee890e2c88063798edcd6400a96511c04b",
       "status": "verified",
       "evidence": [
-        "92ec3833f2cbe90bd4ff77761e28f159c0a862f072bbb2c7af87b3a30ad7ce51",
-        "5e18add00b85ac249c2c75e70a23abc05aedbe1d280c2d6ed3f3972ffbeeee97",
-        "6f4624c2da8a567174c9131a13eed4f1c15851b14f1133b9090dc8574e918732"
+        "9de42d13f326f28c68d0c92fb4ee4663e395fa1273533d292371bc74c0b8d572",
+        "ee68692579ac722fc6d402fced0eb8bc4d0231ecfd07b067bd8e20d7fc6fddf9",
+        "19b3e0af46d776dccab11a1655e169e44944172e96e3df99cfd72abdf6befa09"
       ]
     },
     "cerebras_token_rates": {
@@ -4728,16 +4731,16 @@
         "/public_token_rates/qwen-3.8-27b/completion"
       ],
       "failed_paths": [],
-      "at": "2026-12-15T20:19:36.602Z",
-      "run": "49637112884",
-      "generated_at": "2026-12-15T20:03:43.902Z",
-      "catalog_version": "68e1cf386ee4857f326b8c041ff4cc56919753189d3a785bd72d6448c9b5b66d",
-      "pricing_data_version": "afac471dc1dd08f5e177b040e10d5a046523ee90fe7d9fdfe036aabac91d6a83",
+      "at": "2026-12-15T21:19:17.437Z",
+      "run": "49649046331",
+      "generated_at": "2026-12-15T21:03:21.616Z",
+      "catalog_version": "ecfed7d78f8b3df8ea8625429466ef8adbb8350490f168bbc7829cc357e90e8f",
+      "pricing_data_version": "302e53abc9ba7ffc18a5c71f921542ee890e2c88063798edcd6400a96511c04b",
       "status": "verified",
       "evidence": [
-        "8515bf865817cbf41a782e7fb33def0ef8259ad81ff2cff2020ea17f68c4a9e1",
-        "eef7862c7b1e11932bb0f30415ea04dee235ab3fb741e4d6bda1ef1e737044c2",
-        "6f4624c2da8a567174c9131a13eed4f1c15851b14f1133b9090dc8574e918732"
+        "f3070534056b5a8a747d2f16ff24abdd68e8ec37a4a8eaedc204819f481d0f80",
+        "3e4884c9f350de075deab355ee17b4ca2751e1c2731b79f41c2287295b03ba2e",
+        "19b3e0af46d776dccab11a1655e169e44944172e96e3df99cfd72abdf6befa09"
       ]
     },
     "nvidia_embed_qa": {
@@ -4746,15 +4749,15 @@
         "/models/nvidia/embed-qa-4/lifecycle"
       ],
       "failed_paths": [],
-      "at": "2026-12-15T21:15:27.482Z",
-      "run": "49649068336",
+      "at": "2026-12-15T21:19:31.071Z",
+      "run": "49649046331",
       "generated_at": "2026-12-15T21:03:21.616Z",
       "catalog_version": "ecfed7d78f8b3df8ea8625429466ef8adbb8350490f168bbc7829cc357e90e8f",
       "status": "inconclusive",
       "evidence": [
-        "f79fda2a72856575399c6f8c9dd0fbb9fb350d560b1a3225dd10c2ae12510435",
-        "6f7c28049428aaca0ab7a97db6d31c8b5cd35124fbfb91e8701629208cef9fb4",
-        "1e6225271862466637645a67b48e3d17fd974afa4a66cdd86eba6aabe130d16b",
+        "5028a8aa213533d652a285ee670be750bb1b9eae5e85b15220757e8f6e9e6906",
+        "2218793cc36f457947eda75d162d06b1630afdc20dd11e0f3259733e6be94252",
+        "0a0d4341569186043d2cf35674e84eeff2b82c17a386f307d34ba50f27fc2d0e",
         "8874a799e2dd25c7bc9cac8d898cb34a10ec33c1bfd837ee96e2ee657961f93a"
       ]
     },
@@ -4767,15 +4770,15 @@
       ],
       "failed_paths": [],
       "rules": [],
-      "at": "2026-12-15T20:19:56.782Z",
-      "run": "49637112884",
-      "generated_at": "2026-12-15T20:03:43.902Z",
-      "catalog_version": "68e1cf386ee4857f326b8c041ff4cc56919753189d3a785bd72d6448c9b5b66d",
+      "at": "2026-12-15T21:19:37.940Z",
+      "run": "49649046331",
+      "generated_at": "2026-12-15T21:03:21.616Z",
+      "catalog_version": "ecfed7d78f8b3df8ea8625429466ef8adbb8350490f168bbc7829cc357e90e8f",
       "status": "verified",
       "evidence": [
         "803bb538a185e23a83e381b955ef94b9028e5bc1ce8a73bcf30c1e54cf284742",
-        "6c29de42177801215054b9d390aa7c9f875510b951ad27e2f56c31aa0151a580",
-        "6a05accdf5f9edc7f2cf50638998cae1bdab3d6e3d952d756439ff74d2c29e78"
+        "09b7219b2097523bbc58618c607fd3ac5fd0a47fb0a6000a6647eef403c6b8d6",
+        "c5f00595fe8594051a9dd0e35340f4f6fdffbf2308816af9946eb4203ad9582f"
       ]
     },
     "nvidia_inventory": {
@@ -4798,7 +4801,6 @@
         "/inventory/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
         "/inventory/nvidia/nemotron-3-ultra-550b-a55b",
         "/inventory/nvidia/nemotron-3.5-bolt-e4b",
-        "/inventory/nvidia/nemotron-3.5-content-safety",
         "/inventory/nvidia/nemotron-3.5-decision-8b",
         "/inventory/nvidia/nemotron-3.5-embed-1b",
         "/inventory/nvidia/nemotron-3.5-embed-8b",
@@ -4818,15 +4820,15 @@
       ],
       "failed_paths": [],
       "rules": [],
-      "at": "2026-12-15T20:19:58.382Z",
-      "run": "49637112884",
-      "generated_at": "2026-12-15T20:03:43.902Z",
-      "catalog_version": "68e1cf386ee4857f326b8c041ff4cc56919753189d3a785bd72d6448c9b5b66d",
+      "at": "2026-12-15T21:19:40.171Z",
+      "run": "49649046331",
+      "generated_at": "2026-12-15T21:03:21.616Z",
+      "catalog_version": "ecfed7d78f8b3df8ea8625429466ef8adbb8350490f168bbc7829cc357e90e8f",
       "status": "verified",
       "evidence": [
-        "77864cb376dc3169d24fffd3c3a91541f48a57f717e044a073675d03aca7415c",
-        "6f7c28049428aaca0ab7a97db6d31c8b5cd35124fbfb91e8701629208cef9fb4",
-        "1e6225271862466637645a67b48e3d17fd974afa4a66cdd86eba6aabe130d16b"
+        "bf8c492e809d18302d83e4167ef623ddfd3a77a9d4b7bbb3a1212c012109ac2b",
+        "2218793cc36f457947eda75d162d06b1630afdc20dd11e0f3259733e6be94252",
+        "0a0d4341569186043d2cf35674e84eeff2b82c17a386f307d34ba50f27fc2d0e"
       ]
     },
     "vercel_inventory": {
@@ -5415,15 +5417,15 @@
       ],
       "failed_paths": [],
       "rules": [],
-      "at": "2026-12-15T20:20:00.784Z",
-      "run": "49637112884",
-      "generated_at": "2026-12-15T20:03:43.902Z",
-      "catalog_version": "68e1cf386ee4857f326b8c041ff4cc56919753189d3a785bd72d6448c9b5b66d",
+      "at": "2026-12-15T21:19:42.948Z",
+      "run": "49649046331",
+      "generated_at": "2026-12-15T21:03:21.616Z",
+      "catalog_version": "ecfed7d78f8b3df8ea8625429466ef8adbb8350490f168bbc7829cc357e90e8f",
       "status": "verified",
       "evidence": [
-        "547e5b26c79cd5a154cec9bbe8dfa843855eaad6cb6cc059a79a5fd87910e53b",
-        "a11a75d6c36ce1f998ca1ae7ba91f964cb21a44bb47aba3d51fcfe0b0c425a2a",
-        "731a86abf45a2eec00db7db42b6189f9ef9961b1742eb151ad8fc2a85c526765"
+        "fb7d0a96520bd8724f2202ff2343b1cf1856a658904f26af3c749f08d2f0129e",
+        "7dcbbc199008c0b4df74c40294c3a35a6ddd36a30f8be6fcad7958d3c79f00ca",
+        "f81303a74b65bc58822fd49f972051249039dd7b0b64f9f5835379ff73ae1c2d"
       ]
     },
     "nvidia_retrieval_inputs": {
@@ -5435,15 +5437,15 @@
       "rules": [
         "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1"
       ],
-      "at": "2026-12-15T20:19:54.691Z",
-      "run": "49637112884",
-      "generated_at": "2026-12-15T20:03:43.902Z",
-      "catalog_version": "68e1cf386ee4857f326b8c041ff4cc56919753189d3a785bd72d6448c9b5b66d",
+      "at": "2026-12-15T21:19:35.151Z",
+      "run": "49649046331",
+      "generated_at": "2026-12-15T21:03:21.616Z",
+      "catalog_version": "ecfed7d78f8b3df8ea8625429466ef8adbb8350490f168bbc7829cc357e90e8f",
       "status": "verified",
       "evidence": [
         "301701dcca9bbbc4b3521f98f4116a89a40b53e516a086926053ed36b89f90e1",
-        "6f7c28049428aaca0ab7a97db6d31c8b5cd35124fbfb91e8701629208cef9fb4",
-        "1e6225271862466637645a67b48e3d17fd974afa4a66cdd86eba6aabe130d16b"
+        "2218793cc36f457947eda75d162d06b1630afdc20dd11e0f3259733e6be94252",
+        "0a0d4341569186043d2cf35674e84eeff2b82c17a386f307d34ba50f27fc2d0e"
       ]
     },
     "catalog_together": {
@@ -5485,15 +5487,15 @@
         "{\"field\":\"Function calling\",\"target\":\"capabilities.tool_call\"}",
         "{\"field\":\"Structured outputs\",\"target\":\"capabilities.structured_output\"}"
       ],
-      "at": "2026-12-15T20:20:03.648Z",
-      "run": "49637112884",
-      "generated_at": "2026-12-15T20:03:43.902Z",
-      "catalog_version": "68e1cf386ee4857f326b8c041ff4cc56919753189d3a785bd72d6448c9b5b66d",
+      "at": "2026-12-15T21:19:45.825Z",
+      "run": "49649046331",
+      "generated_at": "2026-12-15T21:03:21.616Z",
+      "catalog_version": "ecfed7d78f8b3df8ea8625429466ef8adbb8350490f168bbc7829cc357e90e8f",
       "status": "verified",
       "evidence": [
         "ea9e4ced5772cf342c63bc7df0a0e5f026498d2d14e2af010494bbfd67f39437",
-        "8830204715f4f819e25da1174daa988b08ded2dbdfb9d1ec7faee127a6529f10",
-        "d9b98ed234345c2ef027213575d7617949a5f1674c2589aa98ca145a6c93b66f"
+        "a23d888ae01c5b00d0164f0c8740dc9b0e46df65712c823831caba36ad3cbdd3",
+        "717d94c8d00961e444888b13032c13c1371b4d458a426d4159916aa5c8cfdd71"
       ]
     },
     "anthropic_token_rates": {
@@ -5513,16 +5515,16 @@
         "/public_token_rates/claude-sonnet-5-5/batch/output_text"
       ],
       "failed_paths": [],
-      "at": "2026-12-15T20:19:39.294Z",
-      "run": "49637112884",
-      "generated_at": "2026-12-15T20:03:43.902Z",
-      "catalog_version": "68e1cf386ee4857f326b8c041ff4cc56919753189d3a785bd72d6448c9b5b66d",
-      "pricing_data_version": "afac471dc1dd08f5e177b040e10d5a046523ee90fe7d9fdfe036aabac91d6a83",
+      "at": "2026-12-15T21:19:20.372Z",
+      "run": "49649046331",
+      "generated_at": "2026-12-15T21:03:21.616Z",
+      "catalog_version": "ecfed7d78f8b3df8ea8625429466ef8adbb8350490f168bbc7829cc357e90e8f",
+      "pricing_data_version": "302e53abc9ba7ffc18a5c71f921542ee890e2c88063798edcd6400a96511c04b",
       "status": "verified",
       "evidence": [
         "a2143a433eb0b192a044a0cc348b6a5be4f5632d8f1fd206bd6989e1272b2801",
-        "c17a81a308b5b45fa8fa83d108a5761d74be48a21c9fd671e77fe2268c3a39c8",
-        "6f4624c2da8a567174c9131a13eed4f1c15851b14f1133b9090dc8574e918732"
+        "90e0a32517c924f6ac3d6cffd3f2629144118173763d733e8853e41aea0b42bf",
+        "19b3e0af46d776dccab11a1655e169e44944172e96e3df99cfd72abdf6befa09"
       ]
     },
     "catalog_cerebras": {
@@ -5539,18 +5541,18 @@
         "corroborated_catalog",
         "corroborated_pricing"
       ],
-      "at": "2026-12-15T20:20:06.265Z",
-      "run": "49637112884",
-      "generated_at": "2026-12-15T20:03:43.902Z",
-      "catalog_version": "68e1cf386ee4857f326b8c041ff4cc56919753189d3a785bd72d6448c9b5b66d",
-      "pricing_data_version": "afac471dc1dd08f5e177b040e10d5a046523ee90fe7d9fdfe036aabac91d6a83",
+      "at": "2026-12-15T21:19:49.098Z",
+      "run": "49649046331",
+      "generated_at": "2026-12-15T21:03:21.616Z",
+      "catalog_version": "ecfed7d78f8b3df8ea8625429466ef8adbb8350490f168bbc7829cc357e90e8f",
+      "pricing_data_version": "302e53abc9ba7ffc18a5c71f921542ee890e2c88063798edcd6400a96511c04b",
       "status": "verified",
       "evidence": [
         "f9e34a66c947605a875a2a2df4508d16f5825ead0c46facaf3c6e37f40440a07",
-        "6c29de42177801215054b9d390aa7c9f875510b951ad27e2f56c31aa0151a580",
-        "6a05accdf5f9edc7f2cf50638998cae1bdab3d6e3d952d756439ff74d2c29e78",
-        "eef7862c7b1e11932bb0f30415ea04dee235ab3fb741e4d6bda1ef1e737044c2",
-        "6f4624c2da8a567174c9131a13eed4f1c15851b14f1133b9090dc8574e918732"
+        "09b7219b2097523bbc58618c607fd3ac5fd0a47fb0a6000a6647eef403c6b8d6",
+        "c5f00595fe8594051a9dd0e35340f4f6fdffbf2308816af9946eb4203ad9582f",
+        "3e4884c9f350de075deab355ee17b4ca2751e1c2731b79f41c2287295b03ba2e",
+        "19b3e0af46d776dccab11a1655e169e44944172e96e3df99cfd72abdf6befa09"
       ]
     }
   }
