@@ -130,6 +130,89 @@ it("selects Standard for the exact Flex router and rejects an explicit Priority 
   expect(tier(chatId, "priority").status).toBe("matched");
 });
 
+it("binds shared-link US and Ultra-fast quotes to the owning console request IDs", async () => {
+  const us = "accounts/fireworks/routers/example-regional";
+  const ultra = "accounts/fireworks/routers/example-preview";
+  const profile = consoleProfile(chatId);
+  const bundle = (consoleBody: string) => ({
+    ...fireworksBundle,
+    documents: fireworksBundle.documents.map((doc) => {
+      if (doc.url === profile.url) return { ...doc, body: consoleBody };
+      if (!doc.url.endsWith("/serverless/pricing.md")) return doc;
+      return {
+        ...doc,
+        body: doc.body.replace(
+          "## Decision models",
+          [
+            "| [Example (US)](https://app.fireworks.ai/models/fireworks/example) | \\$0.1875 / \\$0.00375 / \\$0.75 | \\$0.234375 / \\$0.0046875 / \\$0.9375 |",
+            "| [Example Ultra-fast (Preview)](https://app.fireworks.ai/models/fireworks/example) | \\$0.375 / \\$0.0075 / \\$1.50 | — |",
+            "## Decision models",
+          ].join("\n"),
+        ),
+      };
+    }),
+  });
+  const recipe = (name: string, usageIdentifier: string, serviceTier: string) => ({
+    name: `${chatId}/serverlessModes/${name}`,
+    usageIdentifier,
+    serviceTier,
+    skuInfos: [],
+  });
+  const candidate = await collect(
+    undefined,
+    bundle(
+      consoleProfile(chatId, [
+        recipe("default--us", us, ""),
+        recipe("priority--us", us, "priority"),
+        recipe("ultrafast", ultra, ""),
+      ]).body,
+    ),
+  );
+  const query = lookup(candidate);
+  const quote = (model_id: string, value: string) =>
+    query({
+      provider_id: "fireworks",
+      model_id,
+      selectors: [
+        {
+          dimension: { namespace: "kmodels", value: "service_tier" },
+          kind: "categorical",
+          value: { namespace: "provider", provider_id: "fireworks", value },
+        },
+      ],
+    });
+  for (const [id, tier, numerator, denominator] of [
+    [chatId, "standard", "1", "1000000"],
+    [chatId, "priority", "1", "500000"],
+    [us, "standard", "3", "16000000"],
+    [us, "priority", "3", "12800000"],
+    [ultra, "standard", "3", "8000000"],
+  ] as const) {
+    const result = quote(id, tier);
+    expect(result.status).toBe("matched");
+    expect(
+      result.candidates.flatMap(({ offer }) =>
+        offer.terms.flatMap((term) =>
+          term.kind === "rate" && term.meter.value === "input_text"
+            ? term.variants.map(({ price }) => price.value)
+            : [],
+        ),
+      ),
+    ).toEqual([{ numerator, denominator }]);
+  }
+  expect(quote(ultra, "priority").candidates).toEqual([]);
+  expect(candidate.catalog.models.find(({ model_id }) => model_id === ultra)?.release_stage).toBe(
+    "preview",
+  );
+
+  const gated = await collect(undefined, bundle(consoleFlightFrame(consoleLoginRecord(chatId))));
+  expect(inputRate(gated, `fireworks/${chatId}`)).toEqual(
+    inputRate(candidate, `fireworks/${chatId}`),
+  );
+  expect(lookup(gated)({ provider_id: "fireworks", model_id: us }).status).toBe("unknown");
+  expect(lookup(gated)({ provider_id: "fireworks", model_id: ultra }).status).toBe("unknown");
+});
+
 it("binds per-model Ultra-fast preview and both documented Spot invocation forms", async () => {
   const ultra = "accounts/fireworks/routers/example-ultrafast";
   const preview = "accounts/fireworks/routers/example-preview-ultrafast";

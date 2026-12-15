@@ -72,27 +72,31 @@ An em dash in the Priority column explicitly excludes that tier for the listed I
 rates require Standard, and its exact inference rule supplies Standard for an omitted tier.
 An explicit Priority selector or choice cannot inherit those rates. The pricing table owns
 this availability claim even if a console mode still advertises a Priority SKU.
-Fast, Ultra-fast, Flex and US-only variants with a distinct ID require an exact match in the
+For Fast, Ultra-fast, Flex and US-only variants, prefer the exact label-to-ID match in the
 [mode](https://docs.fireworks.ai/serverless/serverless-modes) or
-[US-only](https://docs.fireworks.ai/serverless/us-only-serverless) route table and keep their
-own model records even when pricing is absent. Both published Ultra-fast headings are matched
-case-insensitively. The legacy heading marks every row Preview and the current table marks
-individual models Preview. Join the reviewed label and mode independent of that lifecycle
-marker, keeping exact request IDs and admitting no variant rate through the base card alone.
-A price row without a matching card or router is a
-reconciliation finding. For other admitted cards, the labeled Serverless price panel
-supplies rates when the meter and unit are explicit. A retrieval model publishes no output
-tokens, so its card rate is the input rate whether the panel labels the unit
+[US-only](https://docs.fireworks.ai/serverless/us-only-serverless) route table. When those tables
+omit a US or Ultra-fast row that links to its base card, match the label to that card's name
+and use the literal router ID from its typed Standard `default--us` or `ultrafast` console
+recipe, respectively. The exact tariff row supplies the rate; a generic regional multiplier
+does not replace it. A US row that links directly to an admitted `-us` card can price that
+literal ID even if the card heading omits `(US)`. A shared base link alone never binds a
+variant price.
+
+Both published Ultra-fast headings are matched case-insensitively. The legacy heading marks
+every row Preview and the current table marks individual models Preview. Match the route
+independent of the Preview marker and retain the published lifecycle. A price row without a
+matching card or router is a reconciliation finding. For other admitted cards, the labeled
+Serverless price panel supplies rates when the meter and unit are explicit. A retrieval model
+publishes no output tokens, so its card rate is the input rate whether the panel labels the unit
 `Per 1M Tokens` or `Per 1M Tokens (input/cached input/output)`; a text-generation panel with an
 unqualified per-token unit stays raw because input and output are indistinguishable there.
 Other ambiguous units or meters stay raw. Exact API IDs bind these offers through the shared
 inference-price lookup.
 
 Every model with numeric price facts reports numeric pricing. A model record whose rate is not
-published, such as a Fast, Ultra-fast, Flex or US-only route without its own price row, stays unknown
-rather than borrowing the base model's rate. Flex prices arrive as an adjacent discounted row
-that names the same base card link, so the Flex row binds to its own router ID instead of
-repeating the base model's standard rate.
+published for its exact request identity stays unknown rather than borrowing the base model's
+rate. Flex prices arrive as an adjacent discounted row that names the same base card link,
+so the Flex row binds to its own router ID instead of repeating the base model's standard rate.
 
 The [Spot guide](https://docs.fireworks.ai/guides/spot-serverless) owns Spot invocation and
 rates. Join each current Spot pricing row to the **Use Spot** table by model label and exact

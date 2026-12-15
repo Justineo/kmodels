@@ -90,47 +90,51 @@ export function fireworksConsoleTargets(bundle: LinkedBundle): { id: string; url
   });
 }
 
+function consoleRequestModel(
+  input: SourceParseInput,
+  base: ParsedProviderModel,
+  id: string,
+  name: string,
+): ParsedProviderModel {
+  return {
+    ...base,
+    ...baseModel({
+      providerId: input.provider.id,
+      id,
+      name,
+      sourceId: input.source.id,
+      observedAt: input.observedAt,
+    }),
+    status: "active",
+    tasks: base.tasks,
+    modalities: base.modalities,
+    capabilities: base.capabilities,
+    limits: base.limits,
+    ...(base.service_families === undefined ? {} : { service_families: base.service_families }),
+    ...(base.api_endpoints === undefined ? {} : { api_endpoints: base.api_endpoints }),
+  };
+}
+
 function addConsolePrices(
   input: SourceParseInput,
   models: Map<string, ParsedProviderModel>,
-  ids: readonly string[],
-  documents: LinkedBundle["documents"],
+  profiles: ReadonlyMap<ParsedProviderModel, ReturnType<typeof fireworksConsoleModes>>,
   standardOnly: ReadonlySet<string>,
 ): void {
-  for (const id of ids) {
+  for (const [base, modes] of profiles) {
+    const id = base.model_id;
     const url = fireworksConsoleUrl(id);
-    const base = models.get(id);
-    const document = documents.find((item) => item.url === url);
-    assertSourceConstraint(
-      "Fireworks bundle omitted a console profile",
-      base !== undefined && document !== undefined,
-      id,
-    );
-    const modes = fireworksConsoleModes(document.body, id);
     for (const mode of modes) {
       const target = mode.usageIdentifier || id;
       if (standardOnly.has(target) && mode.serviceTier === "priority") continue;
       let model = models.get(target);
       if (model === undefined) {
-        model = {
-          ...base,
-          ...baseModel({
-            providerId: input.provider.id,
-            id: target,
-            name: `${base.name} (${mode.name.split("/").at(-1)})`,
-            sourceId: input.source.id,
-            observedAt: input.observedAt,
-          }),
-          status: "active",
-          tasks: base.tasks,
-          modalities: base.modalities,
-          capabilities: base.capabilities,
-          limits: base.limits,
-          ...(base.service_families === undefined
-            ? {}
-            : { service_families: base.service_families }),
-          ...(base.api_endpoints === undefined ? {} : { api_endpoints: base.api_endpoints }),
-        };
+        model = consoleRequestModel(
+          input,
+          base,
+          target,
+          `${base.name} (${mode.name.split("/").at(-1)})`,
+        );
         models.set(target, model);
       }
       const hasTiers =
@@ -665,6 +669,19 @@ export function parseFireworksServerless(input: SourceParseInput): SourceParseRe
     models.size === cards.length,
     models.size,
   );
+  const profiles = new Map(
+    cards.map(({ model }) => {
+      const id = model.model_id;
+      const url = fireworksConsoleUrl(id);
+      const document = bundle.documents.find((item) => item.url === url);
+      assertSourceConstraint(
+        "Fireworks bundle omitted a console profile",
+        document !== undefined,
+        id,
+      );
+      return [model, fireworksConsoleModes(document.body, id)] as const;
+    }),
+  );
   for (const { label, id } of routerRows) {
     if (!id.includes("/routers/")) continue;
     assertSourceConstraint("Fireworks router ID was repeated", !models.has(id), id);
@@ -693,7 +710,7 @@ export function parseFireworksServerless(input: SourceParseInput): SourceParseRe
     if (spot.some((offer) => offer.standardId === id && `${offer.label} Spot` === label)) continue;
     const labelKey = routerLabelKey(label);
     const routedId = routers.get(labelKey);
-    const model = models.get(routedId ?? id);
+    let model = models.get(routedId ?? id);
     if (model === undefined) {
       input.onPricingReconciliation?.({
         disposition: "unbound",
@@ -702,19 +719,45 @@ export function parseFireworksServerless(input: SourceParseInput): SourceParseRe
       });
       continue;
     }
+    const name = model.name.toLowerCase();
+    const lowerLabel = label.toLowerCase();
     const variant = / (?:fast|ultra-fast|flex|spot|\(us\))$/u.test(labelKey);
     if (
       variant &&
       routedId === undefined &&
-      label.toLowerCase() !== model.name.toLowerCase() &&
-      label.toLowerCase() !== `${model.name} (US)`.toLowerCase()
+      lowerLabel !== name &&
+      !(id.endsWith("-us") && labelKey === `${name} (us)`)
     ) {
-      input.onPricingReconciliation?.({
-        disposition: "unbound",
-        reason_code: "fireworks_price_without_exact_router",
-        sample: id,
-      });
-      continue;
+      // The shared link names the card, not the variant's invocation ID.
+      const mode =
+        labelKey === `${name} (us)`
+          ? "default--us"
+          : labelKey === `${name} ultra-fast`
+            ? "ultrafast"
+            : undefined;
+      const target = profiles
+        .get(model)
+        ?.find(
+          (recipe) =>
+            mode !== undefined &&
+            recipe.name === `${id}/serverlessModes/${mode}` &&
+            recipe.serviceTier === "" &&
+            recipe.usageIdentifier.includes("/routers/"),
+        )?.usageIdentifier;
+      if (target === undefined) {
+        input.onPricingReconciliation?.({
+          disposition: "unbound",
+          reason_code: "fireworks_price_without_exact_router",
+          sample: id,
+        });
+        continue;
+      }
+      const routed = models.get(target);
+      if (routed === undefined) {
+        model = consoleRequestModel(input, model, target, label);
+        if (lowerLabel.endsWith(" ultra-fast (preview)")) model.release_stage = "preview";
+        models.set(target, model);
+      } else model = routed;
     }
     assertSourceConstraint(
       "Fireworks pricing rows repeated a standard rate",
@@ -806,13 +849,7 @@ export function parseFireworksServerless(input: SourceParseInput): SourceParseRe
   const retrieval = docs("querying-embeddings-models", "guides");
   addLegacyEmbeddings(input, models, retrieval, pricing);
   bindRetrievalAliases(models, retrieval);
-  addConsolePrices(
-    input,
-    models,
-    cards.map(({ model }) => model.model_id),
-    bundle.documents,
-    standardOnly,
-  );
+  addConsolePrices(input, models, profiles, standardOnly);
   for (const model of models.values())
     if (model.price_facts.length > 0) model.pricing_state = "numeric";
   const published = [...models.values()];
