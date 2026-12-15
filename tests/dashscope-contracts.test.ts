@@ -890,6 +890,10 @@ Tokens consumed by the input text and tokens consumed by the output audio are re
     const body = `## Response object <span id="response" />
 <strong>usage</strong> \`object\`
 <Accordion title="Properties">
+<strong>input_tokens_details</strong> \`object\`
+<Accordion title="Properties">
+<strong>cached_tokens</strong> \`integer\`
+</Accordion>
 <strong>x_details</strong> \`array\`
 <Accordion title="Properties">
 <strong>x_billing_type</strong> \`string\`
@@ -900,21 +904,58 @@ The value is fixed to response_api.
 </Accordion>
 <strong>prompt_tokens_details</strong> \`object\`
 <Accordion title="Properties">
+<strong>cached_tokens</strong> \`integer\`
 <strong>cache_creation_input_tokens</strong> \`integer\`
 </Accordion>
 </Accordion>
-</Accordion>`;
+</Accordion>
+
+## Streaming response
+In the \`response.completed\` event, the response contains complete usage and has the same structure as the non-streaming Response object.`;
     const extract = (value: string) =>
       extractDashscopePricingInputs(
         [{ url: origin + "qwen-api-via-openai-responses.md", body: value }],
         source.id,
-      ).some(({ key }) => key === "responses.detail.input_image_tokens");
-    expect(extract(body)).toBe(true);
-    expect(extract(body.replace("fixed to response_api", "fixed to tool_api"))).toBe(false);
-    const inputs = extractDashscopePricingInputs(
-      [{ url: origin + "qwen-api-via-openai-responses.md", body }],
-      source.id,
+      );
+    const inputs = extract(body);
+    expect(inputs.some(({ key }) => key === "responses.detail.input_image_tokens")).toBe(true);
+    expect(inputs.filter(({ key }) => key.endsWith(".session_cached_input_tokens"))).toEqual([
+      {
+        key: "responses.session_cached_input_tokens",
+        channel: "response",
+        availability: "terminal_only",
+        source_ref: source.id,
+        locator: {
+          kind: "provider_field",
+          value:
+            "Response.usage.x_details[x_billing_type=response_api].prompt_tokens_details.cached_tokens",
+        },
+      },
+      {
+        key: "responses.stream.session_cached_input_tokens",
+        channel: "stream_event",
+        availability: "terminal_only",
+        source_ref: source.id,
+        locator: {
+          kind: "provider_field",
+          value:
+            "response.completed.response.usage.x_details[x_billing_type=response_api].prompt_tokens_details.cached_tokens",
+        },
+      },
+    ]);
+    const wrongType = extract(
+      body.replace(
+        "<strong>cached_tokens</strong> `integer`\n<strong>cache_creation_input_tokens",
+        "<strong>cached_tokens</strong> `string`\n<strong>cache_creation_input_tokens",
+      ),
     );
+    expect(wrongType.some(({ key }) => key === "responses.cached_input_tokens")).toBe(true);
+    expect(wrongType.some(({ key }) => key.endsWith(".session_cached_input_tokens"))).toBe(false);
+    const wrongDiscriminator = extract(body.replace("fixed to response_api", "fixed to tool_api"));
+    expect(wrongDiscriminator.map(({ key }) => key)).toEqual([
+      "responses.cached_input_tokens",
+      "responses.stream.cached_input_tokens",
+    ]);
     expect(inputs).toContainEqual(
       expect.objectContaining({
         key: "responses.session_cache_creation_input_tokens",

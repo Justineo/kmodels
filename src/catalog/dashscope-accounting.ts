@@ -102,7 +102,7 @@ const contracts: readonly Contract[] = [
   ...responsesUsage("output_tokens", "output_tokens"),
   ...responsesUsage("input_tokens_details.cached_tokens", "cached_input_tokens"),
   ...responsesUsage("output_tokens_details.reasoning_tokens", "reasoning_tokens"),
-  ...responsesUsage("prompt_tokens_details.cached_tokens", "session_cached_input_tokens"),
+  ...responsesDetailedUsage("prompt_tokens_details.cached_tokens", "session_cached_input_tokens"),
   ...responsesDetailedUsage(
     "prompt_tokens_details.cache_creation_input_tokens",
     "session_cache_creation_input_tokens",

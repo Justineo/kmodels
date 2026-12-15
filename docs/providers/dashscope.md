@@ -583,9 +583,13 @@ Video responses can establish effective resolution with either numeric `usage.SR
 string-valued `usage.size`; both locators are retained when evidenced, and either satisfies
 coverage for that selector. Neither is a billable counter. Image width/height
 remain independent observed dimensions; no response `usage.size` is inferred from a request's
-`parameters.size`. Responses session-cache creation belongs to the discriminated `usage.x_details`
-entry rather than an assumed top-level `usage.prompt_tokens_details` object. The ASR overview links
-to the HTTP reference that actually owns successful task `usage.duration`.
+`parameters.size`. When Responses session caching is enabled, billing details can report reads
+(`cached_tokens`) and creation under `prompt_tokens_details` in the `usage.x_details` entry with
+`x_billing_type=response_api`, not directly under `usage`. The same structure applies inside
+`response.completed.response`. An omitted counter is unknown, not zero. The separate
+`usage.input_tokens_details.cached_tokens` counter remains available for response shapes that
+report it, including the Qwen4 session-cache example. The ASR overview links to the HTTP reference
+that actually owns successful task `usage.duration`.
 
 Ordinary HTTP usage envelopes are withheld from positively identified Realtime-only models.
 Documented ordinary routes retain their contracts, including models offering both mechanisms.
