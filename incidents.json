@@ -40,7 +40,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-15T18:04:02.671Z",
       "evidence": [
         "4f8dcc59694066b84a71fe63fcd84ebdd26e59731de5de0f7c8772441a75637d",
         "ddd36761f64cc1dff30fd8599270208bdc924445ae6928d2a877dde80029c177",
@@ -52,7 +51,8 @@
       "audit": "nvidia_embed_qa",
       "at": "2026-12-15T18:20:52.330Z",
       "run": "49613562652",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-15T18:04:02.671Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -66,13 +66,13 @@
         "2d1b7a582018b5b58141d79d5f8e2d17cbb334222728716aa5f233b73eb108b8",
         "94b10c971dd412f49749bddd5378bdaaa057214088f9d57c1cfaa588ccc83cb1"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T18:04:02.671Z",
       "run": "49613562652",
       "refresh": "49610165433",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -86,13 +86,13 @@
         "c23ff9a12d9303c4d345ed057fbaba035766be9a2034845534a62e4785ea58f6",
         "94b10c971dd412f49749bddd5378bdaaa057214088f9d57c1cfaa588ccc83cb1"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T18:04:02.671Z",
       "run": "49613562652",
       "refresh": "49610165433",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -106,13 +106,13 @@
         "1931dcb893c6320efdc1c13f04b213dc61fd3c2bfbfb42b731cadef1c9e39f1e",
         "94b10c971dd412f49749bddd5378bdaaa057214088f9d57c1cfaa588ccc83cb1"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T18:04:02.671Z",
       "run": "49613562652",
       "refresh": "49610165433",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -4026,11 +4026,17 @@
               "url": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/limits-quotas-regions",
               "hash": "228c1e2c44882de2bd776d323e11b3bb49007fc090e53ac2edcf96a25ce68cfa",
               "excerpt": "is page requires authorization. You can try signing in or changing directories. Access to this page requires authorization. You can try changing directories. Foundry Agent Service limits, quotas, and regional support Feedback Summarize this article for me Foundry Agent Service enforces quotas and limits on agent artifacts, file uploads, messages, and tool registrations. Understanding these limits helps you design applications that scale without hitting service boundaries. This article lists default limits, supported regions, compatible models, and guidance for handling limit errors. Note Foundry Agent Service is generally available (GA). Some sub-features are in public preview and might have different constraints. Voice-based agents support real-time spoken conversations. For model configu"
+            },
+            {
+              "key": "link-67a71bd2eeaff4c8e8e6",
+              "url": "https://learn.microsoft.com/en-us/azure/foundry/foundry-models/quotas-limits",
+              "hash": "8375f4882dbc5965576c15e999d1a7aae7c18e8ae0f7eb914307cce519478d9e",
+              "excerpt": "es authorization. You can try signing in or changing directories. Access to this page requires authorization. You can try changing directories. Microsoft Foundry Models quotas and limits Feedback Summarize this article for me This article provides a quick reference and detailed description of the quotas and limits for Foundry Models sold by Azure. For quotas and limits specific to the Azure OpenAI in Foundry Models, see Quotas and limits in Azure OpenAI. Subscription-level quota management Important Subscription-level quota management in Microsoft Foundry started after May 7, 2026. Starting with Realtime Translate and Realtime Transcribe, and soon all models, Foundry tracks quota for deployments at the subscription level rather than per resource or per region. This approach brings consiste"
             }
           ],
           "followup": {
-            "run": "49324639540",
-            "at": "2026-12-14T15:41:26.515Z",
+            "run": "49613562652",
+            "at": "2026-12-15T18:21:41.977Z",
             "strategy": 2
           }
         },
@@ -4047,11 +4053,17 @@
               "url": "https://learn.microsoft.com/en-us/azure/foundry/fine-tuning/overview",
               "hash": "9c469822361a79054448e2195e9f8bbc2221443909ef86e2357465ad243d17c0",
               "excerpt": "erverless: ❌Managed compute: ✅ Llama-3.3-70B-Instruct Managed Training: ✅ (SFT)Programmed Training: ❌ Standard: ❌Data zone: ✅Global: ✅Developer: ❌ Serverless: ✅1Managed compute: ❌ Qwen3-32B Managed Training: ✅ (SFT)Programmed Training: ❌ Standard: ❌Data zone: ✅Global: ✅Developer: ❌ Serverless: ✅1Managed compute: ❌ Qwen3.6-35B-A3B(preview) Managed Training: ✅ (SFT, RFT)Programmed Training: ✅ Standard: ❌Data zone: ❌Global: ✅Developer: ✅ Serverless: ❌Managed compute: ✅ Qwen3.8-27B(preview) Managed Training: ✅ (SFT, RFT)Programmed Training: ✅ Standard: ❌Data zone: ❌Global: ✅Developer: ✅ Serverless: ❌Managed compute: ✅ gpt-oss-20b Managed Training: ✅ (SFT)Programmed Training: ✅ Standard: ❌Data zone: ✅Global: ✅Developer: ❌ Serverless: ✅1Managed compute: ❌ gpt-oss-120b(preview) Managed Training: "
+            },
+            {
+              "key": "link-0593c3d21d37513c27aa",
+              "url": "https://azure.microsoft.com/en-us/pricing/details/ai-foundry-models/fine-tuning-models/",
+              "hash": "255b441591c7a812d16429f7c00734c6dc5b9e7cead9b2a8ffbdd7420283b7f6",
+              "excerpt": "ty across multiple models, such as OpenAI and DeepSeek, for greater efficiency and control. AOAI MAI Fireworks Mistral AI DeepSeek Cohere Grok Baseten Llama Black Forest Labs Kimi Fine-tuning models Model Router Fine-tuning models Models AOAI Open AI Pricing Page: Azure OpenAI Service - Pricing | Microsoft Azure Models Training per 1M tokens Hosting per hour Input Usage per 1M tokens Output Usage per 1M tokens Qwen3 32B Global $- $- $- $- Qwen3 32B Data Zone $- $- $- $- Qwen36 35b Global $- N/A N/A N/A Qwen36 35b Data Zone $- N/A N/A N/A Qwen38 27b Global $- N/A N/A N/A Qwen38 27b Data Zone $- N/A N/A N/A Mistral Ministral 3B Global $- $- $- $- Mistral Ministral 3B Data Zone $- $- $- $- Mistral Ministral 3B Regional $- $- $- $- Muse Glimmer Global $- N/A N/A N/A Muse Glimmer Data Zone $- N"
             }
           ],
           "followup": {
-            "run": "49324639540",
-            "at": "2026-12-14T15:41:26.515Z",
+            "run": "49613562652",
+            "at": "2026-12-15T18:21:41.977Z",
             "strategy": 2
           }
         }
