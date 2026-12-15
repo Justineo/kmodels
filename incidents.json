@@ -4624,8 +4624,18 @@
       "evidence": "cb5158875e1ecd7824e26c2bdc6f8e1629836213cfdafc20b64b1a9e7e51153a",
       "sample": "61b40d9d4902e17f951d474e9d4ce509389417d173ce79d56d5407851f20bb05",
       "reserved_usd": 0.08992,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.008092,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "sam-3.1",
+          "source": "official.Output",
+          "target": "published.0.modalities.output",
+          "observation": "The native row explicitly lists \"Boxes and masks\", but the exact public API variant has an empty output list. The public description and segmentation task indicate what the model does, but neither tells users that it returns both boxes and masks. The sampled pricing document does not independently establish the response format.",
+          "counterevidence": "An exact-variant response schema showing that boxes and masks are exposed through a separate catalog field, or a catalog schema explicitly excluding structured segmentation results from output modalities and exposing them elsewhere, would refute the discrepancy.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
