@@ -4443,8 +4443,34 @@
       "evidence": "38db4eb055f60211bc58f84d1fbd496190990460eb0e445d56f7b67cb5deecfd",
       "sample": "5d43e035d55d1ffa6da758da2c4ac0e186bf7adabe19d2993a6368ed67035464",
       "reserved_usd": 0.077655,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.009884,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "TaylorAI/bge-micro-v2",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.tasks.sentence-similarity",
+          "observation": "The excerpt shows an exact hf-inference providerId of \"TaylorAI/bge-micro-v2\" with status \"live\" and task \"sentence-similarity\". The global catalog variant lists only \"reranking\", so users filtering for sentence similarity may miss this model.",
+          "counterevidence": "A documented taxonomy mapping that exposes sentence-similarity endpoints under \"reranking\", or evidence that the global task list intentionally excludes provider-scoped tasks and exposes them on a separate variant, would refute the omission.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "denaya/indoSBERT-large",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.tasks.sentence-similarity",
+          "observation": "The excerpt shows an exact hf-inference providerId of \"denaya/indoSBERT-large\" with status \"live\" and task \"sentence-similarity\". The global catalog variant lists only \"reranking\", so users filtering for sentence similarity may miss this model.",
+          "counterevidence": "A documented taxonomy mapping that exposes sentence-similarity endpoints under \"reranking\", or evidence that the global task list intentionally excludes provider-scoped tasks and exposes them on a separate variant, would refute the omission.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "pritamdeka/S-BioBert-snli-multinli-stsb",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.tasks.sentence-similarity",
+          "observation": "The excerpt shows an exact hf-inference providerId of \"pritamdeka/S-BioBert-snli-multinli-stsb\" with status \"live\" and task \"sentence-similarity\". The global catalog variant lists only \"reranking\", so users filtering for sentence similarity may miss this model.",
+          "counterevidence": "A documented taxonomy mapping that exposes sentence-similarity endpoints under \"reranking\", or evidence that the global task list intentionally excludes provider-scoped tasks and exposes them on a separate variant, would refute the omission.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
