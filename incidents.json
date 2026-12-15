@@ -40,7 +40,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-15T00:07:13.993Z",
       "evidence": [
         "2f431a234647363f8dc2b11185d3722142afbdae48a0368465f991be2e1839cb",
         "1cd818062e3c5e15f4ec9391bcca43a95cf3b99dcdf89240d484f58c34f37ac1",
@@ -52,7 +51,8 @@
       "audit": "nvidia_embed_qa",
       "at": "2026-12-15T00:26:22.995Z",
       "run": "49428948725",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-15T00:07:13.993Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -66,13 +66,13 @@
         "489d1b1ed46e1babd97f84986d483dd266c63e57584deff9db89f386365e9b6a",
         "dde81c426800ac527ce01ab8d94bdcfa4c728a8e6391ddde1b27145fee32d06e"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T00:07:13.993Z",
       "run": "49428948725",
       "refresh": "49425970997",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -86,13 +86,13 @@
         "c280ea49744f065e6bb737ae9a4636852704db747ed84e850121bd14435ddcaf",
         "dde81c426800ac527ce01ab8d94bdcfa4c728a8e6391ddde1b27145fee32d06e"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T00:07:13.993Z",
       "run": "49428948725",
       "refresh": "49425970997",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -106,13 +106,13 @@
         "09f7c0271ff397e61e0787d54536cceaee32560e91db36dcbb97ce89c0df358b",
         "dde81c426800ac527ce01ab8d94bdcfa4c728a8e6391ddde1b27145fee32d06e"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T00:07:13.993Z",
       "run": "49428948725",
       "refresh": "49425970997",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3828,6 +3828,19 @@
           }
         }
       ]
+    },
+    "49428948725": {
+      "kind": "semantic_review",
+      "audit": "catalog_together",
+      "run": "49428948725",
+      "at": "2026-12-15T00:27:21.881Z",
+      "evidence_origin": "catalog_survey",
+      "evidence_run": "49201214024",
+      "evidence": "09b2cb70d09e4492d4888d3d8d76f5f58fa52010feb929b04a335ea8a36a066e",
+      "sample": "1c1d466de0c267fecf872aaa50bfbc1a14342762f46218e33246dd48fc4cb4f8",
+      "reserved_usd": 0.086,
+      "state": "reserved",
+      "findings": []
     }
   },
   "attempts": {
