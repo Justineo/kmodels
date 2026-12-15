@@ -40,7 +40,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-15T02:04:00.693Z",
       "evidence": [
         "f8cb46a45c617b466302f8e437b6313dc9c140226873ea8a430d1e7db3014eae",
         "d8750b918705a41aec141c0cc8184c5bf4eeb4cc18e07346bc68ae80a441a4d0",
@@ -52,7 +51,8 @@
       "audit": "nvidia_embed_qa",
       "at": "2026-12-15T02:21:50.549Z",
       "run": "49446009066",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-15T02:04:00.693Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -66,13 +66,13 @@
         "0d9c77c17c4cffed2d71ddb5c22ea99b1470262b5e8eeed9965cdf13a7043092",
         "c0a70d0ec59149c42f13e7b3028101002a8a16f86807f0a7dba56f2fd21c8c8c"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T02:04:00.693Z",
       "run": "49446009066",
       "refresh": "49443551385",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -86,13 +86,13 @@
         "06b765b6531a1d9f88da2203ceb3b24e9698fda157d783b10a1145952da1f191",
         "c0a70d0ec59149c42f13e7b3028101002a8a16f86807f0a7dba56f2fd21c8c8c"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T02:04:00.693Z",
       "run": "49446009066",
       "refresh": "49443551385",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -106,13 +106,13 @@
         "a4c73c5d4d14a3d626035b67ab05af8193006c90d8ccfa265b4cc8cea92900e6",
         "c0a70d0ec59149c42f13e7b3028101002a8a16f86807f0a7dba56f2fd21c8c8c"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T02:04:00.693Z",
       "run": "49446009066",
       "refresh": "49443551385",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -2961,8 +2961,8 @@
           "counterevidence": "A documented catalog taxonomy and routing contract showing that \"text_generation\" intentionally covers fill-mask and lets users discover and invoke it as such, or a full native row showing that the quoted mapping does not apply to this exported API variant.",
           "decision": "needs_evidence",
           "followup": {
-            "run": "49196980676",
-            "at": "2026-12-14T02:15:10.170Z",
+            "run": "49446009066",
+            "at": "2026-12-15T02:22:44.785Z",
             "strategy": 2
           }
         }
