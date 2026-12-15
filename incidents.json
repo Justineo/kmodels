@@ -40,7 +40,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-15T10:03:14.601Z",
       "evidence": [
         "2e5151c92d19602a177ecadc4600b28f051496a304552cd5a1d737f9f331607e",
         "9d8da4505771d9f19e2570eead9c49aafcf4f9d101edf4da06d4020099a8d6ba",
@@ -52,7 +51,8 @@
       "audit": "nvidia_embed_qa",
       "at": "2026-12-15T10:26:57.819Z",
       "run": "49518479540",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-15T10:03:14.601Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -66,13 +66,13 @@
         "f0764efb9f8eabb8a7c84027b142b47ff7315d74bae2f4c476ea1d6030e21f9c",
         "28f1df10de464deb8cd9b5575151799b681a3cac9890417d08f7e9b555b45e55"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T10:03:14.601Z",
       "run": "49518479540",
       "refresh": "49514241337",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -86,13 +86,13 @@
         "7c24c3755c58619ac992359ff69d106935f330e7a663457c36c6273694e88c3a",
         "28f1df10de464deb8cd9b5575151799b681a3cac9890417d08f7e9b555b45e55"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T10:03:14.601Z",
       "run": "49518479540",
       "refresh": "49514241337",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -106,13 +106,13 @@
         "67423584aba8d85a671b2d99951a6af6f15311c7440d2a4c6c5a250ab3ee47ab",
         "28f1df10de464deb8cd9b5575151799b681a3cac9890417d08f7e9b555b45e55"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T10:03:14.601Z",
       "run": "49518479540",
       "refresh": "49514241337",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3198,8 +3198,8 @@
           "counterevidence": "A tier-specific public representation that exposes the free limit and identifies 131072 as the paid limit, or provider evidence that the free tier also supports 131072.",
           "decision": "needs_evidence",
           "followup": {
-            "run": "49251979298",
-            "at": "2026-12-14T09:15:18.754Z",
+            "run": "49518479540",
+            "at": "2026-12-15T10:27:53.296Z",
             "strategy": 2
           }
         },
