@@ -40,18 +40,18 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-15T21:03:21.616Z",
+      "audited_snapshot_at": "2026-12-15T22:03:22.248Z",
       "evidence": [
-        "5028a8aa213533d652a285ee670be750bb1b9eae5e85b15220757e8f6e9e6906",
+        "dd1048d0c52c8fa56e81ce8a9c572506d1f8a69ae7db86c63c8972b4a138cfb6",
         "2218793cc36f457947eda75d162d06b1630afdc20dd11e0f3259733e6be94252",
         "0a0d4341569186043d2cf35674e84eeff2b82c17a386f307d34ba50f27fc2d0e",
-        "8874a799e2dd25c7bc9cac8d898cb34a10ec33c1bfd837ee96e2ee657961f93a"
+        "ca9f06166bbe131ffb61fcb2fbb75ee192ab3c1c4d833ff10fe599e9493edaa6"
       ],
       "blocker": "inconclusive",
       "next": "Recapture official evidence and replay the published consumer check.",
       "audit": "nvidia_embed_qa",
-      "at": "2026-12-15T21:19:31.071Z",
-      "run": "49649046331",
+      "at": "2026-12-15T22:16:45.882Z",
+      "run": "49661132107",
       "state": "open"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
@@ -66,13 +66,13 @@
         "dac3e00afd14909c22ac0579b22ef1d342050b694ef6ccb74c9019be3c469797",
         "ecfed7d78f8b3df8ea8625429466ef8adbb8350490f168bbc7829cc357e90e8f"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-15T21:03:21.616Z",
       "run": "49649046331",
       "refresh": "49646726263",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "49649046331"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
@@ -87,13 +87,13 @@
         "f10b3485ae177ae669f8a448f7aff32a36a079949a8d2d660621879644000047",
         "ecfed7d78f8b3df8ea8625429466ef8adbb8350490f168bbc7829cc357e90e8f"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-15T21:03:21.616Z",
       "run": "49649046331",
       "refresh": "49646726263",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "49649046331"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
@@ -108,13 +108,13 @@
         "8206798992ead1d86f8b66d8a41587cb92119f9774a88bb2012a80b2e759454d",
         "ecfed7d78f8b3df8ea8625429466ef8adbb8350490f168bbc7829cc357e90e8f"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-15T21:03:21.616Z",
       "run": "49649046331",
       "refresh": "49646726263",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "49649046331"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
@@ -1387,20 +1387,20 @@
       "findings": [
         {
           "subject": "meta-model-api",
-          "message": "Missing reviewed source contracts: pricing_input_contract_partial: 1. 1/17 Meta pricing inputs",
+          "message": "Missing reviewed source contracts: pricing_input_contract_partial: 1. 11/17 Meta pricing inputs",
           "paths": []
         }
       ],
       "evidence": [
-        "a5db5905dafd29e5e28d735080eed53b16fd952f3e07e7694917513a1a4e6371",
-        "cb43cb18d001310cb779b5eb0485ea90df38d616fbc3f3a642cbc6db77f1dbc5"
+        "bd9957b45f2674d24cf7a5d37f3b18cae3ac206c98e0e559dac6a3542b93800d",
+        "693aec7fa3b9b176f68cf28d07b5bbd32619f9ce6524459c70b1b3f10409e353"
       ],
-      "blocker": "publish_failed",
+      "blocker": "selected",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "Reverify the saved proposal without another model call.",
-      "at": "2026-12-13T10:16:07.470Z",
-      "run": "49099024814",
-      "refresh": "49096841342",
+      "next": "Run offline repair and verify the published consumer.",
+      "at": "2026-12-15T22:03:22.248Z",
+      "run": "49661132107",
+      "refresh": "49658573972",
       "refresh_attempt": 1,
       "state": "open"
     },
@@ -1427,9 +1427,9 @@
       "blocker": "missing_evidence",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation), provider_validation(provider_quarantined)",
       "next": "Capture the missing reviewed input or provider context and replay it offline.",
-      "at": "2026-12-15T21:03:21.616Z",
-      "run": "49649068336",
-      "refresh": "49646726263",
+      "at": "2026-12-15T22:03:22.248Z",
+      "run": "49661132107",
+      "refresh": "49658573972",
       "refresh_attempt": 1,
       "state": "open"
     },
@@ -1448,15 +1448,15 @@
         }
       ],
       "evidence": [
-        "c5275c0b16747ba58f8c1f772b277e3b1eaecc8c1f074b51f765234cf4bc78ab",
-        "952680b65a15323222fb043fbe13cbd6d7cbaef30046256d0391ecdf4dcfb464"
+        "eaec83b33c09ac4b17e92497ee064e687a7dc37ee8cc5cb38f6ca3b3f34eb7ee",
+        "57175e9c4524a92ce95bef0838ca77b6f5fcda2e26c501b4180899a768c3ddc4"
       ],
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 49218572249 and obtain new verification feedback before repeating these inputs.",
       "next": "Inspect run 49218572249 and obtain new verification feedback before repeating these inputs.",
-      "at": "2026-12-15T21:03:21.616Z",
-      "run": "49649068336",
-      "refresh": "49646726263",
+      "at": "2026-12-15T22:03:22.248Z",
+      "run": "49661132107",
+      "refresh": "49658573972",
       "refresh_attempt": 1,
       "state": "open"
     },
@@ -1850,6 +1850,64 @@
       "at": "2026-12-15T17:02:01.619Z",
       "run": "49600135855",
       "refresh": "49596959730",
+      "refresh_attempt": 1,
+      "state": "open"
+    },
+    "62db2a04e35106c0d96aac610b6a75b7c919943cb8bd8c8f19519fdcedb5b669": {
+      "id": "62db2a04e35106c0d96aac610b6a75b7c919943cb8bd8c8f19519fdcedb5b669",
+      "provider": "vertex",
+      "source": "vertex-google-models",
+      "triggers": [
+        "source_parse_failure"
+      ],
+      "findings": [
+        {
+          "subject": "vertex-google-models",
+          "message": "Linked documents contract mismatch: count_outside_bounds at / (expected 20..40 items, observed array)",
+          "paths": [
+            "/"
+          ]
+        }
+      ],
+      "evidence": [
+        "aa16a6beb363ad80a6652a6d89257719d5e779ee642e52ed44f7ffe02d6fdefc",
+        "3057fbb3a89fa6cec31de924f053d6d3471cc8b4e50a2cd86cc030a82b354cf5"
+      ],
+      "blocker": "discovery_review",
+      "detail": "Review the index and discovery policy, then capture current provider inputs and verify assembly and pricing.",
+      "next": "Review the index and discovery policy, then capture current provider inputs and verify assembly and pricing.",
+      "at": "2026-12-15T22:03:22.248Z",
+      "run": "49661132107",
+      "refresh": "49658573972",
+      "refresh_attempt": 1,
+      "state": "open"
+    },
+    "9c53182cce75c8e75d8119ca7b43e4387ae0410f648a3a9cd9b5a73ea37f8527": {
+      "id": "9c53182cce75c8e75d8119ca7b43e4387ae0410f648a3a9cd9b5a73ea37f8527",
+      "provider": "vertex",
+      "triggers": [
+        "pricing_validation",
+        "provider_validation"
+      ],
+      "findings": [
+        {
+          "subject": "pricing_validation",
+          "message": "Linked documents contract mismatch: count_outside_bounds at / (expected 20..40 items, observed array)",
+          "paths": []
+        },
+        {
+          "subject": "provider_quarantined",
+          "message": "Linked documents contract mismatch: count_outside_bounds at / (expected 20..40 items, observed array)",
+          "paths": []
+        }
+      ],
+      "evidence": [],
+      "blocker": "missing_evidence",
+      "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation), provider_validation(provider_quarantined)",
+      "next": "Capture the missing reviewed input or provider context and replay it offline.",
+      "at": "2026-12-15T22:03:22.248Z",
+      "run": "49661132107",
+      "refresh": "49658573972",
       "refresh_attempt": 1,
       "state": "open"
     }
@@ -4749,16 +4807,16 @@
         "/models/nvidia/embed-qa-4/lifecycle"
       ],
       "failed_paths": [],
-      "at": "2026-12-15T21:19:31.071Z",
-      "run": "49649046331",
-      "generated_at": "2026-12-15T21:03:21.616Z",
-      "catalog_version": "ecfed7d78f8b3df8ea8625429466ef8adbb8350490f168bbc7829cc357e90e8f",
+      "at": "2026-12-15T22:16:45.882Z",
+      "run": "49661132107",
+      "generated_at": "2026-12-15T22:03:22.248Z",
+      "catalog_version": "30fdffa206ba2cf8f6a7ecd0c30cbcb90a9cf05354744f01aebf1a2931a6f8c0",
       "status": "inconclusive",
       "evidence": [
-        "5028a8aa213533d652a285ee670be750bb1b9eae5e85b15220757e8f6e9e6906",
+        "dd1048d0c52c8fa56e81ce8a9c572506d1f8a69ae7db86c63c8972b4a138cfb6",
         "2218793cc36f457947eda75d162d06b1630afdc20dd11e0f3259733e6be94252",
         "0a0d4341569186043d2cf35674e84eeff2b82c17a386f307d34ba50f27fc2d0e",
-        "8874a799e2dd25c7bc9cac8d898cb34a10ec33c1bfd837ee96e2ee657961f93a"
+        "ca9f06166bbe131ffb61fcb2fbb75ee192ab3c1c4d833ff10fe599e9493edaa6"
       ]
     },
     "cerebras_inventory": {
