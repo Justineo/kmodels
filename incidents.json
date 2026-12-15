@@ -3867,8 +3867,34 @@
       "evidence": "a40656a82312fe7e4963f8536b821ccfe380d02be30b309f53224f05b752009d",
       "sample": "bdf7290649721541012ad6f0419848242a5d2e48fb3b63b30dcb90605f538f0b",
       "reserved_usd": 0.07283,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.008902,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "jev-1.14.0",
+          "source": "official.Question types",
+          "target": "published.0.capabilities",
+          "observation": "The native row lists “Choice, Score, Noul, Box,” and the feeder-watch cookbook independently states “Box questions need Jev 1.14 or later.” The public variant reports structured_output=true but does not enumerate question types, so users cannot tell that this exact API ID supports Box while jev-1.13.0 does not.",
+          "counterevidence": "An exact-ID question-type list elsewhere in the public variant that includes Box, or an API contract showing that Box is not available for this ID on the exported /v1/systemone endpoint.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "jev-1.13.0",
+          "source": "official.Context length",
+          "target": "published.0.limits",
+          "observation": "The native row specifies “64k per-request / 32k per-question,” but the public variant exposes only context_tokens=64000. The request limit is preserved; the separate question limit is not. Users may assume an individual question can use the entire request budget.",
+          "counterevidence": "A public field or exact-ID endpoint contract that exposes the 32k per-question limit, or first-party evidence that it does not apply to this API variant.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "jev-1.14.0",
+          "source": "official.Context length",
+          "target": "published.0.limits",
+          "observation": "The native row specifies “64k per-request / 32k per-question,” but the public variant exposes only context_tokens=64000. The first-party State document describes one request evaluating one or more questions independently, consistent with distinct request and question scopes. The export omits the 32k question limit.",
+          "counterevidence": "A public field or exact-ID endpoint contract that exposes the 32k per-question limit, or first-party evidence that it does not apply to this API variant.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
