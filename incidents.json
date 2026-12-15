@@ -40,7 +40,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-15T08:03:59.452Z",
       "evidence": [
         "cb3c36dfadefb6196f6708fd642231f1681d812c680957bec5b25c96e52ed464",
         "8286804fb369cdb0d04623b9309b6c42e1882f5109a0e4a5fcb6b735c0f8d58c",
@@ -52,7 +51,8 @@
       "audit": "nvidia_embed_qa",
       "at": "2026-12-15T08:16:37.362Z",
       "run": "49495655601",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-15T08:03:59.452Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -66,13 +66,13 @@
         "04327661dbcf0e9b616936b7777e17531228d1d50e8018284d34578fd7f1a090",
         "1f74feea70616923a5109c998d791eac4d2d3850247bb979e83e8f646e73ee9e"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T08:03:59.452Z",
       "run": "49495655601",
       "refresh": "49493667927",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -86,13 +86,13 @@
         "59c6b3ea366ca7421634e32fa258afbd47be0557145921237a827763d676ef1e",
         "1f74feea70616923a5109c998d791eac4d2d3850247bb979e83e8f646e73ee9e"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T08:03:59.452Z",
       "run": "49495655601",
       "refresh": "49493667927",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -106,13 +106,13 @@
         "ba882c27e58c45adf1a059c0d4e15449d18e5f9b1cb37d2166daaa788e7f7f44",
         "1f74feea70616923a5109c998d791eac4d2d3850247bb979e83e8f646e73ee9e"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T08:03:59.452Z",
       "run": "49495655601",
       "refresh": "49493667927",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -4072,7 +4072,20 @@
           "target": "published.0.tasks.reasoning",
           "observation": "The native row labels the task \"Reasoning\", while the public variant lists only \"text_generation\" in tasks. The export preserves reasoning as capabilities.reasoning=true, so the fact is not lost outright, but users filtering only by task cannot distinguish this row from models whose native task is \"Text Generation\".",
           "counterevidence": "A catalog taxonomy that intentionally represents Reasoning as text_generation plus capabilities.reasoning=true would refute a task-mapping defect, especially if the public task filter uses that capability. The supplied first-party excerpts do not establish the taxonomy or filter behavior.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49495655601",
+            "at": "2026-12-15T08:17:32.607Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-fe6acff441da370912a1",
+              "url": "https://docs.aws.amazon.com/assurance/latest/APIReference/Welcome.md",
+              "hash": "200a2b367f29c3b3a020e4856be868508315093d8675de09078edfaabb5f89f8",
+              "excerpt": " compliance with security and governance frameworks by discovering in-scope resources, running assessments against framework controls, capturing evidence, and tracking remediation tasks. This document was last published on December 14, 2026. "
+            }
+          ]
         }
       ]
     }
