@@ -502,7 +502,7 @@ export const manifests = [
         format: "markdown",
         stability: "semi_structured",
         extractor: { kind: "together-serverless" },
-        extractorVersion: "together-serverless-v10",
+        extractorVersion: "together-serverless-v11",
         fields: [
           "model_id",
           "name",

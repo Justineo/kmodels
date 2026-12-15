@@ -223,14 +223,28 @@ function bindBatchPricing(models: Map<string, ParsedProviderModel>, body: string
 
 const optionalCatalogSections = ["Embedding models", "Rerank models", "Moderation models"];
 
+function mediaSectionUnlisted(body: string, heading: string): boolean {
+  if (heading !== "Image models" && heading !== "Video models") return false;
+  const navigation = markdownSection(body, 2, "Models");
+  if (navigation === undefined) return false;
+  const prose = markdownProse(navigation);
+  const cards = prose.split("\n").map((line) => line.trimEnd());
+  return (
+    ["Chat", "Vision", "Audio"].every((name) =>
+      cards.includes(`> [card] [${name}](#${name.toLowerCase()}-models)`),
+    ) && !prose.includes(`](#${heading.toLowerCase().replace(" ", "-")})`)
+  );
+}
+
 function catalogRows(
   body: string,
   heading: string,
   idColumn: string,
   columns: string[] = [],
 ): Row[] {
+  const optional = optionalCatalogSections.includes(heading);
   if (
-    optionalCatalogSections.includes(heading) &&
+    (optional || mediaSectionUnlisted(body, heading)) &&
     !markdownProse(body)
       .split("\n")
       .some((line) => line.trimEnd() === `## ${heading}`)
@@ -238,6 +252,7 @@ function catalogRows(
     return [];
   const text = section(body, heading);
   if (
+    optional &&
     /^\s*There are currently no (?:embedding|rerank|moderation) models offered via serverless\./u.test(
       text,
     )
@@ -342,7 +357,9 @@ function tokenRates(
 }
 
 function hasStepPricing(body: string): boolean {
-  const formula = markdownSection(section(body, "Image models"), 3, "Per-megapixel cost formula");
+  const image = markdownSection(body, 2, "Image models");
+  const formula =
+    image === undefined ? undefined : markdownSection(image, 3, "Per-megapixel cost formula");
   return (
     formula !== undefined &&
     formula.includes(

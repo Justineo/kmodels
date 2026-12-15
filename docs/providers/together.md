@@ -18,11 +18,13 @@ The [Serverless model catalog](https://docs.together.ai/docs/serverless/models) 
 admission. Accept exact API model strings from the model tables. Regional rows with only a name need the Serverless library identity proof below. When Chat and Vision list
 the same ID, retain one model and add image input from Vision. The dedicated catalog is a
 separate product. The catalog is non-exhaustive and describes the shared Serverless API.
-The organization column supplies the publisher label. Chat, Vision, Image, Video and Audio
-tables remain required. The catalog may omit the Embedding, Rerank and Moderation sections
-entirely. An omitted section supplies no model, route or price facts and does not establish
-that the product is unavailable. When present, these sections must contain a valid model table
-or the documented no-model notice.
+The organization column supplies the publisher label. Chat, Vision and Audio tables remain
+required. Image and Video tables may be absent when the `Models` navigation has cards for
+Chat, Vision and Audio but does not link to the omitted section. A linked media section must
+resolve to a table, and any media section that is present must still parse. The catalog may
+omit Embedding, Rerank and Moderation entirely; when present, these sections must contain
+a valid model table or the documented no-model notice. An omitted section supplies no model,
+route or price facts and does not establish that the product is unavailable.
 
 The [lifecycle guide](https://docs.together.ai/docs/deprecations) qualifies current catalog
 rows by exact API ID. A scheduled removal records deprecation, the announced date and an
