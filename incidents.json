@@ -40,7 +40,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-15T20:03:43.902Z",
       "evidence": [
         "9c1a55fd8b2505534bed4f285d2675df813b51221171421aebd01051f12ddfac",
         "8be71c31e69d4adf5f23df0a2b168e0a29b43c53235480a5e2ec04474085799f",
@@ -52,7 +51,8 @@
       "audit": "nvidia_embed_qa",
       "at": "2026-12-15T20:15:43.034Z",
       "run": "49637138499",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-15T20:03:43.902Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -66,13 +66,13 @@
         "b4e4a6068778a2930477be674aaab6e3819f57c7a7d111acf8bfe84a5bab824d",
         "68e1cf386ee4857f326b8c041ff4cc56919753189d3a785bd72d6448c9b5b66d"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T20:03:43.902Z",
       "run": "49637138499",
       "refresh": "49634742834",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -86,13 +86,13 @@
         "ab1812973b36a31db11d2f0be7e31def9abc59cf2f5354eaebffe92dfb9768e8",
         "68e1cf386ee4857f326b8c041ff4cc56919753189d3a785bd72d6448c9b5b66d"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T20:03:43.902Z",
       "run": "49637138499",
       "refresh": "49634742834",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -106,13 +106,13 @@
         "4fc19f8df83c3e479b209cf7c8da180ddd77f619ad9e8700743704d60497383c",
         "68e1cf386ee4857f326b8c041ff4cc56919753189d3a785bd72d6448c9b5b66d"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T20:03:43.902Z",
       "run": "49637138499",
       "refresh": "49634742834",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -4452,7 +4452,12 @@
           "target": "published.0.tasks.sentence-similarity",
           "observation": "The excerpt shows an exact hf-inference providerId of \"TaylorAI/bge-micro-v2\" with status \"live\" and task \"sentence-similarity\". The global catalog variant lists only \"reranking\", so users filtering for sentence similarity may miss this model.",
           "counterevidence": "A documented taxonomy mapping that exposes sentence-similarity endpoints under \"reranking\", or evidence that the global task list intentionally excludes provider-scoped tasks and exposes them on a separate variant, would refute the omission.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49637138499",
+            "at": "2026-12-15T20:16:40.880Z",
+            "strategy": 2
+          }
         },
         {
           "model_id": "denaya/indoSBERT-large",
@@ -4460,7 +4465,12 @@
           "target": "published.0.tasks.sentence-similarity",
           "observation": "The excerpt shows an exact hf-inference providerId of \"denaya/indoSBERT-large\" with status \"live\" and task \"sentence-similarity\". The global catalog variant lists only \"reranking\", so users filtering for sentence similarity may miss this model.",
           "counterevidence": "A documented taxonomy mapping that exposes sentence-similarity endpoints under \"reranking\", or evidence that the global task list intentionally excludes provider-scoped tasks and exposes them on a separate variant, would refute the omission.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49637138499",
+            "at": "2026-12-15T20:16:40.880Z",
+            "strategy": 2
+          }
         },
         {
           "model_id": "pritamdeka/S-BioBert-snli-multinli-stsb",
@@ -4468,7 +4478,12 @@
           "target": "published.0.tasks.sentence-similarity",
           "observation": "The excerpt shows an exact hf-inference providerId of \"pritamdeka/S-BioBert-snli-multinli-stsb\" with status \"live\" and task \"sentence-similarity\". The global catalog variant lists only \"reranking\", so users filtering for sentence similarity may miss this model.",
           "counterevidence": "A documented taxonomy mapping that exposes sentence-similarity endpoints under \"reranking\", or evidence that the global task list intentionally excludes provider-scoped tasks and exposes them on a separate variant, would refute the omission.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49637138499",
+            "at": "2026-12-15T20:16:40.880Z",
+            "strategy": 2
+          }
         }
       ]
     }
