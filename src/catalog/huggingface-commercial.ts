@@ -5,7 +5,7 @@ import type {
   AtomicRateVariant,
   AtomicRawVariant,
 } from "./pricing-assembly.ts";
-import { rawEvidence, isStandardUnit } from "./pricing-commercial-assembly.ts";
+import { rawEvidence, isStandardUnit, standardSignal } from "./pricing-commercial-assembly.ts";
 import { applicabilityContainedIn } from "./pricing-canonical.ts";
 import {
   includePricingInputSourceRefs,
@@ -15,17 +15,17 @@ import {
   usageInputSources,
   type PricingInputIndex,
 } from "./pricing-input.ts";
-import type {
-  ChargeBinding,
-  PriceApplicability,
-  PriceSelectorSource,
-  UsageSignal,
-} from "./pricing-schema.ts";
+import type { ChargeBinding, PriceApplicability, PriceSelectorSource } from "./pricing-schema.ts";
 import type { SourcePricingInputFact } from "./pricing-source.ts";
 
 const nativePricingAuthorities = new Set([
   "featherless_native_price_over_huggingface_route_snapshot",
   "native_provider_price_over_huggingface_route_snapshot",
+]);
+
+const cacheSignals = new Map([
+  ["cache_read_text", standardSignal("cached_input_tokens")],
+  ["cache_write_text", standardSignal("cache_write_tokens")],
 ]);
 
 export function applyHuggingFaceCommercialTopology(
@@ -40,6 +40,13 @@ function modelBook(book: AtomicPricingBook, inputIndex: PricingInputIndex): Atom
   if (book.scope.kind !== "models") return [];
   const offers = book.offers.flatMap((offer) => {
     if (offer.offer_key !== "usage") return [];
+    const cachedScopes = offer.terms.flatMap((term) =>
+      term.kind === "rate" &&
+      term.meter.namespace === "kmodels" &&
+      cacheSignals.has(term.meter.value)
+        ? term.variants.map((v) => v.applicability)
+        : [],
+    );
     const terms = offer.terms.flatMap((term) => {
       if (term.kind === "raw" && term.term_key === "route_price_not_published") {
         const unresolved = term.variants.filter(
@@ -47,7 +54,7 @@ function modelBook(book: AtomicPricingBook, inputIndex: PricingInputIndex): Atom
         );
         return unresolved.length === 0 ? [] : [{ ...term, variants: unresolved }];
       }
-      return [bindTerm(term, inputIndex)];
+      return [bindTerm(term, inputIndex, cachedScopes)];
     });
     return [
       {
@@ -94,24 +101,23 @@ function nativeRoutePricingComplete(
   );
 }
 
-function bindTerm(term: AtomicPricingTerm, inputIndex: PricingInputIndex): AtomicPricingTerm {
+function bindTerm(
+  term: AtomicPricingTerm,
+  inputIndex: PricingInputIndex,
+  cachedScopes: PriceApplicability[],
+): AtomicPricingTerm {
   if (term.kind !== "rate" || term.meter.namespace !== "kmodels") return term;
-  const direction =
-    term.meter.value === "input_text"
-      ? "input"
-      : term.meter.value === "output_text"
-        ? "output"
-        : undefined;
-  if (direction === undefined) return term;
-  const signal = { namespace: "kmodels", value: `${direction}_tokens` } as const;
+  const meter = term.meter.value;
   return {
     ...term,
     variants: term.variants.map((variant) => {
       if (!isStandardUnit(variant.price.per, "token")) return variant;
+      const charge_binding = binding(meter, variant, inputIndex, cachedScopes);
+      if (!charge_binding) return variant;
       const selector_sources = routeSelectorSources(variant.applicability, inputIndex);
       return {
         ...variant,
-        charge_binding: binding(direction, signal, variant, inputIndex),
+        charge_binding,
         ...(selector_sources.length === 0 ? {} : { selector_sources }),
       };
     }),
@@ -119,14 +125,30 @@ function bindTerm(term: AtomicPricingTerm, inputIndex: PricingInputIndex): Atomi
 }
 
 function binding(
-  direction: "input" | "output",
-  signal: UsageSignal,
+  meter: string,
   variant: AtomicRateVariant,
   inputIndex: PricingInputIndex,
-): ChargeBinding {
+  cachedScopes: PriceApplicability[],
+): ChargeBinding | undefined {
+  // Partition input only on the serving route that quotes a separate cache price.
+  const partition =
+    meter === "input_text" &&
+    cachedScopes.some((scope) => applicabilityContainedIn(variant.applicability, scope))
+      ? standardSignal("uncached_input_tokens")
+      : cacheSignals.get(meter);
+  if (partition)
+    return {
+      signal: partition,
+      aggregation: "request",
+      observations: [rawEvidence(variant.observation)],
+    };
+  if (meter !== "input_text" && meter !== "output_text") return;
+  const direction = meter === "input_text" ? "input" : "output";
+  const chatCounter = direction === "input" ? "prompt_tokens" : "completion_tokens";
+  const signal = standardSignal(`${direction}_tokens`);
   const facts = pricingInputFacts(inputIndex, [
-    `chat.response.${direction === "input" ? "prompt" : "completion"}_tokens`,
-    `chat.stream.${direction === "input" ? "prompt" : "completion"}_tokens`,
+    `chat.response.${chatCounter}`,
+    `chat.stream.${chatCounter}`,
     `responses.response.${direction}_tokens`,
     `responses.stream.${direction}_tokens`,
   ]);

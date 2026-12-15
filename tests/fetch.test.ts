@@ -538,14 +538,17 @@ it.each(["complete", "changed filter", "repeated cursor"])(
   },
 );
 
-it("rejects same-host redirects before accepting an exhaustive HF Inference page", async () => {
-  const source = reviewedPublicSource("huggingface-hf-inference");
-  transport.responses.set("huggingface.co", [
-    "HTTP/1.1 302 Found\r\nlocation: /api/models\r\n\r\n",
-  ]);
-  await expect(fetchSource(source)).rejects.toThrow("redirected the reviewed query");
-  expect(transport.calls).toEqual([source.url]);
-});
+it.each(["huggingface-hf-inference", "huggingface-router-chat"])(
+  "rejects same-host redirects before accepting an exhaustive %s response",
+  async (id) => {
+    const source = reviewedPublicSource(id);
+    transport.responses.set(new URL(source.url).hostname, [
+      "HTTP/1.1 302 Found\r\nlocation: /api/models\r\n\r\n",
+    ]);
+    await expect(fetchSource(source)).rejects.toThrow("redirected the reviewed query");
+    expect(transport.calls).toEqual([source.url]);
+  },
+);
 
 it.each([301, 308, 404, 410, 302])(
   "uses a reviewed equivalent public successor only for permanent redirects or gone responses (%i)",

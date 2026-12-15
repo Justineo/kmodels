@@ -35,6 +35,7 @@ export type Extractor =
   | { kind: "cerebras-releases"; minModels: number; maxModels: number }
   | { kind: "cerebras-api"; minModels: number; maxModels: number }
   | { kind: "huggingface-hub"; minModels: number; maxModels: number }
+  | { kind: "huggingface-router"; minModels: number; maxModels: number }
   | { kind: "ollama-library"; minModels: number; maxModels: number }
   | { kind: "ollama-cloud"; minModels: number; maxModels: number }
   | { kind: "bedrock-catalog" }
@@ -296,6 +297,7 @@ export interface PricingCategoricalLabel {
 interface ProviderManifestBase {
   provider: Omit<Provider, "source_ids" | "last_successful_sync_at" | "catalog_version">;
   catalogOnly?: true;
+  unpricedService?: { family: string; description: string };
   pricingCategoricalLabels?: PricingCategoricalLabel[];
   supersededIdKinds?: ProviderModel["id_kind"][];
   supersededModelIds?: string[];
@@ -4048,10 +4050,14 @@ export const manifests = [
       name: "Hugging Face Inference Providers",
       kind: "gateway",
       homepage: "https://huggingface.co/",
-      docs_url: "https://huggingface.co/docs/inference-providers/en/providers/hf-inference",
+      docs_url: "https://huggingface.co/docs/inference-providers/en/providers",
       catalog_scope: "global",
     },
-    catalogOnly: true,
+    unpricedService: {
+      family: "HF Inference",
+      description:
+        "HF Inference bills for compute time at the underlying hardware rate. The hardware rate for this model is unknown.",
+    },
     sources: [
       {
         id: "huggingface-hf-inference",
@@ -4061,14 +4067,50 @@ export const manifests = [
         format: "json",
         stability: "documented",
         extractor: { kind: "huggingface-hub", minModels: 1, maxModels: 50_000 },
-        extractorVersion: "huggingface-hub-hf-inference-v4",
-        fields: ["model_id", "routes", "tasks", "modalities", "status", "updated_date"],
+        extractorVersion: "huggingface-hub-hf-inference-v5",
+        fields: [
+          "model_id",
+          "service_families",
+          "routes",
+          "tasks",
+          "modalities",
+          "status",
+          "updated_date",
+        ],
         allowedHosts: ["huggingface.co"],
         maxResponseBytes: mebibytes(16),
         scope: "global",
         exhaustive: true,
         role: "catalog",
         transport: { kind: "huggingface-models", maxPages: 100, maxModels: 50_000 },
+      },
+      {
+        id: "huggingface-router-chat",
+        url: "https://router.huggingface.co/v1/models",
+        type: "api",
+        access: "public",
+        format: "json",
+        stability: "documented",
+        extractor: { kind: "huggingface-router", minModels: 1, maxModels: 2000 },
+        extractorVersion: "huggingface-router-chat-v1",
+        pricingEvidence: firstPartyPricing("model_catalog", "exact_id", "current_snapshot"),
+        fields: [
+          "model_id",
+          "service_families",
+          "api_endpoints",
+          "routes",
+          "tasks",
+          "modalities",
+          "capabilities",
+          "limits",
+          "status",
+          "pricing",
+        ],
+        allowedHosts: ["router.huggingface.co"],
+        maxResponseBytes: mebibytes(16),
+        scope: "global",
+        exhaustive: true,
+        role: "catalog",
       },
     ],
   },

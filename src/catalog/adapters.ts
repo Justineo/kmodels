@@ -46,6 +46,7 @@ import {
 } from "./dashscope.ts";
 import { parseGeminiApi, parseGeminiCatalog, parseGeminiPricing } from "./gemini.ts";
 import { parseHuggingFaceHub } from "./huggingface.ts";
+import { parseHuggingFaceRouter } from "./huggingface-router.ts";
 import { parseMetaModelApi } from "./meta-model-api.ts";
 import {
   parseKimiApi,
@@ -137,6 +138,8 @@ function parseSourceBody(input: ParseInput): SourceParseResult {
       return parseCerebrasApi(input);
     case "huggingface-hub":
       return { models: parseHuggingFaceHub(input) };
+    case "huggingface-router":
+      return parseHuggingFaceRouter(input);
     case "ollama-library":
       return parseOllamaLibrary(input);
     case "ollama-cloud":

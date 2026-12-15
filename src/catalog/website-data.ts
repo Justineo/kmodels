@@ -525,7 +525,7 @@ function pricingSummary(
     outcome: view.outcome,
     ...(input || cache || output
       ? {}
-      : { status: pricingStatus(view, model.uid, labels, summary.single) }),
+      : { status: pricingStatus(view, model, labels, summary.single) }),
     ...(input && { input }),
     ...(cache && { cache }),
     ...(output && { output }),
@@ -705,7 +705,7 @@ function passThroughReference(offer: PricingOffer) {
 
 function pricingStatus(
   view: ModelPricingView,
-  modelRef: string,
+  model: ProviderModel,
   labels: CategoricalMetadataIndex,
   singleRate: PricingTableSummary["single"],
 ) {
@@ -714,11 +714,19 @@ function pricingStatus(
       label: "No offer",
       description: "No public hosted pricing offer applies to this model.",
     };
-  if (view.outcome === "unknown")
+  if (view.outcome === "unknown") {
+    const service = manifests.find(
+      ({ provider }) => provider.id === model.provider_id,
+    )?.unpricedService;
     return {
       label: "Unknown",
-      description: "Available sources do not establish whether pricing applies.",
+      description:
+        service && model.service_families?.includes(service.family)
+          ? service.description
+          : "Available sources do not establish whether pricing applies.",
     };
+  }
+  const modelRef = model.uid;
   if (view.modelMechanisms.length === 0) {
     const resourceOffers = [
       ...view.optionalServices,

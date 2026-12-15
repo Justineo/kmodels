@@ -7,7 +7,7 @@ import { catalogRepairCandidates } from "../src/catalog/catalog-repair.ts";
 import type { SourceContractEvidence } from "../src/catalog/source-contract.ts";
 
 const manifest = manifests.find(({ provider }) => provider.id === "huggingface");
-const source = manifest?.sources[0];
+const source = manifest?.sources.find(({ id }) => id === "huggingface-hf-inference");
 if (manifest === undefined || source === undefined) throw new Error("Missing HF Inference source");
 const input = {
   provider: { ...manifest.provider, source_ids: [source.id] },
@@ -16,9 +16,7 @@ const input = {
 };
 
 it("publishes only live HF Inference mappings from the exhaustive Hub source", async () => {
-  expect(manifest.sources).toEqual([
-    expect.objectContaining({ role: "catalog", exhaustive: true }),
-  ]);
+  expect(source).toMatchObject({ role: "catalog", exhaustive: true });
   const body = await readFile(
     new URL("./fixtures/huggingface/hf-inference.json", import.meta.url),
     "utf8",
@@ -31,6 +29,7 @@ it("publishes only live HF Inference mappings from the exhaustive Hub source", a
   ]);
   expect(result.models[0]).toMatchObject({
     status: "active",
+    service_families: ["HF Inference"],
     pricing_state: "unknown",
     updated_date: "2026-07-20",
     modalities: { input: ["text"], output: ["embedding"] },

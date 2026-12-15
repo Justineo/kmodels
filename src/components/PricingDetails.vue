@@ -207,7 +207,10 @@ watch(hasOtherCharges, (available) => {
     <PricingStatus
       v-else-if="model.pricing.outcome === 'unknown'"
       heading="Pricing unknown"
-      message="No reliable public pricing offer is currently available."
+      :message="
+        model.pricing.status?.description ??
+        'No reliable public pricing offer is currently available.'
+      "
     />
     <PricingStatus v-else-if="loading" aria-live="polite" message="Loading pricing…" />
     <PricingStatus v-else-if="error" heading="Pricing unavailable" :message="error" refresh />

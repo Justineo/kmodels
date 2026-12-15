@@ -152,6 +152,16 @@ it("distinguishes missing provider coverage from an unpriced model in a verified
   });
   expect(unknown).toContain("Pricing unknown");
   expect(unknown).not.toContain("No pricing snapshot");
+  const description = "Compute time is billed at an unknown hardware rate.";
+  const explained = await renderComponent(PricingDetails, {
+    ...props,
+    model: { ...model, pricing: { outcome: "unknown", status: { label: "Unknown", description } } },
+    detail: {
+      offers: [],
+      snapshot: { publication: "fresh", observed_at: "2026-12-01T00:00:00.000Z" },
+    },
+  });
+  expect(explained).toContain(description);
 });
 
 it("retains exact compatible inputs and drops values outside the destination options", () => {

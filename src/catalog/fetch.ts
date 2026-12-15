@@ -557,6 +557,8 @@ async function request(
     if (response.status >= 300 && response.status < 400) {
       if (source.extractor.kind === "huggingface-hub")
         throw new Error("Hugging Face Hub redirected the reviewed query");
+      if (source.extractor.kind === "huggingface-router")
+        throw new Error("Hugging Face Router redirected the reviewed query");
       const location = response.headers.get("location");
       if (location === null) throw new Error("Redirect response omitted Location");
       const target = new URL(location, url);

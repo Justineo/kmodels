@@ -13,7 +13,7 @@ interface TaskFacts {
   output: Modality[];
 }
 
-const hubIdSchema = modelIdSchema.refine((value) => {
+export const hubIdSchema = modelIdSchema.refine((value) => {
   const parts = value.split("/");
   return parts.length <= 2 && parts.every((part) => /^[a-z0-9][a-z0-9._-]*$/i.test(part));
 }, "Expected a Hugging Face repository ID");
@@ -149,6 +149,7 @@ export function parseHuggingFaceHub(input: SourceParseInput): ParsedProviderMode
         observedAt: input.observedAt,
       }),
       status: "active",
+      service_families: ["HF Inference"],
       routes: sortedRoutes,
       tasks: orderedTasks(observed.flatMap(({ tasks }) => tasks)),
       modalities: {
