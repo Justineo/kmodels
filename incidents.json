@@ -4127,8 +4127,18 @@
       "evidence": "ca2db86bea4683322e7245826715138c5c72e6f92c278cce1431eff9fbeeca03",
       "sample": "ed21dfb25650341ec24d9dea924b8ae74b6d3e7897ea9138c22db219f3f6bb41",
       "reserved_usd": 0.08305,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.007107,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "databricks-kimi-k3-1-pro",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.limits",
+          "observation": "The excerpt says Kimi K3.1 Pro supports a context window of up to 1,048,576 tokens, but the public variant exports an empty limits object. Users cannot discover the documented model context maximum from the export. The excerpt does not establish that this maximum is also the billable or accepted request limit for every serving configuration.",
+          "counterevidence": "A first-party endpoint limits document showing that 1,048,576 tokens applies only to a different deployment or request mode, or an equivalent context limit exposed elsewhere on the same public variant, would refute the finding as stated.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
