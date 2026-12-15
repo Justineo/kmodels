@@ -40,7 +40,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-15T05:04:00.441Z",
       "evidence": [
         "dd8f946d018772d935cef20b6ff567ad0d2daebd7e4bcd5bfd9efeb44a145c96",
         "c6a1f03fb3ab6f868d8f8f785fa6acf71e52b454b272b648d5ef01479a2849ae",
@@ -52,7 +51,8 @@
       "audit": "nvidia_embed_qa",
       "at": "2026-12-15T05:26:18.364Z",
       "run": "49470905094",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-15T05:04:00.441Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -66,13 +66,13 @@
         "f3edf81774d43514df0003c20132cae70564d29fbd2207a000da0d3d51bbc7d9",
         "e5d99814a4eecc1d10e7a9497aacc5ebd41fecf82fa9b1e076e796f9c8d7c68f"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T05:04:00.441Z",
       "run": "49470905094",
       "refresh": "49467926674",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -86,13 +86,13 @@
         "f368fb78a7bd54e87c400e704900321ffa4dfc259c4743ce97592ca2ff987e94",
         "e5d99814a4eecc1d10e7a9497aacc5ebd41fecf82fa9b1e076e796f9c8d7c68f"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T05:04:00.441Z",
       "run": "49470905094",
       "refresh": "49467926674",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -106,13 +106,13 @@
         "647799a81e1b6e6036ad3b8a325b58d87c6da000edb2f206f73f28526e79a4eb",
         "e5d99814a4eecc1d10e7a9497aacc5ebd41fecf82fa9b1e076e796f9c8d7c68f"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T05:04:00.441Z",
       "run": "49470905094",
       "refresh": "49467926674",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3682,11 +3682,17 @@
               "url": "https://docs.x.ai/developers/models/grok-4.7",
               "hash": "0d826e05417efe438037c93c64e00ad9e4c211271a3a2fa965edf1774fb8c384",
               "excerpt": "ModelsGrok 4.7grok-4.7SpaceXSI's frontier model for coding, agentic tasks, and knowledge work.Copy for LLM·View as MarkdownTry in playgroundRead announcementModalitiesText, Image → TextContext window500,000 tokensInput$2.00 / 1M tokensOutput$6.00 / 1M tokensCapabilitiesFunction callingConnect the SpaceXSI model to external tools and systems.Structured outputsReturn responses in specific, organized formats.ReasoningThe model can think before responding.PricingStandard contextLong contextReal-timeBatch APIInput tokens$2.00 / 1M tokensCached input tokens$0.50 / 1M tokensOutput tokens$6.00 / 1M tokensYou are charged for each token used when making calls to our API.Using cached input tokens can significantly reduce your costs.We charge different rates for requests which exceed the 200K context "
+            },
+            {
+              "key": "link-61fe425952383d3f6e88",
+              "url": "https://docs.x.ai/overview",
+              "hash": "2d868587a00b6c8f2de571714de032bbf5ae14e5ce3ff70070f888a873fa9181",
+              "excerpt": "l AI SDK)TypeScript (Vercel AI SDK)Python (OpenAI)BashPythonimport { xai } from \"@ai-sdk/xai\"; import { generateText } from \"ai\"; const { text } = await generateText({ model: xai(\"grok-4.7\"), prompt: \"Fix this function and explain the bug: function median(a){a.sort();return a[a.length/2]}\", }); console.log(text);from openai import OpenAI client = OpenAI( api_key=\"<YOUR_XAI_API_KEY_HERE>\", base_url=\"https://api.x.ai/v1\", ) response = client.responses.create( model=\"grok-4.7\", input=\"Fix this function and explain the bug: function median(a){a.sort();return a[a.length/2]}\", ) print(response.output_text)curl https://api.x.ai/v1/responses \\ -H \"Authorization: Bearer $XAI_API_KEY\" \\ -H \"Content-Type: application/json\" \\ -d '{ \"model\": \"grok-4.7\", \"input\": \"Fix this function and explain the bug: "
             }
           ],
           "followup": {
-            "run": "49204189986",
-            "at": "2026-12-14T03:17:54.582Z",
+            "run": "49470905094",
+            "at": "2026-12-15T05:27:09.581Z",
             "strategy": 2
           }
         }
