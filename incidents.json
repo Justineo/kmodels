@@ -40,19 +40,19 @@
           "paths": []
         }
       ],
+      "audited_snapshot_at": "2026-12-15T03:03:44.000Z",
       "evidence": [
-        "4251e7ce90610da8abfb266da7201acefbe64c9b5bf3594e0cc8ccdea6bf8c3a",
-        "c8fa2d1ab39d87dfb60fb68681dc9c21d567e73fa83618dcc7c269ce9df7db05",
-        "f4b1f2492c54e59f97ad395fe0696114eb2171ce53e00b1e7d64e428d253925e",
+        "09b96a271bfb7ca7a64c62d434f7f8e19717f5811e164e120e304c37712d1801",
+        "26b822a7359cad7365ecbda43be4eafad55d315df2e242ab0a6fe0192395ccdd",
+        "920eb56063dd28a1e483023ed390605ca5ca87bb1d95c9e8000599bfa8c88730",
         "d693a6535d9cec94923c9cc4108f2d21912f11b181c308b2338c2d2043d3116d"
       ],
       "blocker": "inconclusive",
       "next": "Recapture official evidence and replay the published consumer check.",
       "audit": "nvidia_embed_qa",
-      "at": "2026-12-15T03:17:52.020Z",
-      "run": "49453747948",
-      "state": "open",
-      "audited_snapshot_at": "2026-12-15T03:03:44.000Z"
+      "at": "2026-12-15T03:21:34.114Z",
+      "run": "49453734577",
+      "state": "open"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -66,13 +66,14 @@
         "64e94dda1f99808963804199ff167f97d6913863e10afc598871e559ed01e61d",
         "e8f0af9ef9f80a3f1c49b0d042a34cbf19113a23cb0ac93aa3dd1fb638621948"
       ],
-      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
-      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T03:03:44.000Z",
-      "run": "49453747948",
+      "run": "49453734577",
       "refresh": "49451868508",
-      "state": "awaiting_publication"
+      "state": "verified",
+      "blocker": "none",
+      "next": "Reopen on a newer observation.",
+      "proof": "49453734577"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -86,13 +87,14 @@
         "eeba7a6116a9ee38f6d1c9f0496833790707dcdf024cb0b4eb3c3bbf4b5e5721",
         "e8f0af9ef9f80a3f1c49b0d042a34cbf19113a23cb0ac93aa3dd1fb638621948"
       ],
-      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
-      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T03:03:44.000Z",
-      "run": "49453747948",
+      "run": "49453734577",
       "refresh": "49451868508",
-      "state": "awaiting_publication"
+      "state": "verified",
+      "blocker": "none",
+      "next": "Reopen on a newer observation.",
+      "proof": "49453734577"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -106,13 +108,14 @@
         "0fedd1beac4110dba5f01bd29deacdce97f2ee06c96d7e7c960bd315a9aefd32",
         "e8f0af9ef9f80a3f1c49b0d042a34cbf19113a23cb0ac93aa3dd1fb638621948"
       ],
-      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
-      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T03:03:44.000Z",
-      "run": "49453747948",
+      "run": "49453734577",
       "refresh": "49451868508",
-      "state": "awaiting_publication"
+      "state": "verified",
+      "blocker": "none",
+      "next": "Reopen on a newer observation.",
+      "proof": "49453734577"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -141,7 +144,7 @@
       "at": "2026-12-14T22:14:59.363Z",
       "run": "49406247899",
       "state": "verified",
-      "proof": "49445996528",
+      "proof": "49453734577",
       "audited_snapshot_at": "2026-12-14T22:02:21.790Z"
     },
     "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906": {
@@ -178,7 +181,7 @@
       "refresh": "48469044085",
       "refresh_attempt": 1,
       "state": "verified",
-      "proof": "49445996528",
+      "proof": "49453734577",
       "published_after": "2026-12-10T05:28:53.964Z"
     },
     "53fed912cf0ffd277b10f60a2f5630d786ba66b37a592f0ba690ae90bd510f7f": {
@@ -208,7 +211,7 @@
       "at": "2026-12-10T09:58:57.583Z",
       "run": "48517651447",
       "state": "verified",
-      "proof": "49445996528",
+      "proof": "49453734577",
       "audited_snapshot_at": "2026-12-10T08:04:05.941Z"
     },
     "26a63e85b7668d12e42909d51ad937ed01ed96381095daa86a0f075d9857965f": {
@@ -239,7 +242,7 @@
       "refresh": "48510618911",
       "refresh_attempt": 1,
       "state": "verified",
-      "proof": "49445996528",
+      "proof": "49453734577",
       "published_after": "2026-12-10T09:57:49.046Z"
     },
     "952368438112b55ba0740ebeeffde700990e5f587ec29f07faa1fd281d01cc5b": {
@@ -518,7 +521,7 @@
       "at": "2026-12-11T17:13:46.190Z",
       "run": "48833766051",
       "state": "verified",
-      "proof": "49445996528",
+      "proof": "49453734577",
       "audited_snapshot_at": "2026-12-11T17:02:55.573Z"
     },
     "34a523840d6f87f9aaaa077cbcacddb31f5bbd797f1efc820bb6fcf680662b7a": {
@@ -549,7 +552,7 @@
       "at": "2026-12-14T05:05:21.106Z",
       "run": "49216719865",
       "state": "verified",
-      "proof": "49445996528",
+      "proof": "49453734577",
       "audited_snapshot_at": "2026-12-14T04:03:49.629Z"
     },
     "e78df986ae98f8a60115a6c241cf0a57ea736ff806dc262d120e9b3c0dd34f97": {
@@ -1282,7 +1285,7 @@
       "at": "2026-12-12T18:16:31.037Z",
       "run": "49008639339",
       "state": "verified",
-      "proof": "49445996528",
+      "proof": "49453734577",
       "audited_snapshot_at": "2026-12-12T17:02:00.591Z"
     },
     "30e0f7b6d9228bd49ec8eb0a9c9e346c147192a0fa94e7d28a439fbc4fbd3f68": {
@@ -3877,11 +3880,6 @@
           "observation": "The native row lists “Choice, Score, Noul, Box,” and the feeder-watch cookbook independently states “Box questions need Jev 1.14 or later.” The public variant reports structured_output=true but does not enumerate question types, so users cannot tell that this exact API ID supports Box while jev-1.13.0 does not.",
           "counterevidence": "An exact-ID question-type list elsewhere in the public variant that includes Box, or an API contract showing that Box is not available for this ID on the exported /v1/systemone endpoint.",
           "decision": "needs_evidence",
-          "followup": {
-            "run": "49453747948",
-            "at": "2026-12-15T03:18:51.869Z",
-            "strategy": 2
-          },
           "research": [
             {
               "key": "link-c445191a5f48f44fa249",
@@ -3889,7 +3887,12 @@
               "hash": "e7485ff6f3cc408b3a41f441de046d2cae0f446f380d070adbb4f5ddc9c2df18",
               "excerpt": "ading-images). A request can mix Box questions with the other types, and every question is evaluated against the same state. ## Response structure ```json theme={null} { \"model\": \"jev-1.14.0\", \"answers\": { \"mug\": { \"type\": \"box\", \"box\": { \"top\": 0.25, \"bottom\": 0.82, \"left\": 0.44, \"right\": 0.84 }, \"confidence\": 0.92 } }, \"usage\": {\"input_tokens\": 290, \"output_tokens\": 21} } ``` Each Box answer has these values: * `type`: The type of System One question. * `box`: The four edges, `top`, `bottom`, `left`, and `right`, each from 0 to 1. `left` is less than `right`, and `top` is less than `bottom`. * `confidence`: A number from 0 to 1. Higher means the model is more sure of its answer. See [Using confidence](#using-confidence). ## Reading a Box To draw the box or crop to it, multiply each edge "
             }
-          ]
+          ],
+          "followup": {
+            "run": "49453747948",
+            "at": "2026-12-15T03:18:51.869Z",
+            "strategy": 2
+          }
         },
         {
           "model_id": "jev-1.13.0",
@@ -3898,11 +3901,6 @@
           "observation": "The native row specifies “64k per-request / 32k per-question,” but the public variant exposes only context_tokens=64000. The request limit is preserved; the separate question limit is not. Users may assume an individual question can use the entire request budget.",
           "counterevidence": "A public field or exact-ID endpoint contract that exposes the 32k per-question limit, or first-party evidence that it does not apply to this API variant.",
           "decision": "needs_evidence",
-          "followup": {
-            "run": "49453747948",
-            "at": "2026-12-15T03:18:51.869Z",
-            "strategy": 2
-          },
           "research": [
             {
               "key": "link-6ae4c558baed6576a231",
@@ -3910,7 +3908,12 @@
               "hash": "6c3ba2fbdfea28f72c54a3d9e083a4b5a05fd70923d1aa9d3df38641279c3480",
               "excerpt": "typesafe.ai/llms.txt > Use this file to discover all available pages before exploring further. # State > What state is, how to structure it, and how to give a System One model the context it needs. **State** is the content you ask a System One model to evaluate. It could be a support message, a passage of text, a photo, or the current state of your application. You pass it in the `state` field of an API request, alongside the questions you want answered. Each request evaluates one state against one or more questions. All questions see the same state and are evaluated independently. You can mix [Choice](https://docs.typesafe.ai/primitives/choice.md), [Score](https://docs.typesafe.ai/primitives/score.md), [Noul](https://docs.typesafe.ai/primitives/noul.md), and [Box](https://docs.typesafe.ai"
             }
-          ]
+          ],
+          "followup": {
+            "run": "49453747948",
+            "at": "2026-12-15T03:18:51.869Z",
+            "strategy": 2
+          }
         },
         {
           "model_id": "jev-1.14.0",
@@ -3919,11 +3922,6 @@
           "observation": "The native row specifies “64k per-request / 32k per-question,” but the public variant exposes only context_tokens=64000. The first-party State document describes one request evaluating one or more questions independently, consistent with distinct request and question scopes. The export omits the 32k question limit.",
           "counterevidence": "A public field or exact-ID endpoint contract that exposes the 32k per-question limit, or first-party evidence that it does not apply to this API variant.",
           "decision": "needs_evidence",
-          "followup": {
-            "run": "49453747948",
-            "at": "2026-12-15T03:18:51.869Z",
-            "strategy": 2
-          },
           "research": [
             {
               "key": "link-6ae4c558baed6576a231",
@@ -3931,7 +3929,12 @@
               "hash": "6c3ba2fbdfea28f72c54a3d9e083a4b5a05fd70923d1aa9d3df38641279c3480",
               "excerpt": "typesafe.ai/llms.txt > Use this file to discover all available pages before exploring further. # State > What state is, how to structure it, and how to give a System One model the context it needs. **State** is the content you ask a System One model to evaluate. It could be a support message, a passage of text, a photo, or the current state of your application. You pass it in the `state` field of an API request, alongside the questions you want answered. Each request evaluates one state against one or more questions. All questions see the same state and are evaluated independently. You can mix [Choice](https://docs.typesafe.ai/primitives/choice.md), [Score](https://docs.typesafe.ai/primitives/score.md), [Noul](https://docs.typesafe.ai/primitives/noul.md), and [Box](https://docs.typesafe.ai"
             }
-          ]
+          ],
+          "followup": {
+            "run": "49453747948",
+            "at": "2026-12-15T03:18:51.869Z",
+            "strategy": 2
+          }
         }
       ]
     }
@@ -4089,16 +4092,16 @@
         "/regional_prices/qwen-audio-3.1-understanding/China (Beijing)/output_text"
       ],
       "failed_paths": [],
-      "at": "2026-12-15T02:25:03.718Z",
-      "run": "49445996528",
-      "generated_at": "2026-12-15T02:04:00.693Z",
-      "catalog_version": "c0a70d0ec59149c42f13e7b3028101002a8a16f86807f0a7dba56f2fd21c8c8c",
-      "pricing_data_version": "aab5bb82c89b00006ea6134e08ecb6f2184161496dbaf4338f61cfc494f3cf7b",
+      "at": "2026-12-15T03:21:20.228Z",
+      "run": "49453734577",
+      "generated_at": "2026-12-15T03:03:44.000Z",
+      "catalog_version": "e8f0af9ef9f80a3f1c49b0d042a34cbf19113a23cb0ac93aa3dd1fb638621948",
+      "pricing_data_version": "e0e914ef23fa699fb0d80118e812be0994d8a0101fe4c6ed15701631c04d69d5",
       "status": "verified",
       "evidence": [
-        "348f5360096800188f40f2d9aae9e8bc712f6a3014d897a76442d79e0a0ef036",
-        "4cd59cce4df450b37116a909fd8879d1e9f1aea9880e01f28aa94e8b123d9190",
-        "c194dbfd8132db12b76b32adf9f6e10cbfd79505caee0994eb4f6bf2d0dc3b43"
+        "a130ca51af4aab13b0890cfe4f41b7ff8a70988b902b7d8f2e6cd04ca8fe4167",
+        "80f1a236c4b0563094a54ca4dc5a2690bb6c8ed2a9667c041cdd1eae84a8f7a0",
+        "ecc1218114fe3717676ffb096a4068e6248956f961fadbefb8adc1c507c9ac83"
       ]
     },
     "cerebras_token_rates": {
@@ -4112,16 +4115,16 @@
         "/public_token_rates/qwen-3.8-27b/completion"
       ],
       "failed_paths": [],
-      "at": "2026-12-15T02:25:06.595Z",
-      "run": "49445996528",
-      "generated_at": "2026-12-15T02:04:00.693Z",
-      "catalog_version": "c0a70d0ec59149c42f13e7b3028101002a8a16f86807f0a7dba56f2fd21c8c8c",
-      "pricing_data_version": "aab5bb82c89b00006ea6134e08ecb6f2184161496dbaf4338f61cfc494f3cf7b",
+      "at": "2026-12-15T03:21:22.424Z",
+      "run": "49453734577",
+      "generated_at": "2026-12-15T03:03:44.000Z",
+      "catalog_version": "e8f0af9ef9f80a3f1c49b0d042a34cbf19113a23cb0ac93aa3dd1fb638621948",
+      "pricing_data_version": "e0e914ef23fa699fb0d80118e812be0994d8a0101fe4c6ed15701631c04d69d5",
       "status": "verified",
       "evidence": [
-        "951404093f6f6decf961f8217869b3ef8d6091191338f7a06b9c2f390ba98a1b",
-        "ba41a8e277152f12206b16573ad523a05837d80cb91f486f899496db20b4bf68",
-        "c194dbfd8132db12b76b32adf9f6e10cbfd79505caee0994eb4f6bf2d0dc3b43"
+        "62c4fa086b72cef094e0fef91f5d2b58b4797ea129aa6eb706034732c4b4168a",
+        "51182d6bd20c4fdeb234723a82f134f37d584218b9a25aeed66a4782711bb3ed",
+        "ecc1218114fe3717676ffb096a4068e6248956f961fadbefb8adc1c507c9ac83"
       ]
     },
     "nvidia_embed_qa": {
@@ -4130,15 +4133,15 @@
         "/models/nvidia/embed-qa-4/lifecycle"
       ],
       "failed_paths": [],
-      "at": "2026-12-15T03:17:52.020Z",
-      "run": "49453747948",
+      "at": "2026-12-15T03:21:34.114Z",
+      "run": "49453734577",
       "generated_at": "2026-12-15T03:03:44.000Z",
       "catalog_version": "e8f0af9ef9f80a3f1c49b0d042a34cbf19113a23cb0ac93aa3dd1fb638621948",
       "status": "inconclusive",
       "evidence": [
-        "4251e7ce90610da8abfb266da7201acefbe64c9b5bf3594e0cc8ccdea6bf8c3a",
-        "c8fa2d1ab39d87dfb60fb68681dc9c21d567e73fa83618dcc7c269ce9df7db05",
-        "f4b1f2492c54e59f97ad395fe0696114eb2171ce53e00b1e7d64e428d253925e",
+        "09b96a271bfb7ca7a64c62d434f7f8e19717f5811e164e120e304c37712d1801",
+        "26b822a7359cad7365ecbda43be4eafad55d315df2e242ab0a6fe0192395ccdd",
+        "920eb56063dd28a1e483023ed390605ca5ca87bb1d95c9e8000599bfa8c88730",
         "d693a6535d9cec94923c9cc4108f2d21912f11b181c308b2338c2d2043d3116d"
       ]
     },
@@ -4151,15 +4154,15 @@
       ],
       "failed_paths": [],
       "rules": [],
-      "at": "2026-12-15T02:25:27.021Z",
-      "run": "49445996528",
-      "generated_at": "2026-12-15T02:04:00.693Z",
-      "catalog_version": "c0a70d0ec59149c42f13e7b3028101002a8a16f86807f0a7dba56f2fd21c8c8c",
+      "at": "2026-12-15T03:21:39.174Z",
+      "run": "49453734577",
+      "generated_at": "2026-12-15T03:03:44.000Z",
+      "catalog_version": "e8f0af9ef9f80a3f1c49b0d042a34cbf19113a23cb0ac93aa3dd1fb638621948",
       "status": "verified",
       "evidence": [
         "803bb538a185e23a83e381b955ef94b9028e5bc1ce8a73bcf30c1e54cf284742",
-        "ec9d92e0b2df7c8bf2aea59b41884ab342c306f475e283483aff68be09bf8d46",
-        "0a687658b2e065f5a60c5390c9470c9e564abdfa8f6384f1c8aef01d005906a1"
+        "0eb032d9052621c2d313276437a702efe143083da4285f007e84d8028d1e6842",
+        "048620d1fd4d550a1e58f5adf8bcd2d8263f6715d6307d33402a184ae393ecdf"
       ]
     },
     "nvidia_inventory": {
@@ -4202,15 +4205,15 @@
       ],
       "failed_paths": [],
       "rules": [],
-      "at": "2026-12-15T02:25:28.954Z",
-      "run": "49445996528",
-      "generated_at": "2026-12-15T02:04:00.693Z",
-      "catalog_version": "c0a70d0ec59149c42f13e7b3028101002a8a16f86807f0a7dba56f2fd21c8c8c",
+      "at": "2026-12-15T03:21:40.684Z",
+      "run": "49453734577",
+      "generated_at": "2026-12-15T03:03:44.000Z",
+      "catalog_version": "e8f0af9ef9f80a3f1c49b0d042a34cbf19113a23cb0ac93aa3dd1fb638621948",
       "status": "verified",
       "evidence": [
         "4aba581f262050d16e3655251d3ae0e20de70789ed98c3b8df3caaa7fe480153",
-        "c8fa2d1ab39d87dfb60fb68681dc9c21d567e73fa83618dcc7c269ce9df7db05",
-        "f4b1f2492c54e59f97ad395fe0696114eb2171ce53e00b1e7d64e428d253925e"
+        "26b822a7359cad7365ecbda43be4eafad55d315df2e242ab0a6fe0192395ccdd",
+        "920eb56063dd28a1e483023ed390605ca5ca87bb1d95c9e8000599bfa8c88730"
       ]
     },
     "vercel_inventory": {
@@ -4797,15 +4800,15 @@
       ],
       "failed_paths": [],
       "rules": [],
-      "at": "2026-12-15T02:25:31.395Z",
-      "run": "49445996528",
-      "generated_at": "2026-12-15T02:04:00.693Z",
-      "catalog_version": "c0a70d0ec59149c42f13e7b3028101002a8a16f86807f0a7dba56f2fd21c8c8c",
+      "at": "2026-12-15T03:21:42.624Z",
+      "run": "49453734577",
+      "generated_at": "2026-12-15T03:03:44.000Z",
+      "catalog_version": "e8f0af9ef9f80a3f1c49b0d042a34cbf19113a23cb0ac93aa3dd1fb638621948",
       "status": "verified",
       "evidence": [
         "8c33c4f299ef839601bc42e2d48f8238391dbb07cda451158a705be489a0e51a",
-        "de27623b2a530749307fc91984d35b8e8ef0195e7d2960be721842d76bedcc55",
-        "db729348c794686f771aa0181ded70f0bef569457858dede3ea29b4ae9a1ad0a"
+        "505e5d2a8d801feb95e1e65569dbabf47d1850f87e1fbea3c4ef4774a3642efd",
+        "239fb2cee9983b7a5bca3973aa7f20b84b9ff636c37a9b57f5c977aef2f8a7c3"
       ]
     },
     "nvidia_retrieval_inputs": {
@@ -4817,15 +4820,15 @@
       "rules": [
         "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1"
       ],
-      "at": "2026-12-15T02:25:24.505Z",
-      "run": "49445996528",
-      "generated_at": "2026-12-15T02:04:00.693Z",
-      "catalog_version": "c0a70d0ec59149c42f13e7b3028101002a8a16f86807f0a7dba56f2fd21c8c8c",
+      "at": "2026-12-15T03:21:37.359Z",
+      "run": "49453734577",
+      "generated_at": "2026-12-15T03:03:44.000Z",
+      "catalog_version": "e8f0af9ef9f80a3f1c49b0d042a34cbf19113a23cb0ac93aa3dd1fb638621948",
       "status": "verified",
       "evidence": [
         "301701dcca9bbbc4b3521f98f4116a89a40b53e516a086926053ed36b89f90e1",
-        "c8fa2d1ab39d87dfb60fb68681dc9c21d567e73fa83618dcc7c269ce9df7db05",
-        "f4b1f2492c54e59f97ad395fe0696114eb2171ce53e00b1e7d64e428d253925e"
+        "26b822a7359cad7365ecbda43be4eafad55d315df2e242ab0a6fe0192395ccdd",
+        "920eb56063dd28a1e483023ed390605ca5ca87bb1d95c9e8000599bfa8c88730"
       ]
     },
     "catalog_together": {
@@ -4867,15 +4870,15 @@
         "{\"field\":\"Function calling\",\"target\":\"capabilities.tool_call\"}",
         "{\"field\":\"Structured outputs\",\"target\":\"capabilities.structured_output\"}"
       ],
-      "at": "2026-12-15T02:25:34.264Z",
-      "run": "49445996528",
-      "generated_at": "2026-12-15T02:04:00.693Z",
-      "catalog_version": "c0a70d0ec59149c42f13e7b3028101002a8a16f86807f0a7dba56f2fd21c8c8c",
+      "at": "2026-12-15T03:21:44.660Z",
+      "run": "49453734577",
+      "generated_at": "2026-12-15T03:03:44.000Z",
+      "catalog_version": "e8f0af9ef9f80a3f1c49b0d042a34cbf19113a23cb0ac93aa3dd1fb638621948",
       "status": "verified",
       "evidence": [
         "209fae63649c6e770b3fa388fd5ee5f5da2bc6bbfad0bf72df2e075a640d0146",
-        "4a624c01ab13dbc4c4876aba64d5b44633a49d9dc544ccafa678d94253faa87b",
-        "3817733f5cae08bdeada5a762e59e52f596e4ef8fa9b3a411dd0eb083c3734e9"
+        "dc8ca6d8acadfb138c5b70873e54a457a687db782d3d63e75eec4735f444d071",
+        "9ddf0ed2f2373d9f391f67f362be755977f644a0436f4946acf4f815d5509f6f"
       ]
     },
     "anthropic_token_rates": {
@@ -4895,16 +4898,16 @@
         "/public_token_rates/claude-sonnet-5-5/batch/output_text"
       ],
       "failed_paths": [],
-      "at": "2026-12-15T02:25:09.003Z",
-      "run": "49445996528",
-      "generated_at": "2026-12-15T02:04:00.693Z",
-      "catalog_version": "c0a70d0ec59149c42f13e7b3028101002a8a16f86807f0a7dba56f2fd21c8c8c",
-      "pricing_data_version": "aab5bb82c89b00006ea6134e08ecb6f2184161496dbaf4338f61cfc494f3cf7b",
+      "at": "2026-12-15T03:21:24.356Z",
+      "run": "49453734577",
+      "generated_at": "2026-12-15T03:03:44.000Z",
+      "catalog_version": "e8f0af9ef9f80a3f1c49b0d042a34cbf19113a23cb0ac93aa3dd1fb638621948",
+      "pricing_data_version": "e0e914ef23fa699fb0d80118e812be0994d8a0101fe4c6ed15701631c04d69d5",
       "status": "verified",
       "evidence": [
         "a2143a433eb0b192a044a0cc348b6a5be4f5632d8f1fd206bd6989e1272b2801",
-        "b24e17537117366bc9ba9c7baaf1bdc2db052b020fce03e86e5dc814915299be",
-        "c194dbfd8132db12b76b32adf9f6e10cbfd79505caee0994eb4f6bf2d0dc3b43"
+        "437e17ade54933ec2c020beb7cfd373c4d452c5fcf8e50dd1d025097d60093fb",
+        "ecc1218114fe3717676ffb096a4068e6248956f961fadbefb8adc1c507c9ac83"
       ]
     },
     "catalog_cerebras": {
@@ -4921,18 +4924,18 @@
         "corroborated_catalog",
         "corroborated_pricing"
       ],
-      "at": "2026-12-15T02:25:37.400Z",
-      "run": "49445996528",
-      "generated_at": "2026-12-15T02:04:00.693Z",
-      "catalog_version": "c0a70d0ec59149c42f13e7b3028101002a8a16f86807f0a7dba56f2fd21c8c8c",
-      "pricing_data_version": "aab5bb82c89b00006ea6134e08ecb6f2184161496dbaf4338f61cfc494f3cf7b",
+      "at": "2026-12-15T03:21:46.804Z",
+      "run": "49453734577",
+      "generated_at": "2026-12-15T03:03:44.000Z",
+      "catalog_version": "e8f0af9ef9f80a3f1c49b0d042a34cbf19113a23cb0ac93aa3dd1fb638621948",
+      "pricing_data_version": "e0e914ef23fa699fb0d80118e812be0994d8a0101fe4c6ed15701631c04d69d5",
       "status": "verified",
       "evidence": [
         "65de94b450103cd40bb09dcf9fe5f3fe77b6804e0d61711f45a0ea9b8df3fd7f",
-        "ec9d92e0b2df7c8bf2aea59b41884ab342c306f475e283483aff68be09bf8d46",
-        "0a687658b2e065f5a60c5390c9470c9e564abdfa8f6384f1c8aef01d005906a1",
-        "ba41a8e277152f12206b16573ad523a05837d80cb91f486f899496db20b4bf68",
-        "c194dbfd8132db12b76b32adf9f6e10cbfd79505caee0994eb4f6bf2d0dc3b43"
+        "0eb032d9052621c2d313276437a702efe143083da4285f007e84d8028d1e6842",
+        "048620d1fd4d550a1e58f5adf8bcd2d8263f6715d6307d33402a184ae393ecdf",
+        "51182d6bd20c4fdeb234723a82f134f37d584218b9a25aeed66a4782711bb3ed",
+        "ecc1218114fe3717676ffb096a4068e6248956f961fadbefb8adc1c507c9ac83"
       ]
     }
   }
