@@ -383,6 +383,56 @@ it.each([
   },
 );
 
+it.each([
+  ["missing schemas", "pricing_input_contract_bound", "1/1 Meta pricing inputs"],
+  ["missing operations", "pricing_input_contract_bound", "1/1 Meta pricing inputs"],
+  ["duplicate schemas", "pricing_input_contract_partial", "1/17 Meta pricing inputs"],
+])("reconciles supplied usage contracts with %s", async (companion, reason_code, sample) => {
+  const bundle = await fixture();
+  const provider = baseline.catalog.providers[0];
+  if (!provider) throw new Error("Missing Meta provider");
+  const schemas = /\/(responses|chat-completions)\/schemas\.md$/;
+  const operations = /\/(create-response|create-chat-completion)\.md$/;
+  if (companion === "duplicate schemas")
+    bundle.documents.push(...bundle.documents.filter(({ url }) => schemas.test(url)));
+  else {
+    const missing = companion === "missing schemas" ? schemas : operations;
+    bundle.documents = bundle.documents.filter(({ url }) => !missing.test(url));
+  }
+
+  const onPricingReconciliation = vi.fn();
+  const result = parseSource({
+    provider,
+    source,
+    body: JSON.stringify(bundle),
+    observedAt: at,
+    onPricingReconciliation,
+  });
+  expect(onPricingReconciliation).toHaveBeenCalledExactlyOnceWith({
+    disposition: companion === "duplicate schemas" ? "unbound" : "normalized",
+    reason_code,
+    sample,
+  });
+  expect(result.pricing_inputs).toEqual([
+    expect.objectContaining({
+      key: "images.generated_images",
+      channel: "response",
+      availability: "success_only",
+      locator: { kind: "json_pointer", value: "/data" },
+      reduction: { kind: "array_length" },
+    }),
+  ]);
+  const samRates = result.models.find(({ model_id }) => model_id === "sam-3.1")?.price_facts;
+  expect(samRates).toMatchObject([
+    { meter: "input_image", price: "0.0025", currency: "USD", unit: "image" },
+    { meter: "input_video", price: "0.0002", currency: "USD", unit: "frame" },
+  ]);
+  expect(samRates?.map(({ charge_binding }) => charge_binding?.quantity_methods)).toEqual([
+    undefined,
+    undefined,
+  ]);
+});
+
 it("withholds only a malformed native counter and keeps prices and independent protocols", async () => {
   const candidate = await collect((bundle) => {
     const doc = bundle.documents.find(({ url }) => url.endsWith("responses/schemas.md"));

@@ -13,13 +13,19 @@ import type { PricingReconciliationItem } from "./pricing-reconciliation.ts";
 import type { ParsedProviderModel, SourcePricingInputFact } from "./pricing-source.ts";
 
 const origin = "https://dev.meta.ai";
+const responsesEndpoint = ["Responses", "responses", "responses/create-response"] as const;
+const chatEndpoint = [
+  "Chat Completions",
+  "chat/completions",
+  "chat-completions/create-chat-completion",
+] as const;
 const imageEndpoints = [
   ["Image generation", "images/generations", "images/create-image"],
   ["Image editing", "images/edits", "images/edit-image"],
 ] as const;
 const endpoints = [
-  ["Responses", "responses", "responses/create-response"],
-  ["Chat Completions", "chat/completions", "chat-completions/create-chat-completion"],
+  responsesEndpoint,
+  chatEndpoint,
   ["Messages", "messages", "messages/create-message"],
   ...imageEndpoints,
 ] as const;
@@ -92,12 +98,22 @@ export function extractMetaPricingInputs(
   reconcile?: (item: PricingReconciliationItem) => void,
 ): SourcePricingInputFact[] {
   const available = metaApiEndpoints(bundle);
+  const suppliedUrls = new Set(bundle.documents.map(({ url }) => url));
   const facts: SourcePricingInputFact[] = [];
   let expected = 0;
-  for (const [protocol, name, path, root, usageType, usageHeading, usageFragment, members] of [
+  for (const [
+    protocol,
+    [name, , endpointPath],
+    path,
+    root,
+    usageType,
+    usageHeading,
+    usageFragment,
+    members,
+  ] of [
     [
       "responses",
-      "Responses",
+      responsesEndpoint,
       "responses",
       "Response",
       "ResponseUsage",
@@ -113,7 +129,7 @@ export function extractMetaPricingInputs(
     ],
     [
       "chat",
-      "Chat Completions",
+      chatEndpoint,
       "chat-completions",
       "Create Chat Completion Response",
       "CompletionUsage",
@@ -126,18 +142,20 @@ export function extractMetaPricingInputs(
       ],
     ],
   ] as const) {
-    const body = document(bundle, `api-reference/${path}/schemas`);
-    if (body !== undefined || available.has(name)) expected += members.length * 2;
+    const operationPath = `api-reference/${endpointPath}`;
+    const schemaPath = `api-reference/${path}/schemas`;
+    // Acquisition reports missing companions; reconciliation checks supplied pairs.
+    if (!suppliedUrls.has(documentUrl(operationPath)) || !suppliedUrls.has(documentUrl(schemaPath)))
+      continue;
+    expected += members.length * 2;
+    const body = document(bundle, schemaPath);
     if (
       body === undefined ||
       !available.has(name) ||
       !reference(body, root, "usage", path, usageType, usageFragment)
     )
       continue;
-    const endpoint = document(
-      bundle,
-      `api-reference/${endpoints.find(([label]) => label === name)?.[2]}`,
-    );
+    const endpoint = document(bundle, operationPath);
     const response = endpoint === undefined ? undefined : markdownSection(endpoint, 3, "Response");
     if (response === undefined || !markdownProse(response).includes("`HTTP 200`")) continue;
     const json = markdownProse(
@@ -197,7 +215,7 @@ export function extractMetaPricingInputs(
   }
   // Missing optional operations are reported by acquisition, not by schema reconciliation.
   const suppliedImageEndpoints = imageEndpoints.filter(([, , path]) =>
-    bundle.documents.some(({ url }) => url === documentUrl(`api-reference/${path}`)),
+    suppliedUrls.has(documentUrl(`api-reference/${path}`)),
   );
   if (suppliedImageEndpoints.length > 0) {
     expected += 1;

@@ -95,11 +95,14 @@ event and usage object. An unrelated schema or code example cannot establish a r
 Missing, duplicate or malformed companions withhold only their dependent mappings.
 
 - Responses and Chat Completions expose total input, cached input and output counts for synchronous
-  responses and complete terminal events. The caching guide explicitly defines cached tokens as a
-  subset of total input. Uncached input therefore subtracts cached input, floored at zero. A
-  missing locator does not erase the known calculation or surviving locators; the caller supplies
-  an unmapped signal. Optional or absent fields do not imply zero. Messages usage is not assigned
-  either protocol's partition without its own semantic evidence.
+  responses and complete terminal events. Reconciliation counts each protocol only when both its
+  operation and schema documents are supplied; invalid or duplicate documents in a supplied pair
+  still report a partial contract. Acquisition reports missing optional documents separately.
+  The caching guide defines cached tokens as a subset of total input. Uncached input therefore
+  subtracts cached input, floored at zero. A missing locator does not erase the known calculation
+  or surviving locators; the caller supplies an unmapped signal. Optional or absent fields do not
+  imply zero. Messages usage is not assigned either protocol's partition without its own semantic
+  evidence.
 - SAM's typed Responses usage owns `images_processed` and `video_frames_processed`, including the
   latter's already-billed 50-frame minimum. Synchronous and terminal SSE mappings use these counters
   directly; raw video frame count does not substitute for the billed quantity.
