@@ -4328,8 +4328,18 @@
       "evidence": "130f1da3f9032024cfa46bedab9b72a25b9b62db5869a8ea6b9020735ed3d67b",
       "sample": "96e12e7776a58af1afe8df902964de7f7a771eac351c133a9f2c059dfb37daa7",
       "reserved_usd": 0.090125,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.009432,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "grok-4.7",
+          "source": "samples.0.first_party_documents.0.source_excerpt.truncated_preview",
+          "target": "samples.0.published.0.capabilities.reasoning_efforts",
+          "observation": "The model-specific document lists four supported reasoning efforts (`low`, `medium`, `high`, and `xhigh`) and identifies `high` as the default. The exported variant records `reasoning: true` and `effort_control: true` but does not expose the choices or default, so catalog users cannot tell which settings they can pass or what happens if they omit the setting.",
+          "counterevidence": "An exported parameter schema for the same API variant that lists the four values and the default would show that the information is preserved elsewhere. Documentation limiting those settings to a different deployment or endpoint would narrow or refute the finding.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
