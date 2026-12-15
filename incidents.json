@@ -40,7 +40,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-15T19:02:22.773Z",
       "evidence": [
         "42fa068a7d0f2bb6ead75e377ac51b63be90f064d6583c7fd16ac1d2f0eb578d",
         "56f73f78b6dde3afd2284528f28d33db74908837b0d31293431ac306d5f24da3",
@@ -52,7 +51,8 @@
       "audit": "nvidia_embed_qa",
       "at": "2026-12-15T19:14:12.683Z",
       "run": "49624545115",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-15T19:02:22.773Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -66,13 +66,13 @@
         "d9db778597eeb37e8e9e53e192bb279dc283d7bf36a7dee7020383e85ab7a50b",
         "b3c49b68e5c5c3615ccf22ec79792b024630f80cbcb7483497a3134032abe975"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T19:02:22.773Z",
       "run": "49624545115",
       "refresh": "49622162929",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -86,13 +86,13 @@
         "787daff148171bce6958fe461b9634c21925c89e5526cbacfa161db9e9846b83",
         "b3c49b68e5c5c3615ccf22ec79792b024630f80cbcb7483497a3134032abe975"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T19:02:22.773Z",
       "run": "49624545115",
       "refresh": "49622162929",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -106,13 +106,13 @@
         "1194d87bffa8ca222f5bd076c9d65190341be60b2abe776c0bfe7e5196c29cfa",
         "b3c49b68e5c5c3615ccf22ec79792b024630f80cbcb7483497a3134032abe975"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-15T19:02:22.773Z",
       "run": "49624545115",
       "refresh": "49622162929",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -4431,6 +4431,19 @@
       "reserved_usd": 0.09204,
       "spent_usd": 0.007272,
       "state": "completed",
+      "findings": []
+    },
+    "49624545115": {
+      "kind": "semantic_review",
+      "audit": "catalog_huggingface",
+      "run": "49624545115",
+      "at": "2026-12-15T19:15:06.423Z",
+      "evidence_origin": "catalog_survey",
+      "evidence_run": "49201214024",
+      "evidence": "38db4eb055f60211bc58f84d1fbd496190990460eb0e445d56f7b67cb5deecfd",
+      "sample": "5d43e035d55d1ffa6da758da2c4ac0e186bf7adabe19d2993a6368ed67035464",
+      "reserved_usd": 0.077655,
+      "state": "reserved",
       "findings": []
     }
   },
