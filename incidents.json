@@ -40,7 +40,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-15T16:03:32.168Z",
       "evidence": [
         "dec11d35326415ff483f28312d60c95b2631f5258ce6f7f6b791742c63b331c9",
         "860e46ff0fead54c55560a9633b602111520114005bc082ed1053bb857da1354",
@@ -52,7 +51,8 @@
       "audit": "nvidia_embed_qa",
       "at": "2026-12-15T16:31:49.202Z",
       "run": "49590245783",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-15T16:03:32.168Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -1816,7 +1816,6 @@
           ]
         }
       ],
-      "audited_snapshot_at": "2026-12-15T16:03:32.168Z",
       "evidence": [
         "77864cb376dc3169d24fffd3c3a91541f48a57f717e044a073675d03aca7415c",
         "860e46ff0fead54c55560a9633b602111520114005bc082ed1053bb857da1354",
@@ -1827,7 +1826,8 @@
       "audit": "nvidia_inventory",
       "at": "2026-12-15T16:31:50.316Z",
       "run": "49590245783",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-15T16:03:32.168Z"
     }
   },
   "budget": {
@@ -4369,7 +4369,20 @@
           "target": "samples.0.published.0.capabilities.reasoning_efforts",
           "observation": "The model-specific document lists four supported reasoning efforts (`low`, `medium`, `high`, and `xhigh`) and identifies `high` as the default. The exported variant records `reasoning: true` and `effort_control: true` but does not expose the choices or default, so catalog users cannot tell which settings they can pass or what happens if they omit the setting.",
           "counterevidence": "An exported parameter schema for the same API variant that lists the four values and the default would show that the information is preserved elsewhere. Documentation limiting those settings to a different deployment or endpoint would narrow or refute the finding.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49590245783",
+            "at": "2026-12-15T16:33:56.571Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-d14fea02562634a5f47b",
+              "url": "https://docs.x.ai/developers/models/grok-4.7",
+              "hash": "1bffbc5769b7f25e7b91a12048105b322426a5a83156f55023153df82d86791a",
+              "excerpt": "ModelsGrok 4.7grok-4.7SpaceXSI's frontier model for coding, agentic tasks, and knowledge work.Copy for LLM·View as MarkdownTry in playgroundRead announcementModalitiesText, Image → TextContext window500,000 tokensInput$2.00 / 1M tokensOutput$6.00 / 1M tokensCapabilitiesFunction callingConnect the SpaceXSI model to external tools and systems.Structured outputsReturn responses in specific, organized formats.ReasoningThe model can think before responding.PricingStandard contextLong contextReal-timeBatch APIInput tokens$2.00 / 1M tokensCached input tokens$0.50 / 1M tokensOutput tokens$6.00 / 1M tokensYou are charged for each token used when making calls to our API.Using cached input tokens can significantly reduce your costs.We charge different rates for requests which exceed the 200K context "
+            }
+          ]
         }
       ]
     }
