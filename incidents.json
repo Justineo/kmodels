@@ -40,7 +40,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-16T00:06:49.108Z",
       "evidence": [
         "d1b59784a4fc884ec33f243ca802279c5139a448f6294f2e316e6913312448d2",
         "832dd8e95f0683fdd10a6fabf13dc0150c7e0a111db3b88779b7c5a3815d131f",
@@ -52,7 +51,8 @@
       "audit": "nvidia_embed_qa",
       "at": "2026-12-16T00:25:39.021Z",
       "run": "49683121546",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-16T00:06:49.108Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -4633,7 +4633,20 @@
           "target": "published.0.modalities.output",
           "observation": "The native row explicitly lists \"Boxes and masks\", but the exact public API variant has an empty output list. The public description and segmentation task indicate what the model does, but neither tells users that it returns both boxes and masks. The sampled pricing document does not independently establish the response format.",
           "counterevidence": "An exact-variant response schema showing that boxes and masks are exposed through a separate catalog field, or a catalog schema explicitly excluding structured segmentation results from output modalities and exposing them elsewhere, would refute the discrepancy.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49683121546",
+            "at": "2026-12-16T00:26:35.518Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-ac3bc927581c3ee48942",
+              "url": "https://dev.meta.ai/docs/cookbook/alert-fatigue-copilot.md",
+              "hash": "826907be9b4830ad3eaa6313a1787b60759f294a35cbb98e04ba3adcec4de802",
+              "excerpt": "ents to itself. The core rule of the loop: each turn the model reads context, reasons, emits strict JSON, writes state files, and decides whether the task is done. `validate_alert_output.py` is the oracle for whether that JSON matches the schema. *Screenshots and captured output throughout are from an actual run; because the model is non-deterministic, your results may differ.* ## When does the CLI use alert triage? - Completing triage takes more than one turn — the model probes, then chats, then self-assesses. - It has to read structured data, extract patterns, and then decide what to propose. - An objective JSON schema defines \"done\" for each step, so the harness can tell when a turn succeeded. ## The alert triage contract ``` ┌────────────────────────────────────────────────────────┐ │ "
+            }
+          ]
         }
       ]
     }
