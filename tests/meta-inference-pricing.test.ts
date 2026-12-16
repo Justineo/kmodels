@@ -141,9 +141,38 @@ async function versionedEmber(bundle: LinkedBundle, changePricing = (html: strin
     page.body = $.html();
   }
 }
+async function standardOnlyFixture() {
+  const capture = z
+    .object({ observed_at: z.iso.datetime(), documents: linkedBundleSchema.shape.documents })
+    .parse(
+      JSON.parse(
+        await readFile(new URL("./fixtures/meta/standard-only.json", import.meta.url), "utf8"),
+      ),
+    );
+  const apply = async (bundle: LinkedBundle) => {
+    await versionedEmber(bundle);
+    for (const excerpt of capture.documents) {
+      const document = bundle.documents.find(({ url }) => url === excerpt.url);
+      if (!document) throw new Error(`Missing Meta fixture document ${excerpt.url}`);
+      const $ = load(document.body);
+      const captured = load(excerpt.body);
+      captured("h2[id],h3[id]").each((_, node) => {
+        const heading = $(`#${captured(node).attr("id")}`);
+        heading.nextUntil("h2,h3").remove();
+        heading.remove();
+      });
+      $("main").append(excerpt.body);
+      document.body = $.html();
+    }
+  };
+  return { apply, observedAt: capture.observed_at };
+}
+
 async function collect(
   change?: (bundle: LinkedBundle) => void | Promise<void>,
   previous?: CatalogPairCandidate,
+  observedAt = at,
+  providerManifest = manifest,
 ) {
   const bundle = await fixture();
   await change?.(bundle);
@@ -155,11 +184,16 @@ async function collect(
     lastModified: undefined,
     dependencies: [],
   });
-  const result = await collectProvider(manifest, previous?.catalog, { sources: {} }, at);
+  const result = await collectProvider(
+    providerManifest,
+    previous?.catalog,
+    { sources: {} },
+    observedAt,
+  );
   if (!result.pricing) throw new Error(JSON.stringify(result.attempt));
   const core: Catalog = {
     catalog_version: coreCatalogVersion([result.provider]),
-    generated_at: at,
+    generated_at: observedAt,
     providers: [result.provider],
     models: result.models,
     sources: result.sources,
@@ -544,6 +578,76 @@ it("uses exact Standard and Contributor IDs without asking for a redundant prici
   expect(prices("muse-spark-1.2-contributor", "cache_read_text")).toEqual([
     { numerator: "1", denominator: "500000000" },
   ]);
+});
+
+it("withdraws retired Contributor IDs and retains the published Standard rates", async () => {
+  if (!source) throw new Error("Missing Meta Model API source");
+  const { apply, observedAt } = await standardOnlyFixture();
+  const prior = await collect(undefined, undefined, at, {
+    ...manifest,
+    sources: [{ ...source, extractorVersion: "meta-model-api-v8" }],
+  });
+  const candidate = await collect(apply, prior, observedAt);
+  const current = lookup(candidate);
+  for (const model_id of ["muse-spark-1.3-contributor", "muse-spark-1.2-contributor"]) {
+    expect(lookup(prior)({ provider_id: "meta", model_id }).status).toBe("matched");
+    expect(candidate.catalog.models.some((model) => model.model_id === model_id)).toBe(false);
+    expect(current({ provider_id: "meta", model_id })).toMatchObject({
+      reason: "unreviewed_id",
+      candidates: [],
+    });
+  }
+  for (const [model_id, cached, input, output] of [
+    ["muse-wonder-1.0", ["1", "5000000"], ["1", "250000"], ["1", "50000"]],
+    ["muse-spark-1.3", ["3", "20000000"], ["1", "800000"], ["17", "4000000"]],
+    ["muse-spark-1.2", ["3", "20000000"], ["1", "800000"], ["17", "4000000"]],
+    ["muse-spark-1.1", ["3", "20000000"], ["1", "800000"], ["17", "4000000"]],
+  ] as const) {
+    expect(current({ provider_id: "meta", model_id })).toMatchObject({
+      status: "matched",
+      missing_conditions: [],
+    });
+    for (const [meter, [numerator, denominator]] of [
+      ["cache_read_text", cached],
+      ["input_text", input],
+      ["output_text", output],
+    ] as const) {
+      expect(prices(model_id, meter, candidate)).toEqual([{ numerator, denominator }]);
+    }
+  }
+});
+
+it.each([
+  [
+    "/pricing-rate-limits",
+    "Contributor mode is available only in",
+    "Contributor mode is also available in",
+    /Meta commercial rule changed/,
+  ],
+  [
+    "/muse-spark",
+    "<td>Standard mode</td>",
+    "<td>Contributor mode</td>",
+    /Meta pricing mode changed/,
+  ],
+  [
+    "/pricing-rate-limits",
+    "<code>muse-spark-1.1</code>, in Standard mode.",
+    "<code>muse-spark-1.3-contributor</code>, in Standard mode.",
+    /Meta Standard-only price declaration names an unavailable model/,
+  ],
+])("rejects contradictory Standard-only evidence in %s: %s", async (path, from, to, error) => {
+  const bundle = await fixture();
+  const { apply, observedAt } = await standardOnlyFixture();
+  await apply(bundle);
+  const provider = baseline.catalog.providers[0];
+  const document = bundle.documents.find(({ url }) => url.endsWith(path));
+  if (!provider || !source || !document) throw new Error("Missing Meta fixture");
+  expect(document.body.includes(from), `Missing fixture quote: ${from}`).toBe(true);
+  document.body = document.body.replace(from, to);
+  expect(() => parseSource({ provider, source, body: JSON.stringify(bundle), observedAt })).toThrow(
+    error,
+  );
 });
 
 it("prices Muse Ember by the documented 200K input-token tiers in Standard mode only", () => {

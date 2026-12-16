@@ -141,10 +141,14 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
     tokenNotes,
     "you pay the same rate whether your context window is mostly empty or almost full",
   );
-  requireText(section(pricing, "standard-mode"), "your content is not used to train Meta models");
+  const standardMode = section(pricing, "standard-mode");
+  requireText(standardMode, "your content is not used to train Meta models");
+  const standardOnly = standardMode.text().includes("on Model API it's the only mode.");
   requireText(
     section(pricing, "contributor-mode"),
-    "in exchange for permission to use your content to train future Meta models",
+    standardOnly
+      ? "Contributor mode is available only in Muse Code, with a subscription."
+      : "in exchange for permission to use your content to train future Meta models",
   );
 
   function model(id: string, name: string): ParsedProviderModel {
@@ -206,10 +210,12 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
       "Model API (pay-as-you-go)",
       "Muse Code",
     ]);
-    const tariffs = priceTable(prices, [
-      "Standard mode (per 1M tokens)",
-      "Contributor mode (per 1M tokens)",
-    ]);
+    const tariffs = priceTable(
+      prices,
+      standardOnly
+        ? ["Standard mode (per 1M tokens)"]
+        : ["Standard mode (per 1M tokens)", "Contributor mode (per 1M tokens)"],
+    );
     if (tariffs.length !== 3 || new Set(tariffs.map(({ label }) => label)).size !== 3)
       throw new Error("Meta token meters changed");
     const declaration = prices("p").first();
@@ -233,8 +239,9 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
           : mode === "Standard mode" || mode === "Available (Standard mode only)"
             ? "Standard"
             : undefined;
-      if (modeColumn === undefined) throw new Error("Meta pricing mode changed");
-      if (!priceIds.has(item.model_id)) continue;
+      if (modeColumn === undefined || (standardOnly && modeColumn !== "Standard"))
+        throw new Error("Meta pricing mode changed");
+      if (!priceIds.delete(item.model_id)) continue;
       // Mode comes from the exact availability row, never from an ID suffix heuristic.
       if (family === "muse-spark") {
         const clause = clauses.find((part) => part.includes(`in ${modeColumn} mode`));
@@ -260,6 +267,8 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
         );
       });
     }
+    if (standardOnly && priceIds.size > 0)
+      throw new Error("Meta Standard-only price declaration names an unavailable model");
   }
 
   const ember = section(catalog, "muse-ember");

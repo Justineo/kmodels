@@ -6,7 +6,11 @@ Status: current
 
 [Shared ownership rules](../commercial-topology.md#offers-and-dimensions) govern this provider.
 
-Keep exact Standard and Contributor hosted model identities. Contributor data-use obligations are explicit facts of that separately identified subject, not an inferred tier alias. Each admitted subject retains its public usage relationship. Image/frame/audio quantities and streaming/file behavior qualify terms. Text web search remains independent of included image-model search. Muse Code subscriptions and partner deployments remain excluded.
+Keep exact callable Model API identities. The hosted API now runs only in Standard mode;
+Contributor mode on Muse Code subscriptions is outside this catalog. Each admitted subject
+retains its public usage relationship. Image/frame/audio quantities and streaming/file behavior
+qualify terms. Text web search remains independent of included image-model search. Partner
+deployments remain excluded.
 
 The source authorities and evidence limits below remain authoritative. Adapter keys such as
 `sync`, `batch`, `usage`, and operation/model-specific labels describe extraction contexts;
@@ -34,12 +38,13 @@ accepts the current `<main>` element and the historical `role="main"` region, an
 duplicated landmark rejects the source for review.
 
 - Muse Wonder and Muse Spark publish cached input, uncached input and output token prices.
-  Standard and Contributor are distinct literal request IDs. The model availability row and the
-  pricing declaration must agree on the mode; a `-contributor` suffix alone establishes nothing.
-  Contributor mode permits Meta to use submitted content and responses to train future models.
-  This distinction is described on the model, rather than exposed as a redundant price selector.
-  The pricing tables may order the two mode columns either way; each rate is read from the column
-  header that names its mode, never from a fixed position.
+  The current pricing page declares Model API Standard-only and Contributor mode
+  subscription-only. The hosted availability rows and pricing columns must agree with that
+  scope. Meta removed `muse-spark-1.3-contributor` and `muse-spark-1.2-contributor` on
+  December 16, 2026; neither inherits a Standard price or aliases to a Standard ID.
+  Historical two-mode evidence still replays separately identified Contributor models with
+  their own prices and data-use terms. Rates are bound by the named mode column and the exact
+  model availability and pricing declaration, never by column position or an ID suffix.
 - The Models overview and pricing declaration must agree on the exact Muse Ember version IDs and
   their Standard-only scope. Each version owns its own cached input, uncached input and output
   token rates. Ember 1.0 applies the long-context column in full above 200,000 input tokens; the
@@ -84,7 +89,7 @@ Model metadata is read from the overview's exact-ID tables and the owned Wonder,
 `At a glance` sections. It includes tasks, modalities, context and output limits, declared endpoints
 and positive use-case capabilities. Optional Ember acquisition and malformed individual fields do
 not reject unrelated identity or tariffs. Version-qualified effort ranges stay with the named ID;
-the Spark 1.3 range does not establish effort support for older or Contributor IDs. Ember's
+the Spark 1.3 range does not establish effort support for older or historical Contributor IDs. Ember's
 explicit range for every version applies to both IDs in its specs table. Spark's own versions
 section warns of degraded audio understanding on 1.3; listing an accepted audio input does not
 claim equal quality across versions. Unstated capabilities and release dates stay unknown.
