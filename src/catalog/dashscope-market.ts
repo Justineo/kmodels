@@ -355,16 +355,19 @@ function marketHappyWan(
   price: z.infer<typeof marketPriceSchema>,
 ): ReturnType<typeof marketMeters> {
   if (!isDashscopeHappyWan(id)) return undefined;
-  const match = price.type.match(/^(480P|720P|1080P)_(input|output)$/);
-  const resolution = match?.[1];
-  const direction = match?.[2];
+  const match = price.type.match(/^(?:(480P|720P|1080P)|(4K)_(SDR|HDR))_(input|output)$/);
+  const resolution = match?.[1] ?? match?.[2];
+  const quality = match?.[3];
+  const direction = match?.[4];
   if (resolution === undefined || direction === undefined) return undefined;
+  if (quality !== undefined && id !== "happywan-prime") return undefined;
   const label = direction === "input" ? "Video input" : "Video generation";
-  if (price.priceName !== `${label}（${resolution} output）`) return undefined;
+  const specification = quality === undefined ? resolution : `${resolution} ${quality}`;
+  if (price.priceName !== `${label}（${specification} output）`) return undefined;
   return {
     meters: [direction === "input" ? "input_video" : "video_generation"],
     unit: "second",
-    conditions: { resolution },
+    conditions: { resolution, ...(quality === undefined ? {} : { quality }) },
   };
 }
 

@@ -1096,6 +1096,75 @@ it("normalizes only reviewed HappyWan video duration cells", () => {
   ).toHaveLength(4);
 });
 
+it("preserves HappyWan Prime's separate 4K SDR and HDR input and generation quotes", () => {
+  const quotes = [
+    ["4K_SDR_input", "Video input（4K SDR output）", "0.31", "input_video", "SDR"],
+    ["4K_SDR_output", "Video generation（4K SDR output）", "0.51", "video_generation", "SDR"],
+    ["4K_HDR_input", "Video input（4K HDR output）", "0.31", "input_video", "HDR"],
+    ["4K_HDR_output", "Video generation（4K HDR output）", "0.59", "video_generation", "HDR"],
+  ] as const;
+  const prices = quotes.map(([type, priceName, price]) => ({
+    type,
+    priceName,
+    price,
+    priceUnit: "Per second",
+    timeBand: "standard",
+  }));
+  const wrongLabel = {
+    type: "4K_HDR_input",
+    priceName: "Video input（4K SDR output）",
+    price: "0.31",
+    priceUnit: "Per second",
+  };
+  const wrongUnit = {
+    type: "4K_HDR_output",
+    priceName: "Video generation（4K HDR output）",
+    price: "0.59",
+    priceUnit: "Per call",
+  };
+  const { models } = parseDashscopeMarket(input, {
+    market: [
+      {
+        ...happyWanMarketContext,
+        models: [{ ...happyWanMarketModel, prices: [...prices, wrongLabel, wrongUnit] }],
+      },
+      {
+        ...happyWanUsMarket,
+        models: happyWanUsMarket.models.map((model) => ({ ...model, prices })),
+      },
+    ],
+  });
+  const prime = models.find(({ model_id }) => model_id === "happywan-prime");
+  expect(prime?.price_facts).toMatchObject(
+    quotes.map(([key, , price, meter, quality]) => ({
+      meter,
+      price,
+      currency: "USD",
+      unit: "second",
+      conditions: {
+        region: "Singapore",
+        deployment_scope: "International",
+        resolution: "4K",
+        quality,
+      },
+      raw_price: price,
+      raw_unit: "Per second",
+      source_locator: {
+        kind: "provider_key",
+        value: `ap-southeast-1:international/happywan-prime/${key}/standard`,
+      },
+    })),
+  );
+  expect(prime?.raw_price_facts).toMatchObject(
+    [wrongLabel, wrongUnit].map(({ type, priceName, price, priceUnit }) => ({
+      raw: { meter: type, label: priceName, amount: price, unit: priceUnit },
+    })),
+  );
+  const primeUs = models.find(({ model_id }) => model_id === "happywan-prime-us");
+  expect(primeUs?.price_facts).toEqual([]);
+  expect(primeUs?.raw_price_facts).toHaveLength(4);
+});
+
 it("keeps HappyWan quantities and output resolution caller-supplied", () => {
   const { models } = parseDashscopeMarket(input, {
     market: [

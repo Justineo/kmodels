@@ -497,14 +497,20 @@ the guide and console, and withhold an unrecognized or contradictory audio label
 For the exact `happywan`, `happywan-prime`, and `happywan-prime-us` IDs, both video durations
 are billed separately:
 `input_video` counts actual input seconds and `video_generation` counts successfully generated
-output seconds. Both rates use **output** resolution (480P, 720P or 1080P), not the input video's
-resolution. The HappyWan guide states each column's per-second unit explicitly (`/ s`); the
-console's resolution/direction key must agree with its label and use `Per second`. Guide and
-console rates reconcile at the same meter, output resolution, region and deployment scope. For
+output seconds. Both rates use **output** resolution, not the input video's resolution. The
+reviewed console cells use 480P, 720P or 1080P, with 4K SDR and 4K HDR additionally supported for
+the exact `happywan-prime` ID. The console key's resolution, direction and (for 4K) dynamic
+range must agree with its label and use `Per second`. The USD guide corroborates the Prime
+quotes, distinguishing its plain `4K` (SDR) and `4K HDR` rows. Keep both 4K conditions distinct
+even when their input amounts match. Do not copy these console quotes to other IDs, scopes, or
+currencies. Guide rows under `Output video specifications`, including the guide-only Prime US
+4K quotes, are not ingested by the current guide parser. Where both sources are recognized,
+reconcile the same meter, output specification, region and deployment scope. For
 `happywan-prime-us` in US (Virginia), the guide's `United States` scope is the console's `US` scope.
 An absent quote does not create a rate. The collected video API reference does not cover these
 models, so generic video usage and resolution locators do not bind to HappyWan. Callers supply
-the two durations and output resolution until model-owned accounting evidence is available.
+the two durations, output resolution and any applicable dynamic range until model-owned
+accounting evidence is available.
 
 The cache guide contributes exact model, region and deployment-scope eligibility and its multipliers:
 explicit writes are 125% of ordinary input, explicit reads 10%, and implicit reads 20%. A cache
