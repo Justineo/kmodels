@@ -4676,8 +4676,26 @@
       "evidence": "8a5459e5c36a199465e4c94a919dea4686ecbaa99cdb206e7da3efe555782602",
       "sample": "bd9b9ecf7d31e784299e3bb1e4c79b961be3289e4ff6df173ac19d3751de1797",
       "reserved_usd": 0.09686,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.010619,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "gpt-image-2.5-flare",
+          "source": "samples.0.official.Max request (characters)",
+          "target": "samples.0.published.0.limits",
+          "observation": "The native row lists a maximum request of \"4,000\" characters. The unversioned variant exposes the image-generation endpoint but has an empty limits object, and the dated variant also has an empty limits object. Catalog users cannot discover the character limit from either variant.",
+          "counterevidence": "A first-party statement limiting the 4,000-character maximum to a different endpoint, deployment type, or version, or an equivalent character limit exposed elsewhere in the API export, would refute the finding. The supplied quotas excerpt does not independently confirm the limit.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "Qwen3-32B",
+          "source": "samples.2.official.Training types",
+          "target": "samples.2.published.0.capabilities.fine_tuning",
+          "observation": "The native row lists Data Zone and Global training as supported and Standard and Developer training as unsupported. The export reduces this to fine_tuning: true, so users cannot tell which training scopes are supported. The first-party fine-tuning overview repeats those scope distinctions and identifies the supported method as managed SFT, not programmed training.",
+          "counterevidence": "A separate exported field or linked API record exposing the same model-specific training scopes would refute the information-loss finding. The pricing excerpt lists Global and Data Zone, but its \"$-\" placeholders do not establish billable rates.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
