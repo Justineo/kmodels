@@ -24,7 +24,7 @@
       "refresh": "48461382611",
       "refresh_attempt": 1,
       "state": "verified",
-      "proof": "49370920034"
+      "proof": "49843112962"
     },
     "f90ccc59198198a04fece68b41ce641068fb86c20228e99c3b1003c4abf21700": {
       "id": "f90ccc59198198a04fece68b41ce641068fb86c20228e99c3b1003c4abf21700",
@@ -40,19 +40,20 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-16T15:02:30.656Z",
       "evidence": [
         "738c42ab74099728f5de12d8eeaf292225d107c12c5e8d6579f4b91f90ff81fe",
         "6acae51a09e6bd1ad58f099a82f751ec4a431d23b1976c80e5fbfde39370af0f",
         "3e96eb02bcdb7847b6044ae06810b423a943afe3fe99c5987cc884cddab55270",
         "444a10c16f090884c38af9fa9929c96c5ca388222c0e4b412fd130c78189531b"
       ],
-      "blocker": "inconclusive",
-      "next": "Recapture official evidence and replay the published consumer check.",
+      "blocker": "none",
+      "next": "Reopen if the source or published query regresses.",
       "audit": "nvidia_embed_qa",
       "at": "2026-12-16T15:20:31.646Z",
       "run": "49830282078",
-      "state": "open"
+      "state": "verified",
+      "audited_snapshot_at": "2026-12-16T15:02:30.656Z",
+      "proof": "49843112962"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -1451,9 +1452,9 @@
       "blocker": "missing_evidence",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation), provider_validation(provider_quarantined)",
       "next": "Capture the missing reviewed input or provider context and replay it offline.",
-      "at": "2026-12-16T15:02:30.656Z",
-      "run": "49830308083",
-      "refresh": "49827201323",
+      "at": "2026-12-16T16:02:25.306Z",
+      "run": "49843112962",
+      "refresh": "49840537731",
       "refresh_attempt": 1,
       "state": "open"
     },
@@ -1472,15 +1473,15 @@
         }
       ],
       "evidence": [
-        "aa7225c42b163a07cabf5a852af4d6ac41bac4a20b461f65e7134db35173b827",
-        "ac231f73a0f4bbd3fc247e4d9e2a062146d6925d4896803b0711459bfe5bdd11"
+        "fc1d958f5fd18d681ee0ba2502dcfbb5b0620ab953191d57926ade0f6126b376",
+        "1c247dd4c1cabd10f878cf679e32c1541a6d391439df24077b0a7c7da672efc2"
       ],
-      "blocker": "recent_incomplete_repair",
-      "detail": "Inspect run 49218572249 and obtain new verification feedback before repeating these inputs.",
-      "next": "Inspect run 49218572249 and obtain new verification feedback before repeating these inputs.",
-      "at": "2026-12-16T15:02:30.656Z",
-      "run": "49830308083",
-      "refresh": "49827201323",
+      "blocker": "selected",
+      "detail": "Run offline repair and verify the published consumer.",
+      "next": "Run offline repair and verify the published consumer.",
+      "at": "2026-12-16T16:02:25.306Z",
+      "run": "49843112962",
+      "refresh": "49840537731",
       "refresh_attempt": 1,
       "state": "open"
     },
@@ -1894,15 +1895,15 @@
         }
       ],
       "evidence": [
-        "04033920b07269c6c6e1d546f73ca546f095814cf23173f949c9b2d4edb3268a",
-        "c3b109529b0ef0d5e994ee75b45cc1007257f70f5af0fb8d7bb0f49645c6163c"
+        "ca595c9198946624c2dbfbf9077fe0b791f3b9900445329e16698c8e372427a3",
+        "417040984997f5406608f77101d986c6e3c1fd64f9b34b8875fc5dbb4aefdd07"
       ],
       "blocker": "discovery_review",
       "detail": "Review the index and discovery policy, then capture current provider inputs and verify assembly and pricing.",
       "next": "Review the index and discovery policy, then capture current provider inputs and verify assembly and pricing.",
-      "at": "2026-12-16T15:02:30.656Z",
-      "run": "49830308083",
-      "refresh": "49827201323",
+      "at": "2026-12-16T16:02:25.306Z",
+      "run": "49843112962",
+      "refresh": "49840537731",
       "refresh_attempt": 1,
       "state": "open"
     },
@@ -1929,9 +1930,9 @@
       "blocker": "missing_evidence",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation), provider_validation(provider_quarantined)",
       "next": "Capture the missing reviewed input or provider context and replay it offline.",
-      "at": "2026-12-16T15:02:30.656Z",
-      "run": "49830308083",
-      "refresh": "49827201323",
+      "at": "2026-12-16T16:02:25.306Z",
+      "run": "49843112962",
+      "refresh": "49840537731",
       "refresh_attempt": 1,
       "state": "open"
     },
@@ -5208,13 +5209,13 @@
         "/models/nvidia/embed-qa-4/lifecycle"
       ],
       "failed_paths": [],
-      "at": "2026-12-16T15:20:31.646Z",
-      "run": "49830282078",
+      "at": "2026-12-16T16:14:12.581Z",
+      "run": "49843112962",
       "generated_at": "2026-12-16T15:02:30.656Z",
       "catalog_version": "48dc851f59509deec43dd5d5775b2330478f41b16f4da548af2f5617bb821ed6",
-      "status": "inconclusive",
+      "status": "verified",
       "evidence": [
-        "738c42ab74099728f5de12d8eeaf292225d107c12c5e8d6579f4b91f90ff81fe",
+        "16610826cd4fb30eed6221fbb6aab06ff028f9210cb63864fdb59df416e9901a",
         "6acae51a09e6bd1ad58f099a82f751ec4a431d23b1976c80e5fbfde39370af0f",
         "3e96eb02bcdb7847b6044ae06810b423a943afe3fe99c5987cc884cddab55270",
         "444a10c16f090884c38af9fa9929c96c5ca388222c0e4b412fd130c78189531b"
