@@ -29,7 +29,10 @@ async function catalog() {
   return bundle;
 }
 
-function parse(bundle: LinkedBundle) {
+function parse(
+  bundle: LinkedBundle,
+  onContractFinding?: Parameters<typeof parseSource>[0]["onContractFinding"],
+) {
   const manifest = manifests.find(({ provider }) => provider.id === "gemini");
   const source = manifest?.sources.find(({ id }) => id === "gemini-models");
   if (!manifest || !source) throw new Error("Missing Gemini catalog source");
@@ -38,6 +41,7 @@ function parse(bundle: LinkedBundle) {
     source,
     body: JSON.stringify(bundle),
     observedAt: "2026-12-16T19:01:57.301Z",
+    ...(onContractFinding && { onContractFinding }),
   }).models;
 }
 
@@ -87,8 +91,27 @@ it("reads the native GenerateContent HTML effort table without changing the Inte
   });
 });
 
-it("binds the wrapped cache declaration and the Interactions Limitations to their own APIs", async () => {
+it("keeps both API cache claims alongside automatic Live rows without assigning them to ordinary routes", async () => {
   const bundle = await catalog();
+  const liveId = "gemini-live-1";
+  const overview = bundle.documents.find(({ url }) => url.endsWith("/interactions-overview"));
+  if (!overview) throw new Error("Missing Gemini Interactions overview");
+  overview.body = overview.body.replace(
+    "</tbody>",
+    `<tr><td>Gemini Live 1</td><td>Model (Live Interactions)</td><td><code>${liveId}</code></td></tr></tbody>`,
+  );
+  // A text-capable Live member must still not inherit the ordinary route.
+  bundle.documents.push({
+    url: `${studio}/docs/models/${liveId}`,
+    body: (await fixture("unified-context"))
+      .replace("Unified context probe", "Gemini Live 1")
+      .replace("limit-probe", liveId),
+  });
+  const withLiveRow = (body: string) =>
+    body.replace(
+      "| Gemini 3.8 Flash",
+      "| Gemini Live 1 (`gemini-live-1`) | Automatic (session prefix) | 95% (Standard; implicit only) | None |\n| Gemini 3.8 Flash",
+    );
   const interactions = (await fixture("scoped-cache-interactions-model-ids"))
     .replace(/\{% callout[\s\S]+?\{% \/callout %\}\n/, "")
     .concat(
@@ -101,8 +124,17 @@ it("binds the wrapped cache declaration and the Interactions Limitations to thei
       "> available under `v1beta`. Explicit caching is not supported for Gemini 4 models; Gemini 4 models use\n" +
       "> [implicit caching](/docs/caching#implicit-caching) by default.",
   );
-  bundle.documents.push(guide("caching", interactions), guide(`caching${query}`, generate));
-  const models = parse(bundle);
+  const interactionGuide = guide("caching", withLiveRow(interactions));
+  const generateGuide = guide(`caching${query}`, withLiveRow(generate));
+  bundle.documents.push(interactionGuide, generateGuide);
+  const findings: string[] = [];
+  const read = () => {
+    findings.length = 0;
+    return parse(bundle, (finding) =>
+      findings.push(...finding.diagnostics.map(({ path }) => path)),
+    );
+  };
+  const models = read();
   const modes = (id: string, claim: string) =>
     models
       .find(({ model_id }) => model_id === id)
@@ -111,6 +143,26 @@ it("binds the wrapped cache declaration and the Interactions Limitations to thei
   expect(modes(flash, "interactions_cache_modes")).toEqual(["implicit"]);
   expect(modes(flash, "generate_content_cache_modes")).toEqual(["implicit", "explicit"]);
   expect(modes(carbon, "generate_content_cache_modes")).toEqual(["implicit"]);
+  expect(models.find(({ model_id }) => model_id === liveId)?.tasks).toContain("text_generation");
+  expect(modes(liveId, "interactions_cache_modes")).toBeUndefined();
+  expect(modes(liveId, "generate_content_cache_modes")).toBeUndefined();
+  expect(findings.filter((path) => path.endsWith("_cache_modes"))).toEqual([]);
+
+  // Neither an unreviewed minimum nor a Live-only minimum on a non-Live ID is valid.
+  for (const changed of [
+    withLiveRow(interactions).replace("Automatic (session prefix)", "Automatic (other)"),
+    withLiveRow(interactions).replace(
+      "`gemini-3.8-flash`) | 4,096 |",
+      "`gemini-3.8-flash`) | Automatic (session prefix) |",
+    ),
+  ]) {
+    interactionGuide.body = guide("caching", changed).body;
+    const remaining = read().find(({ model_id }) => model_id === flash)?.capability_details;
+    expect(findings.filter((path) => path.endsWith("_cache_modes"))).toEqual([
+      "/capability_details/interactions_cache_modes",
+    ]);
+    expect(remaining?.map(({ claim }) => claim)).toEqual(["generate_content_cache_modes"]);
+  }
 });
 
 it("reads both anchored long-decode matrices without promoting a hop to a scalar bound", async () => {

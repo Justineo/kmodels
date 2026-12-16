@@ -2602,7 +2602,7 @@ export const manifests = [
         format: "html",
         stability: "semi_structured",
         extractor: { kind: "gemini-catalog", minModels: 50, maxModels: 160 },
-        extractorVersion: "gemini-catalog-v25",
+        extractorVersion: "gemini-catalog-v26",
         fields: [
           "model_id",
           "name",

@@ -72,8 +72,10 @@ first-party companions provide lifecycle, changelog, Gemma identity, and Interac
 source owns model identity and does not depend on the pricing page.
 
 The Interactions overview owns membership through its unique supported-model section,
-including anchored Markdown headings. The beta create reference must declare a single
-POST to the exact Interactions URL before any examples or request sections. Both plain
+including anchored Markdown headings. `Model (Live Interactions)` rows must reference known
+model IDs, but their live transport qualifier does not establish the ordinary create route or
+its request fields. The beta create reference must declare a single POST to the exact
+Interactions URL before any examples or request sections. Both plain
 and styled Markdown methods are supported. Only AI Studio markup decoding is shared
 with Databricks. Gemini owns membership, endpoint interpretation and validation.
 
@@ -183,8 +185,11 @@ independent claim with the exact returned URL and body hash. Interactions statem
 
 For caching, a guide row must match a unique owned model name. The current `Minimum input tokens`
 table also names a literal model ID, which must match the card's native Model code; legacy
-`Min token limit` rows identify models by name only. Discount and storage cells do not establish
-prices here. The Interactions guide excludes cache objects in its Limitations section or legacy
+`Min token limit` rows identify models by name only. Both API guides can list Live models alongside
+ordinary models. Accept `Automatic (session prefix)` and `Automatic (thinking tokens)` only
+for literal IDs classified as Live by the Interactions overview. These rows do not establish
+cache modes on either ordinary route. Discount and storage cells do not establish prices here.
+The Interactions guide excludes cache objects in its Limitations section or legacy
 intro, so it records only the implicit mode. The Gemini 4-only intro does not establish API scope.
 GenerateContent records explicit mode only from its own cache creation and use workflow with
 matching literal model IDs, not shell-variable examples. Its v1beta declaration can be a wrapped

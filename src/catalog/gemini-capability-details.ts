@@ -109,6 +109,7 @@ function cacheModes(
   markdown: Markup,
   api: (typeof apis)[number],
   claim: string,
+  liveInteractionIds: ReadonlySet<string>,
 ): void {
   const prose = geminiGuideHeadings(markdownProse(body));
   const section = requiredSection(prose, 2, "Implicit caching");
@@ -131,7 +132,11 @@ function cacheModes(
       const minimum = row.get(minimumColumn) ?? "";
       const native = hasModelIds ? /^(.+) \(\x60([a-z0-9][a-z0-9._-]*)\x60\)$/.exec(label) : null;
       const id = native?.[2];
-      if (!/^[\d,]+$/.test(minimum) || (hasModelIds && (!id || ids.has(id))))
+      const liveMinimum =
+        id !== undefined &&
+        liveInteractionIds.has(id) &&
+        /^Automatic \((?:session prefix|thinking tokens)\)$/.test(minimum);
+      if ((!/^[\d,]+$/.test(minimum) && !liveMinimum) || (hasModelIds && (!id || ids.has(id))))
         throw new Error("Malformed Gemini cache model row");
       if (id !== undefined) ids.add(id);
       return [native?.[1] ?? label, { id, excerpt: `| ${label} | ${minimum} |` }];
@@ -197,7 +202,8 @@ function cacheModes(
   }
   for (const [page, row] of matchingPages(pages, namedModels, (model) => model.name)) {
     const id = page.model.model_id;
-    if (row.id !== undefined && row.id !== id) continue;
+    // A shared table does not bind Live caching to either ordinary route.
+    if (liveInteractionIds.has(id) || (row.id !== undefined && row.id !== id)) continue;
     const statements: CapabilityStatement[] = [
       {
         kind: "prompt_cache",
@@ -392,6 +398,7 @@ export function applyGeminiCapabilityDetails(
   pages: readonly GeminiCapabilityPage[],
   bundle: LinkedBundle,
   markdown: Markup,
+  liveInteractionIds: ReadonlySet<string>,
 ): void {
   const indexProse = markdownProse(markdown(bundle.index.body) ?? "");
   const eligible = pages.filter((page) => callable(page, markdown, indexProse));
@@ -410,7 +417,8 @@ export function applyGeminiCapabilityDetails(
         if (documents.length !== 1 || !document) throw new Error("Duplicate Gemini guide");
         const body = markdown(document.body);
         if (body === undefined) throw new Error("Unrecognized Gemini guide format");
-        if (topic === "caching") cacheModes(input, document, body, eligible, markdown, api, claim);
+        if (topic === "caching")
+          cacheModes(input, document, body, eligible, markdown, api, claim, liveInteractionIds);
         else thinkingLevels(input, document, body, eligible, api, claim);
       } catch {
         capabilityDetailFinding(input, claim);

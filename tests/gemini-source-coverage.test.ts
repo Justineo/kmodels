@@ -57,6 +57,8 @@ it("uses method observations positively without inventing absent streaming or Ba
 
 it("binds anchored Interactions tables to the declared beta POST outside examples", async () => {
   const { catalog: bundle } = await geminiInferenceFixtures();
+  const liveId = "gemini-3.8-live";
+  const liveRow = "|Gemini 3.8 Live|Model (Live Interactions)|`" + liveId + "`|\n";
   const ids = [
     "gemini-4-argon",
     "gemini-2.5-flash",
@@ -68,7 +70,8 @@ it("binds anchored Interactions tables to the declared beta POST outside example
   const overview =
     header +
     "## Supported models & agents {#supported-models-agents}\n\n|Model Name|Type|Model ID|\n|---|---|---|\n" +
-    ids.map((id) => "|Model|Model|`" + id + "`|\n").join("");
+    ids.map((id) => "|Model|Model|`" + id + "`|\n").join("") +
+    liveRow;
   const post = "`POST` `https://generativelanguage.googleapis.com/v1beta/interactions`";
   const parse = (intro: string, table = overview) =>
     parseSource({
@@ -86,8 +89,10 @@ it("binds anchored Interactions tables to the declared beta POST outside example
         ),
       }),
     }).models;
+  const models = parse(post);
+  expect(models.find((m) => m.model_id === liveId)?.tasks).toContain("speech_to_speech");
   expect(
-    parse(post)
+    models
       .filter((m) => m.api_endpoints?.some((e) => e.name === "interactions.create"))
       .map((m) => m.model_id)
       .sort(),
@@ -101,6 +106,16 @@ it("binds anchored Interactions tables to the declared beta POST outside example
     expect(() => parse(invalid)).toThrow(/create endpoint/);
   expect(() => parse(post, overview.replace("Supported", "Unsupported"))).toThrow(
     /supported-model table/,
+  );
+  expect(() => parse(post, overview.replace("Live Interactions", "Other API"))).toThrow(
+    /supported-model row/,
+  );
+  expect(() => parse(post, overview + liveRow)).toThrow(/supported-model row/);
+  expect(() => parse(post, overview.replace("|Model|Model|`gemini-4-argon`|\n", ""))).toThrow(
+    /supported-model count/,
+  );
+  expect(() => parse(post, overview.replace(liveId, "unknown-live-id"))).toThrow(
+    /references unknown model: unknown-live-id/,
   );
 });
 

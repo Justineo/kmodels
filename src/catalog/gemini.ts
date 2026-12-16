@@ -2157,7 +2157,7 @@ function applyInteractions(
   models: Map<string, ProviderModel>,
   overviewBody: string,
   apiBody: string,
-): void {
+): ReadonlySet<string> {
   const markdown = geminiStudioMarkdown(overviewBody);
   const label = "Supported models & agents";
   const $ = load(
@@ -2174,21 +2174,23 @@ function applyInteractions(
     .get();
   if (headers.join("|") !== "Model Name|Type|Model ID")
     throw new Error("Gemini Interactions supported-model table changed");
-  const supported = new Map<string, "Model" | "Agent">();
+  const supported = new Map<string, "Model" | "Agent" | "Model (Live Interactions)">();
+  const liveIds = new Set<string>();
   table.find("tbody tr").each((_index, row) => {
     const cells = $(row).find("td");
     const kind = text(cells.eq(1).text());
     const id = text(cells.eq(2).find("code").first().text());
     if (
       cells.length !== 3 ||
-      (kind !== "Model" && kind !== "Agent") ||
+      (kind !== "Model" && kind !== "Agent" && kind !== "Model (Live Interactions)") ||
       !modelIdSchema.safeParse(id).success ||
       supported.has(id)
     )
       throw new Error("Gemini Interactions supported-model row changed");
     supported.set(id, kind);
+    if (kind === "Model (Live Interactions)") liveIds.add(id);
   });
-  if (supported.size < 5 || supported.size > 40)
+  if (supported.size - liveIds.size < 5 || supported.size > 40)
     throw new Error("Gemini Interactions supported-model count changed");
   const endpoint = {
     name: "interactions.create",
@@ -2197,10 +2199,13 @@ function applyInteractions(
   for (const [id, kind] of supported) {
     const model = models.get(id);
     if (model === undefined) throw new Error(`Gemini Interactions references unknown model: ${id}`);
+    // Live membership alone does not establish the ordinary create route.
+    if (kind === "Model (Live Interactions)") continue;
     if (kind === "Agent" && !model.tasks.includes("text_generation"))
       throw new Error(`Gemini Interactions agent classification changed: ${id}`);
     model.api_endpoints = [endpoint];
   }
+  return liveIds;
 }
 
 function applyInteractionStreaming(
@@ -2319,13 +2324,19 @@ export function parseGeminiCatalog(input: Input): ProviderModel[] {
   const interactionsApi =
     optionalDocument(bundle, "/api-reference/interactions-api/create-interaction") ??
     document(bundle, "/api/interactions-api");
-  applyInteractions(models, interactionsOverview, interactionsApi);
+  const liveInteractionIds = applyInteractions(models, interactionsOverview, interactionsApi);
   applyInteractionStreaming(models, interactionsApi, input.onContractFinding);
   const values = [...models.values()].sort((left, right) =>
     left.model_id.localeCompare(right.model_id),
   );
   applyGeminiLimitDetails(input, values, bundle, geminiStudioMarkdown);
-  applyGeminiCapabilityDetails(input, capabilityPages, bundle, geminiStudioMarkdown);
+  applyGeminiCapabilityDetails(
+    input,
+    capabilityPages,
+    bundle,
+    geminiStudioMarkdown,
+    liveInteractionIds,
+  );
   assertItemCount("Gemini model catalog", values.length, extractor.minModels, extractor.maxModels);
   return values;
 }
