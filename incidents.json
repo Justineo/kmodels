@@ -578,7 +578,6 @@
           ]
         }
       ],
-      "audited_snapshot_at": "2026-12-16T19:01:57.301Z",
       "evidence": [
         "1aae9226fc7241e079912a250f4a3b9abdc94f09322d5c3bc9de21c082e8c12f",
         "abe4af8fd9736ddda291cd492c5d063a73c4694e8fce7b94c014f6fc9ec22ec1",
@@ -589,7 +588,8 @@
       "audit": "cerebras_token_rates",
       "at": "2026-12-16T19:36:28.589Z",
       "run": "49883586611",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-16T19:01:57.301Z"
     },
     "e78df986ae98f8a60115a6c241cf0a57ea736ff806dc262d120e9b3c0dd34f97": {
       "id": "e78df986ae98f8a60115a6c241cf0a57ea736ff806dc262d120e9b3c0dd34f97",
@@ -3053,6 +3053,19 @@
         "estimated_usd": 0.937977,
         "observed_usd": 0.937977,
         "outcome": "auto_push"
+      },
+      {
+        "run_id": "49883586611",
+        "run_attempt": 1,
+        "provider_id": "dashscope",
+        "continuation_identity": "db1a6070afa89536ef586d7ca14c04ac165dc8f24b6d936daf0c5e39b83daa7a",
+        "incident_fingerprint": "a253127e7056b442827d430efc29c550783dfda4b3427d99b97d951cb3a8819a",
+        "recorded_at": "2026-12-16T19:37:19.945Z",
+        "usage_known": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "estimated_usd": 2,
+        "outcome": "reserved"
       }
     ]
   },
