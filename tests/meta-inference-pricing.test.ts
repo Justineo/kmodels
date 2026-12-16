@@ -548,8 +548,8 @@ it("uses exact Standard and Contributor IDs without asking for a redundant prici
 
 it("prices Muse Ember by the documented 200K input-token tiers in Standard mode only", () => {
   const tiers: { tokens: string; input: string; cached: string; output: string }[] = [
-    { tokens: "150000", input: "1/10000000", cached: "1/250000000", output: "1/2000000" },
-    { tokens: "250000", input: "3/10000000", cached: "3/250000000", output: "3/2000000" },
+    { tokens: "200000", input: "1/10000000", cached: "1/250000000", output: "1/2000000" },
+    { tokens: "200001", input: "3/10000000", cached: "3/250000000", output: "3/2000000" },
   ];
   for (const { tokens, input, cached, output } of tiers) {
     for (const [meter, value] of [
@@ -635,6 +635,30 @@ it("keeps both Muse Ember versions and applies 1.1's free and paid token rates a
         { kind: "rate", variants: [{ price: { value: price } }] },
       ]);
     }
+  }
+});
+
+it("uses only the current Muse Ember 1.1 list rates when the launch notice is absent", async () => {
+  const candidate = await collect((bundle) =>
+    versionedEmber(bundle, (html) => {
+      const $ = load(html);
+      const callout = $("#muse-ember-pricing").next().next();
+      expect(callout.text()).toContain("Muse Ember 1.1 is free through December 15");
+      callout.remove();
+      return $("body").html() ?? "";
+    }),
+  );
+  expect(lookup(candidate)({ provider_id: "meta", model_id: "muse-ember-1.1" })).toMatchObject({
+    status: "matched",
+    missing_conditions: [],
+  });
+  for (const [meter, numerator, denominator] of [
+    ["cache_read_text", "1", "500000000"],
+    ["input_text", "7", "100000000"],
+    ["output_text", "7", "20000000"],
+  ] as const) {
+    expect(prices("muse-ember-1.1", meter, candidate)).toEqual([{ numerator, denominator }]);
+    expect(prices("muse-ember-1.0", meter, candidate)).toEqual(prices("muse-ember-1.0", meter));
   }
 });
 

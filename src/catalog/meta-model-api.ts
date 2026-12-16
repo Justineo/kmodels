@@ -330,7 +330,9 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
     });
   }
 
-  const tierIndex = versionedEmber ? 5 : 1;
+  const hasLaunchNotice = versionedEmber && emberParts.eq(1).is("div");
+  const flatRuleIndex = hasLaunchNotice ? 2 : 1;
+  const tierIndex = versionedEmber ? flatRuleIndex + 3 : 1;
   const tierRules = emberParts.eq(tierIndex).filter("p").text();
   const tierOwner = versionedEmber ? `Muse Ember 1.0 (${ember10})` : "Muse Ember";
   const shortColumn = versionedEmber ? 'the "Up to 200K input tokens" column' : "the first column";
@@ -365,48 +367,52 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
   if (versionedEmber) {
     if (
       emberPricing("table").length !== 2 ||
-      !emberParts
-        .eq(2)
+      emberParts.eq(flatRuleIndex).filter("p").text() !==
+        `Muse Ember 1.0 (${ember10}) bills requests with more than 200K input tokens at higher long-context rates. Muse Ember 1.1 has no long-context rates: it charges the same rate at any context length.` ||
+      emberParts
+        .eq(flatRuleIndex + 1)
         .filter("p")
-        .text()
-        .endsWith(
-          "Muse Ember 1.1 has no long-context rates: it charges the same rate at any context length.",
-        ) ||
-      emberParts.eq(3).filter("p").text() !== `Muse Ember 1.1 (${ember11}) rates:`
+        .text() !== `Muse Ember 1.1 (${ember11}) rates:`
     )
       throw new Error("Meta Muse Ember 1.1 flat-rate rule changed");
-    const callout = emberParts.eq(1).filter("div").find("p");
-    const launchNotice = callout
-      .text()
-      .replace(
-        / While it's free, muse-ember-1\.1 is rate limited to [\d,]+ RPM and [\d,]+ TPM\.$/,
-        "",
-      );
-    if (
-      callout.length !== 1 ||
-      launchNotice !==
-        `Muse Ember 1.1 (${ember11}) is free on Model API from December 8 until 11:59pm Pacific Time on December 15, 2026. After that, the rates below apply.`
-    )
-      throw new Error("Meta Muse Ember 1.1 launch pricing changed");
-
-    // The notice gives a date for the start, but a Pacific Time instant for the change to list rates.
-    const cutoff = "2026-12-15T23:59:00-08:00";
-    emberModel(ember11, "Muse Ember 1.1").price_facts = emberRates(4, [
-      { header: "Standard mode (per 1M tokens)", conditions: { effective_from: cutoff } },
-    ]).flatMap((paid) => [
-      {
-        ...paid,
-        price: "0",
-        raw_price: "free",
-        raw_validity: launchNotice,
-        conditions: {
-          effective_from: "2026-12-08",
-          effective_until: cutoff,
-          effective_until_exclusive: true,
-        },
-      },
-      { ...paid, raw_validity: launchNotice },
+    const paidRates = emberRates(flatRuleIndex + 2, [
+      { header: "Standard mode (per 1M tokens)", conditions: {} },
     ]);
+    const item = emberModel(ember11, "Muse Ember 1.1");
+    if (hasLaunchNotice) {
+      const callout = emberParts.eq(1).find("p");
+      const launchNotice = callout
+        .text()
+        .replace(
+          / While it's free, muse-ember-1\.1 is rate limited to [\d,]+ RPM and [\d,]+ TPM\.$/,
+          "",
+        );
+      if (
+        callout.length !== 1 ||
+        launchNotice !==
+          `Muse Ember 1.1 (${ember11}) is free on Model API from December 8 until 11:59pm Pacific Time on December 15, 2026. After that, the rates below apply.`
+      )
+        throw new Error("Meta Muse Ember 1.1 launch pricing changed");
+
+      // The notice gives a date for the start, but a Pacific Time instant for the change to list rates.
+      const cutoff = "2026-12-15T23:59:00-08:00";
+      item.price_facts = paidRates.flatMap((paid) => [
+        {
+          ...paid,
+          price: "0",
+          raw_price: "free",
+          raw_validity: launchNotice,
+          conditions: {
+            effective_from: "2026-12-08",
+            effective_until: cutoff,
+            effective_until_exclusive: true,
+          },
+        },
+        { ...paid, raw_validity: launchNotice, conditions: { effective_from: cutoff } },
+      ]);
+    } else {
+      item.price_facts = paidRates;
+    }
   } else if (emberPricing("table").length !== 1) {
     throw new Error("Meta Muse Ember pricing table changed");
   }

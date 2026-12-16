@@ -45,10 +45,12 @@ duplicated landmark rejects the source for review.
   token rates. Ember 1.0 applies the long-context column in full above 200,000 input tokens; the
   caller's context-token selector chooses between the `context_max_tokens` and
   `context_min_tokens` conditions. Ember 1.1 charges the same rate at every context length.
-  Its reviewed launch notice supplies free token rates starting December 8, 2026 (date precision)
-  until 11:59 p.m. Pacific Time on December 15, 2026 (exclusive). The listed rates start at that
-  boundary. Both sets of rates preserve the notice as published validity evidence; an unrecognized
-  notice cannot establish either a zero rate or the paid start time.
+  The current pricing page lists only Ember 1.1's paid rates, with no published validity dates.
+  When replaying the page with its reviewed launch notice, retain the free rates from
+  December 8, 2026 (date precision) until 11:59 p.m. Pacific Time on December 15, 2026
+  (exclusive) and the paid rates starting at that boundary. Both sets keep the notice as
+  published validity evidence. An absent notice supplies neither a zero rate nor a paid start
+  time; an unrecognized notice rejects the source for review.
 - Muse Image is priced per successfully generated and returned image. Failed or safety-filtered
   images do not count. Built-in search is included; response token counts do not add token charges.
 - Muse Voice Transcribe is priced per hour of processed audio, rounded down to whole seconds.
