@@ -344,3 +344,111 @@ it("accepts only an explicit grounding footnote suffix", () => {
   ])
     expect(geminiGroundingOperation(label)).toBeUndefined();
 });
+
+it("binds pricing inputs to the owned AI Studio usage and response-file declarations", async () => {
+  const [index, discovery, interactions, batch, embeddings] = await Promise.all([
+    fixture("pricing", "html"),
+    fixture("discovery", "json"),
+    fixture("interactions-usage-resource"),
+    fixture("batch-file-resource"),
+    fixture("embedding-batch-file-resource"),
+  ]);
+  const parse = (usage: string, embeddingBatch: string) =>
+    parseSource({
+      provider,
+      source: pricing,
+      observedAt: at,
+      catalogModels: [
+        {
+          ...baseModel({
+            providerId: "gemini",
+            id: "gemini-test-preview",
+            name: "Gemini Test",
+            sourceId: catalog.id,
+            observedAt: at,
+          }),
+          tasks: ["text_generation"],
+        },
+      ],
+      body: JSON.stringify({
+        index: { url: pricing.url, body: index },
+        documents: [
+          {
+            url: "https://generativelanguage.googleapis.com/$discovery/rest?version=v1beta",
+            body: discovery,
+          },
+          { url: "https://ai.google.dev/api/interactions-api", body: usage },
+          { url: "https://ai.google.dev/api/batch-api", body: batch },
+          { url: "https://ai.google.dev/api/embeddings", body: embeddingBatch },
+        ],
+      }),
+    });
+  const reviewed = parse(interactions, embeddings);
+  const inputs = reviewed.pricing_inputs ?? [];
+  const interactionInputs = inputs.filter(({ key }) => key.startsWith("interaction."));
+  expect(interactionInputs).toHaveLength(21);
+  expect(interactionInputs).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        key: "interaction.prompt.total",
+        locator: { kind: "json_pointer", value: "/usage/total_input_tokens" },
+        availability: "terminal_only",
+      }),
+      expect.objectContaining({
+        key: "interaction.prompt.audio",
+        locator: {
+          kind: "provider_field",
+          value: "Interaction.usage.input_tokens_by_modality[modality=audio].tokens",
+        },
+        availability: "terminal_only",
+      }),
+      expect.objectContaining({
+        key: "interaction.grounding.google_search",
+        locator: {
+          kind: "provider_field",
+          value: "Interaction.usage.grounding_tool_count[type=google_search].count",
+        },
+        availability: "terminal_only",
+      }),
+    ]),
+  );
+  const fileInputs = (inputs: NonNullable<typeof reviewed.pricing_inputs>) =>
+    inputs.filter(({ locator }) => locator.value.includes("responsesFile JSONL"));
+  expect(fileInputs(inputs).map(({ locator }) => locator.value)).toEqual(
+    expect.arrayContaining([
+      "GenerateContentBatch.output.responsesFile JSONL[*].usageMetadata.promptTokenCount",
+      "EmbedContentBatch.output.responsesFile JSONL[*].usageMetadata.promptTokenCount",
+    ]),
+  );
+
+  // Sibling arrays still list audio, but cannot supply that selector for the input array.
+  // A counter after response_format or a linked label with the wrong target is not evidence.
+  const drifted = parse(
+    interactions
+      .replace(/^- `audio`:.*\n/m, "")
+      .replace(/^\*\*total_input_tokens\*\*:.*\n/m, "")
+      .replace(/^(\*\*response_format\*\*:.*)$/m, "$1\n\n**total_input_tokens**: `integer`")
+      .replace("**count**: `integer`", "**count**: `string`"),
+    embeddings.replace("#Resource:EmbedContentResponse)", "#Resource:ContentEmbedding)"),
+  );
+  const remaining = drifted.pricing_inputs ?? [];
+  expect(remaining.filter(({ key }) => key.startsWith("interaction."))).toEqual(
+    interactionInputs.filter(
+      ({ key }) =>
+        key !== "interaction.prompt.audio" &&
+        key !== "interaction.prompt.total" &&
+        !key.startsWith("interaction.grounding."),
+    ),
+  );
+  expect(fileInputs(remaining)).toEqual(
+    fileInputs(inputs).filter(({ key }) => key.startsWith("generate.")),
+  );
+  expect(remaining.filter(({ locator }) => locator.value.includes("inlinedResponses"))).toEqual(
+    inputs.filter(({ locator }) => locator.value.includes("inlinedResponses")),
+  );
+  expect(
+    drifted.models.map(({ price_facts, raw_price_facts }) => [price_facts, raw_price_facts]),
+  ).toEqual(
+    reviewed.models.map(({ price_facts, raw_price_facts }) => [price_facts, raw_price_facts]),
+  );
+});

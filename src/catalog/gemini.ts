@@ -451,7 +451,10 @@ function description($: LoadedDocument): string | undefined {
 
 function studioSection(markdown: string, heading: string, depth = 2): string | undefined {
   return markdownSection(
-    markdown.replace(/^(#{2,3} .+?)[ \t]+\{(?:% id="[^"]+" %|#[\w-]+)\}[ \t]*$/gm, "$1"),
+    markdown.replace(
+      /^(#{2,3} .+?)[ \t]+\{(?:% id="[^"]+" %|#(?:Resource:)?[\w-]+)\}[ \t]*$/gm,
+      "$1",
+    ),
     depth,
     heading,
   );
@@ -1981,15 +1984,23 @@ function availableSupportingDocuments(
     const markdown = geminiStudioMarkdown(body);
     if (markdown !== undefined) {
       const section = studioSection(markdown, response.replace("Response", "Batch"), 3);
-      const file =
-        section === undefined
-          ? undefined
-          : /^\s*\*\*responsesFile\*\*: `string`\s*\n\s*(Output only\.[^\n]+)$/m.exec(
-              markdownProse(section),
-            )?.[1];
+      const files = [
+        ...markdownProse(section ?? "").matchAll(
+          /^[ \t]*\*\*responsesFile\*\*: (.*)\n\s*(Output only\.[^\n]+)$/gm,
+        ),
+      ];
+      const item = `\`${response}\``;
+      const linkedItem = `[${item}](/api-reference/embeddings#Resource:${response})`;
+      const [file, duplicate] = files;
+      const description =
+        duplicate === undefined && file?.[1]?.trim() === "`string`" ? file[2] : undefined;
       if (
-        file?.includes("JSONL file with a single response per line") &&
-        file.includes(`\`${response}\``)
+        description?.includes("JSONL file with a single response per line") &&
+        (description.includes(`The responses will be ${item} messages formatted as JSON.`) ||
+          (key === "embeddings-api" &&
+            description.includes(
+              `The responses will be ${linkedItem} messages formatted as JSON.`,
+            )))
       )
         available.add(key);
       return;
@@ -2030,47 +2041,76 @@ function interactionPricingInputs(body: string, sourceRef: string): SourcePricin
   const markdown = geminiStudioMarkdown(body);
   const interaction =
     markdown === undefined ? undefined : studioSection(markdown, "Interaction", 3);
+  const [, usageDeclaration, duplicate] = markdownProse(interaction ?? "").split(
+    /^[ \t]*\*\*usage\*\*: /m,
+  );
+  // The flattened reference expands Usage in place, before the next Interaction property.
   const usage =
-    /^\s*\*\*usage\*\*: `Usage`[^\n]*\n([\s\S]*?)(?=^\s*\{% hr \/%\}|(?![\s\S]))/m.exec(
-      markdownProse(interaction ?? ""),
-    )?.[1] ?? "";
-  const codes =
-    markdown === undefined
-      ? documentedCodes(body)
-      : new Set(
-          [...usage.matchAll(/^\s*(?:\*\*([a-z_]+)\*\*:|- `([a-z_]+)`:)/gm)].map(
-            (match) => match[1] ?? match[2],
-          ),
-        );
+    duplicate === undefined && /^`Usage`[ \t]*\r?\n/.test(usageDeclaration ?? "")
+      ? usageDeclaration?.split(/^[ \t]*(?:\{% hr \/%\}|\*\*response_format\*\*:)/m)[0]
+      : undefined;
+  const fields = [
+    ...(usage ?? "").matchAll(
+      /^[ \t]*\*\*([a-z_]+)\*\*: ([^\n]*)\n([\s\S]*?)(?=^[ \t]*\*\*[a-z_]+\*\*:|(?![\s\S]))/gm,
+    ),
+  ];
+  const codes = markdown === undefined ? documentedCodes(body) : undefined;
+  const fieldIndex = (field: string): number => {
+    const index = fields.findIndex((entry) => entry[1] === field);
+    return fields.findLastIndex((entry) => entry[1] === field) === index ? index : -1;
+  };
+  const selectors = (field: string, kind: "modality" | "grounding"): ReadonlySet<string> => {
+    if (codes !== undefined) return codes.has(field) ? codes : new Set();
+    const index = fieldIndex(field);
+    const [arrayType, selector, selectorType, counter] =
+      kind === "modality"
+        ? ["`ModalityTokens array`", "modality", "`ResponseModality`", "tokens"]
+        : ["`GroundingToolCount array`", "type", "`string enum`", "count"];
+    const enumField = fields[index + 1];
+    if (
+      fields[index]?.[2]?.trim() !== arrayType ||
+      enumField?.[1] !== selector ||
+      enumField?.[2]?.trim() !== selectorType ||
+      fields[index + 2]?.[1] !== counter ||
+      fields[index + 2]?.[2]?.trim() !== "`integer`"
+    )
+      return new Set();
+    return new Set(
+      [...(enumField?.[3] ?? "").matchAll(/^[ \t]*- `([a-z_]+)`:/gm)].flatMap(
+        (match) => match[1] ?? [],
+      ),
+    );
+  };
   const facts: SourcePricingInputFact[] = [];
   for (const [category, field] of [
     ["prompt", "input_tokens_by_modality"],
     ["cache", "cached_tokens_by_modality"],
     ["candidates", "output_tokens_by_modality"],
-  ] as const)
-    if (codes.has(field))
-      for (const modality of geminiUsageModalities) {
-        const wire = modality.toLowerCase();
-        if (!codes.has(wire)) continue;
-        facts.push({
-          key: `interaction.${category}.${wire}`,
-          channel: "response",
-          locator: {
-            kind: "provider_field",
-            value: `Interaction.usage.${field}[modality=${wire}].tokens`,
-          },
-          absent_value: "zero",
-          availability: "terminal_only",
-          source_ref: sourceRef,
-        });
-      }
+  ] as const) {
+    const values = selectors(field, "modality");
+    for (const modality of geminiUsageModalities) {
+      const wire = modality.toLowerCase();
+      if (!values.has(wire)) continue;
+      facts.push({
+        key: `interaction.${category}.${wire}`,
+        channel: "response",
+        locator: {
+          kind: "provider_field",
+          value: `Interaction.usage.${field}[modality=${wire}].tokens`,
+        },
+        absent_value: "zero",
+        availability: "terminal_only",
+        source_ref: sourceRef,
+      });
+    }
+  }
   for (const [key, field] of [
     ["interaction.prompt.total", "total_input_tokens"],
     ["interaction.cache.total", "total_cached_tokens"],
     ["interaction.candidates.total", "total_output_tokens"],
     ["interaction.thoughts", "total_thought_tokens"],
   ] as const)
-    if (codes.has(field))
+    if (codes?.has(field) ?? fields[fieldIndex(field)]?.[2]?.trim() === "`integer`")
       facts.push({
         key,
         channel: "response",
@@ -2078,20 +2118,20 @@ function interactionPricingInputs(body: string, sourceRef: string): SourcePricin
         availability: "terminal_only",
         source_ref: sourceRef,
       });
-  if (codes.has("grounding_tool_count"))
-    for (const operation of ["google_search", "google_maps"])
-      if (codes.has(operation))
-        facts.push({
-          key: `interaction.grounding.${operation}`,
-          channel: "response",
-          locator: {
-            kind: "provider_field",
-            value: `Interaction.usage.grounding_tool_count[type=${operation}].count`,
-          },
-          absent_value: "zero",
-          availability: "terminal_only",
-          source_ref: sourceRef,
-        });
+  const tools = selectors("grounding_tool_count", "grounding");
+  for (const operation of ["google_search", "google_maps"])
+    if (tools.has(operation))
+      facts.push({
+        key: `interaction.grounding.${operation}`,
+        channel: "response",
+        locator: {
+          kind: "provider_field",
+          value: `Interaction.usage.grounding_tool_count[type=${operation}].count`,
+        },
+        absent_value: "zero",
+        availability: "terminal_only",
+        source_ref: sourceRef,
+      });
   return facts;
 }
 

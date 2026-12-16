@@ -146,8 +146,13 @@ optional claim-local Discovery document verifies GenerateContent, embedding, and
 fields used by charge bindings. The first-party Interactions API reference independently supplies
 Interactions usage and grounding counters, the GenerateContent Batch and Embeddings API references
 establish the response-file JSONL item types, and the Veo guide at `/gemini-api/docs/veo` supplies
-documented video request selectors. The AI Studio Markdown reference supplies Interactions fields
-from the Interaction usage declaration and Batch file types from the owned output field.
+documented video request selectors. In AI Studio Markdown, the `Resource:` headings identify
+the owning resource. Interactions counters come from the expanded `Interaction.usage` declaration,
+ending before the `response_format` sibling or the legacy section divider. Each array supplies its
+own selector and integer counter.
+Batch JSONL item types come from the resource's `responsesFile` declaration, including the
+linked `EmbedContentResponse` type. An inlined result or a neighboring resource does not
+establish a response-file type.
 `/video` is now an overview linking to Veo and Omni; it is not
 the parameter reference. Interactions fields are recognized from both inline code and the API
 reference's `.signature > .field-name` definitions, never from arbitrary prose or navigation.
