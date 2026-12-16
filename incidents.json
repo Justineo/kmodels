@@ -2246,14 +2246,15 @@
         "1ad743bf5ff173daa7e7e38e2fb2287c576ac1c84959d5a0c501978e268bcd8d",
         "82ed3c03db8d9ba2d870071e04f739ef0cebfb33f45e22f6d2fed99613448d18"
       ],
-      "blocker": "selected",
+      "blocker": "published_consumer_unverified",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "Run offline repair and verify the published consumer.",
+      "next": "Verify this obligation against fresh published data and its consumer.",
       "at": "2026-12-16T19:01:57.301Z",
       "run": "49883586611",
       "refresh": "49879130640",
       "refresh_attempt": 1,
-      "state": "open"
+      "state": "awaiting_publication",
+      "published_after": "2026-12-16T19:58:34.905Z"
     },
     "0caa43faeaba7b2e771f1e0c82117c83b7942c35382a38fa1925811a0529fbeb": {
       "id": "0caa43faeaba7b2e771f1e0c82117c83b7942c35382a38fa1925811a0529fbeb",
@@ -3061,11 +3062,12 @@
         "continuation_identity": "db1a6070afa89536ef586d7ca14c04ac165dc8f24b6d936daf0c5e39b83daa7a",
         "incident_fingerprint": "a253127e7056b442827d430efc29c550783dfda4b3427d99b97d951cb3a8819a",
         "recorded_at": "2026-12-16T19:37:19.945Z",
-        "usage_known": false,
-        "input_tokens": null,
-        "output_tokens": null,
-        "estimated_usd": 2,
-        "outcome": "reserved"
+        "usage_known": true,
+        "input_tokens": 2936811,
+        "output_tokens": 24459,
+        "estimated_usd": 1.228357,
+        "observed_usd": 1.228357,
+        "outcome": "auto_push"
       }
     ]
   },
@@ -5537,6 +5539,20 @@
       "patch": "63638cec42d77a8744f7b7f4f278ec454877e1f58a53032893a014a9a304b228",
       "revision": "2725b42168698e7be0b6af4c5e6570eb93cca544",
       "used": []
+    },
+    "d1a0b30b077c89e940872ddfcfe5e40f9df237ac7db9384a887f3e90522dcd99": {
+      "kind": "attempt",
+      "at": "2026-12-16T19:58:34.905Z",
+      "run": "49883586611",
+      "id": "db1a6070afa89536ef586d7ca14c04ac165dc8f24b6d936daf0c5e39b83daa7a",
+      "inputs": "d1a0b30b077c89e940872ddfcfe5e40f9df237ac7db9384a887f3e90522dcd99",
+      "outcome": "auto_push",
+      "patch": "051db5e851c56b19ba9e2a62da593809e84dfaf75ef619258be9e4d07fe3b646",
+      "revision": "51517eb277d7ac97160fcc80288d96f210035b97",
+      "consumed": "2a8d23e1db89e7ab732f79181c9cf6cdd4444d2d74669d12976f7bbbd9f1355d",
+      "used": [
+        "2a8d23e1db89e7ab732f79181c9cf6cdd4444d2d74669d12976f7bbbd9f1355d"
+      ]
     }
   },
   "audits": {
