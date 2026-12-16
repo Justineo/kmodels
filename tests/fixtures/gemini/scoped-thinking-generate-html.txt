@@ -1,0 +1,73 @@
+> ## AI Agent Context
+> - Full documentation index: https://aistudio.google.com/llms.txt
+
+# Gemini thinking
+
+## Generating content with thinking {#generating-content-with-thinking}
+
+## Controlling thinking {#levels-budgets}
+
+### Thinking levels (Gemini 4 and Gemini 3) {#thinking-levels}
+
+The `thinkingLevel` parameter, required for Gemini 4 and recommended for Gemini 3 models,
+lets you control reasoning behavior. Gemini 4 Carbon (`gemini-4-carbon`) supports `low`, `medium` (default), and `high`, and Gemini 4 Neon and Hydrogen (`gemini-4-neon` and `gemini-4-hydrogen`) support `low`, `medium`, `high` (default), and `xhigh`. To compare models across reasoning depth, speed, and cost, see [Choosing a model](/docs/choosing-a-model).
+
+The following table lists default thinking settings and supported `thinkingLevel` values for each Gemini 4 and Gemini 3 model:
+
+<table>
+<thead>
+<tr>
+<th>
+
+Model
+
+</th>
+<th>
+
+Default thinking
+
+</th>
+<th>
+
+Levels supported
+
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>
+
+gemini-4-carbon
+
+</th>
+<th>
+
+On (medium)
+
+</th>
+<th>
+
+low, medium, high
+
+</th>
+</tr>
+<tr>
+<td>
+
+gemini-3.8-flash
+
+</td>
+<td>
+
+On (medium)
+
+</td>
+<td>
+
+low, medium, high
+
+</td>
+</tr>
+</tbody>
+</table>

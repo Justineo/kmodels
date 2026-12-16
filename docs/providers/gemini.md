@@ -104,7 +104,8 @@ Optional `limit_details` keeps those distinctions in two independent source-owne
 Select the exact URL including its query; these are different documents with separate hashes.
 Only each guide's literal model list can qualify already admitted exact catalog IDs.
 AI Studio can serve the guides as plain Markdown or inside its native `noscript` Markdown payload.
-Extraction uses the same owned text in either case, and evidence hashes the fetched representation.
+Extraction recognizes both native Markdown heading anchors and legacy template heading IDs.
+Evidence hashes the fetched representation.
 
 Preserve the combined input/thinking/output context budget, API-specific omitted-parameter defaults
 and per-hop bounds separately. The GenerateContent combined budget also includes function calls.
@@ -186,13 +187,16 @@ table also names a literal model ID, which must match the card's native Model co
 prices here. The Interactions guide excludes cache objects in its Limitations section or legacy
 intro, so it records only the implicit mode. The Gemini 4-only intro does not establish API scope.
 GenerateContent records explicit mode only from its own cache creation and use workflow with
-matching literal model IDs, not shell-variable examples. An independently documented exclusion
+matching literal model IDs, not shell-variable examples. Its v1beta declaration can be a wrapped
+Markdown blockquote in the Explicit caching section. An independently documented exclusion
 leaves explicit mode absent, and contradicting the workflow withholds the claim. A generic model
 badge, cached token price, or another API's support does not establish a cache mode.
 
-For effort, the Interactions and GenerateContent option tables own their literal model IDs,
-options and named defaults. An On or Off label alone establishes default thinking state but
-supplies no native effort value. The detail retains the options row as its configuration evidence.
+For effort, the Interactions Markdown table and the GenerateContent table in the Thinking levels
+section own their literal model IDs, options and named defaults. GenerateContent can embed an HTML
+table with plain-text cells or use its legacy template table. An On or Off label alone establishes
+default thinking state but supplies no native effort value. The detail retains the options row as
+its configuration evidence.
 Models with documented automatic routing away from their native ID do not inherit these details
 from a replacement. Cache state and effort do not determine price or predict a cache hit.
 

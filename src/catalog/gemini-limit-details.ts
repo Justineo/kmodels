@@ -1,4 +1,5 @@
 import type { LinkedBundle } from "./bundle.ts";
+import { geminiGuideHeadings } from "./gemini-guide-markdown.ts";
 import { modelIdSchema } from "./identity.ts";
 import { markdownProse, markdownSection, markdownTableRows } from "./markdown.ts";
 import type { LimitStatement } from "./model-limit-details.ts";
@@ -395,9 +396,8 @@ export function applyGeminiLimitDetails(
       continue;
     }
     try {
-      const prose = markdownProse(studioMarkdown(document.body) ?? document.body).replace(
-        /[ \t]+\{% id="[^"]+" %\}(?=\r?$)/gm,
-        "",
+      const prose = geminiGuideHeadings(
+        markdownProse(studioMarkdown(document.body) ?? document.body),
       );
       const claims =
         guide.api === "interactions" ? interactionClaims(prose) : generateContentClaims(prose);

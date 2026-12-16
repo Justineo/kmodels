@@ -1,4 +1,6 @@
+import { load } from "cheerio";
 import type { LinkedBundle } from "./bundle.ts";
+import { geminiGuideHeadings } from "./gemini-guide-markdown.ts";
 import { modelIdSchema } from "./identity.ts";
 import { markdownProse, markdownSection, markdownTableRows } from "./markdown.ts";
 import type { CapabilityStatement } from "./model-capability-details.ts";
@@ -44,12 +46,8 @@ function applicability(
   };
 }
 
-function scopedMarkdown(body: string): string {
-  return body.replace(/[ \t]+\{% id="[^"]+" %\}(?=\r?$)/gm, "");
-}
-
 function requiredSection(body: string, depth: number, heading: string): string {
-  const section = markdownSection(scopedMarkdown(body), depth, heading);
+  const section = markdownSection(body, depth, heading);
   if (section === undefined) throw new Error("Missing or repeated Gemini guide section");
   return section;
 }
@@ -112,7 +110,7 @@ function cacheModes(
   api: (typeof apis)[number],
   claim: string,
 ): void {
-  const prose = markdownProse(body);
+  const prose = geminiGuideHeadings(markdownProse(body));
   const section = requiredSection(prose, 2, "Implicit caching");
   const enabled = declaration(
     section.matchAll(
@@ -146,18 +144,18 @@ function cacheModes(
           ...intro.matchAll(
             /The (?:\*\*Interactions API\*\* only supports implicit caching\. Explicit caching\s+\(manually creating and managing cache objects\) is not supported in the\s+Interactions API|Interactions API and all Gemini 4 models support implicit caching only\.)/g,
           ),
-          ...(markdownSection(scopedMarkdown(prose), 2, "Limitations") ?? "").matchAll(
+          ...(markdownSection(prose, 2, "Limitations") ?? "").matchAll(
             /^\* No explicit caches on Gemini 4 or the Interactions API: To create explicit cache objects with custom TTLs, use Gemini 3 or Gemini 2\.5 models on \x60generateContent\x60\.$/gm,
           ),
         ])
       : declaration(
           requiredSection(prose, 2, "Explicit caching").matchAll(
-            /Explicit context caching is currently in Beta\. Endpoints and SDK methods are\s+available under \x60v1beta\x60\./g,
+            /^(>?)[ \t]*Explicit context caching is currently in Beta\. Endpoints and SDK methods are(?:[ \t]+|[ \t]*\r?\n\1[ \t]*)available under \x60v1beta\x60\./gm,
           ),
         );
   const explicit = new Map<string, string>();
   if (api.key === "generate_content") {
-    const example = requiredSection(body, 3, "Generate content using a cache");
+    const example = requiredSection(geminiGuideHeadings(body), 3, "Generate content using a cache");
     for (const block of example.matchAll(
       /^[ \t]*\x60{3}shell\r?\n([\s\S]*?)^[ \t]*\x60{3}[ \t]*$/gm,
     )) {
@@ -253,12 +251,24 @@ function cacheModes(
 }
 
 function generateThinkingRows(section: string): [string, string, string][] {
-  const table = declaration(section.matchAll(/^\{% table %\}\r?\n[\s\S]+?^\{% \/table %\}/gm));
-  const parts = table
-    .split(/^[ \t]+---[ \t]*\r?$/m)
-    .map((row) => [...row.matchAll(/^[ \t]+\* (.+?)\s*$/gm)].map((match) => match[1]));
+  const [start, end, extra] = section.matchAll(/^(<\/?table>|\{% \/?table %\})[ \t]*\r?$/gm);
+  const html = start?.[1] === "<table>";
+  if (
+    !start ||
+    !end ||
+    extra ||
+    (!html && start[1] !== "{% table %}") ||
+    end[1] !== (html ? "</table>" : "{% /table %}")
+  )
+    throw new Error("Missing or ambiguous GenerateContent thinking table");
+  const table = section.slice(start.index, end.index + end[0].length);
+  const parts = html
+    ? htmlThinkingRows(table)
+    : table
+        .split(/^[ \t]+---[ \t]*\r?$/m)
+        .map((row) => [...row.matchAll(/^[ \t]+\* (.+?)\s*$/gm)].map((match) => match[1]));
   const [headers, ...rows] = parts;
-  if (headers?.join("|") !== "Model|Default thinking|Levels supported")
+  if (headers?.length !== 3 || headers.join("|") !== "Model|Default thinking|Levels supported")
     throw new Error("GenerateContent thinking table headers changed");
   return rows.map((row) => {
     const [id, state, options] = row;
@@ -266,6 +276,41 @@ function generateThinkingRows(section: string): [string, string, string][] {
       throw new Error("Malformed GenerateContent thinking row");
     return [id, state, options];
   });
+}
+
+function htmlThinkingRows(table: string): string[][] {
+  const $ = load(table, {}, false);
+  const groups = $("table").children();
+  const head = groups.first().children();
+  const body = groups.last().children();
+  if (
+    $("table").length !== 1 ||
+    groups.length !== 2 ||
+    !groups.first().is("thead") ||
+    !groups.last().is("tbody") ||
+    head.length !== 1 ||
+    !head.is("tr") ||
+    body.not("tr").length
+  )
+    throw new Error("Unexpected GenerateContent thinking table structure");
+  return head
+    .add(body)
+    .toArray()
+    .map((row) =>
+      $(row)
+        .children()
+        .toArray()
+        .map((cell) => {
+          if (
+            !$(cell).is("th, td") ||
+            $(cell).children().length ||
+            cell.attribs.colspan ||
+            cell.attribs.rowspan
+          )
+            throw new Error("Malformed GenerateContent thinking cell");
+          return $(cell).text().trim();
+        }),
+    );
 }
 
 function thinkingLevels(
@@ -276,7 +321,7 @@ function thinkingLevels(
   api: (typeof apis)[number],
   claim: string,
 ): void {
-  const prose = markdownProse(body);
+  const prose = geminiGuideHeadings(markdownProse(body));
   const interactions = api.key === "interactions";
   const section = interactions
     ? requiredSection(prose, 2, "Controlling thinking")
