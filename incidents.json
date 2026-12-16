@@ -40,7 +40,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-16T01:02:35.373Z",
       "evidence": [
         "dc216b813cea1673884b40efed5558c9279a23ef5174fbcc4e372e7a1999b32f",
         "b7a876510693c3be3c7f462a61def8559daa49bbbf6d9cf6f97ea3ded240520a",
@@ -52,7 +51,8 @@
       "audit": "nvidia_embed_qa",
       "at": "2026-12-16T01:13:47.108Z",
       "run": "49690705046",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-16T01:02:35.373Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -4236,10 +4236,18 @@
             "excerpt": "Model ID: `qwen-3.8-27b`. Context window: 64K tokens (65,536) for Free Trial and 128K tokens (131,072) for paid tiers and trial customers. Maximum output: 32K tokens (32,768) for Free Trial and 40K tokens (40,960) for paid tiers and trial customers. Pricing: $0.99 per million input tokens and $1.49 per million output tokens. Free Trial rate limits: 300 requests per minute, 150K uncached tokens per minute, 750K total tokens per minute (temporarily increased from 450K), and no hourly or daily token caps. Request and token rate limits match Developer limits. Developer rate limits: 300 requests per minute, 150K uncached tokens per minute, 750K total tokens per minute (temporarily increased from 450K), and no hourly or daily token caps. Modality: multimodal. Accepts text and base64-encoded PNG "
           },
           "followup": {
-            "run": "49417223462",
-            "at": "2026-12-14T23:15:46.891Z",
+            "run": "49690705046",
+            "at": "2026-12-16T01:14:43.188Z",
             "strategy": 2
-          }
+          },
+          "research": [
+            {
+              "key": "link-4ba95eb4b5dd436b44c6",
+              "url": "https://inference-docs.cerebras.ai/capabilities/metrics.md",
+              "hash": "10e3b2102a0669e6033c3b24716d36409414381d02e60a08aa765065c6ddc6a1",
+              "excerpt": "t > Use this file to discover all available pages before exploring further. # Metrics > Monitor your dedicated inference endpoints with Prometheus-compatible metrics for requests, tokens, latency, and endpoint health. The Metrics API is designed for [Dedicated Inference](https://inference-docs.cerebras.ai/dedicated/overview.md) customers who need granular observability into their inference workloads. The API groups metrics by stable endpoint ID. * Aggregated at the minute level - Data represents the last complete minute * Pull-based - Your monitoring system queries the API on demand * Rate-limited - Up to 6 requests per minute For complete API details including request format, authentication, and error codes, see the [Metrics API reference](https://inference-docs.cerebras.ai/api-reference/"
+            }
+          ]
         },
         {
           "model_id": "qwen-3.8-27b",
@@ -4255,10 +4263,18 @@
             "excerpt": "Model ID: `qwen-3.8-27b`. Context window: 64K tokens (65,536) for Free Trial and 128K tokens (131,072) for paid tiers and trial customers. Maximum output: 32K tokens (32,768) for Free Trial and 40K tokens (40,960) for paid tiers and trial customers. Pricing: $0.99 per million input tokens and $1.49 per million output tokens. Free Trial rate limits: 300 requests per minute, 150K uncached tokens per minute, 750K total tokens per minute (temporarily increased from 450K), and no hourly or daily token caps. Request and token rate limits match Developer limits. Developer rate limits: 300 requests per minute, 150K uncached tokens per minute, 750K total tokens per minute (temporarily increased from 450K), and no hourly or daily token caps. Modality: multimodal. Accepts text and base64-encoded PNG "
           },
           "followup": {
-            "run": "49417223462",
-            "at": "2026-12-14T23:15:46.891Z",
+            "run": "49690705046",
+            "at": "2026-12-16T01:14:43.188Z",
             "strategy": 2
-          }
+          },
+          "research": [
+            {
+              "key": "link-4ba95eb4b5dd436b44c6",
+              "url": "https://inference-docs.cerebras.ai/capabilities/metrics.md",
+              "hash": "10e3b2102a0669e6033c3b24716d36409414381d02e60a08aa765065c6ddc6a1",
+              "excerpt": "pe interval** Set your monitoring system to poll the endpoint every 60 seconds (1 minute). This matches the metric aggregation window and stays within rate limits. **Rate limit:** Maximum 6 requests per minute per organization **5. Test your integration** Verify the connection by making a test request: ```bash cURL theme={null} curl -H \"Authorization: Bearer $CEREBRAS_API_KEY\" \\ https://cloud.cerebras.ai/api/v1/metrics/organizations/org_abc123 ``` ```python Python theme={null} import requests import os response = requests.get( \"https://cloud.cerebras.ai/api/v1/metrics/organizations/org_abc123\", headers={ \"Authorization\": f\"Bearer {os.environ.get('CEREBRAS_API_KEY')}\" } ) # Parse Prometheus text format print(response.text) ``` ```javascript Node.js theme={null} const response = await fetch("
+            }
+          ]
         }
       ]
     },
