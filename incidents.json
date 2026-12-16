@@ -40,7 +40,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-16T03:02:46.746Z",
       "evidence": [
         "074fbaa8c979e6a7443a5a11208c5511d9b85f73d6ee4348ddf0e8ebfcdb5e3f",
         "14d7970fc7eb6de5c5d0456d3e59b129b145d0e5af70e729873136c51545e416",
@@ -52,7 +51,8 @@
       "audit": "nvidia_embed_qa",
       "at": "2026-12-16T03:16:01.427Z",
       "run": "49708444017",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-16T03:02:46.746Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -4685,7 +4685,20 @@
           "target": "samples.0.published.0.limits",
           "observation": "The native row lists a maximum request of \"4,000\" characters. The unversioned variant exposes the image-generation endpoint but has an empty limits object, and the dated variant also has an empty limits object. Catalog users cannot discover the character limit from either variant.",
           "counterevidence": "A first-party statement limiting the 4,000-character maximum to a different endpoint, deployment type, or version, or an equivalent character limit exposed elsewhere in the API export, would refute the finding. The supplied quotas excerpt does not independently confirm the limit.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49708444017",
+            "at": "2026-12-16T03:16:53.663Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-cc8e534135229db7660c",
+              "url": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/limits-quotas-regions",
+              "hash": "bbc3f16c88ff40e43acbf2cd1e438b83abaa68cd7fd73af9313854855370ea9b",
+              "excerpt": "is page requires authorization. You can try signing in or changing directories. Access to this page requires authorization. You can try changing directories. Foundry Agent Service limits, quotas, and regional support Feedback Summarize this article for me Foundry Agent Service enforces quotas and limits on agent artifacts, file uploads, messages, and tool registrations. Understanding these limits helps you design applications that scale without hitting service boundaries. This article lists default limits, supported regions, compatible models, and guidance for handling limit errors. Note Foundry Agent Service is generally available (GA). Some sub-features are in public preview and might have different constraints. Voice-based agents support real-time spoken conversations. For model configu"
+            }
+          ]
         },
         {
           "model_id": "Qwen3-32B",
@@ -4693,7 +4706,20 @@
           "target": "samples.2.published.0.capabilities.fine_tuning",
           "observation": "The native row lists Data Zone and Global training as supported and Standard and Developer training as unsupported. The export reduces this to fine_tuning: true, so users cannot tell which training scopes are supported. The first-party fine-tuning overview repeats those scope distinctions and identifies the supported method as managed SFT, not programmed training.",
           "counterevidence": "A separate exported field or linked API record exposing the same model-specific training scopes would refute the information-loss finding. The pricing excerpt lists Global and Data Zone, but its \"$-\" placeholders do not establish billable rates.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49708444017",
+            "at": "2026-12-16T03:16:53.663Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-bafaa0b20eb08c0aad73",
+              "url": "https://learn.microsoft.com/en-us/azure/foundry/fine-tuning/overview",
+              "hash": "9c469822361a79054448e2195e9f8bbc2221443909ef86e2357465ad243d17c0",
+              "excerpt": "erverless: ❌Managed compute: ✅ Llama-3.3-70B-Instruct Managed Training: ✅ (SFT)Programmed Training: ❌ Standard: ❌Data zone: ✅Global: ✅Developer: ❌ Serverless: ✅1Managed compute: ❌ Qwen3-32B Managed Training: ✅ (SFT)Programmed Training: ❌ Standard: ❌Data zone: ✅Global: ✅Developer: ❌ Serverless: ✅1Managed compute: ❌ Qwen3.6-35B-A3B(preview) Managed Training: ✅ (SFT, RFT)Programmed Training: ✅ Standard: ❌Data zone: ❌Global: ✅Developer: ✅ Serverless: ❌Managed compute: ✅ Qwen3.8-27B(preview) Managed Training: ✅ (SFT, RFT)Programmed Training: ✅ Standard: ❌Data zone: ❌Global: ✅Developer: ✅ Serverless: ❌Managed compute: ✅ gpt-oss-20b Managed Training: ✅ (SFT)Programmed Training: ✅ Standard: ❌Data zone: ✅Global: ✅Developer: ❌ Serverless: ✅1Managed compute: ❌ gpt-oss-120b(preview) Managed Training: "
+            }
+          ]
         }
       ]
     }
