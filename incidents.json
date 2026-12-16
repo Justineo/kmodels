@@ -4765,8 +4765,18 @@
       "evidence": "05b94144866ee1a91a250c041d526ea62e13c337db4abcb06ec1535ef534b944",
       "sample": "d30c37bbbf35639a5963cc367b2f0d5bb1e25d9ff94140339251438ac82e02df",
       "reserved_usd": 0.09399,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.009377,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "inkling-2-small",
+          "source": "first_party_documents.0.description",
+          "target": "published.0.capabilities.effort_control",
+          "observation": "The first-party models API describes Inkling 2 Small as having “configurable reasoning,” and the model-specific documentation repeats that description. The public variant preserves the description but marks effort_control as \"unknown\", so users filtering for adjustable reasoning may miss this model.",
+          "counterevidence": "An endpoint or parameter reference showing that “configurable reasoning” means only enabling or disabling reasoning, or that effort settings are available only on Dedicated Inference rather than the public API variant, would refute the discrepancy. Neither sampled source names an effort parameter or its accepted values.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
