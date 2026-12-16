@@ -40,7 +40,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-16T08:02:50.438Z",
       "evidence": [
         "5db729c0daafb5590023feb3b5b2bbcf67eda3e724988d343588bbfbc6534f21",
         "05a80ecd7b7f75728470b4e3b85bc44efe73824100a2afe7af8dac1336fa4273",
@@ -52,7 +51,8 @@
       "audit": "nvidia_embed_qa",
       "at": "2026-12-16T08:14:05.741Z",
       "run": "49751089990",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-16T08:02:50.438Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -1996,32 +1996,6 @@
     "version": 1,
     "entries": [
       {
-        "run_id": "46767580376",
-        "run_attempt": 1,
-        "provider_id": "fireworks",
-        "incident_fingerprint": "e0485e02dde6875abc59d92b08eb21e6dcc84bb4098688e5c2839d3aa97257c2",
-        "recorded_at": "2026-12-01T23:28:47.824Z",
-        "usage_known": true,
-        "input_tokens": 1572298,
-        "output_tokens": 13595,
-        "estimated_usd": 0.578099,
-        "observed_usd": 0.578099,
-        "outcome": "auto_push"
-      },
-      {
-        "run_id": "46823076265",
-        "run_attempt": 1,
-        "provider_id": "cohere",
-        "incident_fingerprint": "691ed12551c00a6990a8518e3fc2a9202f42dafa7482b42da95afad60189ad96",
-        "recorded_at": "2026-12-02T06:25:27.959Z",
-        "usage_known": true,
-        "input_tokens": 1638746,
-        "output_tokens": 13059,
-        "estimated_usd": 0.600189,
-        "observed_usd": 0.600189,
-        "outcome": "auto_push"
-      },
-      {
         "run_id": "47018652024",
         "run_attempt": 1,
         "provider_id": "openai",
@@ -2694,6 +2668,19 @@
         "estimated_usd": 0,
         "observed_usd": 0,
         "outcome": "auto_push"
+      },
+      {
+        "run_id": "49751089990",
+        "run_attempt": 1,
+        "provider_id": "meta",
+        "continuation_identity": "4f6884a8b80d39c4460c28cc640daa892300a5a2f2c4b54a1b949ba4bd2c961f",
+        "incident_fingerprint": "7061b7a13d603060fa02588bfc51e5cec9730fa1b4e8f9b6d1f3f7b182b836d0",
+        "recorded_at": "2026-12-16T08:14:41.502Z",
+        "usage_known": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "estimated_usd": 2,
+        "outcome": "reserved"
       }
     ]
   },
