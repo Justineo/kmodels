@@ -40,7 +40,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-16T05:02:35.135Z",
       "evidence": [
         "a2e72ee9a2c9258faa0f1dea8d099b148784ddf9444816ff31115352c5ef91e7",
         "fe265783a01ec987604d1db8767ab6070058d46e44967fe581297e08c157dfd3",
@@ -52,7 +51,8 @@
       "audit": "nvidia_embed_qa",
       "at": "2026-12-16T05:13:25.925Z",
       "run": "49724483994",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-16T05:02:35.135Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -4332,11 +4332,17 @@
               "url": "https://docs.typesafe.ai/primitives/box.md",
               "hash": "e7485ff6f3cc408b3a41f441de046d2cae0f446f380d070adbb4f5ddc9c2df18",
               "excerpt": "ading-images). A request can mix Box questions with the other types, and every question is evaluated against the same state. ## Response structure ```json theme={null} { \"model\": \"jev-1.14.0\", \"answers\": { \"mug\": { \"type\": \"box\", \"box\": { \"top\": 0.25, \"bottom\": 0.82, \"left\": 0.44, \"right\": 0.84 }, \"confidence\": 0.92 } }, \"usage\": {\"input_tokens\": 290, \"output_tokens\": 21} } ``` Each Box answer has these values: * `type`: The type of System One question. * `box`: The four edges, `top`, `bottom`, `left`, and `right`, each from 0 to 1. `left` is less than `right`, and `top` is less than `bottom`. * `confidence`: A number from 0 to 1. Higher means the model is more sure of its answer. See [Using confidence](#using-confidence). ## Reading a Box To draw the box or crop to it, multiply each edge "
+            },
+            {
+              "key": "link-122ec7f70f9237055f85",
+              "url": "https://docs.typesafe.ai/cookbooks/feeder_watch.md",
+              "hash": "cad1c06e0d6ead1d8dd60ae992b9ea0b95eb13eee26742fb76c5cb834e5a5338",
+              "excerpt": "I key; to run live, set `DOWNLOAD_CACHE = False` and delete that file. To change a request, set `TYPESAFE_API_KEY`; in Colab, add it in the Secrets panel. Numbers below came from `jev-1.14.0` on 2026-10-15. ```python expandable theme={null} import io import json import os import statistics import urllib.request import zipfile from concurrent.futures import ThreadPoolExecutor from pathlib import Path from time import perf_counter import matplotlib.pyplot as plt from IPython.display import display from PIL import Image as PILImage from PIL import ImageDraw, ImageFont from cooksafe import JsonCache from typesafe_sdk import Box, Choice, Image, Noul, SystemOneResponse, TypeSafeClient # Box questions need Jev 1.14 or later. TYPESAFE_MODEL = \"jev-1.14.0\" # the page's model; \"jev-latest\" runs the "
             }
           ],
           "followup": {
-            "run": "49453747948",
-            "at": "2026-12-15T03:18:51.869Z",
+            "run": "49724483994",
+            "at": "2026-12-16T05:14:24.990Z",
             "strategy": 2
           }
         },
@@ -4353,11 +4359,17 @@
               "url": "https://docs.typesafe.ai/concepts/state.md",
               "hash": "6c3ba2fbdfea28f72c54a3d9e083a4b5a05fd70923d1aa9d3df38641279c3480",
               "excerpt": "typesafe.ai/llms.txt > Use this file to discover all available pages before exploring further. # State > What state is, how to structure it, and how to give a System One model the context it needs. **State** is the content you ask a System One model to evaluate. It could be a support message, a passage of text, a photo, or the current state of your application. You pass it in the `state` field of an API request, alongside the questions you want answered. Each request evaluates one state against one or more questions. All questions see the same state and are evaluated independently. You can mix [Choice](https://docs.typesafe.ai/primitives/choice.md), [Score](https://docs.typesafe.ai/primitives/score.md), [Noul](https://docs.typesafe.ai/primitives/noul.md), and [Box](https://docs.typesafe.ai"
+            },
+            {
+              "key": "link-c5bf53b5fd72fdde9acf",
+              "url": "https://docs.typesafe.ai/cookbooks/citation_check.md",
+              "hash": "972ed7d5b1b3aadcc7decc6d2cf7c33109c9800def46b94a37f817bb22e0b37d",
+              "excerpt": "ore exploring further. # Double-checking citations > Catch wrong or hallucinated citations by checking against the source document. One Choice question decides whether the quote's context supports the claim. An LLM answers a question and attaches citations: for each claim, a section of a source document and the quote it rests on. Some of those citations are wrong or hallucinated: the quote can be missing from the document altogether, or sit in it word for word while its context says the opposite of the claim. Checking one by hand is slow: find the document, find the quote inside it, then read enough of its context to tell whether it backs the claim up. To automate that check, we first look for missing quotes with an ordinary string match, and then we use a `Choice` question to read each su"
             }
           ],
           "followup": {
-            "run": "49453747948",
-            "at": "2026-12-15T03:18:51.869Z",
+            "run": "49724483994",
+            "at": "2026-12-16T05:14:24.990Z",
             "strategy": 2
           }
         },
@@ -4374,11 +4386,17 @@
               "url": "https://docs.typesafe.ai/concepts/state.md",
               "hash": "6c3ba2fbdfea28f72c54a3d9e083a4b5a05fd70923d1aa9d3df38641279c3480",
               "excerpt": "typesafe.ai/llms.txt > Use this file to discover all available pages before exploring further. # State > What state is, how to structure it, and how to give a System One model the context it needs. **State** is the content you ask a System One model to evaluate. It could be a support message, a passage of text, a photo, or the current state of your application. You pass it in the `state` field of an API request, alongside the questions you want answered. Each request evaluates one state against one or more questions. All questions see the same state and are evaluated independently. You can mix [Choice](https://docs.typesafe.ai/primitives/choice.md), [Score](https://docs.typesafe.ai/primitives/score.md), [Noul](https://docs.typesafe.ai/primitives/noul.md), and [Box](https://docs.typesafe.ai"
+            },
+            {
+              "key": "link-c5bf53b5fd72fdde9acf",
+              "url": "https://docs.typesafe.ai/cookbooks/citation_check.md",
+              "hash": "972ed7d5b1b3aadcc7decc6d2cf7c33109c9800def46b94a37f817bb22e0b37d",
+              "excerpt": "ode replays saved answers, so it runs as published without an API key. To change a request, set `TYPESAFE_API_KEY`; in Colab, add it in the Secrets panel. Numbers below came from `jev-1.14.0` on 2026-11-03. ```python expandable theme={null} import json import os import re import urllib.request from pathlib import Path from time import perf_counter from cooksafe import JsonCache, make_playground_link from IPython.display import Markdown, display from typesafe_sdk import Choice, TypeSafeClient TYPESAFE_MODEL = \"jev-1.14.0\" # the page's model; \"jev-latest\" runs the newest, live AUTO_ACCEPT = 0.8 # start high for more human review as you build trust in the model # The keys this cookbook uses. In Colab, keys saved in the Secrets panel are copied in here. KEYS = [\"TYPESAFE_API_KEY\"] try: from go"
             }
           ],
           "followup": {
-            "run": "49453747948",
-            "at": "2026-12-15T03:18:51.869Z",
+            "run": "49724483994",
+            "at": "2026-12-16T05:14:24.990Z",
             "strategy": 2
           }
         }
