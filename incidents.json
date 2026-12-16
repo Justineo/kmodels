@@ -2603,14 +2603,15 @@
         "7ce4d78b27c845a177ac6969a7f9ae7ea417a86f3be0c71a47713e27a0473cfc",
         "a90ef263585ab4759dfc3e5bb7cfb0a555c9a7ca75e79c24c8e15d01db97498e"
       ],
-      "blocker": "selected",
+      "blocker": "published_consumer_unverified",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "Run offline repair and verify the published consumer.",
+      "next": "Verify this obligation against fresh published data and its consumer.",
       "at": "2026-12-16T22:02:48.418Z",
       "run": "49918853002",
       "refresh": "49915959460",
       "refresh_attempt": 1,
-      "state": "open"
+      "state": "awaiting_publication",
+      "published_after": "2026-12-16T22:41:27.439Z"
     }
   },
   "budget": {
@@ -3395,11 +3396,12 @@
         "continuation_identity": "f988c5727d78f41f4ccc2c4582e3a088abafeb4d7b9d1e1d68cabd4bd3fbf841",
         "incident_fingerprint": "35523867f2faa813ee39d3bb0e5c61cea98ad7247b8b6ae6ce9026cf47dfdd83",
         "recorded_at": "2026-12-16T22:18:54.819Z",
-        "usage_known": false,
-        "input_tokens": null,
-        "output_tokens": null,
-        "estimated_usd": 2,
-        "outcome": "reserved"
+        "usage_known": true,
+        "input_tokens": 2024781,
+        "output_tokens": 23020,
+        "estimated_usd": 0.935837,
+        "observed_usd": 0.935837,
+        "outcome": "auto_push"
       }
     ]
   },
@@ -5917,6 +5919,17 @@
       "outcome": "auto_push",
       "patch": "26846b4020ca2d4676aa4161fc0be3284f7ad3951e32c59f2056209d299f2bfb",
       "revision": "463c8cf0723c5e477d2632a952aaa4d207d7738f",
+      "used": []
+    },
+    "03764a54c9a423fe31b8609fe6a9f0c5689f678a27477460bfac962da249674e": {
+      "kind": "attempt",
+      "at": "2026-12-16T22:41:27.439Z",
+      "run": "49918853002",
+      "id": "f988c5727d78f41f4ccc2c4582e3a088abafeb4d7b9d1e1d68cabd4bd3fbf841",
+      "inputs": "03764a54c9a423fe31b8609fe6a9f0c5689f678a27477460bfac962da249674e",
+      "outcome": "auto_push",
+      "patch": "d90b72838ab2ec6df7b6d192be1dde7e83e175ae879c5274f87f89a4b329ac0f",
+      "revision": "75f30079ac1f8f3d5c1d116e80ce32fe48e6a2a0",
       "used": []
     }
   },
