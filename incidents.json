@@ -67,13 +67,13 @@
         "8abdb80486e83f719d41e45890b090a85851acf2b613af6b5046a0e2816e7b21",
         "b77757be2f189db7ff0b7c460e71592b8aed0065233dda57b30fbb27b46ed0c2"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-16T20:11:03.880Z",
       "run": "49896933978",
       "refresh": "49891632194",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "49896933978"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
@@ -88,13 +88,13 @@
         "f16a1cf9d2ae2f0f50b7f28cd141f98ad7ccb65dd88c713122a007c169e7f1ff",
         "b77757be2f189db7ff0b7c460e71592b8aed0065233dda57b30fbb27b46ed0c2"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-16T20:11:03.880Z",
       "run": "49896933978",
       "refresh": "49891632194",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "49896933978"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
@@ -109,13 +109,13 @@
         "76db74890b0ca04002243d766f5a654c8d210a3c17aa52b2a6df029245342a37",
         "b77757be2f189db7ff0b7c460e71592b8aed0065233dda57b30fbb27b46ed0c2"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-16T20:11:03.880Z",
       "run": "49896933978",
       "refresh": "49891632194",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "49896933978"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
@@ -2406,14 +2406,15 @@
         "0e087072e7962b4185a27a307d760083ac0279b83eb8ee291e87762a6eed90a9",
         "7ad02d36178479b23df3a859a87971bdefa84ca4a749630083639b5cc4eb67e5"
       ],
-      "blocker": "selected",
+      "blocker": "published_consumer_unverified",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "Run offline repair and verify the published consumer.",
+      "next": "Verify this obligation against fresh published data and its consumer.",
       "at": "2026-12-16T20:11:03.880Z",
       "run": "49896955518",
       "refresh": "49891632194",
       "refresh_attempt": 1,
-      "state": "open"
+      "state": "awaiting_publication",
+      "published_after": "2026-12-16T20:47:47.199Z"
     }
   },
   "budget": {
@@ -3156,11 +3157,12 @@
         "continuation_identity": "7a6c7f2ce127d197dca7489ab0318d47c99a5731608344e3480cae305e8ddc6b",
         "incident_fingerprint": "a6b693f511d9e60b12c2ae0b1ed07092c623fefc62ba39ad8987460b418ed290",
         "recorded_at": "2026-12-16T20:28:04.870Z",
-        "usage_known": false,
-        "input_tokens": null,
-        "output_tokens": null,
-        "estimated_usd": 2,
-        "outcome": "reserved"
+        "usage_known": true,
+        "input_tokens": 2610012,
+        "output_tokens": 21109,
+        "estimated_usd": 0.997085,
+        "observed_usd": 0.997085,
+        "outcome": "auto_push"
       }
     ]
   },
@@ -5646,6 +5648,17 @@
       "used": [
         "2a8d23e1db89e7ab732f79181c9cf6cdd4444d2d74669d12976f7bbbd9f1355d"
       ]
+    },
+    "625f502389106052782e23678f0156bd5ab25211ebfeedb14d83087b2495f005": {
+      "kind": "attempt",
+      "at": "2026-12-16T20:47:47.199Z",
+      "run": "49896955518",
+      "id": "7a6c7f2ce127d197dca7489ab0318d47c99a5731608344e3480cae305e8ddc6b",
+      "inputs": "625f502389106052782e23678f0156bd5ab25211ebfeedb14d83087b2495f005",
+      "outcome": "auto_push",
+      "patch": "9f3a9700e92b9efb77184cd392eec0ee7943373728e4c9c7e082ed04981facea",
+      "revision": "590776ea5d56e54f2ce6b349cb0969a2e194da06",
+      "used": []
     }
   },
   "audits": {
