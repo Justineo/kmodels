@@ -40,7 +40,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-16T08:02:50.438Z",
       "evidence": [
         "5db729c0daafb5590023feb3b5b2bbcf67eda3e724988d343588bbfbc6534f21",
         "624a77c5d1f148476e2833319108ea8c84a64c9ee703bf6cb73c5015dc661a77",
@@ -52,7 +51,8 @@
       "audit": "nvidia_embed_qa",
       "at": "2026-12-16T08:17:38.153Z",
       "run": "49751075713",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-16T08:02:50.438Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -1982,14 +1982,15 @@
         "b9f0e6ec5d0211cf684699bd2dc8fa63d63c78890abc435af39e8fe2062a6257",
         "9532ea0183e28e335e4d959f6479bbafa80bc854d31994ed4973a094de1735f1"
       ],
-      "blocker": "selected",
+      "blocker": "published_consumer_unverified",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "Run offline repair and verify the published consumer.",
+      "next": "Verify this obligation against fresh published data and its consumer.",
       "at": "2026-12-16T08:02:50.438Z",
       "run": "49751089990",
       "refresh": "49749302410",
       "refresh_attempt": 1,
-      "state": "open"
+      "state": "awaiting_publication",
+      "published_after": "2026-12-16T08:32:28.225Z"
     }
   },
   "budget": {
@@ -2676,11 +2677,12 @@
         "continuation_identity": "4f6884a8b80d39c4460c28cc640daa892300a5a2f2c4b54a1b949ba4bd2c961f",
         "incident_fingerprint": "7061b7a13d603060fa02588bfc51e5cec9730fa1b4e8f9b6d1f3f7b182b836d0",
         "recorded_at": "2026-12-16T08:14:41.502Z",
-        "usage_known": false,
-        "input_tokens": null,
-        "output_tokens": null,
-        "estimated_usd": 2,
-        "outcome": "reserved"
+        "usage_known": true,
+        "input_tokens": 1009369,
+        "output_tokens": 12336,
+        "estimated_usd": 0.500432,
+        "observed_usd": 0.500432,
+        "outcome": "auto_push"
       }
     ]
   },
@@ -5012,6 +5014,17 @@
       "outcome": "auto_push",
       "patch": "706f59df48a59049926092444107daa8e1c813203d5d1aacad9c26842cef1640",
       "revision": "d4889c9a33f6f1210edab55833e2446f89e4672e",
+      "used": []
+    },
+    "c745347e4204c60ae3ca41c4a60e0bfac94cc710aac9d4d2df1c4e62d0fc5740": {
+      "kind": "attempt",
+      "at": "2026-12-16T08:32:28.225Z",
+      "run": "49751089990",
+      "id": "4f6884a8b80d39c4460c28cc640daa892300a5a2f2c4b54a1b949ba4bd2c961f",
+      "inputs": "c745347e4204c60ae3ca41c4a60e0bfac94cc710aac9d4d2df1c4e62d0fc5740",
+      "outcome": "auto_push",
+      "patch": "bb3a96445ee79d05ce2a373d672709f7a507ac25d4009f2f5cb3e65bf800a97d",
+      "revision": "b91a6cafc64d65235b134fedd02e8fada44f8950",
       "used": []
     }
   },
