@@ -56,15 +56,20 @@ duplicated landmark rejects the source for review.
   (exclusive) and the paid rates starting at that boundary. Both sets keep the notice as
   published validity evidence. An absent notice supplies neither a zero rate nor a paid start
   time; an unrecognized notice rejects the source for review.
-- Muse Image is priced per successfully generated and returned image. Failed or safety-filtered
-  images do not count. Built-in search is included; response token counts do not add token charges.
+- Muse Image pricing binds each returned-image quote to its exact model ID in the pricing table.
+  The historical table without a Model column applies only when the overview lists
+  `muse-image-1.0` alone. Both current quotes are USD $0.01 per returned image. The parity
+  statement is a cross-check, not a price for an omitted row. The Muse Image 1 documentation
+  explicitly excludes failed or safety-filtered images, includes built-in search, and treats
+  response token counts as informational; those details are not inherited by Muse Image 2.
 - Muse Voice Transcribe is priced per hour of processed audio, rounded down to whole seconds.
   Streaming and file transcription have the same price. Zero data retention has no premium.
 - SAM 3.1 has separate per-image and per-video-frame rates. Video quantities are already-billed
   frames, including the 50-frame request minimum, rather than the raw clip's frame count.
   The model description exposes this minimum in the website; the unit price alone is insufficient.
 - Text-model web search is an independent service rate per 1,000 queries. It is not attached to
-  an arbitrary model row and is not part of Muse Image's separately included search.
+  an arbitrary model row and is not part of Muse Image 1's separately included search.
+- Muse Video has a separate tariff section and is not yet covered by this collector.
 
 The parser emits exact-ID associations to the existing canonical model usage offers. Rates come
 from the current tables or an explicit free-pricing notice; no rate is inferred from a related
@@ -113,10 +118,12 @@ Missing, duplicate or malformed companions withhold only their dependent mapping
 - SAM's typed Responses usage owns `images_processed` and `video_frames_processed`, including the
   latter's already-billed 50-frame minimum. Synchronous and terminal SSE mappings use these counters
   directly; raw video frame count does not substitute for the billed quantity.
-- The Images endpoints return an `ImagesResponse.data` array of generated images. Its length
-  supplies the successful returned-image quantity. If neither operation document is fetched, the
-  schema alone cannot map the quantity and the collector reports the missing documents as
-  claim-local acquisition failures. If an operation document is fetched but no response binding
+- For `muse-image-1.0`, the reviewed Images operations bind the returned-image quantity to the
+  length of the `ImagesResponse.data` array. The operation examples do not establish the same
+  counter for `muse-image-2.0`; its returned-image quantity remains caller-supplied.
+  If neither operation document is fetched, the schema alone cannot map the quantity and the
+  collector reports the missing documents as claim-local acquisition failures.
+  If an operation document is fetched but no response binding
   can be verified, extraction reports a partial pricing input contract. Partial image events and
   token-usage fields do not add image or token charges. Conversational Responses image counting
   remains caller-owned because its output array mixes item types.

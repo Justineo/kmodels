@@ -34,7 +34,7 @@ const configured = manifests.find(({ provider }) => provider.id === "meta");
 const source = configured?.sources.find(({ id }) => id === "meta-model-api");
 if (!configured || !source) throw new Error("Missing Meta Model API source");
 const manifest: ProviderManifest = configured;
-const emberSections = z.object({ models: z.string(), pricing: z.string() });
+const modelPricingSections = z.object({ models: z.string(), pricing: z.string() });
 function landMarked($: CheerioAPI) {
   $("div[role='main']").each((_, node) => {
     const main = $("<main></main>");
@@ -71,7 +71,7 @@ async function fixture(): Promise<LinkedBundle> {
       await readFile(new URL("./fixtures/meta/model-api-current.json", import.meta.url), "utf8"),
     ),
   );
-  const ember = emberSections.parse(
+  const ember = modelPricingSections.parse(
     JSON.parse(
       await readFile(new URL("./fixtures/meta/muse-ember-current.json", import.meta.url), "utf8"),
     ),
@@ -116,7 +116,7 @@ async function fixture(): Promise<LinkedBundle> {
   return bundle;
 }
 async function versionedEmber(bundle: LinkedBundle, changePricing = (html: string) => html) {
-  const ember = emberSections
+  const ember = modelPricingSections
     .extend({ specs: z.string() })
     .parse(
       JSON.parse(
@@ -138,6 +138,25 @@ async function versionedEmber(bundle: LinkedBundle, changePricing = (html: strin
     const section = $(`#${heading}`);
     section.nextUntil("h2,h3").remove();
     section.replaceWith(html);
+    page.body = $.html();
+  }
+}
+async function versionedImage(bundle: LinkedBundle, changePricing = (html: string) => html) {
+  const image = modelPricingSections.parse(
+    JSON.parse(
+      await readFile(new URL("./fixtures/meta/muse-image-versions.json", import.meta.url), "utf8"),
+    ),
+  );
+  const pricing = bundle.documents.find(({ url }) => url.endsWith("/pricing-rate-limits"));
+  if (!pricing) throw new Error("Missing Meta pricing fixture");
+  for (const [page, id, html] of [
+    [bundle.index, "muse-image", image.models],
+    [pricing, "image-generation", changePricing(image.pricing)],
+  ] as const) {
+    const $ = load(page.body);
+    const heading = $(`#${id}`);
+    heading.nextUntil("h2,h3").remove();
+    heading.replaceWith(html);
     page.body = $.html();
   }
 }
@@ -798,6 +817,83 @@ it("accepts the current main landmark and Contributor-first pricing columns", as
   expect(bundle.index.body).toContain("<main>");
   expect(bundle.index.body).not.toContain('role="main"');
   expect(bundle.documents[0]?.body).not.toContain('role="main"');
+});
+
+it("publishes a separate per-returned-image quote for each Muse Image version", async () => {
+  const candidate = await collect(versionedImage);
+  for (const model_id of ["muse-image-2.0", "muse-image-1.0"]) {
+    const result = lookup(candidate)({ provider_id: "meta", model_id });
+    expect(result).toMatchObject({ status: "matched", missing_conditions: [] });
+    const offerId = result.candidates[0]?.offer.id;
+    const canonicalOffer = candidate.pricing.data.books
+      .flatMap(({ offers }) => offers)
+      .find(({ id }) => id === offerId);
+    expect(canonicalOffer?.terms).toMatchObject([
+      {
+        kind: "rate",
+        variants: [
+          {
+            applicability: { any_of: [{ all_of: [] }] },
+            observations: [{ raw: { amount: "$0.01 per image", denomination: "USD" } }],
+          },
+        ],
+      },
+    ]);
+    expect(result.candidates.flatMap(({ offer }) => offer.terms)).toMatchObject([
+      {
+        kind: "rate",
+        meter: { namespace: "kmodels", value: "image_generation" },
+        variants: [
+          {
+            price: {
+              denomination: { kind: "fiat", currency: "USD" },
+              value: { numerator: "1", denominator: "100" },
+              per: {
+                factors: [{ unit: { namespace: "kmodels", value: "image" }, power: 1 }],
+              },
+            },
+          },
+        ],
+      },
+    ]);
+  }
+  expect(
+    bindings("muse-image-2.0", "image_generation", candidate)[0]?.quantity_methods,
+  ).toBeUndefined();
+  expect(
+    bindings("muse-image-1.0", "image_generation", candidate)[0]?.quantity_methods,
+  ).toHaveLength(1);
+});
+
+it("does not infer a missing Muse Image quote from the other version or the parity statement", async () => {
+  const candidate = await collect((bundle) =>
+    versionedImage(bundle, (html) =>
+      html.replace(
+        "<tr><td>muse-image-2.0</td><td>Generated image</td><td>$0.01 per image</td></tr>",
+        "",
+      ),
+    ),
+  );
+  expect(
+    candidate.catalog.models.find(({ model_id }) => model_id === "muse-image-2.0")?.status,
+  ).toBe("active");
+  expect(prices("muse-image-2.0", "image_generation", candidate)).toEqual([]);
+  expect(prices("muse-image-1.0", "image_generation", candidate)).toEqual([
+    { numerator: "1", denominator: "100" },
+  ]);
+});
+
+it.each([
+  ["$0.01 per image", "$0.02 per image", /parity statement conflicts/],
+  ["muse-image-2.0", "muse-image-1.0", /tariff scope changed/],
+])("rejects a contradictory Muse Image tariff change from %s to %s", async (from, to, error) => {
+  const bundle = await fixture();
+  const provider = baseline.catalog.providers[0];
+  if (!provider) throw new Error("Missing Meta provider");
+  await versionedImage(bundle, (html) => html.replace(from, to));
+  expect(() =>
+    parseSource({ provider, source, body: JSON.stringify(bundle), observedAt: at }),
+  ).toThrow(error);
 });
 
 it("preserves media units and binds billable quantities, including the frame minimum", () => {

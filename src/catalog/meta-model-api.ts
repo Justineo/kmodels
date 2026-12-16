@@ -1,7 +1,7 @@
 import { load, type CheerioAPI } from "cheerio";
 import { linkedBundleSchema, linkedDocumentBody } from "./bundle.ts";
 import { baseModel } from "./model.ts";
-import { scaleDecimal } from "./pricing.ts";
+import { decimalsEqual, scaleDecimal } from "./pricing.ts";
 import type { ParsedProviderModel, SourcePriceFact } from "./pricing-source.ts";
 import type { SourceParseInput, SourceParseResult } from "./source-parse.ts";
 import type { UsageSignal } from "./pricing-schema.ts";
@@ -427,12 +427,77 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
   }
 
   const image = section(pricing, "image-generation");
-  requireText(image, "only for images the model successfully generates and returns");
-  requireText(
-    image,
-    "The price is the same regardless of prompt length, reasoning_strength, or the tools the model uses during generation",
+  const image1 = "muse-image-1.0";
+  const image2 = "muse-image-2.0";
+  const imageIds = table(section(catalog, "muse-image"), ["Model ID", "Input", "Output"]).map(
+    ([id]) => id,
   );
-  requireText(image, "isn't charged separately");
+  if (imageIds.length === 0) throw new Error("Missing Meta Muse Image model identities");
+  const versionedImages = image("table tr").first().find("th,td").first().text().trim() === "Model";
+  const imageRows = table(
+    image,
+    versionedImages ? ["Model", "Usage", "Price"] : ["Usage", "Price"],
+  );
+  if (
+    !versionedImages &&
+    (imageIds.length !== 1 || imageIds[0] !== image1 || imageRows.length !== 1)
+  )
+    throw new Error("Meta single-model tariff scope changed");
+  const imageRates = new Map<string, { cell: string; amount: string }>();
+  for (const row of imageRows) {
+    const [id, label, cell] = versionedImages ? row : [image1, ...row];
+    if (id === undefined || !imageIds.includes(id) || imageRates.has(id))
+      throw new Error("Meta Muse Image tariff scope changed");
+    if (label !== "Generated image" || cell === undefined || !cell.endsWith(" per image"))
+      throw new Error("Meta Muse Image meter changed");
+    imageRates.set(id, { cell, amount: usd(cell.slice(0, -" per image".length)) });
+  }
+  const image1Amount = imageRates.get(image1)?.amount;
+  const image2Amount = imageRates.get(image2)?.amount;
+  if (
+    image1Amount !== undefined &&
+    image2Amount !== undefined &&
+    image.text().includes("at the same rate as Muse Image 1.") &&
+    !decimalsEqual(image1Amount, image2Amount)
+  )
+    throw new Error("Meta Muse Image parity statement conflicts with its tariffs");
+  for (const id of imageIds) {
+    if (id !== image1 && id !== image2) throw new Error("Unreviewed Meta Muse Image model");
+    const original = id === image1;
+    const item = model(id, versionedImages ? `Muse Image ${original ? "1" : "2"}` : "Muse Image");
+    availabilityLocators.set(id, `${modelsUrl}#muse-image`);
+    const quote = imageRates.get(id);
+    if (quote === undefined) continue;
+    if (original) {
+      requireText(image, "only for images the model successfully generates and returns");
+      requireText(
+        image,
+        "The price is the same regardless of prompt length, reasoning_strength, or the tools the model uses during generation",
+      );
+      requireText(image, "isn't charged separately");
+      item.description =
+        "Only successfully generated and returned images are billed. Built-in search is included.";
+    } else {
+      requireText(image, "Muse Image 2 is billed per image returned");
+      item.description = "Billed per returned image.";
+    }
+    item.price_facts = [
+      {
+        ...rate(
+          "image_generation",
+          quote.amount,
+          "image",
+          "image-generation",
+          { namespace: "kmodels", value: "generated_images" },
+          original
+            ? "Successfully generated and returned images; per image"
+            : "Returned images; per image",
+        ),
+        raw_price: quote.cell,
+      },
+    ];
+  }
+
   const voice = section(pricing, "muse-voice-transcribe-pricing");
   requireText(voice, "rounded down to whole seconds");
   requireText(voice, "Streaming and non-streaming transcription are priced the same");
@@ -445,7 +510,6 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
   );
 
   for (const [sectionId, name, priceSection, page] of [
-    ["muse-image", "Muse Image", "image-generation", image],
     ["muse-voice-transcribe", "Muse Voice Transcribe", "muse-voice-transcribe-pricing", voice],
     ["sam-3", "Segment Anything Model 3.1", "sam-pricing", segmentation],
   ] as const) {
@@ -462,9 +526,7 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
     item.description =
       sectionId === "sam-3"
         ? "Image and video segmentation. Each video request is billed for at least 50 frames."
-        : sectionId === "muse-voice-transcribe"
-          ? "Transcription is billed by audio processed, rounded down to whole seconds."
-          : "Only successfully generated and returned images are billed. Built-in search is included.";
+        : "Transcription is billed by audio processed, rounded down to whole seconds.";
     const rows = table(page, ["Usage", "Price"]);
     if (
       rows.length !== (sectionId === "sam-3" ? 2 : 1) ||
@@ -472,18 +534,9 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
     )
       throw new Error("Meta media meters changed");
     item.price_facts = rows.map(([label, value]) => {
-      const parts = value?.match(/^(\$\d+(?:\.\d+)?) per (image|hour|1,000 images|1,000 frames)$/);
+      const parts = value?.match(/^(\$\d+(?:\.\d+)?) per (hour|1,000 images|1,000 frames)$/);
       if (!parts) throw new Error("Meta media price unit changed");
       const amount = usd(parts[1]);
-      if (sectionId === "muse-image" && label === "Generated image" && parts[2] === "image")
-        return rate(
-          "image_generation",
-          amount,
-          "image",
-          priceSection,
-          { namespace: "kmodels", value: "generated_images" },
-          "Successfully generated and returned images; per image",
-        );
       if (
         sectionId === "muse-voice-transcribe" &&
         label === "Audio processed" &&
@@ -565,7 +618,7 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
         key: "search_queries",
         resolution_phase: "outcome",
         definition:
-          "Billable Meta text-model web-search queries, excluding Muse Image's included search",
+          "Billable Meta text-model web-search queries, excluding Muse Image 1's included search",
         unit: { factors: [{ unit: { namespace: "kmodels", value: "request" }, power: 1 }] },
       },
     ],
