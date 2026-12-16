@@ -8,7 +8,12 @@ import { openApiYamlSchemaReader } from "./openapi-yaml.ts";
 import { yamlPath } from "./yaml.ts";
 import { decimalsEqual, multiplyDecimal } from "./pricing.ts";
 import type { PricingReconciliationItem } from "./pricing-reconciliation.ts";
-import type { ParsedProviderModel, SourcePricingInputFact } from "./pricing-source.ts";
+import type {
+  ParsedProviderModel,
+  SourcePriceFact,
+  SourcePricingInputFact,
+} from "./pricing-source.ts";
+import { isPublishedTime } from "./pricing-time.ts";
 import type { Modality, Provider } from "./schema.ts";
 import {
   assertItemCount,
@@ -118,9 +123,13 @@ function signal(input: Input, path: string): void {
   input.onContractFinding?.(contractExtensionEvidence([path]));
 }
 
+const priceField = "Price (per Btok / per Mtok)";
+const standardPriceField = "Standard price (per Btok / per Mtok)";
 const reviewedModelFields = new Set([
   "Model ID",
-  "Price (per Btok / per Mtok)",
+  priceField,
+  standardPriceField,
+  "Long-term support",
   "Rate limits",
   "Context length",
   "Input",
@@ -155,6 +164,16 @@ function questionTypes(value: string | undefined): string[] | undefined {
     : undefined;
 }
 
+function calendarDate(month: string, day: string, year: string): string | undefined {
+  const index =
+    "January February March April May June July August September October November December"
+      .split(" ")
+      .indexOf(month);
+  if (index < 0) return undefined;
+  const date = `${year}-${String(index + 1).padStart(2, "0")}-${day.padStart(2, "0")}`;
+  return isPublishedTime(date, "date") ? date : undefined;
+}
+
 function modelReleaseDates(
   input: Input,
   current: string,
@@ -162,39 +181,145 @@ function modelReleaseDates(
 ): void {
   const records = [...models];
   const dates = new Map<ParsedProviderModel, Set<string>>();
-  const months =
-    "January February March April May June July August September October November December".split(
-      " ",
-    );
-  for (const match of markdownProse(current).matchAll(
+  for (const match of current.matchAll(
     /^([^\n]+?) is the newest Jev release, available from ([A-Z][a-z]+) ([1-9]\d?), (\d{4})\.$/gmu,
   )) {
     const [, name, month, day, year] = match;
     const targets = records.filter((model) => model.name === name);
     if (targets.length === 0) continue;
     const target = targets[0];
-    const monthIndex = months.indexOf(month ?? "");
-    const value = new Date(`${month} ${day}, ${year} UTC`);
-    if (
-      targets.length !== 1 ||
-      target === undefined ||
-      monthIndex < 0 ||
-      !Number.isFinite(value.getTime()) ||
-      value.getUTCMonth() !== monthIndex ||
-      value.getUTCDate() !== Number(day) ||
-      value.getUTCFullYear() !== Number(year)
-    ) {
+    const value = calendarDate(month ?? "", day ?? "", year ?? "");
+    if (targets.length !== 1 || target === undefined || value === undefined) {
       signal(input, "/models/release-date");
       continue;
     }
     const observed = dates.get(target) ?? new Set<string>();
-    observed.add(value.toISOString().slice(0, 10));
+    observed.add(value);
     dates.set(target, observed);
   }
   for (const [model, values] of dates) {
     if (values.size === 1) model.release_date = [...values][0];
     else signal(input, "/models/release-date");
   }
+}
+
+function introductoryRate(current: string) {
+  if (!/^> .*API usage through |^> The introductory rate /m.test(current)) return undefined;
+  const headings = [
+    ...current.matchAll(
+      /^> \*\*(\d+)% off (.+?) API usage through ([A-Z][a-z]+) (\d{1,2}), (\d{4}) \(UTC\)\.\*\*$/gm,
+    ),
+  ];
+  const statements = [
+    ...current.matchAll(
+      /^> The introductory rate for (`[^`]+`) is ((?:\\)?\$(\d+(?:\.\d+)?)) per million input tokens\. The standard rate of (?:\\)?\$(\d+(?:\.\d+)?) per million input tokens applies automatically starting ([A-Z][a-z]+) (\d{1,2}), (\d{4}) at 00:00 UTC\. Output tokens remain free\.$/gm,
+    ),
+  ];
+  const [heading] = headings;
+  const [statement] = statements;
+  const [, discount, name, endMonth, endDay, endYear] = heading ?? [];
+  const [, id, raw, amount, standard, month, day, year] = statement ?? [];
+  const through = calendarDate(endMonth ?? "", endDay ?? "", endYear ?? "");
+  const from = calendarDate(month ?? "", day ?? "", year ?? "");
+  if (
+    headings.length !== 1 ||
+    statements.length !== 1 ||
+    heading === undefined ||
+    statement === undefined ||
+    amount === undefined ||
+    standard === undefined ||
+    raw === undefined ||
+    through === undefined ||
+    from === undefined ||
+    Date.parse(from) - Date.parse(through) !== 86_400_000 ||
+    Number(discount) <= 0 ||
+    Number(discount) >= 100 ||
+    !decimalsEqual(
+      multiplyDecimal(amount, "100"),
+      multiplyDecimal(standard, String(100 - Number(discount))),
+    )
+  )
+    throw new Error("TypeSafe introductory price contract changed");
+  return {
+    id: codeId(id),
+    name,
+    amount,
+    standard,
+    raw,
+    cutoff: `${from}T00:00:00.000Z`,
+    validity: `${heading[0]}\n${statement[0]}`,
+  };
+}
+
+function regionalTariff(prose: string) {
+  if (!/^## Regional endpoints[ \t]*$/m.test(prose)) return undefined;
+  const regional = section(prose, "Regional endpoints");
+  const automatic =
+    /^By default, `(api\.typesafe\.ai)` routes requests based on your location and current service load\. Processing regions can vary between requests\.$/m.exec(
+      regional,
+    );
+  const us =
+    /^For US-only processing, use `(api\.us\.typesafe\.ai)`\. (Requests to this endpoint cost \*\*(\d+(?:\.\d+)?)× the model’s rate\*\*\.)(?: |$)/m.exec(
+      regional,
+    );
+  if (
+    automatic?.[1] === undefined ||
+    us?.[1] === undefined ||
+    us[2] === undefined ||
+    us[3] === undefined
+  )
+    throw new Error("TypeSafe regional endpoint tariff changed");
+  return { automatic: automatic[1], us: us[1], quote: us[2], multiplier: us[3] };
+}
+
+function tokenRates(
+  input: Input,
+  id: string,
+  rawPrice: string,
+  million: string,
+  outputQuote: string,
+  intro: ReturnType<typeof introductoryRate>,
+  regional: ReturnType<typeof regionalTariff>,
+): SourcePriceFact[] {
+  const standard: SourcePriceFact = {
+    meter: "input_text",
+    price: million,
+    raw_price: rawPrice,
+    raw_unit: "per Mtok",
+    currency: "USD",
+    unit: "million_tokens",
+    conditions: {},
+    source_ref: input.source.id,
+    source_locator: { kind: "provider_key", value: id },
+    derived: false,
+  };
+  const rates: SourcePriceFact[] = [
+    standard,
+    { ...standard, meter: "output_data", price: "0", raw_price: outputQuote },
+  ];
+  if (intro !== undefined) {
+    rates.push({
+      ...standard,
+      price: intro.amount,
+      raw_price: intro.raw,
+      raw_unit: "per million input tokens",
+      conditions: { effective_until: intro.cutoff, effective_until_exclusive: true },
+      raw_validity: intro.validity,
+    });
+    standard.conditions = { effective_from: intro.cutoff };
+    standard.raw_validity = intro.validity;
+  }
+  if (regional === undefined) return rates;
+  return rates.flatMap((rate) => [
+    { ...rate, conditions: { ...rate.conditions, endpoint: regional.automatic } },
+    {
+      ...rate,
+      price: multiplyDecimal(rate.price, regional.multiplier),
+      conditions: { ...rate.conditions, endpoint: regional.us },
+      derived: true,
+      derivation: regional.quote,
+    },
+  ]);
 }
 
 function reviewIndex(bundle: LinkedBundle): void {
@@ -351,12 +476,33 @@ export function parseTypesafeCatalog(input: Input): SourceParseResult {
     throw new Error("Wrong TypeSafe extractor");
   const bundle = linkedBundleSchema.parse(JSON.parse(input.body));
   reviewIndex(bundle);
-  const body = bundle.index.body.replace(/\\\$/g, "$");
+  const body = markdownProse(bundle.index.body.replace(/\r\n/g, "\n"));
   const current = section(body, "Current models");
-  if (!/Every model on this page is served by the same endpoint, `POST \/v1\/systemone`/.test(body))
+  const introduction = body.split(/^## /m, 1)[0] ?? "";
+  const linkedOperation =
+    /(?:^|\. )Use the `model` field in \[`POST \/v1\/systemone`\]\(https:\/\/docs\.typesafe\.ai\/api\) to select a model\.$/m.test(
+      introduction,
+    );
+  if (
+    !linkedOperation &&
+    !/Every model on this page is served by the same endpoint, `POST \/v1\/systemone`/.test(
+      introduction,
+    )
+  )
     throw new Error("TypeSafe model endpoint contract changed");
-  if (!/(?:Charged|You pay) per input token\. Output tokens are free\./.test(current))
-    throw new Error("TypeSafe token billing contract changed");
+  const outputQuote =
+    /^[-*] \*\*Price:\*\* (?:Charged|You pay) per input token\. (Output tokens are free\.) A Btok is a billion tokens and an Mtok is a million tokens\.$/m.exec(
+      current,
+    )?.[1];
+  if (outputQuote === undefined) throw new Error("TypeSafe token billing contract changed");
+  const intro = introductoryRate(current);
+  const regional = regionalTariff(body);
+  if (regional !== undefined)
+    input.onPricingReconciliation?.({
+      disposition: "normalized",
+      reason_code: "regional_endpoint_multiplier_applied",
+      sample: regional.us,
+    });
   const apiDocuments = bundle.documents.filter(
     ({ url }) =>
       url === "https://docs.typesafe.ai/api/system-one.md" ||
@@ -383,16 +529,31 @@ export function parseTypesafeCatalog(input: Input): SourceParseResult {
           throw new Error("Unreviewed TypeSafe price field");
         signal(input, "/models/fields/extension");
       }
-      const rawPrice = fields.get("Price (per Btok / per Mtok)");
-      const prices = rawPrice?.match(/^\$(\d+(?:\.\d+)?)\s*\/\s*\$(\d+(?:\.\d+)?)$/);
+      const legacyPrice = fields.get(priceField);
+      const standardPrice = fields.get(standardPriceField);
+      if (standardPrice !== undefined && regional === undefined)
+        throw new Error("TypeSafe regional endpoint tariff is missing");
+      const rawPrice = standardPrice ?? legacyPrice;
+      const prices = rawPrice?.match(/^(?:\\)?\$(\d+(?:\.\d+)?)\s*\/\s*(?:\\)?\$(\d+(?:\.\d+)?)$/);
       const billion = prices?.[1];
       const million = prices?.[2];
       if (
+        rawPrice === undefined ||
+        (standardPrice !== undefined && legacyPrice !== undefined) ||
         million === undefined ||
         billion === undefined ||
         !decimalsEqual(multiplyDecimal(million, "1000"), billion)
       )
         throw new Error("TypeSafe token prices are missing or inconsistent");
+      const modelIntro = intro?.id === id ? intro : undefined;
+      if (modelIntro !== undefined) {
+        if (
+          standardPrice === undefined ||
+          modelIntro.name !== name ||
+          !decimalsEqual(modelIntro.standard, million)
+        )
+          throw new Error("TypeSafe introductory price does not match its model's standard price");
+      }
       const model = baseModel({
         providerId: input.provider.id,
         id,
@@ -433,27 +594,23 @@ export function parseTypesafeCatalog(input: Input): SourceParseResult {
         else signal(input, "/models/context-length");
       }
       model.pricing_state = "numeric";
-      model.price_facts = (
-        [
-          { meter: "input_text", price: million, raw_price: rawPrice },
-          { meter: "output_data", price: "0", raw_price: "Output tokens are free." },
-        ] as const
-      ).map((rate) => ({
-        ...rate,
-        currency: "USD",
-        unit: "million_tokens",
-        conditions: {},
-        source_ref: input.source.id,
-        source_locator: { kind: "provider_key", value: id },
-        derived: false,
-        raw_unit: "per Mtok",
-      }));
-      for (const rate of model.price_facts)
+      model.price_facts = tokenRates(
+        input,
+        id,
+        rawPrice,
+        million,
+        outputQuote,
+        modelIntro,
+        regional,
+      );
+      for (const { meter, derived } of model.price_facts) {
+        if (derived) continue;
         input.onPricingReconciliation?.({
           disposition: "normalized",
           reason_code: "exact_model_token_rate",
-          sample: `${id}:${rate.meter}`,
+          sample: `${id}:${meter}`,
         });
+      }
       if (fields.has("Rate limits"))
         input.onPricingReconciliation?.({
           disposition: "excluded",
@@ -462,6 +619,8 @@ export function parseTypesafeCatalog(input: Input): SourceParseResult {
       byId.set(id, model);
     }
   }
+  if (intro !== undefined && !byId.has(intro.id))
+    throw new Error("TypeSafe introductory price is not bound to a current model");
   modelReleaseDates(input, current, byId.values());
   const aliasSection = section(body, "Aliases");
   const aliases = tables(aliasSection);
@@ -475,7 +634,10 @@ export function parseTypesafeCatalog(input: Input): SourceParseResult {
       throw new Error("TypeSafe alias is ambiguous or unbound");
     aliasIds.add(alias);
     target.aliases.push(alias);
-    if (meaning?.startsWith("The most recent stable, official release."))
+    if (
+      meaning?.startsWith("The most recent stable, official release.") ||
+      meaning?.startsWith("The latest stable release and the default in our client SDKs.")
+    )
       target.release_stage = "stable";
   }
   for (const model of byId.values()) model.aliases.sort();
@@ -489,7 +651,8 @@ export function parseTypesafeCatalog(input: Input): SourceParseResult {
     left.model_id.localeCompare(right.model_id),
   );
   const requestIds =
-    /The request's `model` field selects which one handles (?:it|the call)[.;]/.test(body);
+    linkedOperation ||
+    /The request's `model` field selects which one handles (?:it|the call)[.;]/.test(introduction);
   const requestAliases =
     /An alias is a model name that (?:resolves to|points to) a versioned model ID\./.test(
       aliasSection,

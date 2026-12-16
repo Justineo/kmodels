@@ -50,6 +50,114 @@ async function parse(
   return { ...parsed, findings, reconciliation };
 }
 describe("TypeSafe AI", () => {
+  it("binds the linked System One operation to exact current IDs and scoped token quotes", async () => {
+    const parsed = await parse({
+      models: await fixture("models-standard.md"),
+      api: await fixture("system-one.md"),
+      apiUrl: "https://docs.typesafe.ai/api/system-one.md",
+    });
+    expect(parsed.findings).toEqual([]);
+    expect(parsed.models.map(({ model_id }) => model_id)).toEqual([
+      "jev-1.13.0",
+      "jev-1.14.0",
+      "jev-1.16.0",
+    ]);
+    expect(
+      parsed.inference_prices?.map(({ model_id, model_ref }) => [model_id, model_ref]).sort(),
+    ).toEqual([
+      ["jev-1.13.0", "typesafe/jev-1.13.0"],
+      ["jev-1.14.0", "typesafe/jev-1.14.0"],
+      ["jev-1.16.0", "typesafe/jev-1.16.0"],
+      ["jev-latest", "typesafe/jev-1.14.0"],
+      ["jev-preview", "typesafe/jev-1.16.0"],
+    ]);
+    expect(parsed.models[1]).toMatchObject({ aliases: ["jev-latest"], release_stage: "stable" });
+    expect(parsed.models[2]).toMatchObject({ aliases: ["jev-preview"] });
+
+    const auto = "api.typesafe.ai";
+    const us = "api.us.typesafe.ai";
+    const cutoff = "2027-01-01T00:00:00.000Z";
+    const formula = "Requests to this endpoint cost **1.1× the model’s rate**.";
+    for (const { model_id, price_facts } of parsed.models) {
+      const preview = model_id === "jev-1.16.0";
+      const standard = preview ? { effective_from: cutoff } : {};
+      const intro = { effective_until: cutoff, effective_until_exclusive: true };
+      const input = price_facts?.filter(({ meter }) => meter === "input_text");
+      expect(input?.map(({ price, conditions }) => [price, conditions])).toEqual([
+        ["0.042", { ...standard, endpoint: auto }],
+        ["0.0462", { ...standard, endpoint: us }],
+        ...(preview
+          ? [
+              ["0.021", { ...intro, endpoint: auto }],
+              ["0.0231", { ...intro, endpoint: us }],
+            ]
+          : []),
+      ]);
+      expect(input?.map(({ raw_price }) => raw_price)).toEqual([
+        "\\$42 / \\$0.042",
+        "\\$42 / \\$0.042",
+        ...(preview ? ["\\$0.021", "\\$0.021"] : []),
+      ]);
+      if (preview) {
+        expect(input?.[2]?.raw_validity).toContain(
+          "**50% off Jev 1.16 API usage through December 31, 2026 (UTC).**",
+        );
+        expect(input?.[2]?.raw_validity).toContain(
+          "The standard rate of \\$0.042 per million input tokens applies automatically starting January 1, 2027 at 00:00 UTC.",
+        );
+      }
+      expect(price_facts?.filter(({ conditions }) => conditions.endpoint === us)).toEqual(
+        Array.from({ length: preview ? 3 : 2 }, () =>
+          expect.objectContaining({ derived: true, derivation: formula }),
+        ),
+      );
+      expect(
+        price_facts
+          ?.filter(({ meter }) => meter === "output_data")
+          .map(({ price, raw_price, conditions }) => [price, raw_price, conditions]),
+      ).toEqual([
+        ["0", "Output tokens are free.", { endpoint: auto }],
+        ["0", "Output tokens are free.", { endpoint: us }],
+      ]);
+      expect(
+        price_facts?.every(
+          ({ currency, unit, source_locator }) =>
+            currency === "USD" &&
+            unit === "million_tokens" &&
+            source_locator?.kind === "provider_key" &&
+            source_locator.value === model_id,
+        ),
+      ).toBe(true);
+    }
+    expect(parsed.pricing_inputs?.map(({ locator }) => locator.value)).toEqual([
+      "/usage/input_tokens",
+      "/usage/output_tokens",
+    ]);
+    const pricing = assembleParsedProviderPricing(
+      "typesafe",
+      observedAt,
+      [{ source, ...parsed }],
+      parsed.models,
+    );
+    if (pricing === undefined) throw new Error("Missing TypeSafe pricing");
+    expect(() => validateAdoptedTopology(pricing)).not.toThrow();
+  });
+
+  it.each([
+    ["/v1/systemone", "/v1/systemone-preview", "model endpoint"],
+    [/Use the `model` field[^\n]+/, "\n\n```text\n$&\n```", "model endpoint"],
+    ["Output tokens are free.", "Output prices vary.", "token billing"],
+    ["rate for `jev-1.16.0`", "rate for `jev-1.14.0`", "does not match its model"],
+    ["\\$42 / \\$0.042", "\\$44 / \\$0.044", "does not match its model"],
+    ["50% off", "25% off", "introductory price contract"],
+    ["January 1, 2027", "January 2, 2027", "introductory price contract"],
+    ["**1.1× the model’s rate**", "a regional surcharge", "regional endpoint tariff"],
+    [/## Regional endpoints[\s\S]+?(?=## Aliases)/, "", "regional endpoint tariff is missing"],
+  ])("rejects changed evidence (%s) rather than guessing", async (before, after, message) => {
+    const models = (await fixture("models-standard.md")).replace(before, after);
+    await expect(parse({ models })).rejects.toThrow(message);
+  });
+
   it("reads the exact model's explicit availability date without dating its sibling", async () => {
     const { models } = await parse({ models: await fixture("models-id-pricing.md") });
     expect(models.find(({ model_id }) => model_id === "jev-1.14.0")?.release_date).toBe(

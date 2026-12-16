@@ -53,7 +53,8 @@ Authenticated acquisition with `JEV_API_KEY` confirms the `models` array contain
 they cannot date the versioned target. The Models document owns the versioned release date
 and tariff. Do not make unconsumed alias metadata a refresh dependency.
 The public [homepage](https://typesafe.ai/) corroborates the USD denomination and the
-current input/free-output prices. Its workflow benchmarks and other providers' comparison
+baseline input/free-output prices. The Models page owns the introductory and regional
+conditions. Homepage workflow benchmarks and other providers' comparison
 prices are not direct TypeSafe tariffs. The [enterprise page](https://typesafe.ai/enterprise)
 and account console concern negotiated access, organization limits and data requirements;
 they do not supply another public per-model price book. Anonymous API acquisition can fail
@@ -84,10 +85,11 @@ The current table lists 64k total and 32k for state plus the longest question.
 
 ## Inference ID and price mapping
 
-The official Models page states that its model IDs select the request's `model` field and that
-aliases point to versioned model IDs accepted in that field. Its model table also publishes the
-token price. These statements establish direct price associations without validating API origins,
-authentication, request templates, release stages or capability coverage.
+The official Models page identifies `POST /v1/systemone` in its model-selection statement and
+specifies that both versioned IDs and aliases are accepted in the request's `model` field. Its
+model table also publishes the token price. These statements establish direct price associations
+without validating API origins, authentication, request templates, release stages or capability
+coverage.
 
 The parser emits one direct ID-to-`systemone` offer association for every established versioned ID
 and alias, retaining the model's exact catalog reference and source locator. Alias destinations
@@ -101,17 +103,29 @@ contract finding. Independent catalog prices remain available. Missing optional 
 does not remove price associations; response-usage extraction remains a separate accounting concern.
 
 The published long-context option costs the same per token. It therefore introduces no additional
-pricing selector. No region, protocol or service-tier choice is needed for the documented System One
-tariff. Unknown private or unreviewed IDs have no implicit association. The reviewed
-`models-id-pricing.md` fixture preserves the relevant model table, alias table and long-context
-statement from the [official Models page](https://docs.typesafe.ai/models.md).
+pricing selector. Select the published API hostname with the `endpoint` condition, not the
+caller's location or processing geography. These are rate variants of the same System One offer,
+not separate offers or service tiers. Unknown private or unreviewed IDs have no implicit
+association.
 
 ## Pricing and accounting
 
-The current price book charges $0.042 per million input tokens and explicitly makes output
-tokens free. Both billion-token and million-token amounts must agree exactly. Input text
-and structured output have separate rate terms; a zero output rate is published only from
-the explicit free-output statement. Missing or inconsistent billing evidence fails closed.
+The standard table quotes $42 per billion input tokens and $0.042 per million for each
+version. Both amounts must agree exactly. The introductory quote applies only to
+`jev-1.16.0`: $0.021 per million input tokens through December 31, 2026 (UTC).
+The standard rate for that model takes over at 00:00 UTC on January 1, 2027, which
+is also the introductory rate's exclusive end. The note does not establish a start date.
+Check the model name and ID, the quoted standard amount, the discount, and both dates before
+applying the exception; no introductory conditions transfer to sibling versions.
+
+These are the rates for the automatically routed `api.typesafe.ai` endpoint. The Models page
+specifies 1.1 times the model's rate for `api.us.typesafe.ai`, yielding $0.0231 introductory
+and $0.0462 standard per million input tokens. Retain the table cells, introductory quote and
+validity, and published multiplier as evidence for the resulting variants. If the endpoint
+tariff is missing from the current standard-price contract, do not apply the standard rate
+to every hostname. Output stays free on both endpoints because the page explicitly says so.
+Input text and structured output remain separate rate terms. Missing or inconsistent billing
+evidence fails closed.
 
 The System One offer binds input and output token signals to one request. The API's nested
 `usage.input_tokens` and `usage.output_tokens` fields establish response JSON-pointer
@@ -135,7 +149,7 @@ per-question charge is inferred.
 including the legacy vertical and current horizontal model-table layouts, with formatting
 retained where the parser depends on it. Adapter tests cover exact identity, aliases,
 capabilities, reviewed input labels and question types, the two context constraints, decimal
-pricing, commercial assembly, malformed input, index drift, unreviewed input and question-type
-labels, and claim-local usage omissions.
+pricing, endpoint and introductory validity conditions, commercial assembly, malformed input,
+index drift, unreviewed input and question-type labels, and claim-local usage omissions.
 Registering this provider does not refresh durable `data/`; collection requires a separately
 authorized live refresh.
