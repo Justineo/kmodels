@@ -4869,8 +4869,18 @@
       "evidence": "09b2cb70d09e4492d4888d3d8d76f5f58fa52010feb929b04a335ea8a36a066e",
       "sample": "c9bb36e45a34b2303bc520accd5a6869b69881b0c836e18b03b498f6d81cd66d",
       "reserved_usd": 0.090575,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.008694,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "ricursive-ai/Ripple-65B-Preview",
+          "source": "official.Context length",
+          "target": "published.0.description",
+          "observation": "Together's chat-model row lists a context length of 131072, and the public variant agrees at limits.context_tokens. However, the same variant's description claims a \"1M-token context window\" without qualifying its scope. Users could read that as the limit for this API ID and submit requests that exceed the listed limit.",
+          "counterevidence": "First-party documentation showing that this exact API variant accepts 1M tokens under a specified deployment or condition could reconcile the figures. Documentation attributing 1M only to the underlying model would explain the claim but would not resolve the missing scope in the public description. The associated first-party excerpt provides prices and deployment labels but no context limit.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
