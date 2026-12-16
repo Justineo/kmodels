@@ -67,13 +67,14 @@
         "dfc96226d8f64d04dc2b25b05287945dd6a71917a9456d34e78762362d662317",
         "d755b7569c6e5bac1ac5031d9eb780a28bbf28ab53c2ceca2c390e30d2fc980d"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-16T21:30:55.551Z",
       "run": "49912316754",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "49912316754"
+      "proof": "49912316754",
+      "refresh": "49909705228"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +88,14 @@
         "d77744054c983fff31cf7579c208cecaba0f39d0ddac128d44bc919c6c60136b",
         "d755b7569c6e5bac1ac5031d9eb780a28bbf28ab53c2ceca2c390e30d2fc980d"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-16T21:30:55.551Z",
       "run": "49912316754",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "49912316754"
+      "proof": "49912316754",
+      "refresh": "49909705228"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +109,14 @@
         "b8087a6045fca98f5a2b8216423793e60b66fc11fd75a6a93f68c0023eb0e98b",
         "d755b7569c6e5bac1ac5031d9eb780a28bbf28ab53c2ceca2c390e30d2fc980d"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-16T21:30:55.551Z",
       "run": "49912316754",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "49912316754"
+      "proof": "49912316754",
+      "refresh": "49909705228"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -140,8 +143,8 @@
       "blocker": "mismatch",
       "next": "Recapture official evidence and replay the published consumer check.",
       "audit": "vercel_inventory",
-      "at": "2026-12-16T21:48:39.224Z",
-      "run": "49912316754",
+      "at": "2026-12-16T21:50:03.097Z",
+      "run": "49913426566",
       "state": "open"
     },
     "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906": {
@@ -2326,8 +2329,8 @@
       "refresh": "49903958467",
       "refresh_attempt": 1,
       "state": "verified",
-      "published_after": "2026-12-16T21:30:08.863Z",
       "proof": "49912316754",
+      "published_after": "2026-12-16T21:30:08.863Z",
       "recovery": {
         "kind": "source_recovery",
         "id": "0caa43faeaba7b2e771f1e0c82117c83b7942c35382a38fa1925811a0529fbeb",
@@ -2504,6 +2507,62 @@
           "8877c8dbf0535972a55ff046e466dedd0eced95a9813973a2f76489918200cc3"
         ]
       }
+    },
+    "c7c30c734661ba10518275b0af9393b7c991c55d2875fe74e9327c09f0528419": {
+      "id": "c7c30c734661ba10518275b0af9393b7c991c55d2875fe74e9327c09f0528419",
+      "provider": "typesafe",
+      "triggers": [
+        "pricing_validation",
+        "provider_validation"
+      ],
+      "findings": [
+        {
+          "subject": "pricing_validation",
+          "message": "TypeSafe model endpoint contract changed",
+          "paths": []
+        },
+        {
+          "subject": "provider_quarantined",
+          "message": "TypeSafe model endpoint contract changed",
+          "paths": []
+        }
+      ],
+      "evidence": [],
+      "blocker": "missing_evidence",
+      "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation), provider_validation(provider_quarantined)",
+      "next": "Capture the missing reviewed input or provider context and replay it offline.",
+      "at": "2026-12-16T21:30:55.551Z",
+      "run": "49913426566",
+      "refresh": "49909705228",
+      "refresh_attempt": 1,
+      "state": "open"
+    },
+    "b300a06143893b33d599ff8e3386a788c2a074e253aa2e04c593e808162f435c": {
+      "id": "b300a06143893b33d599ff8e3386a788c2a074e253aa2e04c593e808162f435c",
+      "provider": "typesafe",
+      "source": "typesafe-models",
+      "triggers": [
+        "source_parse_failure"
+      ],
+      "findings": [
+        {
+          "subject": "typesafe-models",
+          "message": "TypeSafe model endpoint contract changed",
+          "paths": []
+        }
+      ],
+      "evidence": [
+        "c88e4edcbb63c0c579dc1090dc45f64bde84d74f3356ece908fe7f13716f943f",
+        "24789feef926827ef6f3aa87c9259c494fe312042e84d061c1e5cb0044107464"
+      ],
+      "blocker": "selected",
+      "detail": "Run offline repair and verify the published consumer.",
+      "next": "Run offline repair and verify the published consumer.",
+      "at": "2026-12-16T21:30:55.551Z",
+      "run": "49913426566",
+      "refresh": "49909705228",
+      "refresh_attempt": 1,
+      "state": "open"
     }
   },
   "budget": {
@@ -6498,8 +6557,8 @@
         "/inventory/typesafe-ai/jev-1.16.0"
       ],
       "rules": [],
-      "at": "2026-12-16T21:48:39.224Z",
-      "run": "49912316754",
+      "at": "2026-12-16T21:50:03.097Z",
+      "run": "49913426566",
       "generated_at": "2026-12-16T21:30:55.551Z",
       "catalog_version": "d755b7569c6e5bac1ac5031d9eb780a28bbf28ab53c2ceca2c390e30d2fc980d",
       "status": "mismatch",
