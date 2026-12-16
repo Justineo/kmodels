@@ -40,18 +40,18 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-16T07:02:58.447Z",
+      "audited_snapshot_at": "2026-12-16T08:02:50.438Z",
       "evidence": [
-        "5f2f0e5597d960a8a7fe929ec5fbb1195c235d004943356099e9f31f0be0a897",
+        "5db729c0daafb5590023feb3b5b2bbcf67eda3e724988d343588bbfbc6534f21",
         "05a80ecd7b7f75728470b4e3b85bc44efe73824100a2afe7af8dac1336fa4273",
         "115c5159f067f49d935b447608099bae407222ac99d69ee72520fdf568dd1191",
-        "71a3664d53666abd90ab785682b7ec86f1a41151761d27356d1aff140c1d4209"
+        "007559314a0de04cd26782ae6d95d4a6a986b2d0ba17f32d12e0a9ddc7374057"
       ],
       "blocker": "inconclusive",
       "next": "Recapture official evidence and replay the published consumer check.",
       "audit": "nvidia_embed_qa",
-      "at": "2026-12-16T07:19:41.582Z",
-      "run": "49741748988",
+      "at": "2026-12-16T08:14:05.741Z",
+      "run": "49751089990",
       "state": "open"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
@@ -1451,9 +1451,9 @@
       "blocker": "missing_evidence",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation), provider_validation(provider_quarantined)",
       "next": "Capture the missing reviewed input or provider context and replay it offline.",
-      "at": "2026-12-16T07:02:58.447Z",
-      "run": "49741764419",
-      "refresh": "49740116205",
+      "at": "2026-12-16T08:02:50.438Z",
+      "run": "49751089990",
+      "refresh": "49749302410",
       "refresh_attempt": 1,
       "state": "open"
     },
@@ -1472,15 +1472,15 @@
         }
       ],
       "evidence": [
-        "1fb8d2fcbfa35ff18b92fc1e313ead00cc9267a42ce1f8d2e417fca0098bdd7e",
-        "3a82721ef2ac4b7300d1da0821d6e474b4f90199b6bccedeb0378cc13843f396"
+        "dea9e30f4be467b820993cf819bbce5ccd24673792f278dc0cb1650194215d62",
+        "8be258aa4582430d19a77cab8dd429d6cc9c25e22805f189d934ecf697d90c12"
       ],
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 49218572249 and obtain new verification feedback before repeating these inputs.",
       "next": "Inspect run 49218572249 and obtain new verification feedback before repeating these inputs.",
-      "at": "2026-12-16T07:02:58.447Z",
-      "run": "49741764419",
-      "refresh": "49740116205",
+      "at": "2026-12-16T08:02:50.438Z",
+      "run": "49751089990",
+      "refresh": "49749302410",
       "refresh_attempt": 1,
       "state": "open"
     },
@@ -1894,15 +1894,15 @@
         }
       ],
       "evidence": [
-        "52256a2840e49275184a408efabd87dfc013012ab109333cb0b88c2cee7cf76d",
-        "c30be21f6d2cf37147c6ac20ddb5d9a82f00776059b600eab04e5c98fbc026bd"
+        "b8a3d43a1dab46aff495b27261f689ef4d2c8ca8802fa62a5fde30cc6f013eb6",
+        "752d8074a6ce25ca157fba143d187c23433d10fba8d73814ae20dc0c1fe77c0e"
       ],
       "blocker": "discovery_review",
       "detail": "Review the index and discovery policy, then capture current provider inputs and verify assembly and pricing.",
       "next": "Review the index and discovery policy, then capture current provider inputs and verify assembly and pricing.",
-      "at": "2026-12-16T07:02:58.447Z",
-      "run": "49741764419",
-      "refresh": "49740116205",
+      "at": "2026-12-16T08:02:50.438Z",
+      "run": "49751089990",
+      "refresh": "49749302410",
       "refresh_attempt": 1,
       "state": "open"
     },
@@ -1929,9 +1929,65 @@
       "blocker": "missing_evidence",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation), provider_validation(provider_quarantined)",
       "next": "Capture the missing reviewed input or provider context and replay it offline.",
-      "at": "2026-12-16T07:02:58.447Z",
-      "run": "49741764419",
-      "refresh": "49740116205",
+      "at": "2026-12-16T08:02:50.438Z",
+      "run": "49751089990",
+      "refresh": "49749302410",
+      "refresh_attempt": 1,
+      "state": "open"
+    },
+    "2d00d476827ad76d4c0a2febea9052244846edd36ab8a387506ac827be72b25f": {
+      "id": "2d00d476827ad76d4c0a2febea9052244846edd36ab8a387506ac827be72b25f",
+      "provider": "meta",
+      "triggers": [
+        "pricing_validation",
+        "provider_validation"
+      ],
+      "findings": [
+        {
+          "subject": "pricing_validation",
+          "message": "Meta Muse Ember long-context pricing rule changed",
+          "paths": []
+        },
+        {
+          "subject": "provider_quarantined",
+          "message": "Meta Muse Ember long-context pricing rule changed",
+          "paths": []
+        }
+      ],
+      "evidence": [],
+      "blocker": "missing_evidence",
+      "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation), provider_validation(provider_quarantined)",
+      "next": "Capture the missing reviewed input or provider context and replay it offline.",
+      "at": "2026-12-16T08:02:50.438Z",
+      "run": "49751089990",
+      "refresh": "49749302410",
+      "refresh_attempt": 1,
+      "state": "open"
+    },
+    "4f6884a8b80d39c4460c28cc640daa892300a5a2f2c4b54a1b949ba4bd2c961f": {
+      "id": "4f6884a8b80d39c4460c28cc640daa892300a5a2f2c4b54a1b949ba4bd2c961f",
+      "provider": "meta",
+      "source": "meta-model-api",
+      "triggers": [
+        "source_parse_failure"
+      ],
+      "findings": [
+        {
+          "subject": "meta-model-api",
+          "message": "Meta Muse Ember long-context pricing rule changed",
+          "paths": []
+        }
+      ],
+      "evidence": [
+        "b9f0e6ec5d0211cf684699bd2dc8fa63d63c78890abc435af39e8fe2062a6257",
+        "9532ea0183e28e335e4d959f6479bbafa80bc854d31994ed4973a094de1735f1"
+      ],
+      "blocker": "selected",
+      "detail": "Run offline repair and verify the published consumer.",
+      "next": "Run offline repair and verify the published consumer.",
+      "at": "2026-12-16T08:02:50.438Z",
+      "run": "49751089990",
+      "refresh": "49749302410",
       "refresh_attempt": 1,
       "state": "open"
     }
@@ -5023,16 +5079,16 @@
         "/models/nvidia/embed-qa-4/lifecycle"
       ],
       "failed_paths": [],
-      "at": "2026-12-16T07:19:41.582Z",
-      "run": "49741748988",
-      "generated_at": "2026-12-16T07:02:58.447Z",
-      "catalog_version": "1ec15d2e16b4ae0631fbebaf1439f431600819a0b76ac75782da6c6cd11ced77",
+      "at": "2026-12-16T08:14:05.741Z",
+      "run": "49751089990",
+      "generated_at": "2026-12-16T08:02:50.438Z",
+      "catalog_version": "70e1fd32d7248a3641618ec896fbbe4cb503be660c17f4561c8e07a1f5928c48",
       "status": "inconclusive",
       "evidence": [
-        "5f2f0e5597d960a8a7fe929ec5fbb1195c235d004943356099e9f31f0be0a897",
+        "5db729c0daafb5590023feb3b5b2bbcf67eda3e724988d343588bbfbc6534f21",
         "05a80ecd7b7f75728470b4e3b85bc44efe73824100a2afe7af8dac1336fa4273",
         "115c5159f067f49d935b447608099bae407222ac99d69ee72520fdf568dd1191",
-        "71a3664d53666abd90ab785682b7ec86f1a41151761d27356d1aff140c1d4209"
+        "007559314a0de04cd26782ae6d95d4a6a986b2d0ba17f32d12e0a9ddc7374057"
       ]
     },
     "cerebras_inventory": {
