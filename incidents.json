@@ -67,13 +67,13 @@
         "6ad4120b5d3c8c2045caa3cd5b2ad5112090da7d9b5a95318c4f69a226bee996",
         "4036fae0d5e19db0701f2b5d078b26d25e9a5bf82f0d0b19128409706c60f423"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-16T22:02:48.418Z",
       "run": "49918853002",
       "refresh": "49915959460",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "25e984939ee47d0615bfb2f61c98f9ecaa14999cbaa8f25dd888b0759fb9db10",
         "4036fae0d5e19db0701f2b5d078b26d25e9a5bf82f0d0b19128409706c60f423"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-16T22:02:48.418Z",
       "run": "49918853002",
       "refresh": "49915959460",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "bc16b3c5ffd75aa3d363fd551a5f10343a6dd1836942d4b6331e6369094542ff",
         "4036fae0d5e19db0701f2b5d078b26d25e9a5bf82f0d0b19128409706c60f423"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-16T22:02:48.418Z",
       "run": "49918853002",
       "refresh": "49915959460",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -131,7 +131,6 @@
           ]
         }
       ],
-      "audited_snapshot_at": "2026-12-16T21:30:55.551Z",
       "evidence": [
         "1886f79e0238f79aa6527ef3294b9b320c58b3549eccc2317a76d7c285e25ef2",
         "6e1c47a36e7f6888e8c49741f9b7d117ac069c4a5da721a953cdc96212ad16ca",
@@ -142,7 +141,8 @@
       "audit": "vercel_inventory",
       "at": "2026-12-16T22:17:44.387Z",
       "run": "49918853002",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-16T21:30:55.551Z"
     },
     "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906": {
       "id": "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906",
@@ -3387,6 +3387,19 @@
         "estimated_usd": 1.286998,
         "observed_usd": 1.286998,
         "outcome": "auto_push"
+      },
+      {
+        "run_id": "49918853002",
+        "run_attempt": 1,
+        "provider_id": "meta",
+        "continuation_identity": "f988c5727d78f41f4ccc2c4582e3a088abafeb4d7b9d1e1d68cabd4bd3fbf841",
+        "incident_fingerprint": "35523867f2faa813ee39d3bb0e5c61cea98ad7247b8b6ae6ce9026cf47dfdd83",
+        "recorded_at": "2026-12-16T22:18:54.819Z",
+        "usage_known": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "estimated_usd": 2,
+        "outcome": "reserved"
       }
     ]
   },
