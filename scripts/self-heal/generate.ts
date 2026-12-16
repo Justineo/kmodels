@@ -95,6 +95,11 @@ function buildTaskPrompt(
   );
   return [
     `Repair actionable catalog drift for provider "${target.provider_id}".`,
+    ...(target.reproduce_run
+      ? [
+          `Run ${target.reproduce_run} produced no patch. A later refresh independently reproduced the failure. Check file ownership before editing and use the current replay to test a different approach.`,
+        ]
+      : []),
     "",
     "Rules:",
     `1. Read the relevant sections of docs/self-heal.md and docs/providers/${target.provider_id}.md. Use targeted excerpts to keep model context small.`,
@@ -379,7 +384,9 @@ export async function runGenerate(options: {
     const baseSha = codex?.base ?? runGit(["rev-parse", "HEAD"], cwd).trim();
     const preflight =
       codex === undefined
-        ? undefined
+        ? target.reproduce_run
+          ? "Reproduction requires an isolated baseline replay"
+          : undefined
         : preflightEvidenceReplay(
             cwd,
             baseSha,

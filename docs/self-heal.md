@@ -8,6 +8,25 @@ Generation and verification operate on isolated checkouts. Publication adopts th
 verified patch. The journal records settlement before requesting a refresh. Deployment
 independently proves recovery. An idle refresh can still have outstanding incidents.
 
+## What lets work proceed
+
+Each decision must name the fact it protects and the next observation that can change
+the result. Scope a failed check to the affected source, proposal or consumer. Unrelated
+checks continue with their own evidence.
+
+| Decision     | Evidence needed to proceed                                              | Recovery path                                                                                                     |
+| ------------ | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Acquisition  | Reviewed host, bounded directory and complete responses                 | Recapture missing public inputs. Replay a proven directory move. Preserve ambiguous changes for discovery review. |
+| Selection    | Reproducible failure on the current source or provider                  | Queue eligible siblings independently. Preserve blocked inputs and the reason in the triage packet.               |
+| Generation   | Settled history, reserved budget and failing baseline                   | Resume verified feedback or reproduce a failed session under the limits below.                                    |
+| Verification | Owned diff, before/after replay, passing sibling and publication checks | Reuse an interrupted proposal without model spend. Review shared code outside the provider writer.                |
+| Delivery     | Current main and the exact verified bytes                               | Retry stale publication from current main and check the resulting commit.                                         |
+| Consumer     | Deployment receipt and the affected fresh public exports                | Recheck unavailable sources, investigate confirmed mismatches, and close only the matching obligations.           |
+
+An unknown source contract, missing credentials or a change to the verifier itself can
+require maintainer review. The writer cannot broaden its own permissions. Extract shared
+decoding into a separate module when it would otherwise prevent repair of a provider parser.
+
 ## Incident evidence and publication
 
 The `catalog-incidents` branch holds a data-only `incidents.json` ledger. Its Git history
@@ -30,14 +49,21 @@ counts as a repair attempt.
 A zero per-run or window ceiling disables paid generation. A manual `observe_only` run
 applies a zero ceiling without changing repository configuration. Triage still records every
 source or provider group, its evidence or missing input, the budget decision, and its next
-step. For recorded attempts, a paid retry of the same diagnostic and extractor version
-requires unused verifier feedback for a replay-proven patch. Triage must recover that exact
-patch and feedback before scheduling the retry. A change elsewhere in the repository or
-expiration of the spend window cannot authorize it. Rolling spend limits still apply.
+step. Retrying a rejected patch requires unused verifier feedback for a replay-proven
+patch. Triage must recover that exact patch and feedback before scheduling the retry.
 
-An upstream inventory can recover without a patch. For a root inventory-count rejection,
-deployment verifies a newer, changed source digest, a positive parsed inventory, fresh
-accepted catalog and pricing, and the actual provider, model and pricing export bytes.
+When generation ended with `no_patch` or `generate_failed` and there is no patch or
+feedback, a later refresh can earn one additional attempt per diagnostic and extractor
+version. The observation must be at least one rolling window newer, name a refresh run
+and attempt, and carry bound evidence and a fingerprint for a pure source parse failure.
+New work takes priority. Admission rechecks the selected observation and prior attempt
+in the journal. The isolated preflight must reproduce the failure before payment.
+Settlement records a single-use digest. Unrelated commits, clock expiry alone, manual
+probes and repeated HTML churn cannot renew it. Existing budget ceilings still apply.
+
+A source can recover without an automated patch. For a parse failure, deployment
+requires a changed digest or extractor, a positive parse, fresh accepted catalog and
+pricing where offered, and the actual provider, model and applicable pricing export bytes.
 Only the matching source incident and quarantine findings repeating the same failure from
 the same run receive this recovery receipt. It proves current availability and makes no
 claim about the cause of the historical failure.
@@ -51,11 +77,15 @@ artifact. Only its ID and the discrepancy flag pass through workflow outputs.
 
 - For a published source parse, contract or pricing repair, the audit binds the observation,
   publishing run, patch digest and revision. It checks a later accepted refresh, successful
-  fetch state, positive extraction, no remaining repair candidate on that source and the
-  four exact deployed assets. A pricing repair needs a normalized rate carrying that source's
+  fetch state, positive extraction, no remaining failure of that obligation and the
+  exact deployed assets. A catalog-only manifest requires the two catalog assets and
+  explicit unobserved pricing. A pricing repair needs a normalized rate carrying that source's
   evidence in the fresh public lookup. A catalog repair needs every source-owned model UID
   in the public partition. The same bytes may succeed under a corrected extractor. This
-  receipt verifies publication and resolution of the source diagnostic. Dedicated semantic
+  receipt verifies publication and resolution of the source diagnostic. For a parse-only
+  incident, separately recorded, fully enumerated accepted field signals stay open as
+  their own work. A rejection, incomplete evidence or pricing failure still blocks closure.
+  Dedicated semantic
   checks still own individual field and price correctness. Older reports cannot reopen
   or repurchase a published repair. A later recurrence is a new observation.
 - The NVIDIA, Cerebras and Vercel inventory checks enumerate the IDs in the provider's
@@ -125,8 +155,9 @@ providers refresh stale survey samples. Order matching official rows by lost rat
 changed quotes and then other gaps. Attach the stored website summary to the exact exported
 variant UID only when the captured, deployed and local snapshots agree. Historical samples
 never inherit current quotes. Interleave an unflagged row after three flagged rows when possible. Keep the reason
-and expected answer out of the review packet. An incident blocked on missing evidence may coexist
-with independent discovery. Survey nominations still need fresh reproduction. Existing budget
+and expected answer out of the review packet. A pending publication holds its provider.
+An open audit holds that specific check. Other deferred incidents can coexist with independent
+discovery on verified samples. Survey nominations still need fresh reproduction. Existing budget
 and deduplication rules apply.
 
 The trusted source audit runs on public inputs during collection and offline replay. It checks
@@ -312,8 +343,8 @@ their own scope. Normal code review, validation and scheduled catalog publicatio
      `parseReplayContext()` (shared with `scripts/replay-catalog-evidence.ts`; `sagemaker-pricing`
      is self-contained and requires no external catalog context) before admitting any target.
      Records each decision and deferral reason in the job summary and preserves the decision even
-     when generation is skipped. Uploads replay bytes for the selected target and for discovery
-     review. For attempts predating the durable journal, triage defers an identical incident for the rolling budget
+     when generation is skipped. Uploads replay bytes for the selected target, incomplete
+     attempts and discovery review. For attempts predating the durable journal, triage defers an identical incident for the rolling budget
      window after a paid generation or semantic rejection. A blocked verifier or failed
      publication is eligible again at the next matching refresh, even when the remaining
      balance cannot fund a new generation. Triage binds the saved proposal to its original
@@ -335,7 +366,10 @@ their own scope. Normal code review, validation and scheduled catalog publicatio
      A patch that passed source replay and failed only change validation can seed another
      repair. A partially repaired source is also reusable when independent replay confirms that
      all targets reproduce, at least one improves, and no target or sibling regresses. Prefer
-     a candidate that already satisfied every replay obligation. All three artifacts share
+     a candidate that already satisfied every replay obligation. A reproduced parse failure
+     that becomes a positive parse with new accepted field signals can also seed continuation
+     on the same evidence. It still fails publication until the remaining diagnostics clear.
+     All three artifacts share
      the budget ledger's 14-day history. Verification records a bounded excerpt of failing
      checks and assertion details.
      For older receipts triage reads annotations from that verify attempt, falling back to

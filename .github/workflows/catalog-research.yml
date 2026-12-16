@@ -29,12 +29,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/void-deploy.yml/runs?branch=main&status=success&per_page=1")
-          read -r id attempt <<< "$(jq -er '.workflow_runs[0]|[.id,.run_attempt]|@tsv' <<< "$runs")"
           root="$RUNNER_TEMP/survey"
           mkdir -p "$root"
-          gh run download "$id" -n "publication-audits-$id-$attempt" -D "$RUNNER_TEMP/deployed"
+          id=$(bash scripts/self-heal/deployed-evidence.sh "$RUNNER_TEMP/deployed")
           mkdir "$root/baseline"
+          cp "$RUNNER_TEMP/deployed/deployment.json" "$root/baseline/"
+          shopt -s nullglob
           for file in "$RUNNER_TEMP"/deployed/*/result.json; do
             sub=$(basename "$(dirname "$file")")
             mkdir "$root/baseline/$sub"

@@ -34,7 +34,7 @@ import {
 import { sagemakerOpenSpecs } from "./sagemaker-sdk.ts";
 import { mapConcurrent } from "./concurrency.ts";
 import { modelIdSchema } from "./identity.ts";
-import { geminiStudioMarkdown } from "./gemini.ts";
+import { geminiStudioMarkdown } from "./gemini-studio.ts";
 import type { SourceManifest } from "./manifests.ts";
 import { sha256 } from "./io.ts";
 import { indexRelocation, ownsCanonical, plainDocument } from "./index-relocation.ts";

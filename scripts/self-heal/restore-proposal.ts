@@ -231,6 +231,7 @@ export async function restorePriorProposal(
   cwd = process.cwd(),
 ): Promise<void> {
   const target = await readActionableTriage(join(packet, "target.json"));
+  if (target.reproduce_run) return;
   const identity = continuationIdentity(target);
   const ledger = await readBudgetLedger(ledgerPath);
   const entries = ledger.entries

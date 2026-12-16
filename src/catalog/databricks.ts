@@ -2,7 +2,7 @@ import { load } from "cheerio";
 import { z } from "zod";
 import { linkedBundleSchema } from "./bundle.ts";
 import { extractDatabricksPricingInputs } from "./databricks-accounting.ts";
-import { geminiStudioMarkdown, studioPriceMarkup } from "./gemini.ts";
+import { geminiStudioMarkdown, studioPriceMarkup } from "./gemini-studio.ts";
 import { modelIdSchema } from "./identity.ts";
 import type { SourceParseInput as Input, SourceParseResult } from "./source-parse.ts";
 import { baseModel } from "./model.ts";

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, it } from "vite-plus/test";
 import { parseSource } from "../src/catalog/adapters.ts";
+import { retainSourceFacts } from "../src/catalog/collector.ts";
 import { manifests, type ProviderManifest, type SourceManifest } from "../src/catalog/manifests.ts";
 import { baseModel } from "../src/catalog/model.ts";
 import { geminiInferenceFixtures } from "./gemini-inference-fixture.ts";
@@ -52,6 +53,88 @@ it("uses method observations positively without inventing absent streaming or Ba
     streaming: "unknown",
     batch: true,
   });
+});
+
+it("binds anchored Interactions tables to the declared beta POST outside examples", async () => {
+  const { catalog: bundle } = await geminiInferenceFixtures();
+  const ids = [
+    "gemini-4-argon",
+    "gemini-2.5-flash",
+    "gemini-2.5-pro",
+    "gemini-2.5-flash-lite",
+    "gemini-3.5-flash",
+  ];
+  const header = "> ## AI Agent Context\n> https://aistudio.google.com/llms.txt\n";
+  const overview =
+    header +
+    "## Supported models & agents {#supported-models-agents}\n\n|Model Name|Type|Model ID|\n|---|---|---|\n" +
+    ids.map((id) => "|Model|Model|`" + id + "`|\n").join("");
+  const post = "`POST` `https://generativelanguage.googleapis.com/v1beta/interactions`";
+  const parse = (intro: string, table = overview) =>
+    parseSource({
+      provider,
+      source: catalog,
+      observedAt: at,
+      body: JSON.stringify({
+        ...bundle,
+        documents: bundle.documents.map((d) =>
+          d.url.endsWith("interactions-overview")
+            ? { ...d, body: table }
+            : d.url.endsWith("interactions-api")
+              ? { ...d, body: header + "# Creating an interaction\n" + intro }
+              : d,
+        ),
+      }),
+    }).models;
+  expect(
+    parse(post)
+      .filter((m) => m.api_endpoints?.some((e) => e.name === "interactions.create"))
+      .map((m) => m.model_id)
+      .sort(),
+  ).toEqual(ids.toSorted());
+  for (const invalid of [
+    post.replace("v1beta", "v1"),
+    "~~~\n" + post + "\n~~~",
+    "## Examples\n" + post,
+    post + "\n" + post,
+  ])
+    expect(() => parse(invalid)).toThrow(/create endpoint/);
+  expect(() => parse(post, overview.replace("Supported", "Unsupported"))).toThrow(
+    /supported-model table/,
+  );
+});
+
+it("does not restore withdrawn Interactions membership from an unavailable account inventory", () => {
+  const id = "gemini-4-argon";
+  const current = baseModel({
+    providerId: "gemini",
+    id,
+    name: id,
+    sourceId: catalog.id,
+    observedAt: at,
+  });
+  const interaction = { name: "interactions.create", path: "/v1beta/interactions" };
+  const generate = { name: "generateContent", path: `/v1beta/models/${id}:generateContent` };
+  const old = {
+    ...current,
+    source_refs: [catalog.id, api.id],
+    api_endpoints: [interaction, generate],
+    capabilities: { ...current.capabilities, streaming: true },
+  };
+  const fallback = retainSourceFacts([current], [old], api).models[0];
+  expect(fallback?.api_endpoints).toEqual([generate]);
+  expect(fallback?.capabilities.streaming).toBe("unknown");
+  const stream = {
+    name: "streamGenerateContent",
+    path: `/v1beta/models/${id}:streamGenerateContent`,
+  };
+  const active = retainSourceFacts(
+    [{ ...current, api_endpoints: [interaction] }],
+    [{ ...old, api_endpoints: [stream] }],
+    api,
+  ).models[0];
+  expect(active?.api_endpoints).toEqual(expect.arrayContaining([stream, interaction]));
+  expect(active?.capabilities.streaming).toBe(true);
 });
 
 it("takes Interactions streaming only from agreeing typed request declarations", async () => {

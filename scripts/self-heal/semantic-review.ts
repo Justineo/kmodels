@@ -75,6 +75,7 @@ import {
 const json = (path: string) => readFile(path, "utf8").then((s) => JSON.parse(s) as unknown);
 const save = (path: string, value: unknown) => writeFile(path, JSON.stringify(value));
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const snapshotSchema = z.object({ generatedAt: z.iso.datetime(), coreCatalogVersion: digest });
 const evidenceMeta = z.object({
   kind: z.enum(reviewKinds),
   observed_at: z.iso.datetime(),
@@ -87,7 +88,7 @@ const evidenceMeta = z.object({
   }),
   status: z.literal("verified"),
   source: z.url(),
-  snapshot: z.object({ generatedAt: z.iso.datetime(), coreCatalogVersion: digest }),
+  snapshot: snapshotSchema,
 });
 async function evidence(root: string, kind: ReviewKind) {
   const dir = join(root, kind);
@@ -249,7 +250,12 @@ async function researchSample(
     await save(join(dir, "research-cards.json"), cards);
   }
 }
-async function deployedSnapshot(root: string) {
+export async function deployedSnapshot(root: string) {
+  const receipt = z
+    .object({ snapshot: snapshotSchema.optional() })
+    .parse(await json(join(root, "deployment.json")));
+  if (receipt.snapshot) return receipt.snapshot;
+  // Receipts from before snapshot identity was recorded need a verified inventory.
   for (const kind of reviewKinds.filter((k) => !isCatalogReview(k))) {
     const meta = evidenceMeta.safeParse(
       await json(join(root, kind, "result.json")).catch(() => null),
@@ -465,8 +471,7 @@ async function plan(root: string, history: string, out: string) {
       Object.values(ledger.incidents).some(
         (i) =>
           i.provider === auditCase(kind).provider &&
-          i.state !== "verified" &&
-          i.blocker !== "missing_evidence",
+          (i.state === "awaiting_publication" || (i.state === "open" && i.audit === kind)),
       )
     )
       continue;
@@ -479,7 +484,7 @@ async function plan(root: string, history: string, out: string) {
         if (e.code === "ENOENT") return;
         throw e;
       });
-      const candidate = raw && evidenceMeta.parse(JSON.parse(raw));
+      const candidate = raw && evidenceMeta.safeParse(JSON.parse(raw)).data;
       if (
         candidate &&
         candidate.source === auditCase(kind).guide &&
@@ -504,6 +509,18 @@ async function plan(root: string, history: string, out: string) {
         await rm(join(out, kind), { recursive: true, force: true });
         continue;
       }
+    if (!isCatalogReview(kind)) {
+      const meta = evidenceMeta.safeParse(
+        await json(join(origin, kind, "result.json")).catch(() => null),
+      ).data;
+      if (
+        !meta ||
+        meta.kind !== kind ||
+        meta.snapshot.generatedAt !== snapshot.generatedAt ||
+        meta.snapshot.coreCatalogVersion !== snapshot.coreCatalogVersion
+      )
+        continue;
+    }
     const captured = await evidence(origin, kind);
     const { support } = captured;
     const sameSnapshot = live && matchesLocal(captured.meta.snapshot);

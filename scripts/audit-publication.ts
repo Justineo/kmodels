@@ -15,6 +15,7 @@ import { anthropicQuotes, captureAnthropicPrices } from "./anthropic-price-contr
 
 import { isDeepStrictEqual } from "node:util";
 import { linkedBundleSchema } from "../src/catalog/bundle.ts";
+import { cardRecords } from "../src/catalog/nvidia-card-records.ts";
 import type { SourceManifest } from "../src/catalog/manifests.ts";
 import { cerebrasQuotes } from "../src/catalog/cerebras-price-audit.ts";
 import { z } from "zod";
@@ -420,11 +421,30 @@ export function modelConsumer(
   }
   const rows = index.models.filter((m) => m.model_id === "nvidia/embed-qa-4");
   const $ = loadHtml(guide);
+  const configs = [...cardRecords($)].filter((row) => row.artifactName !== undefined);
+  const retired = z.object({
+    artifactName: z.literal("embed-qa-4"),
+    attributes: z.object({
+      deprecationNotice: z
+        .string()
+        .startsWith(
+          "This API will be deprecated on 07/30/2025. It will no longer be supported after 07/30/2025.",
+        ),
+    }),
+  });
   $("script,style").remove();
+  const heading = $("h1").text().trim();
+  const notice =
+    heading === "embed-qa-4" && $("body").text().includes("This NIM Endpoint has been deprecated");
+  const embedded =
+    $("title").text().trim() === "embed-qa-4 Model by NVIDIA | NVIDIA NIM" &&
+    (!heading || heading === "embed-qa-4") &&
+    configs.length === 1 &&
+    retired.safeParse(configs[0]).success;
   const owned =
+    $('link[rel="canonical"]').length === 1 &&
     $('link[rel="canonical"]').attr("href") === cases.nvidia_embed_qa.guide &&
-    $("h1").text().trim() === "embed-qa-4" &&
-    $("body").text().includes("This NIM Endpoint has been deprecated");
+    (notice || embedded);
   return {
     complete: owned && fresh,
     checks: [

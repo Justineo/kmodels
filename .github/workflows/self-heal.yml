@@ -239,7 +239,7 @@ jobs:
             triage --require-source-evidence
             status="$(jq -r '.status // ""' "$PACKET/target.json")"
           fi
-          jq --raw-output0 '(.target.evidence_files[]?, (.skipped_providers[] | select(.reason == "discovery_review") | .evidence_files[]?)) | (.relative_path, .context_relative_path) | strings' "$PACKET/target.json" |
+          jq --raw-output0 '(.target.evidence_files[]?, (.skipped_providers[] | select(.reason == "discovery_review" or .reason == "recent_incomplete_repair") | .evidence_files[]?)) | (.relative_path, .context_relative_path) | strings' "$PACKET/target.json" |
             (
               cd "$WORK/evidence"
               xargs -0 -r cp --parents -t "$PACKET/evidence" --
@@ -250,6 +250,10 @@ jobs:
             echo "::warning title=Catalog discovery requires review::See the source, findings and bound evidence in the triage packet."
           fi
           provider="$(jq -r '.target.provider_id // ""' "$PACKET/target.json")"
+          jq -r '.skipped_providers[] | select(.reason == "recent_incomplete_repair" or .reason == "missing_evidence") |
+            "::warning title=Unresolved catalog repair::" + .provider_id + "/" + (.source_id // "provider") + " — " + .reason + ". See the triage packet for required evidence and prior attempts."' "$PACKET/target.json"
+          jq -r '.outcomes[] | select(.status == "inconclusive" or .status == "deferred") |
+            "::warning title=Publication evidence unavailable::" + .kind + " needs a renewed source check. Inspect the consumer investigation artifact."' "$PACKET/investigations.json"
           {
             echo "### Self-heal triage"
             echo
@@ -258,6 +262,7 @@ jobs:
               "- Findings evaluated: " + (.total_candidates | tostring),
               "- Source or provider incidents: " + ((.skipped_providers | length) + (if .target then 1 else 0 end) | tostring),
               (if .target then "- Selected: " + .target.provider_id + "/" + (.target.source_id // "provider") else empty end),
+              (if .target.reproduce_run then "- Independent reproduction after run " + .target.reproduce_run else empty end),
               (.budget_reasons[]? | "- Budget: " + .),
               (.skipped_providers[]? | "- " + .provider_id + (if .source_id then "/" + .source_id else "" end) + ": " + .reason + (if .detail then " — " + .detail else "" end))
             ' "$PACKET/target.json"

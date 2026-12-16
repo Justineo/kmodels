@@ -21,6 +21,24 @@ const REDACTION_PLACEHOLDER_PATTERN = /\[(?:source|resource|account|identity|cre
 export const feedbackDigest = (patch: string, feedback: string) =>
   sha256(stableCompactJson([patch, feedback]));
 
+// A session that produced no proposal cannot yield verifier feedback. Allow
+// one independent reproduction per repair input, never one per refresh.
+export const reproductionDigest = (inputs: string) => sha256("reproduction/" + inputs);
+
+export function canReproduce(
+  last: z.infer<typeof incidentLedger>["attempts"][string],
+  observed: string,
+  windowHours: number,
+) {
+  return (
+    (last.outcome === "no_patch" || last.outcome === "generate_failed") &&
+    !last.patch &&
+    !last.feedback &&
+    !last.used.includes(reproductionDigest(last.inputs)) &&
+    Date.parse(observed) >= Date.parse(last.at) + windowHours * 3_600_000
+  );
+}
+
 // A retry may keep the same diagnostic while the exact evidence or context changes.
 export const targetDigest = (target: SelfHealTarget) => sha256(stableCompactJson(target));
 /**

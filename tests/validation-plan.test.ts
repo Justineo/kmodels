@@ -186,6 +186,9 @@ it("keeps generated-data consumers of a shared manifest alongside the fixture un
 
 it.each([
   [".github/workflows/self-heal.yml", "tests/self-heal.test.ts"],
+  [".github/workflows/semantic-review.yml", "tests/deployed-evidence.test.ts"],
+  [".github/workflows/catalog-research.yml", "tests/deployed-evidence.test.ts"],
+  ["scripts/self-heal/deployed-evidence.sh", "tests/deployed-evidence.test.ts"],
   [".github/workflows/catalog.yml", "tests/catalog-refresh-recovery.test.ts"],
   ["scripts/publish-catalog-refresh.sh", "tests/catalog-refresh-recovery.test.ts"],
   [".github/workflows/void-deploy.yml", "tests/void-deploy-recovery.test.ts"],

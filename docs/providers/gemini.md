@@ -71,6 +71,12 @@ replayable. Fixed
 first-party companions provide lifecycle, changelog, Gemma identity, and Interactions routes. This
 source owns model identity and does not depend on the pricing page.
 
+The Interactions overview owns membership through its unique supported-model section,
+including anchored Markdown headings. The beta create reference must declare a single
+POST to the exact Interactions URL before any examples or request sections. Both plain
+and styled Markdown methods are supported. Only AI Studio markup decoding is shared
+with Databricks. Gemini owns membership, endpoint interpretation and validation.
+
 Model-page capability flags follow each labeled section's own support marker, including
 attributed AI Studio badges and legacy HTML support spans. Parameter-option exclusions in
 explanatory prose do not negate their parent capability. Missing, unrecognized or conflicting
@@ -150,6 +156,9 @@ input mapping; rates, sibling mappings, and model identity still refresh.
 
 The authenticated `/v1beta/models` source is an optional account-scoped inventory overlay enabled
 by `GEMINI_API_KEY`. It enriches existing public rows and never creates the global catalog.
+If the inventory is unavailable, retain only method names and paths that the Models API
+parser can produce for that ID. Retained streaming needs a matching streaming method.
+The merged prior catalog cannot restore a withdrawn public Interactions route.
 The paginated Models API owns model metadata and explicit positive method observations, not public
 tariffs. Its method list does not establish a negative for omitted streaming or Batch variants;
 unknown methods likewise cannot erase an independently recognized positive. The already collected

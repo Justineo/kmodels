@@ -74,6 +74,7 @@ const PROTECTED_CORE_CATALOG_FILES = new Set([
   "src/catalog/fetch.ts",
   "src/catalog/io.ts",
   "src/catalog/manifests.ts",
+  "src/catalog/nvidia-card-records.ts",
   "src/catalog/pricing-adapter.ts",
   "src/catalog/pricing-assembly.ts",
   "src/catalog/pricing-canonical.ts",
@@ -1175,6 +1176,24 @@ export function evaluateBeforeAfterReplay(params: {
     }
     const candidateDriftKeys = nonExtensionContractDiagnosticKeys(candidateContractCounts);
     if (candidateDriftKeys.length > 0) {
+      // A successful parse can expose previously unreachable fields. Preserve
+      // the work for independent continuation, never for publication.
+      if (
+        candidateSummary.models.length &&
+        candidateSummary.source_hash &&
+        matchingCandidates.every((c) => c.source_hash === candidateSummary.source_hash) &&
+        candidateReasons.size === 0 &&
+        candidateSummary.contract_reject_findings === 0 &&
+        candidateRejectContractCounts.size === 0 &&
+        candidateSummary.contract_diagnostic_counts &&
+        candidateSummary.contract_findings?.length &&
+        candidateSummary.contract_findings_total === candidateSummary.contract_findings?.length &&
+        candidateSummary.contract_findings?.every(
+          (f) => "disposition" in f && f.disposition === "accept_with_signal",
+        ) &&
+        !candidateSummary.contract_findings_omitted
+      )
+        params.onTargetReductions?.({ source_parse_failure: 1, source_contract_change: 0 });
       return {
         ok: false,
         reason: `Candidate replay for ${sourceId} contains unresolved/new contract diagnostic(s): ${candidateDriftKeys.join(", ")}`,

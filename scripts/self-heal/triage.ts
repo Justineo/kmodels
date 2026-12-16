@@ -14,6 +14,7 @@ import { sha256, stableCompactJson } from "../../src/catalog/io.ts";
 import { providerModelSchema } from "../../src/catalog/schema.ts";
 import {
   continuationIdentity,
+  canReproduce,
   repairInputs,
   mayBeRedactedOrTruncatedMessage,
   primaryCandidateMessage,
@@ -442,6 +443,7 @@ export type BoundEvidenceFile = z.infer<typeof boundEvidenceFileSchema>;
 
 export interface SelfHealTarget {
   required_feedback?: string;
+  reproduce_run?: string;
   retry_only?: true;
   provider_id: string;
   source_id?: string;
@@ -755,11 +757,29 @@ export function selectSelfHealTarget(
         : undefined;
     const feedback =
       last && last.feedback && !last.used.includes(last.feedback) ? last.feedback : undefined;
-    if (!interrupted && !feedback && (last || previousRun !== undefined)) {
+    const reproduce =
+      last &&
+      !interrupted &&
+      !previousRun &&
+      sourceId &&
+      options.requireSourceEvidence &&
+      options.triggerRunId &&
+      options.triggerRunAttempt &&
+      last.id === identity &&
+      last.inputs === inputs &&
+      targetCandidates.every(
+        (c) =>
+          c.trigger === "source_parse_failure" &&
+          (c.triggers ?? [c.trigger]).every((t) => t === "source_parse_failure") &&
+          c.error_fingerprint &&
+          c.source_hash,
+      ) &&
+      canReproduce(last, generated_at, (options.budgetLimits ?? defaultBudgetLimits).windowHours);
+    if (!interrupted && !feedback && !reproduce && (last || previousRun !== undefined)) {
       skipped.push({
         ...scope,
         reason: "recent_incomplete_repair",
-        detail: `Inspect run ${last ? last.run : previousRun} and obtain new verification feedback before repeating these inputs.`,
+        detail: `Inspect run ${last ? last.run : previousRun}. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.`,
       });
       continue;
     }
@@ -773,6 +793,7 @@ export function selectSelfHealTarget(
     }
     const quarantineReason = quarantined.get(providerId);
     const target: SelfHealTarget = {
+      ...(reproduce ? { reproduce_run: last.run } : {}),
       ...(feedback ? { required_feedback: feedback } : {}),
       ...(interrupted && (last || budget?.allowed === false) ? { retry_only: true as const } : {}),
       ...scope,
@@ -785,9 +806,11 @@ export function selectSelfHealTarget(
       ...(incidentFingerprint === undefined ? {} : { incident_fingerprint: incidentFingerprint }),
     };
     ready.push(
-      interrupted?.usage_known && interrupted.estimated_usd === 0
-        ? { target, lastRetry: Date.parse(interrupted.recorded_at) }
-        : { target },
+      reproduce
+        ? { target, lastRetry: Date.parse(last.at) }
+        : interrupted?.usage_known && interrupted.estimated_usd === 0
+          ? { target, lastRetry: Date.parse(interrupted.recorded_at) }
+          : { target },
     );
   }
 

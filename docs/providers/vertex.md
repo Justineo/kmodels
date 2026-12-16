@@ -63,6 +63,11 @@ Model discovery and pricing remain independent:
 - the Discovery schema and fixed first-party Batch, grounding, Claude, Grok Responses,
   OpenAI-compatible, Imagen, and Veo documents establish calculation inputs and selectors.
 
+The Google model index allows one detail page per model up to the reviewed inventory
+capacity. Discovery and parsing use that same ceiling so growth in documented models
+does not hit a smaller page limit first. Minimum coverage, URL selection, byte limits,
+model identity validation and independent pricing checks still apply.
+
 The Google, partner and managed-open indexes use permanent directory relocation. The collector
 learns the new directory from the index redirect and its canonical link. It preserves old-only
 cards and deduplicates links to the same relative card. Some indexed cards redirect back to

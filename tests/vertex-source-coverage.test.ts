@@ -1,5 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import { parseSource } from "../src/catalog/adapters.ts";
+import { linkedDocumentUrls } from "../src/catalog/fetch.ts";
 import { manifests } from "../src/catalog/manifests.ts";
 import { assembleParsedProviderPricing } from "../src/catalog/pricing-adapter.ts";
 
@@ -15,6 +16,26 @@ if (
   throw new Error("Missing Vertex sources");
 const provider = { ...manifest.provider, source_ids: [catalogSource.id, pricingSource.id] };
 const observedAt = "2026-11-15T00:00:00.000Z";
+it("keeps Google page discovery within the model capacity as the index grows", () => {
+  if (!catalogSource || catalogSource.extractor.kind !== "vertex-catalog")
+    throw Error("Missing catalog");
+  const links = (count: number) =>
+    linkedDocumentUrls(
+      "<main>" +
+        Array.from(
+          { length: count },
+          (_, i) => `<a href="/gemini-enterprise-agent-platform/models/gemini/model-${i}">Card</a>`,
+        ).join("") +
+        "</main>",
+      catalogSource,
+    );
+  const { maxModels, maxModelDocuments } = catalogSource.extractor;
+  expect(maxModelDocuments).toBe(maxModels);
+  expect(links(41)).toHaveLength(41);
+  expect(links(maxModels)).toHaveLength(maxModels);
+  for (const count of [19, maxModels + 1])
+    expect(() => links(count)).toThrow(/count_outside_bounds/);
+});
 const models = parseSource({
   provider,
   source: {

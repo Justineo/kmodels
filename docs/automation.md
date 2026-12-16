@@ -51,7 +51,12 @@ Status: implemented
 - Hydrates the checked-out `data/catalog-snapshot.json` pointer, builds `dist/`, runs the browser
   pricing performance gate (`vp run test:pricing-performance`), deploys `dist/` to Void, and runs
   `vp node scripts/deployment-receipt.ts` to upload a 30-day `catalog-deployment-<run>-attempt-<n>`
-  artifact recording `run_id`, `run_attempt`, `revision`, `snapshot_sha256`, and `deployed_at`.
+  artifact recording `run_id`, `run_attempt`, `revision`, `snapshot_sha256`, `deployed_at`,
+  and the generated timestamp and core catalog version of that snapshot.
+- Survey and semantic review select the newest receipted main deployment among the last
+  30 runs. They check the run, attempt, revision and pointer digest. Older receipts need
+  a verified inventory from the same attempt. Each sample must still verify against its
+  own public data. An unavailable post-deployment audit leaves other checks eligible.
 - The former orphan-branch maintenance ledger (`record-deployment` job / `scripts/repair/maintenance.ts`)
   is retired; deployment identity lives in the uploaded GitHub Actions receipt artifacts.
 

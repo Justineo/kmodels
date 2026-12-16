@@ -90,7 +90,10 @@ check records the raw response digest as a separate dependency. The parser bundl
 public lifecycle fields and excludes the changing NGC request ID. It supplies no route. A
 different row, status, identity or lifecycle leaves the original failure visible. The
 publication audit also requires the official Build deprecation notice and a fresh deprecated
-model variant without a callable endpoint.
+model variant without a callable endpoint. The canonical Build card may expose the notice
+in its visible heading and body or in a single structured configuration for the exact
+artifact. The latter requires the NVIDIA model title and the dated July 30, 2025 notice.
+The audit parses Flight records as data and ignores unrelated scripts.
 The archived Snowflake retrieval embedding operation does not establish current hosted access.
 An embedding request's explicit maximum input token count supplies its input limit, including
 the parenthetical maximum in BGE's request description.

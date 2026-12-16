@@ -1,13 +1,19 @@
 import { expect, it } from "vite-plus/test";
-import { publishedSource } from "../scripts/check-discovery-repairs.ts";
+import { catalogRepairCandidates } from "../src/catalog/catalog-repair.ts";
+import { blocksSourceRecovery, publishedSource } from "../scripts/check-discovery-repairs.ts";
 import { needsRefreshEvidence, selectSelfHealTarget } from "../scripts/self-heal/triage.ts";
 import {
   applyEvent,
   incidentLedger,
   observations,
   collectedRelocations,
+  catalogOnly,
 } from "../scripts/self-heal/incidents.ts";
-import { continuationIdentity, repairInputs } from "../scripts/self-heal/incident-identity.ts";
+import {
+  continuationIdentity,
+  repairInputs,
+  reproductionDigest,
+} from "../scripts/self-heal/incident-identity.ts";
 import {
   parseBudgetLimitsFromEnv,
   emptyBudgetLedger,
@@ -22,6 +28,58 @@ const at = "2026-12-08T00:00:00.000Z",
   latest = "2026-12-10T00:00:00.000Z";
 const source = "dashscope-pricing",
   hash = "a".repeat(64);
+it("only omits pricing proof for a registered provider without pricing inputs", () => {
+  expect(catalogOnly("nvidia")).toBe(true);
+  expect(catalogOnly("gemini")).toBe(false);
+  expect(catalogOnly("unregistered")).toBe(false);
+});
+
+it("keeps new field signals separate from a resolved parse failure", () => {
+  const diagnostic = {
+    kind: "unknown_value",
+    path: "/capability",
+    affected_items: 1,
+  };
+  const [candidate] = catalogRepairCandidates({
+    schema_version: 2,
+    generated_at: at,
+    providers: [
+      {
+        provider_id: "gemini",
+        signals: [],
+        attempt: {
+          outcome: "accepted",
+          sources: [
+            {
+              source_id: "gemini-models",
+              outcome: "changed",
+              content_hash: hash,
+              contract_findings: [
+                {
+                  disposition: "accept_with_signal",
+                  diagnostic_count: 1,
+                  diagnostics: [diagnostic],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  });
+  if (!candidate) throw Error("Missing independent field investigation");
+  expect(blocksSourceRecovery(candidate, true)).toBe(false);
+  expect(blocksSourceRecovery(candidate, false)).toBe(true);
+  expect(
+    blocksSourceRecovery(
+      { ...candidate, diagnostics: [{ ...diagnostic, disposition: "reject" }] },
+      true,
+    ),
+  ).toBe(true);
+  expect(blocksSourceRecovery({ ...candidate, trigger: "source_pricing_structure" }, true)).toBe(
+    true,
+  );
+});
 const report = {
   generated_at: at,
   providers: [
@@ -52,14 +110,16 @@ const report = {
     },
   ],
 };
-it("links only the failed source count and its own quarantine, and ignores a superseded observation", () => {
+it.each([
+  "Inventory contract mismatch: count_outside_bounds at / (expected 50..90 items, observed array)",
+  "Source table changed",
+])("links only the failed source and its matching quarantine for %s", (message) => {
   const id = "a".repeat(64),
     sibling = "b".repeat(64),
     unrelated = "c".repeat(64);
   const finding = {
     subject: "src",
-    message:
-      "Inventory contract mismatch: count_outside_bounds at / (expected 50..90 items, observed array)",
+    message,
     paths: ["/"],
   };
   const item = {
@@ -88,7 +148,7 @@ it("links only the failed source count and its own quarantine, and ignores a sup
       [unrelated]: { ...group, id: unrelated, refresh: "3" },
     },
   });
-  expect(recoveryTargets(state, "provider").map((r) => r.item.id)).toEqual([id, sibling]);
+  expect(recoveryTargets(state, "provider").map((r) => r.item.id)).toEqual([sibling, id]);
   const event = {
     kind: "source_recovery" as const,
     id,
@@ -103,6 +163,10 @@ it("links only the failed source count and its own quarantine, and ignores a sup
   };
   applyEvent(state, { ...event, observation: "2" });
   expect(state.incidents[id]?.state).toBe("open");
+  applyEvent(state, { ...event, id: sibling, source: "other" });
+  expect(state.incidents[sibling]?.state).toBe("open");
+  applyEvent(state, { ...event, id: sibling });
+  expect(state.incidents[sibling]?.state).toBe("verified");
   applyEvent(state, event);
   expect(state.incidents[id]?.recovery?.run).toBe("8");
   expect(state.incidents[unrelated]?.state).toBe("open");
@@ -537,6 +601,85 @@ it("only retries a journaled interruption with its matching saved proposal", () 
   ).toBeUndefined();
   applyEvent(state, { ...attempt, run: "2", at: later, outcome: "rejected" });
   expect(selectSelfHealTarget(report, [], retry).target).toBeUndefined();
+});
+
+it("admits only one later reproduction when there was no proposal to verify", () => {
+  const issue = (generated_at: string) => ({
+    generated_at,
+    providers: [
+      {
+        provider_id: "gemini",
+        signals: [],
+        attempt: {
+          outcome: "accepted",
+          sources: [
+            {
+              source_id: "gemini-models",
+              outcome: "parse_failed",
+              content_hash: hash,
+              message: "Table changed",
+              error_fingerprint: "a".repeat(16),
+            },
+          ],
+        },
+      },
+    ],
+  });
+  const limits = parseBudgetLimitsFromEnv({});
+  const state = incidentLedger.parse({ incidents: {}, attempts: {}, budget: emptyBudgetLedger() });
+  const retry = (observed: string, bound = true) =>
+    selectSelfHealTarget(issue(observed), [], {
+      ...options,
+      requireSourceEvidence: true,
+      triggerRunId: "6",
+      triggerRunAttempt: 1,
+      evidenceFiles: bound
+        ? [
+            {
+              source_id: "gemini-models",
+              source_hash: hash,
+              sha256: hash,
+              relative_path: "gemini.json",
+            },
+          ]
+        : [],
+      history: state.attempts,
+      nowMs: Date.parse(observed) + 1,
+    });
+  const first = retry(at).target;
+  if (!first) throw Error("Missing initial repair");
+  const id = continuationIdentity(first),
+    inputs = repairInputs(first);
+  const failed = {
+    kind: "attempt" as const,
+    run: "1",
+    at,
+    id,
+    inputs,
+    outcome: "no_patch" as const,
+  };
+  applyEvent(state, failed);
+  expect(retry(at).target).toBeUndefined();
+  expect(retry(later, false).target).toBeUndefined();
+  const next = retry(later);
+  expect(next.target?.reproduce_run).toBe("1");
+  const entry = buildSettledBudgetEntry({
+    run_id: "7",
+    run_attempt: 1,
+    recorded_at: later,
+    provider_id: "gemini",
+    continuation_identity: id,
+    outcome: "reserved",
+    usage: { usage_known: false, input_tokens: null, output_tokens: null, estimated_usd: null },
+  });
+  const reserve = { kind: "reserve_repair" as const, inputs, reproduce_run: "1", limits, entry };
+  expect(() => applyEvent(state, reserve)).toThrow(/fresh source/);
+  applyEvent(state, observations(next, later, "7", "6", 1));
+  expect(() => applyEvent(state, { ...reserve, reproduce_run: "2" })).toThrow(/fresh source/);
+  applyEvent(state, reserve);
+  expect(() => applyEvent(state, reserve)).toThrow(/already recorded/);
+  applyEvent(state, { ...failed, at: later, run: "7", consumed: reproductionDigest(inputs) });
+  expect(retry(latest).target).toBeUndefined();
 });
 
 it("requires unused verified feedback to repeat paid work across refreshes and unrelated revisions", () => {

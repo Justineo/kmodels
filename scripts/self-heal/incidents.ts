@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { pricingObligationsSchema } from "../../src/catalog/pricing-audit.ts";
+import { manifests } from "../../src/catalog/manifests.ts";
 import { sha256, stableCompactJson } from "../../src/catalog/io.ts";
 import { sourceErrorMessage } from "../../src/catalog/source-failure.ts";
 import { audioModel, auditRegions } from "../../src/catalog/regional-price-audit.ts";
@@ -19,6 +20,8 @@ import {
 } from "./budget.ts";
 import {
   continuationIdentity,
+  canReproduce,
+  reproductionDigest,
   feedbackDigest,
   repairInputs,
   supersededObservation,
@@ -109,7 +112,7 @@ const sourceRecovery = z.object({
   source_hash: hash,
   // A verified repair may reparse unchanged bytes. Bind it to the exact published attempt.
   repair: z.object({ run, revision: z.string().regex(/^[0-9a-f]{40}$/), patch: hash }).optional(),
-  assets: z.array(hash).min(4).max(4),
+  assets: z.union([z.array(hash).length(4), z.array(hash).length(2)]),
 });
 const learned = z.object({
   kind: z.literal("learned_declarations"),
@@ -123,6 +126,7 @@ const learned = z.object({
 const reservation = z.object({
   kind: z.literal("reserve_repair"),
   inputs: hash,
+  reproduce_run: run.optional(),
   feedback: hash.optional(),
   entry: budgetUsageEntrySchema,
   limits: z.object({
@@ -229,6 +233,11 @@ export const incidentLedger = z
 type Ledger = z.infer<typeof incidentLedger>;
 type Event = z.infer<typeof event>;
 
+export function catalogOnly(provider: string) {
+  const manifest = manifests.find((m) => m.provider.id === provider);
+  return !!manifest && manifest.sources.every((s) => !s.fields.some((f) => f === "pricing"));
+}
+
 // A quarantine can repeat the same failed source assertion under provider and pricing validation.
 export function recoveryTargets(ledger: Ledger, provider: string) {
   const open = Object.values(ledger.incidents).filter(
@@ -238,6 +247,8 @@ export function recoveryTargets(ledger: Ledger, provider: string) {
     item: Ledger["incidents"][string];
     source: string;
     original: string[];
+    after: string;
+    parseOnly: boolean;
     repair: z.infer<typeof sourceRecovery>["repair"];
   }>((i) => {
     if (!i.source || i.findings?.length !== 1 || !i.findings[0] || !i.evidence.length) return [];
@@ -250,6 +261,13 @@ export function recoveryTargets(ledger: Ledger, provider: string) {
       published?.revision && published.patch
         ? { run: published.run, revision: published.revision, patch: published.patch }
         : undefined;
+    const proof = {
+      source,
+      original: i.evidence,
+      repair,
+      after: i.published_after ?? i.at,
+      parseOnly: i.triggers.length === 1 && i.triggers[0] === "source_parse_failure",
+    };
     if (i.published_after) {
       if (
         !repair ||
@@ -263,7 +281,8 @@ export function recoveryTargets(ledger: Ledger, provider: string) {
         )
       )
         return [];
-      return [{ item: i, source, original: i.evidence, repair }];
+      if (i.triggers.length !== 1 || i.triggers[0] !== "source_parse_failure")
+        return [{ item: i, ...proof }];
     }
     if (
       i.pricing_obligations &&
@@ -275,11 +294,11 @@ export function recoveryTargets(ledger: Ledger, provider: string) {
           path === "/pricing/accepted_retail_scopes" || path === "/pricing/explicit_duration",
       )
     )
-      return [{ item: i, source, original: i.evidence, repair: undefined }];
+      return [{ item: i, ...proof }];
     if (
       i.triggers.length !== 1 ||
       i.triggers[0] !== "source_parse_failure" ||
-      !message.includes("count_outside_bounds at / (")
+      i.findings[0].subject !== source
     )
       return [];
     // An aggregate message shared by multiple source failures has no unique owner.
@@ -304,12 +323,8 @@ export function recoveryTargets(ledger: Ledger, provider: string) {
             p.findings?.length &&
             p.findings.every((f) => f.message === message),
         );
-    return [i, ...related].map((item) => ({
-      item,
-      source,
-      original: i.evidence,
-      repair: undefined,
-    }));
+    // Apply dependent quarantine receipts while their source observation is open.
+    return [...related, i].map((item) => ({ item, ...proof }));
   });
 }
 export function ledgerRules(ledger: Ledger, kind: string) {
@@ -427,7 +442,27 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
     if (!state.budget) throw Error("Missing repair budget");
     if (e.kind === "reserve_repair") {
       const last = state.attempts[e.inputs];
-      if (
+      if (e.reproduce_run) {
+        const item = last && state.incidents[last.id];
+        if (
+          !last ||
+          e.feedback ||
+          last.run !== e.reproduce_run ||
+          last.inputs !== e.inputs ||
+          e.entry.continuation_identity !== last.id ||
+          !item?.source ||
+          !item.refresh ||
+          !item.refresh_attempt ||
+          item.provider !== e.entry.provider_id ||
+          item.run !== e.entry.run_id ||
+          item.blocker !== "selected" ||
+          item.triggers.length !== 1 ||
+          item.triggers[0] !== "source_parse_failure" ||
+          !item.evidence.length ||
+          !canReproduce(last, item.at, e.limits.windowHours)
+        )
+          throw Error("No fresh source reproduction available");
+      } else if (
         last
           ? !e.feedback || e.feedback !== last.feedback || last.used.includes(e.feedback)
           : e.feedback
@@ -505,25 +540,19 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
     return state;
   }
   if (e.kind === "source_recovery") {
-    const item = state.incidents[e.id];
+    const target = recoveryTargets(state, e.provider).find(
+      (t) => t.item.id === e.id && t.source === e.source,
+    );
+    const item = target?.item;
     if (
+      target &&
       item &&
-      item.state !== "verified" &&
       item.run === e.observation &&
-      item.at < e.at &&
-      item.provider === e.provider &&
-      (!item.published_after || item.published_after < e.at) &&
-      (item.published_after
-        ? recoveryTargets(state, e.provider).some(
-            (t) =>
-              t.item.id === e.id &&
-              t.source === e.source &&
-              t.repair &&
-              e.repair?.run === t.repair.run &&
-              e.repair.patch === t.repair.patch &&
-              e.repair.revision === t.repair.revision,
-          )
-        : !e.repair && (!item.source || item.source === e.source))
+      target.after < e.at &&
+      e.assets.length === (catalogOnly(e.provider) ? 2 : 4) &&
+      e.repair?.run === target.repair?.run &&
+      e.repair?.patch === target.repair?.patch &&
+      e.repair?.revision === target.repair?.revision
     ) {
       item.state = "verified";
       item.proof = e.run;
@@ -746,6 +775,7 @@ async function main() {
         reservation.parse({
           kind: "reserve_repair",
           inputs: repairInputs(target),
+          reproduce_run: target.reproduce_run,
           feedback: target.required_feedback,
           entry,
           limits,
@@ -799,7 +829,9 @@ async function main() {
       patch,
       revision: process.env.REPAIR_REVISION || undefined,
       feedback: patch && feedback ? feedbackDigest(patch, feedback) : undefined,
-      consumed: prior && feedbackDigest(prior.patch_sha256, prior.feedback),
+      consumed: target.reproduce_run
+        ? reproductionDigest(repairInputs(target))
+        : prior && feedbackDigest(prior.patch_sha256, prior.feedback),
     });
     await writeFile(path, JSON.stringify(e));
   } else throw new Error("Unknown incident command");

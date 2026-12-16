@@ -1467,7 +1467,7 @@ describe("self-heal triage, compressed evidence discovery & anti-starvation", ()
 
 describe("self-heal ownership, reverse-deps, replay semantics & large-diff handling", () => {
   it.each([
-    ["gemini", "src/catalog/gemini.ts", "src/catalog/databricks.ts"],
+    ["gemini", "src/catalog/gemini-studio.ts", "src/catalog/databricks.ts"],
     ["anthropic", "src/catalog/anthropic-price-row.ts", "src/catalog/azure.ts"],
   ])("rejects cross-provider %s files", (provider, path, importer) => {
     expect(findCrossProviderImporters(path, provider)).toContain(importer);
@@ -1479,6 +1479,7 @@ describe("self-heal ownership, reverse-deps, replay semantics & large-diff handl
   });
 
   it("allows auto_push for provider-owned files without cross-provider importers", () => {
+    expect(classifyChangedPaths(["src/catalog/gemini.ts"], "gemini").mode).toBe("auto_push");
     expect(
       classifyChangedPaths(
         [
@@ -2348,6 +2349,53 @@ describe("self-heal ownership, reverse-deps, replay semantics & large-diff handl
         ],
       }).ok,
     ).toBe(false);
+
+    // A later field signal can seed another attempt, never a publication.
+    const progress = vi.fn();
+    const bound = "a".repeat(64);
+    const continueParse = (source_hash: string, rejects: number) =>
+      evaluateBeforeAfterReplay({
+        sourceId: "vercel-models",
+        onTargetReductions: progress,
+        targetCandidates: vercelUnstructuredTarget.map((c) => ({ ...c, source_hash: bound })),
+        baseline: {
+          status: 1,
+          stdout: "",
+          stderr: JSON.stringify({
+            schema_version: 1,
+            stage: "parse_error",
+            source_id: "vercel-models",
+            source_hash: bound,
+            error_name: "Error",
+            message: "Model page missing provider column",
+          }),
+        },
+        candidate: {
+          status: 0,
+          stderr: "",
+          stdout: JSON.stringify({
+            schema_version: 1,
+            stage: "parse",
+            source_id: "vercel-models",
+            source_hash,
+            models: [{ uid: "vercel/m1" }],
+            contract_findings_total: 1,
+            contract_reject_findings: rejects,
+            contract_diagnostic_counts: { "unknown_value:/capability": 1 },
+            contract_findings: [
+              {
+                disposition: "accept_with_signal",
+                diagnostics: [{ kind: "unknown_value", path: "/capability" }],
+              },
+            ],
+          }),
+        },
+      });
+    expect(continueParse("b".repeat(64), 0).ok).toBe(false);
+    expect(continueParse(bound, 1).ok).toBe(false);
+    expect(progress).not.toHaveBeenCalled();
+    expect(continueParse(bound, 0).ok).toBe(false);
+    expect(progress).toHaveBeenCalledWith({ source_parse_failure: 1, source_contract_change: 0 });
 
     // Candidate in source_parse_failure branch introducing NEW drift or reconciliation diagnostics MUST be rejected!
     expect(

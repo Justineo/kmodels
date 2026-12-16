@@ -322,6 +322,10 @@ export type ProviderManifest = ProviderManifestBase &
 
 const mebibytes = (value: number): number => value * 1024 * 1024;
 
+// A Google model can have its own detail page. Bound discovery and parsing by
+// the same reviewed inventory capacity, independently of the current page count.
+const vertexGoogleModelLimit = 90;
+
 type FixedDocument = readonly [
   id: string,
   url: string,
@@ -2598,7 +2602,7 @@ export const manifests = [
         format: "html",
         stability: "semi_structured",
         extractor: { kind: "gemini-catalog", minModels: 50, maxModels: 160 },
-        extractorVersion: "gemini-catalog-v23",
+        extractorVersion: "gemini-catalog-v24",
         fields: [
           "model_id",
           "name",
@@ -2834,11 +2838,11 @@ export const manifests = [
         extractor: {
           kind: "vertex-catalog",
           minModels: 25,
-          maxModels: 90,
+          maxModels: vertexGoogleModelLimit,
           minModelDocuments: 20,
-          maxModelDocuments: 40,
+          maxModelDocuments: vertexGoogleModelLimit,
         },
-        extractorVersion: "vertex-catalog-v15",
+        extractorVersion: "vertex-catalog-v16",
         fields: [
           "model_id",
           "name",
@@ -2867,7 +2871,7 @@ export const manifests = [
           followIndexDirectory: true,
           path: /^\/gemini-enterprise-agent-platform\/models\/(?:gemini\/(?!gemini-robotics-er$)|veo\/|lyria\/)[a-z0-9-]+$/,
           minDocuments: 20,
-          maxDocuments: 40,
+          maxDocuments: vertexGoogleModelLimit,
           concurrency: 8,
           maxDocumentBytes: mebibytes(2),
           documents: fixedDocuments([

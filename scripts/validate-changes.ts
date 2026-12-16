@@ -75,6 +75,12 @@ export function validationPlan(paths: readonly string[], inputs: ValidationInput
       if (changed(/^src\/.*\.(?:css|vue)$/)) related.add("tests/design-tokens.test.ts");
       if (paths.includes(".github/workflows/self-heal.yml")) related.add("tests/self-heal.test.ts");
       if (
+        changed(
+          /^(?:\.github\/workflows\/(?:catalog-research|semantic-review)\.yml|scripts\/(?:self-heal\/deployed-evidence\.sh|deployment-receipt\.ts))$/,
+        )
+      )
+        related.add("tests/deployed-evidence.test.ts");
+      if (
         paths.includes(".github/workflows/catalog.yml") ||
         paths.includes("scripts/publish-catalog-refresh.sh")
       )

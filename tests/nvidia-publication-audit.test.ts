@@ -18,7 +18,25 @@ it("requires the exact current NVIDIA card and deployed variant", () => {
   const check = (guide: string, data: unknown) =>
     modelConsumer("nvidia_embed_qa", guide, data, provider, at, version);
   expect(check(card, index)).toMatchObject({ complete: true, checks: [{ ok: true }] });
+  const config = {
+    artifactName: "embed-qa-4",
+    attributes: {
+      deprecationNotice:
+        "This API will be deprecated on 07/30/2025. It will no longer be supported after 07/30/2025.",
+    },
+  };
+  const frame = JSON.stringify([1, "a:" + JSON.stringify(config) + "\n"]);
+  const script = "<script>self.__next_f.push(" + frame + ")</script>";
+  const embedded =
+    card.split("<h1>")[0] + "<title>embed-qa-4 Model by NVIDIA | NVIDIA NIM</title>" + script;
+  expect(check(embedded, index)).toMatchObject({ complete: true, checks: [{ ok: true }] });
   for (const alternate of [
+    embedded + script,
+    embedded.replace("07/30/2025", "07/30/2030"),
+    embedded.replace("/nvidia/embed", "/other/embed"),
+    embedded.replace("by NVIDIA", "by Other"),
+    embedded.replace(script, script.replace("embed-qa-4", "embed-qa-5")),
+    embedded.replace("self.__next_f.push", "console.log"),
     card.replace("/nvidia/embed", "/other/embed"),
     card.replace("<h1>embed", "<h1>other"),
     card.replace("<p>", "<script>").replace("</p>", "</script>"),

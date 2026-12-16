@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import type { ZodType } from "zod";
 import { parseSource } from "./adapters.ts";
+import { retainedGeminiMethods } from "./gemini.ts";
 import { auditSourcePrices } from "./pricing-audit.ts";
 import { lookupReview, lostPriceScopes, overviewRows, pricingReview } from "./pricing-review.ts";
 import {
@@ -674,6 +675,7 @@ export function retainSourceFacts(
       };
       const incoming: ParsedProviderModel = {
         ...old,
+        ...(source.extractor.kind === "gemini-api" && retainedGeminiMethods(old)),
         task_evidence: old.task_evidence?.filter(({ source_ref }) => source_ref === source.id),
         delivery_mode_evidence: old.delivery_mode_evidence?.filter(
           ({ source_ref }) => source_ref === source.id,
