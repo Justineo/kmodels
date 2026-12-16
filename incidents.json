@@ -40,7 +40,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-16T07:02:58.447Z",
       "evidence": [
         "c5c3fa2ce68860d2d547ac38585d419c31b99f8fdb00c34283df6f26419c1e31",
         "6f89c05040db204a2bea88d42e24bf9611afc7c2d19901df53026975ed01d88f",
@@ -52,7 +51,8 @@
       "audit": "nvidia_embed_qa",
       "at": "2026-12-16T07:14:14.770Z",
       "run": "49741764419",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-16T07:02:58.447Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -4774,7 +4774,20 @@
           "target": "published.0.capabilities.effort_control",
           "observation": "The first-party models API describes Inkling 2 Small as having “configurable reasoning,” and the model-specific documentation repeats that description. The public variant preserves the description but marks effort_control as \"unknown\", so users filtering for adjustable reasoning may miss this model.",
           "counterevidence": "An endpoint or parameter reference showing that “configurable reasoning” means only enabling or disabling reasoning, or that effort settings are available only on Dedicated Inference rather than the public API variant, would refute the discrepancy. Neither sampled source names an effort parameter or its accepted values.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49741764419",
+            "at": "2026-12-16T07:15:26.198Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-b956807e3cfc8a0a73df",
+              "url": "https://inference-docs.cerebras.ai/models/inkling-2-small",
+              "hash": "fef812e141404603e1e680c69724773fdf4e62f0891504107d12598693bfea22",
+              "excerpt": "ltimodal model for coding, tool use, and general-purpose applications, with configurable reasoning and text and image inputs. Inkling 2 Small is available as a limited preview.Use inkling-2-small with Shared Inference or your assigned endpoint ID with Dedicated Inference. Dedicated endpoint limits can differ. Use max_completion_tokens to request an output budget within your tier’s output limit and remaining context window. Free Trial has separate caps of 1M tokens per hour and 1M tokens per day. Was this page helpful?YesNo⌘I"
+            }
+          ]
         }
       ]
     }
