@@ -40,7 +40,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-16T10:02:58.356Z",
       "evidence": [
         "be735cd88afbd91b5b709e5db90e414ce9947a62da87059610dbf0116115221d",
         "8dce6189023099bcbbeb47b11b42de231f45ea48184b06bfec74f979b88473ee",
@@ -52,7 +51,8 @@
       "audit": "nvidia_embed_qa",
       "at": "2026-12-16T10:15:54.256Z",
       "run": "49772751991",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-16T10:02:58.356Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -4878,7 +4878,20 @@
           "target": "published.0.description",
           "observation": "Together's chat-model row lists a context length of 131072, and the public variant agrees at limits.context_tokens. However, the same variant's description claims a \"1M-token context window\" without qualifying its scope. Users could read that as the limit for this API ID and submit requests that exceed the listed limit.",
           "counterevidence": "First-party documentation showing that this exact API variant accepts 1M tokens under a specified deployment or condition could reconcile the figures. Documentation attributing 1M only to the underlying model would explain the claim but would not resolve the missing scope in the public description. The associated first-party excerpt provides prices and deployment labels but no context limit.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49772751991",
+            "at": "2026-12-16T10:16:47.706Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-bdda7f6f590d07676a72",
+              "url": "https://docs.together.ai/docs/fine-tuning/supported-models.md",
+              "hash": "f519ed831a7bc13a2f36d0a49598b4a54c384c84d3b0e7c402024aeb5f1c3fd3",
+              "excerpt": ": https://docs.together.ai/llms.txt > Use this file to discover all available pages before exploring further. # Supported models > Every base model available for fine-tuning, with context length and batch size limits. The tables below list every model available through the fine-tuning API. Context lengths are the maximum for that model in SFT and DPO modes. Batch sizes refer to packed batches for text formats. See [data preparation](https://docs.together.ai/docs/fine-tuning/data-preparation.md) for details on packing. > [!WARNING] > > Some models can be fine-tuned but cannot be deployed as dedicated endpoints. To verify deployability before training, confirm the base model appears in the [supported models](https://docs.together.ai/docs/dedicated-endpoints/models.md) list for dedicated mode"
+            }
+          ]
         }
       ]
     }
