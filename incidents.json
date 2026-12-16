@@ -4911,8 +4911,18 @@
       "evidence": "a40656a82312fe7e4963f8536b821ccfe380d02be30b309f53224f05b752009d",
       "sample": "7fa1ed50ba7868be865b8fe33687cfd31cb3ea4ba634f59c3cf81734aa4ba0d8",
       "reserved_usd": 0.07283,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.006497,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "jev-1.14.0",
+          "source": "official.Question types",
+          "target": "published.0.capabilities.question_types.Box",
+          "observation": "The official row lists \"Choice, Score, Noul, Box\", but the public variant exposes only the generic structured_output flag and does not identify Box support. The first-party Feeder Watch cookbook explicitly states \"Box questions need Jev 1.14 or later\" and pins jev-1.14.0. Users cannot tell from the export which sampled version supports Box questions.",
+          "counterevidence": "A model-specific machine-readable field elsewhere in the public export that identifies Box support for jev-1.14.0 would show that the capability is represented. The shared endpoint and generic structured_output flag do not distinguish the two versions.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
