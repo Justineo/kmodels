@@ -40,7 +40,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-16T13:02:46.135Z",
       "evidence": [
         "77b8b7d45f9c11b3b5ce462925f16ef0850b74064a7ebdab61a3acd4783ca821",
         "8631d7a8d7c243d3fb2ff72ba2c2313597390ca9826f888e8d2100ae1e856c71",
@@ -52,7 +51,8 @@
       "audit": "nvidia_embed_qa",
       "at": "2026-12-16T13:13:33.505Z",
       "run": "49804865511",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-16T13:02:46.135Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
       "id": "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af",
@@ -4920,7 +4920,20 @@
           "target": "published.0.capabilities.question_types.Box",
           "observation": "The official row lists \"Choice, Score, Noul, Box\", but the public variant exposes only the generic structured_output flag and does not identify Box support. The first-party Feeder Watch cookbook explicitly states \"Box questions need Jev 1.14 or later\" and pins jev-1.14.0. Users cannot tell from the export which sampled version supports Box questions.",
           "counterevidence": "A model-specific machine-readable field elsewhere in the public export that identifies Box support for jev-1.14.0 would show that the capability is represented. The shared endpoint and generic structured_output flag do not distinguish the two versions.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49804865511",
+            "at": "2026-12-16T13:14:24.048Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-c445191a5f48f44fa249",
+              "url": "https://docs.typesafe.ai/primitives/box.md",
+              "hash": "e7485ff6f3cc408b3a41f441de046d2cae0f446f380d070adbb4f5ddc9c2df18",
+              "excerpt": "ading-images). A request can mix Box questions with the other types, and every question is evaluated against the same state. ## Response structure ```json theme={null} { \"model\": \"jev-1.14.0\", \"answers\": { \"mug\": { \"type\": \"box\", \"box\": { \"top\": 0.25, \"bottom\": 0.82, \"left\": 0.44, \"right\": 0.84 }, \"confidence\": 0.92 } }, \"usage\": {\"input_tokens\": 290, \"output_tokens\": 21} } ``` Each Box answer has these values: * `type`: The type of System One question. * `box`: The four edges, `top`, `bottom`, `left`, and `right`, each from 0 to 1. `left` is less than `right`, and `top` is less than `bottom`. * `confidence`: A number from 0 to 1. Higher means the model is more sure of its answer. See [Using confidence](#using-confidence). ## Reading a Box To draw the box or crop to it, multiply each edge "
+            }
+          ]
         }
       ]
     }
