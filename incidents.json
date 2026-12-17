@@ -67,13 +67,13 @@
         "d72474da3506006acefb0da3541e64f27424a0f4fa6696aaf4bc6015340f358c",
         "32cd44a3e4ab6bd4c9e236ac9c7075e2cf0aca37ef92c516189d67058040cea7"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-17T05:02:49.160Z",
       "run": "49983335890",
       "refresh": "49980395559",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "f4fba86a1b5abb65e620974ecd568015fe462347d4ffe2aec2773a8b060b545e",
         "32cd44a3e4ab6bd4c9e236ac9c7075e2cf0aca37ef92c516189d67058040cea7"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-17T05:02:49.160Z",
       "run": "49983335890",
       "refresh": "49980395559",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "e5ff4dbb771f50d5ac16895e1f54dd1a6367cce7574cfbe8c1895d7114ccf504",
         "32cd44a3e4ab6bd4c9e236ac9c7075e2cf0aca37ef92c516189d67058040cea7"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-17T05:02:49.160Z",
       "run": "49983335890",
       "refresh": "49980395559",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -5876,7 +5876,12 @@
           "target": "published[0].api_endpoints",
           "observation": "The native model row explicitly lists /v1/decisions and /v1/systemone as supported endpoints. The public variant lists only an NVCF function invocation URL. Users can find the NVCF route but cannot discover the two model-specific API paths from the export.",
           "counterevidence": "First-party documentation showing that the two paths are internal, restricted to a different API variant, or intentionally routed through the listed NVCF function without being independently callable would refute the omission. No associated first-party documents were supplied.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49983335890",
+            "at": "2026-12-17T05:25:20.176Z",
+            "strategy": 2
+          }
         }
       ]
     }
