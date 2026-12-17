@@ -5755,8 +5755,26 @@
       "evidence": "83c6677691e69ea00080319f8583adf8e834c67e6ce7ba6f9cf9ff0f328b0571",
       "sample": "79a1499b8d8ecf4f4ac6386afc870aaf3cc9ce2674173927f99edad4a7a0d37a",
       "reserved_usd": 0.099535,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.011092,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "qwen4-max",
+          "source": "first_party_documents.1.source_excerpt.truncated_preview",
+          "target": "published.0.capabilities.batch",
+          "observation": "The first-party Batch inference document lists the exact ID `qwen4-max` under both text generation and multimodal supported models for China (Beijing). The export includes a Beijing model API deployment but reports batch capability as `unknown`, leaving users unable to discover documented Beijing batch support from the catalog.",
+          "counterevidence": "A separate public representation of Beijing batch support would resolve the omission. Documentation showing that the listed batch support applies only to a separate offering outside the exported variant would also refute it. The excerpt does not establish support in other regions or on Singapore PTU.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "qwen3.7-plus",
+          "source": "first_party_documents.1.source_excerpt.truncated_preview",
+          "target": "published.0.capabilities.batch",
+          "observation": "The first-party Batch inference document lists `qwen3.7-plus` for text generation in both Singapore (International) and China (Beijing), and for multimodal use in Singapore (International). The export lists model API availability in both regions but reports batch capability as `unknown`, obscuring documented support.",
+          "counterevidence": "A separate public representation of batch support for these regions would resolve the omission. Documentation showing that the International or Beijing batch listing is for a distinct offering outside the exported variant would narrow or refute the finding. The excerpt does not establish batch support in the other exported regions.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
