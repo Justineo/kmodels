@@ -67,13 +67,13 @@
         "f980157ec88d6b1d7105f4048fd3d75f24e4b25ba91cc746a8eaedf7210c6cac",
         "b5a38a9f89ebaa6c2d623a7230e4c668ae7d02bf6557214519298133d8957303"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-17T22:02:03.829Z",
       "run": "50170406240",
       "refresh": "50168170565",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "21c988c5ebbb9ce0b1ed296a2e3c331dadce9e2f545ee5d46236e1e0483b2a6f",
         "b5a38a9f89ebaa6c2d623a7230e4c668ae7d02bf6557214519298133d8957303"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-17T22:02:03.829Z",
       "run": "50170406240",
       "refresh": "50168170565",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "f40f9f016c055e82b39c4822786750552f3b2f23d8219fbebac69f8f74daad1d",
         "b5a38a9f89ebaa6c2d623a7230e4c668ae7d02bf6557214519298133d8957303"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-17T22:02:03.829Z",
       "run": "50170406240",
       "refresh": "50168170565",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -5759,11 +5759,17 @@
               "url": "https://docs.typesafe.ai/primitives/box.md",
               "hash": "e7485ff6f3cc408b3a41f441de046d2cae0f446f380d070adbb4f5ddc9c2df18",
               "excerpt": "ading-images). A request can mix Box questions with the other types, and every question is evaluated against the same state. ## Response structure ```json theme={null} { \"model\": \"jev-1.14.0\", \"answers\": { \"mug\": { \"type\": \"box\", \"box\": { \"top\": 0.25, \"bottom\": 0.82, \"left\": 0.44, \"right\": 0.84 }, \"confidence\": 0.92 } }, \"usage\": {\"input_tokens\": 290, \"output_tokens\": 21} } ``` Each Box answer has these values: * `type`: The type of System One question. * `box`: The four edges, `top`, `bottom`, `left`, and `right`, each from 0 to 1. `left` is less than `right`, and `top` is less than `bottom`. * `confidence`: A number from 0 to 1. Higher means the model is more sure of its answer. See [Using confidence](#using-confidence). ## Reading a Box To draw the box or crop to it, multiply each edge "
+            },
+            {
+              "key": "link-122ec7f70f9237055f85",
+              "url": "https://docs.typesafe.ai/cookbooks/feeder_watch.md",
+              "hash": "cad1c06e0d6ead1d8dd60ae992b9ea0b95eb13eee26742fb76c5cb834e5a5338",
+              "excerpt": "I key; to run live, set `DOWNLOAD_CACHE = False` and delete that file. To change a request, set `TYPESAFE_API_KEY`; in Colab, add it in the Secrets panel. Numbers below came from `jev-1.14.0` on 2026-10-15. ```python expandable theme={null} import io import json import os import statistics import urllib.request import zipfile from concurrent.futures import ThreadPoolExecutor from pathlib import Path from time import perf_counter import matplotlib.pyplot as plt from IPython.display import display from PIL import Image as PILImage from PIL import ImageDraw, ImageFont from cooksafe import JsonCache from typesafe_sdk import Box, Choice, Image, Noul, SystemOneResponse, TypeSafeClient # Box questions need Jev 1.14 or later. TYPESAFE_MODEL = \"jev-1.14.0\" # the page's model; \"jev-latest\" runs the "
             }
           ],
           "followup": {
-            "run": "49804865511",
-            "at": "2026-12-16T13:14:24.048Z",
+            "run": "50170406240",
+            "at": "2026-12-17T22:14:53.715Z",
             "strategy": 2
           }
         }
