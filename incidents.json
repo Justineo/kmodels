@@ -67,13 +67,13 @@
         "9d46906d111bc0ed0dc35791a0f5df246aaa80edbb31553e9af43d26d40c3627",
         "fabd0d8cff4bd665512ce569e7da1f945b6a629829c951bf5e329d1353bb580f"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-17T13:02:38.936Z",
       "run": "50061074096",
       "refresh": "50059020001",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "76c15bafed71293ca9fcc61dddbc288301c4046a57b9d47e36433739970654df",
         "fabd0d8cff4bd665512ce569e7da1f945b6a629829c951bf5e329d1353bb580f"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-17T13:02:38.936Z",
       "run": "50061074096",
       "refresh": "50059020001",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "365431918b8fd60d4101ed158430bc948eb512fe68063320313a6c1a3e93a158",
         "fabd0d8cff4bd665512ce569e7da1f945b6a629829c951bf5e329d1353bb580f"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-17T13:02:38.936Z",
       "run": "50061074096",
       "refresh": "50059020001",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -5981,7 +5981,20 @@
           "target": "capabilities.effort_control",
           "observation": "The first-party model document lists `low`, `medium`, `high`, and `xhigh`, with `high` as the default. The public variant correctly exports `effort_control: true` but does not expose the accepted values or the default, so users cannot configure reasoning from the catalog alone.",
           "counterevidence": "An alternate public representation for the same API variant that exposes the supported values and default, or endpoint-specific documentation showing that the listed settings apply only to a different deployment, would refute the omission.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "50061074096",
+            "at": "2026-12-17T13:14:47.230Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-d14fea02562634a5f47b",
+              "url": "https://docs.x.ai/developers/models/grok-4.7",
+              "hash": "89d1cdc2081009083f64e18ca526b9083b5ef678eef3b6060a0db8946e918f6c",
+              "excerpt": "ModelsGrok 4.7grok-4.7SpaceXSI's frontier model for coding, agentic tasks, and knowledge work.Copy for LLM·View as MarkdownTry in playgroundRead announcementModalitiesText, Image → TextContext window500,000 tokensInput$2.00 / 1M tokensOutput$6.00 / 1M tokensCapabilitiesFunction callingConnect the SpaceXSI model to external tools and systems.Structured outputsReturn responses in specific, organized formats.ReasoningThe model can think before responding.PricingStandard contextLong contextReal-timeBatch APIInput tokens$2.00 / 1M tokensCached input tokens$0.50 / 1M tokensOutput tokens$6.00 / 1M tokensYou are charged for each token used when making calls to our API.Using cached input tokens can significantly reduce your costs.We charge different rates for requests which exceed the 200K context "
+            }
+          ]
         }
       ]
     }
