@@ -5811,8 +5811,26 @@
       "evidence": "f7226f5bfd804254060c8d0c19be7c257f198dcffd3d4f47c7e65da0311a27be",
       "sample": "0908bb2ccde008c21e78d8cdf12a5272efddc1b3983ec4ffde0466e6f920b2fd",
       "reserved_usd": 0.087085,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.008612,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "particle/particle-1",
+          "source": "official.pricing.output",
+          "target": "public_request_token_rates.output_text",
+          "observation": "The native language-model row lists an output rate of \"0.0000005\", and the US regional entry repeats the same value. The public output_text meter is unresolved, so users cannot obtain the listed output-token rate from the export.",
+          "counterevidence": "A first-party definition showing that pricing.output is not a billable per-token rate for generated text, or that it applies only under conditions outside the public meter's scope, would refute the discrepancy.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "particle/particle-1",
+          "source": "official.pricing.input",
+          "target": "public_request_token_rates.input_text",
+          "observation": "The native row lists an input rate of \"0.00000007\" separately from the cache-read rate of \"0.00000003\". The US regional entry repeats both values, but the public input_text meter is unresolved, leaving users without a listed rate for ordinary text input.",
+          "counterevidence": "A first-party definition showing that pricing.input uses a different billing unit or does not apply to ordinary text input would refute the discrepancy. The model's support for image input alone does not establish such a mismatch.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
