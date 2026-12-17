@@ -67,13 +67,13 @@
         "e97a2779b4d12ccbe3eaa40ce325e33d8f5453db9d801a14e918a46c800eb296",
         "b4b99672c7f8cb15d77f259fb2d519947be32258dd4ff815ee692d9e27cb489f"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-17T03:03:06.850Z",
       "run": "49967084963",
       "refresh": "49964274906",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "f417ed60022fca1a4d345926db1be0c9660f603ac873d9d8c04275acfbb35d69",
         "b4b99672c7f8cb15d77f259fb2d519947be32258dd4ff815ee692d9e27cb489f"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-17T03:03:06.850Z",
       "run": "49967084963",
       "refresh": "49964274906",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "8008e01c0529ad262169226e70e750c5ebf299fad22ea97dd9d14aa8c74a4644",
         "b4b99672c7f8cb15d77f259fb2d519947be32258dd4ff815ee692d9e27cb489f"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-17T03:03:06.850Z",
       "run": "49967084963",
       "refresh": "49964274906",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -5820,7 +5820,20 @@
           "target": "public_request_token_rates.output_text",
           "observation": "The native language-model row lists an output rate of \"0.0000005\", and the US regional entry repeats the same value. The public output_text meter is unresolved, so users cannot obtain the listed output-token rate from the export.",
           "counterevidence": "A first-party definition showing that pricing.output is not a billable per-token rate for generated text, or that it applies only under conditions outside the public meter's scope, would refute the discrepancy.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49967084963",
+            "at": "2026-12-17T03:23:48.050Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-0cb65de4ff4cf8ce6034",
+              "url": "https://vercel.com/docs/ai-sdk.md",
+              "hash": "c6d0ed3bd438f3f0b82d0cd520c393e89cba4f9ad7590b595dda8a0e7fa57c84",
+              "excerpt": "--- title: AI SDK description: Build TypeScript agents and AI applications with a unified API for models, tools, structured output, and streaming. url: \"https://vercel.com/docs/ai-sdk\" last_updated: 2026-10-05 related: - /docs/mcp/build - /docs/mcp/agents/ai-sdk - /docs/ai-gateway/sdks-and-apis/ai-sdk-python - /docs/chat-sdk - /docs/chat-sdk/quickstart install_vercel_plugin: npx plugins add vercel/vercel-plugin search_with_vercel_cli: npx vercel@latest docs search \"<query>\" search_kb_with_vercel_cli: npx vercel@latest kb search \"<query>\" --- # AI SDK ## Build AI agents Build TypeScript agents and AI applications with one API for models, tools, structured output, and streaming across Next.js, Vue, Svelte, Node.js, and other frameworks. #### Build an agent ```typescript filename=\"agent.ts\" i"
+            }
+          ]
         },
         {
           "model_id": "particle/particle-1",
@@ -5828,7 +5841,20 @@
           "target": "public_request_token_rates.input_text",
           "observation": "The native row lists an input rate of \"0.00000007\" separately from the cache-read rate of \"0.00000003\". The US regional entry repeats both values, but the public input_text meter is unresolved, leaving users without a listed rate for ordinary text input.",
           "counterevidence": "A first-party definition showing that pricing.input uses a different billing unit or does not apply to ordinary text input would refute the discrepancy. The model's support for image input alone does not establish such a mismatch.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "49967084963",
+            "at": "2026-12-17T03:23:48.050Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-5294c134c6f02ae8b329",
+              "url": "https://vercel.com/ai-gateway/models.md",
+              "hash": "8e90d48fbfbce9e89824137e20badd24b6a54673ae95da8c752de82a9be17417",
+              "excerpt": "cision | 16.4K | $0.01/1M | $0.00/1M | baseten | decision | | quiverai/arrow-2.5 | chat | 131.1K | Free | Free | quiverai | tool-use, vision, implicit-caching, reasoning, free | | particle/particle-1 | chat | 1.0M | $0.07/1M | $0.50/1M | particle | implicit-caching, reasoning, tool-use, vision | | deepseek/deepseek-v3.2 | chat | 163.8K | $0.26/1M | $0.38/1M | deepinfra, bedrock | implicit-caching, tool-use, open-weights | | meta/llama-4-maverick | chat | 128K | $0.24/1M | $0.97/1M | bedrock | tool-use, vision, open-weights | | cohere/embed-v4.0 | embedding | 128K | $0.12/1M | $0.00/1M | cohere, bedrock | | | alibaba/qwen3.5-flash | chat | 1M | $0.10/1M | $0.40/1M | alibaba | vision, file-input, reasoning, tool-use, explicit-caching | | inclusionai/ling-3.0-flash | chat | 256K | $0.02/1M | "
+            }
+          ]
         }
       ]
     }
