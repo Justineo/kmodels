@@ -6151,8 +6151,26 @@
       "evidence": "8a5459e5c36a199465e4c94a919dea4686ecbaa99cdb206e7da3efe555782602",
       "sample": "71cc9f7f3e2315ce03e9104b8700f6208e1b83817fa0cccbcc84a7a0e3466cd4",
       "reserved_usd": 0.09686,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.010394,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "gpt-image-2.5-flare",
+          "source": "official.Max request (characters)",
+          "target": "published.0.limits",
+          "observation": "The native row lists a maximum request of 4,000 characters. Both exported variants have empty limits objects, so users of the image-generation endpoint cannot discover this constraint from the export.",
+          "counterevidence": "Documentation showing that the 4,000-character maximum applies only to a different endpoint, deployment type, or model version, or an exported field that conveys the same request limit in characters.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "Qwen3-32B",
+          "source": "official.Approach",
+          "target": "published.0.capabilities.fine_tuning",
+          "observation": "The native row and first-party fine-tuning overview both report managed supervised fine-tuning (SFT) as supported and programmed training as unsupported. They also list Data Zone and Global as supported training types, but not Standard or Developer. The export preserves only fine_tuning: true, so users cannot determine which training approach or deployment types are supported. The pricing page lists Global and Data Zone rows, but its '$-' placeholders do not establish billable rates.",
+          "counterevidence": "A separate exported training record for this exact model that carries these restrictions, or first-party documentation showing that the restrictions apply to a different offer than the exported variant.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
