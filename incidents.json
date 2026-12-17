@@ -67,13 +67,13 @@
         "d5ee2d94a879d300c48e197cbd172130b58374f9d98228c0ba3bc516801f4c17",
         "cc767f9c25276cbc1b1ab9d111ffa649d2bec079e1a9cd0cbe589e795e8dbb6d"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-17T11:02:18.830Z",
       "run": "50039528462",
       "refresh": "50037599591",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "e68f8abbc34805a06833560d74df521e9af4e1e5c8ae8ce52ad3c00d2f5fe30e",
         "cc767f9c25276cbc1b1ab9d111ffa649d2bec079e1a9cd0cbe589e795e8dbb6d"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-17T11:02:18.830Z",
       "run": "50039528462",
       "refresh": "50037599591",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "d0396b6bd33a8e7b64339d95483ae6d00fad7775a796dab27cd3efb0d233fcd8",
         "cc767f9c25276cbc1b1ab9d111ffa649d2bec079e1a9cd0cbe589e795e8dbb6d"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-17T11:02:18.830Z",
       "run": "50039528462",
       "refresh": "50037599591",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -5055,11 +5055,17 @@
               "url": "https://inference-docs.cerebras.ai/capabilities/metrics.md",
               "hash": "10e3b2102a0669e6033c3b24716d36409414381d02e60a08aa765065c6ddc6a1",
               "excerpt": "t > Use this file to discover all available pages before exploring further. # Metrics > Monitor your dedicated inference endpoints with Prometheus-compatible metrics for requests, tokens, latency, and endpoint health. The Metrics API is designed for [Dedicated Inference](https://inference-docs.cerebras.ai/dedicated/overview.md) customers who need granular observability into their inference workloads. The API groups metrics by stable endpoint ID. * Aggregated at the minute level - Data represents the last complete minute * Pull-based - Your monitoring system queries the API on demand * Rate-limited - Up to 6 requests per minute For complete API details including request format, authentication, and error codes, see the [Metrics API reference](https://inference-docs.cerebras.ai/api-reference/"
+            },
+            {
+              "key": "link-6f2f0f3a1fa7be45ab91",
+              "url": "https://inference-docs.cerebras.ai/integrations/maxim.md",
+              "hash": "c03ce3ed232288bc39098061ead3fad1b763c0ca17afffab909701785e41b6ec",
+              "excerpt": "t Cerebras region for optimal performance > [accordion] Custom metadata not appearing > > If custom metadata isn't showing up in your traces: > > * Ensure you're using the `log()` context manager correctly > * Verify that metadata is passed as a dictionary with string keys > * Check that you're not exceeding metadata size limits (typically 10KB per trace) > * Make sure the metadata is added before the API call is made ## Next Steps > [card] [Maxim Documentation](https://www.getmaxim.ai/docs?utm_source=cerebras_docs\\&utm_campaign=3pi_maximai) > > Explore advanced features and capabilities > [card] [Evaluations Guide](https://www.getmaxim.ai/docs/introduction/running-your-first-eval) > > Learn about evaluation and testing > [card] [Agno Integration](https://www.getmaxim.ai/docs/cookbooks/int"
             }
           ],
           "followup": {
-            "run": "49690705046",
-            "at": "2026-12-16T01:14:43.188Z",
+            "run": "50039528462",
+            "at": "2026-12-17T11:14:06.911Z",
             "strategy": 2
           }
         },
@@ -5082,11 +5088,17 @@
               "url": "https://inference-docs.cerebras.ai/capabilities/metrics.md",
               "hash": "10e3b2102a0669e6033c3b24716d36409414381d02e60a08aa765065c6ddc6a1",
               "excerpt": "pe interval** Set your monitoring system to poll the endpoint every 60 seconds (1 minute). This matches the metric aggregation window and stays within rate limits. **Rate limit:** Maximum 6 requests per minute per organization **5. Test your integration** Verify the connection by making a test request: ```bash cURL theme={null} curl -H \"Authorization: Bearer $CEREBRAS_API_KEY\" \\ https://cloud.cerebras.ai/api/v1/metrics/organizations/org_abc123 ``` ```python Python theme={null} import requests import os response = requests.get( \"https://cloud.cerebras.ai/api/v1/metrics/organizations/org_abc123\", headers={ \"Authorization\": f\"Bearer {os.environ.get('CEREBRAS_API_KEY')}\" } ) # Parse Prometheus text format print(response.text) ``` ```javascript Node.js theme={null} const response = await fetch("
+            },
+            {
+              "key": "link-ae50daee7024fecd4a23",
+              "url": "https://inference-docs.cerebras.ai/api-reference/chat-completions.md",
+              "hash": "b62163dc5ff00640b572491a2858636a716fd69f7132b42b86282a42e68fb2a5",
+              "excerpt": "reasoning value: model: inkling-2-small reasoning_effort: high messages: - role: user content: Design a retry strategy for a payment queue. Default: summary: Default value: model: qwen-3.8-27b reasoning_effort: none messages: - role: user content: Hello! Reasoning: summary: Reasoning value: model: gpt-oss-120b reasoning_effort: medium reasoning_format: parsed messages: - role: user content: 'Review this retry policy: retry failed jobs immediately.' Image Input: summary: Image Input value: model: qwen-3.8-27b reasoning_effort: none messages: - role: user content: - type: text text: Describe this image in one concise sentence. - type: image_url image_url: url: data:image/png;base64,{BASE64_IMAGE} Streaming: summary: Streaming value: model: qwen-3.8-27b reasoning_effort: none messages: - role"
             }
           ],
           "followup": {
-            "run": "49690705046",
-            "at": "2026-12-16T01:14:43.188Z",
+            "run": "50039528462",
+            "at": "2026-12-17T11:14:06.911Z",
             "strategy": 2
           }
         }
