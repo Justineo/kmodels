@@ -5867,8 +5867,18 @@
       "evidence": "edb8bd63853bd403e1a8c827a185bcf253ef7d85e731739518048f6d46d225d9",
       "sample": "908803df857689d9ec2c076dca76851e1932b67c868637116f88fd0a03d60d89",
       "reserved_usd": 0.067355,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.005304,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "nvidia/nemotron-3.5-decision-8b",
+          "source": "official.supported_endpoints",
+          "target": "published[0].api_endpoints",
+          "observation": "The native model row explicitly lists /v1/decisions and /v1/systemone as supported endpoints. The public variant lists only an NVCF function invocation URL. Users can find the NVCF route but cannot discover the two model-specific API paths from the export.",
+          "counterevidence": "First-party documentation showing that the two paths are internal, restricted to a different API variant, or intentionally routed through the listed NVCF function without being independently callable would refute the omission. No associated first-party documents were supplied.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
