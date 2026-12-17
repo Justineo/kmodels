@@ -973,7 +973,10 @@ function applyXaiCacheDetails(
           markdownSection(bindings, 2, api.heading) ??
           markdownSection(bindings, 2, `${api.heading} (${api.name} API)`);
         if (!route) throw new Error("Missing xAI cache API binding");
-        const ids = requestModels(route, "https://api.x.ai" + api.path);
+        const ids = requestModels(
+          route,
+          new RegExp(`^curl[ \\t]+https://api\\.(?:x\\.ai|grok\\.com)${api.path}(?=\\s|$)`, "m"),
+        );
         for (const model of models) {
           if (
             model.status !== "active" ||
@@ -1061,10 +1064,15 @@ const endpointEvidence = [
   ["/developers/model-capabilities/imagine", "Video Generations", "/v1/videos/generations"],
 ] as const;
 
-function requestModels(body: string, requestUrl: string): string[] {
+function requestModels(body: string, requestUrl: string | RegExp): string[] {
   const ids = unique(
     [...body.matchAll(/```[^\n]*\n([\s\S]*?)```/g)]
-      .flatMap((match) => (match[1]?.includes(requestUrl) ? [match[1]] : []))
+      .flatMap(([, block]) =>
+        block !== undefined &&
+        (typeof requestUrl === "string" ? block.includes(requestUrl) : requestUrl.test(block))
+          ? [block]
+          : [],
+      )
       .flatMap((block) =>
         [...block.matchAll(/(?:"model"|model)\s*[:=]\s*["'](grok-[a-z0-9._-]+)["']/gi)].flatMap(
           (match) => (match[1] === undefined ? [] : [modelIdSchema.parse(match[1])]),

@@ -156,7 +156,8 @@ Completions effort.
 The cache guide's automatic-prefix declaration names the Grok API (also documented as the xAI
 API). That declaration and language-model support are joined to exact Chat Completions or
 Responses requests in the `x-grok-conv-id` and `prompt_cache_key` sections, respectively. The
-request URL and model, not an API suffix on the heading, establish the binding.
+fenced curl request must use the exact route on `api.grok.com` or `api.x.ai` and name the
+model. An API suffix on the heading does not establish the binding.
 A routing hint alone does not establish caching, a cache object mode or a hit. These facts use
 the complete source documents' URLs and hashes. Conflicting effort options withhold detail for
 the affected model and leave independent pricing, cache and identity observations available.

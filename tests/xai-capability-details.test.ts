@@ -29,14 +29,17 @@ async function parseFixture(edit: (excerpt: string) => string = (excerpt) => exc
   };
 }
 
-it.each(["Grok API", "xAI API"])(
-  "reads the fallback and cache contracts with %s branding",
-  async (apiName) => {
+it.each([
+  ["Grok API", "api.x.ai"],
+  ["xAI API", "api.x.ai"],
+  ["Grok API", "api.grok.com"],
+])(
+  "reads the fallback and cache contracts with %s branding and %s request examples",
+  async (apiName, host) => {
     const { details, capabilityFindings } = await parseFixture((excerpt) =>
-      excerpt.replace(
-        "The Grok API performs prompt caching",
-        `The ${apiName} performs prompt caching`,
-      ),
+      excerpt
+        .replace("The Grok API performs prompt caching", `The ${apiName} performs prompt caching`)
+        .replaceAll("curl https://api.x.ai/", `curl https://${host}/`),
     );
     expect(capabilityFindings).toEqual([]);
     expect(
@@ -72,6 +75,20 @@ it("does not infer automatic caching from the routing hints alone", async () => 
   expect(capabilityFindings).toEqual(["/capability_details/prompt_cache_modes"]);
   expect(details("grok-4.7")?.map(({ claim }) => claim)).toEqual(["responses_reasoning_effort"]);
 });
+
+it.each(["https://api.grok.com.example/v1/responses", "https://api.grok.com/v1/responses/compact"])(
+  "does not bind the Responses cache claim to %s",
+  async (url) => {
+    const { details, capabilityFindings } = await parseFixture((excerpt) =>
+      excerpt.replace("https://api.x.ai/v1/responses", url),
+    );
+    expect(capabilityFindings).toEqual(["/capability_details/responses_cache_modes"]);
+    expect(details("grok-4.7")?.map(({ claim }) => claim)).toEqual([
+      "responses_reasoning_effort",
+      "chat_cache_modes",
+    ]);
+  },
+);
 
 it("keeps an unexplained xAI effort mismatch and a cache heading without its exact route unresolved", async () => {
   const { details, capabilityFindings } = await parseFixture((excerpt) =>
