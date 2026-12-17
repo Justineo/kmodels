@@ -5972,8 +5972,18 @@
       "evidence": "130f1da3f9032024cfa46bedab9b72a25b9b62db5869a8ea6b9020735ed3d67b",
       "sample": "3b47b05bd83ce0c9aac9e74b4e3c6618dd8a10cf84ce02baa3e35b08d2a51409",
       "reserved_usd": 0.090125,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.009114,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "grok-4.7",
+          "source": "first_party_documents.0.source_excerpt.truncated_preview",
+          "target": "capabilities.effort_control",
+          "observation": "The first-party model document lists `low`, `medium`, `high`, and `xhigh`, with `high` as the default. The public variant correctly exports `effort_control: true` but does not expose the accepted values or the default, so users cannot configure reasoning from the catalog alone.",
+          "counterevidence": "An alternate public representation for the same API variant that exposes the supported values and default, or endpoint-specific documentation showing that the listed settings apply only to a different deployment, would refute the omission.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
