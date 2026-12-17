@@ -6040,8 +6040,18 @@
       "evidence": "38db4eb055f60211bc58f84d1fbd496190990460eb0e445d56f7b67cb5deecfd",
       "sample": "1586de7be4a62f576901e51fc8861232b8c15964cacdb1a1698d18ce91ebcc1d",
       "reserved_usd": 0.07767,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.006649,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "lothritz/LuxemBERT",
+          "source": "inferenceProviderMapping.0.task",
+          "target": "published.0.tasks",
+          "observation": "The excerpt shows a live hf-inference mapping whose providerId exactly matches lothritz/LuxemBERT and whose task is \"fill-mask\". The public variant lists only \"text_generation\", hiding the masked-token prediction task and potentially leading users to expect open-ended generation.",
+          "counterevidence": "A documented catalog taxonomy that explicitly defines \"text_generation\" to include fill-mask, with routing that preserves the fill-mask API contract, would refute the mismatch. First-party evidence that the live mapping refers to a different API variant or time scope would also undermine the comparison. No associated documents are supplied.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
