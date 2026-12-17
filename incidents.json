@@ -67,13 +67,13 @@
         "e0b362d23b42f3c9ffd4c68a0407c057944a213ffd5b0fb079288b4a0550e082",
         "93d90cb0e3958a1595735f96b181dab6262c8cbb755f65e7eae837ce5da7b730"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-17T09:02:34.591Z",
       "run": "50018734945",
       "refresh": "50016137840",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "a44bb33bb6bc3c423bf1492dd38d0ff33b5d7bbce0892bfec313adbf1ea108a7",
         "93d90cb0e3958a1595735f96b181dab6262c8cbb755f65e7eae837ce5da7b730"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-17T09:02:34.591Z",
       "run": "50018734945",
       "refresh": "50016137840",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "5dccf1d4a6efbf9f7cfca47f57de9d8140552527140882ea83da22c63406f6e9",
         "93d90cb0e3958a1595735f96b181dab6262c8cbb755f65e7eae837ce5da7b730"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-17T09:02:34.591Z",
       "run": "50018734945",
       "refresh": "50016137840",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -5950,7 +5950,20 @@
           "target": "published.0.limits",
           "observation": "The official excerpt names the exact endpoint, `databricks-kimi-k3-1-pro`, and says the model supports \"a context window of up to 1,048,576 tokens.\" The public variant has an empty limits object and describes only regional availability, leaving users without the documented context-window maximum for planning long requests. The stated maximum is a context-window size, not an output-token limit.",
           "counterevidence": "Endpoint-specific documentation showing that the 1,048,576-token maximum applies only to a different deployment or serving mode would refute assigning it to this variant. An equivalent context-window limit elsewhere in the public variant would refute the omission. The supplied general resource-limits excerpt does not establish either.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "50018734945",
+            "at": "2026-12-17T09:18:03.666Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-5d99bb79b96d14cf3049",
+              "url": "https://docs.databricks.com/resources/limits.md",
+              "hash": "532e466af26214a6d64e2b28a8b780d0b4dcd78dc186d6c018ce225d63edee48",
+              "excerpt": "--- title: Resource limits description: The numerical limits and API rate limits for Databricks resources, including each limit's scope and whether you can request an increase. canonical_url: https://docs.databricks.com/aws/en/resources/limits --- # Resource limits The following tables list the numerical limits for Databricks resources. For additional information about Databricks resource limits, see each individual resource's overview documentation. For limits on Databricks Free Edition, see [Databricks Free Edition limitations](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations.md). This page includes resource limits followed by API rate limits. For limits where **Fixed** is **No**, you can request a limit increase through your Databricks account team. ## Resourc"
+            }
+          ]
         }
       ]
     }
