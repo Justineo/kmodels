@@ -5941,8 +5941,18 @@
       "evidence": "ca2db86bea4683322e7245826715138c5c72e6f92c278cce1431eff9fbeeca03",
       "sample": "dc98b974fa7670df2b4a2179b6db8aafcee775b1fa76918cb4ca805cfcd324e1",
       "reserved_usd": 0.08802,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.007819,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "databricks-kimi-k3-1-pro",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.limits",
+          "observation": "The official excerpt names the exact endpoint, `databricks-kimi-k3-1-pro`, and says the model supports \"a context window of up to 1,048,576 tokens.\" The public variant has an empty limits object and describes only regional availability, leaving users without the documented context-window maximum for planning long requests. The stated maximum is a context-window size, not an output-token limit.",
+          "counterevidence": "Endpoint-specific documentation showing that the 1,048,576-token maximum applies only to a different deployment or serving mode would refute assigning it to this variant. An equivalent context-window limit elsewhere in the public variant would refute the omission. The supplied general resource-limits excerpt does not establish either.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
