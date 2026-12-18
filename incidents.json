@@ -6446,8 +6446,18 @@
       "evidence": "83c6677691e69ea00080319f8583adf8e834c67e6ce7ba6f9cf9ff0f328b0571",
       "sample": "0866b1fba664a55d077e06e2843b7089a01aec22b85162194ef93fb5ca762a10",
       "reserved_usd": 0.086715,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.008614,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "qwen4-max",
+          "source": "samples.0.first_party_documents.1.source_excerpt.truncated_preview",
+          "target": "samples.0.published.0.capabilities.batch",
+          "observation": "The first-party Batch inference documentation explicitly lists `qwen4-max` under supported text-generation and multimodal models for China (Beijing). The public variant lists a China (Beijing) `model_api` deployment but exports `batch: \"unknown\"`, so users cannot discover documented Beijing batch support from the catalog. The Singapore (International) supported-model list does not include `qwen4-max`; the evidence does not support a region-wide or global batch flag.",
+          "counterevidence": "This would not be an export defect if `capabilities.batch` is defined to describe only synchronous endpoint features or capabilities supported across every listed region, or if Beijing batch support is already exported in a separate deployment-specific field. Documentation showing that the Beijing batch listing refers to a distinct API variant would also refute the finding.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
