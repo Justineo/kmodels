@@ -2518,6 +2518,63 @@ describe("OpenAI adapters", () => {
     },
   );
 
+  it.each([
+    { name: "reviewed Live card", original: "", replacement: "", diagnostics: [], live: true },
+    {
+      name: "Live card with an extra ID",
+      original: "- `gpt-live-1.2`",
+      replacement: "- `gpt-live-1.2`\\n- `unreviewed-model`",
+      diagnostics: ["/models/gpt-live-1.2/snapshots", "/models/endpoints/v1/batch/missing"],
+      live: true,
+    },
+    {
+      name: "unreviewed model with the same sparse layout",
+      original: "gpt-live-1.2",
+      replacement: "gpt-live-1.1",
+      diagnostics: ["/models/gpt-live-1.1/snapshots", "/models/endpoints/v1/batch/missing"],
+      live: true,
+    },
+    {
+      name: "Live card missing the Live row",
+      original: "| Live | `v1/live/sessions` | Supported |",
+      replacement: "",
+      diagnostics: ["/models/endpoints/v1/live/sessions/missing"],
+      live: false,
+    },
+    {
+      name: "Live card with unreadable explicit Batch support",
+      original: "| Live | `v1/live/sessions` | Supported |",
+      replacement: "| Live | `v1/live/sessions` | Supported |\\n| Batch | `v1/batch` | Limited |",
+      diagnostics: ["/models/endpoints/v1/batch/support"],
+      live: true,
+    },
+  ])("keeps sparse endpoint evidence local to the $name", async (testCase) => {
+    const value = manifest("openai");
+    const source = value.sources.find(({ id }) => id === "openai-models");
+    if (source === undefined) throw new Error("Missing OpenAI catalog source");
+    const captured = await fixture("openai/live-compact-catalog.json");
+    const body = captured.replaceAll(testCase.original, testCase.replacement);
+    const findings: SourceContractEvidence[] = [];
+    const { models } = parseSource({
+      provider: provider(value),
+      source,
+      body,
+      observedAt,
+      onContractFinding: (finding) => findings.push(finding),
+    });
+    expect(models).toHaveLength(1);
+    expect(models[0]).toMatchObject({
+      aliases: [],
+      api_endpoints: testCase.live ? [{ name: "Live", path: "v1/live/sessions" }] : [],
+      capabilities: { batch: "unknown", fine_tuning: "unknown" },
+      pricing_state: "unknown",
+    });
+    if (testCase.live) expect(models[0]?.tasks).toEqual(["speech_to_speech"]);
+    const paths = findings.flatMap((finding) => finding.diagnostics.map(({ path }) => path));
+    if (testCase.diagnostics.length === 0) expect(paths).toEqual([]);
+    else expect(paths).toEqual(expect.arrayContaining(testCase.diagnostics));
+  });
+
   it("accepts reviewed Live endpoints and names identical to model IDs", async () => {
     const value = manifest("openai");
     const source = value.sources[0];

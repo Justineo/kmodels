@@ -134,7 +134,7 @@ function markdownSection(body: string, heading: string): string | undefined {
 function openAiEndpointEvidence(
   body: string,
   fallback: ModelTask[],
-  compactCard: boolean,
+  cardLayout: "full" | "compact" | "live",
   onFinding: ParseInput["onContractFinding"],
 ): OpenAiEndpointEvidence {
   const content = markdownSection(body, "Endpoints");
@@ -193,7 +193,8 @@ function openAiEndpointEvidence(
     }
   }
   for (const path of openAiEndpointDefinitions.keys()) {
-    if (compactCard && compactCardOmissibleEndpoints.has(path)) continue;
+    if (cardLayout === "live" && path !== "v1/live/sessions") continue;
+    if (cardLayout === "compact" && compactCardOmissibleEndpoints.has(path)) continue;
     if (!groupedSupport.has(path)) findings.push(`/models/endpoints/${path}/missing`);
   }
   if (findings.length > 0) onFinding?.(contractExtensionEvidence(findings));
@@ -2161,15 +2162,22 @@ function openAiMarkdownModel(
     fallback: "text_generation",
   });
   const snapshots = markdownSection(body, "Snapshots");
-  const compactCard =
+  const modelIds =
     snapshots === undefined &&
-    markdownSection(body, "Model IDs") === `- \`${id}\`` &&
     !/^## Snapshots[ \t]*\r?$/m.test(markdownProse(body)) &&
-    !/^- Default snapshot:/m.test(markdownProse(details));
+    !/^- Default snapshot:/m.test(markdownProse(details))
+      ? markdownSection(body, "Model IDs")?.replaceAll("\r\n", "\n")
+      : undefined;
+  const cardLayout =
+    id === "gpt-live-1.2" && modelIds === `Use \`${id}\` in your API requests.\n\n- \`${id}\``
+      ? "live"
+      : modelIds === `- \`${id}\``
+        ? "compact"
+        : "full";
   const endpointEvidence = openAiEndpointEvidence(
     body,
     classifiedOperations,
-    compactCard,
+    cardLayout,
     input.onContractFinding,
   );
   const tasks = endpointEvidence.tasks;
@@ -2190,7 +2198,7 @@ function openAiMarkdownModel(
         : [match[1]],
     )
     .at(-1);
-  if (snapshots === undefined && !compactCard)
+  if (snapshots === undefined && cardLayout === "full")
     input.onContractFinding?.(contractExtensionEvidence([`/models/${id}/snapshots`]));
   return {
     ...baseModel({

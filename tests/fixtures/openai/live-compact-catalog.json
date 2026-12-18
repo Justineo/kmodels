@@ -1,0 +1,12 @@
+{
+  "index": {
+    "url": "https://developers.openai.com/api/docs/models/all.md",
+    "body": "# All models\n\n- [GPT-Live-1.2](/api/docs/models/gpt-live-1.2.md): Full-duplex voice model with live video input.\n"
+  },
+  "documents": [
+    {
+      "url": "https://developers.openai.com/api/docs/models/gpt-live-1.2.md",
+      "body": "# GPT-Live-1.2\n\n> Full-duplex voice model with live video input.\n\nModel ID: `gpt-live-1.2`\n\n## Model details\n\n- Input modalities: audio, text, video\n- Output modalities: audio, text\n\n## Pricing\n\nAn active session costs $0.05 per minute for audio or $0.07 per minute while sharing video. See [GPT-Live pricing](/api/docs/pricing#live-session-duration). Backend model and tool usage is billed separately.\n\n### Live session duration\n\n| Metric | Price | Unit |\n| --- | ---: | --- |\n| Active | $0.05 | minute |\n| Active with video | $0.07 | minute |\n| Standby | $0.02 | minute |\n\n## Endpoints\n\n| Endpoint | Route | Support |\n| --- | --- | --- |\n| Live | `v1/live/sessions` | Supported |\n\n## Supported features\n\n- streaming\n- function_calling\n\n## Model IDs\n\nUse `gpt-live-1.2` in your API requests.\n\n- `gpt-live-1.2`\n"
+    }
+  ]
+}
