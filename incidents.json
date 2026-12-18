@@ -6482,8 +6482,18 @@
       "evidence": "738304b16288260c37377f7fb8a74956bc2953bb601234a35c23e20021ba70f9",
       "sample": "2ea28921285f65c8e84e471813825b2a8a8a867fe3d4f1fde96849bee1c43f22",
       "reserved_usd": 0.086825,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.007807,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "elevenlabs/sound-effects-v2",
+          "source": "official.tags",
+          "target": "published.0.tasks",
+          "observation": "The native row tags the model as \"sound-effects\" and describes it as generating sound effects from text prompts. The public variant lists only \"speech_synthesis\". Although the public description preserves the distinction, task-based filters may surface the model for speech synthesis and omit it from sound-effects searches.",
+          "counterevidence": "A catalog task definition that explicitly includes non-speech sound effects under \"speech_synthesis\", or an alternate public task mapping that makes this exact API variant discoverable as a sound-effects generator, would refute the discrepancy. The native type \"speech\" alone does not establish either.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
