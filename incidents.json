@@ -6532,8 +6532,18 @@
       "evidence": "2977c4f2bf8030aaeff8fdc5700186e241b9fbef3dcedbfe09c444be1e8e6a91",
       "sample": "29f9feae060185015fdc0fbd4613c8908e099cbbb29e7f86391067b8dc1f2fb6",
       "reserved_usd": 0.082785,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.006907,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "command-r-plus-08-2024",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.modalities.input.image",
+          "observation": "The exact model's official row lists its modality as \"Text\", but the exported variant lists both \"text\" and \"image\" as inputs. Catalog users could select this model for image requests that the exact API variant does not support.",
+          "counterevidence": "First-party documentation showing that command-r-plus-08-2024 accepts image inputs on an exported endpoint, or that the official row's \"Text\" label describes only output or a narrower deployment scope, would refute the discrepancy.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
