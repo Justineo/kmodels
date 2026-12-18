@@ -3012,7 +3012,6 @@
           ]
         }
       ],
-      "audited_snapshot_at": "2026-12-18T18:02:54.659Z",
       "evidence": [
         "5c3aeb911a714627053a4d557592cb248844043c326fb5ef78b2137025536576",
         "1965c1a5af20038aeb063c03fe3f73e52bf5285bbddfcf45537b5c364c53cfb2",
@@ -3023,7 +3022,8 @@
       "audit": "anthropic_token_rates",
       "at": "2026-12-18T18:32:58.835Z",
       "run": "50359000097",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-18T18:02:54.659Z"
     },
     "155164cc6b59e77fc296a8e07ff0bf7df7c6dcbb26802b17c474fe663407dbe8": {
       "id": "155164cc6b59e77fc296a8e07ff0bf7df7c6dcbb26802b17c474fe663407dbe8",
@@ -3854,6 +3854,19 @@
         "estimated_usd": 0.866169,
         "observed_usd": 0.866169,
         "outcome": "auto_push"
+      },
+      {
+        "run_id": "50359000097",
+        "run_attempt": 1,
+        "provider_id": "anthropic",
+        "continuation_identity": "155164cc6b59e77fc296a8e07ff0bf7df7c6dcbb26802b17c474fe663407dbe8",
+        "incident_fingerprint": "f97e785d3443b1d9e8eed8eecda1f282b4e102550d73699b61f6d3c651a70b15",
+        "recorded_at": "2026-12-18T18:33:41.205Z",
+        "usage_known": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "estimated_usd": 2,
+        "outcome": "reserved"
       }
     ]
   },
