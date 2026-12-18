@@ -1,7 +1,5 @@
 # OpenAI
 
-GPT-Live session duration uses separate active and paused WebRTC standby rates. Each billed
-interval has one state and its own duration quantity. Read the denominator from each rate cell.
 Eligible background Responses requests have a completion-window condition on Standard model
 token prices. The pricing announcement owns the model list and discounts; the background guide
 must confirm each window and its eligibility. Preserve context, currency and deployment scope
@@ -44,7 +42,7 @@ can be selected from a proxied request or attributed from its response or asynch
 - text, cached input, cache write, audio, image, embedding, transcription-duration, generated
   image, and generated video rates;
 - Web Search and File Search calls;
-- GPT-Live active session time, Hosted Shell and Code Interpreter container sessions; and
+- GPT-Live billable session intervals, Hosted Shell and Code Interpreter container sessions; and
 - inference through a fine-tuned model, including the published data-sharing selector.
 
 It does not publish fine-tuning training, vector-store or ChatKit retained storage, capacity,
@@ -487,10 +485,17 @@ image-search variant derives from the explicit inclusive quote rather than a sec
 
 ## Direct provider services
 
-The reviewed GPT-Live `Model | Price per minute` table publishes the exact model session-runtime
-rate. It normalizes to seconds and binds active seconds at session scope; 90 seconds at $0.05 per
-minute costs $0.075. Backend model and tool calls are separately priced components, so the session
-fee alone is not the complete workflow cost. No whole-minute rounding is introduced.
+The GPT-Live pricing table quotes session runtime by exact model and billable interval state.
+`Active audio` applies without shared video; `Active audio and video` is the combined rate while
+the caller shares video, not a surcharge to add to the audio rate. `Standby` is paused WebRTC
+inference, not a video charge even when the price equals the video increment. Each interval uses
+only one state and its own seconds. A dash, including the video cells on GPT-Live 1 and 1.1,
+does not establish a price. Keep the published per-minute quote and normalize to seconds without
+rounding up: 90 seconds at $0.05 per minute costs $0.075.
+
+The earlier `Active rate | Standby rate` form does not distinguish active modalities, and the
+`Price per minute` form publishes only a single session rate. Backend model and tool charges
+are separate from the session fee.
 
 Web Search and File Search calls are separate service books because they have their own event rates.
 Their model links require an exact card's `Supported tools` entry and current Responses support.

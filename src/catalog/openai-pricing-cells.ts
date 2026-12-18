@@ -205,19 +205,28 @@ export function openAiModelPriceCells(
   const hasColumns = (...columns: string[]) =>
     table.headers.length === columns.length &&
     columns.every((column) => table.headers.includes(column));
-  if (table.section === "GPT-Live sessions" && headers === "Model|Price per minute")
-    return [make("Price per minute", "session_runtime", "minute", {})];
-  if (table.section === "GPT-Live sessions" && hasColumns("Model", "Active rate", "Standby rate"))
-    return (["Active rate", "Standby rate"] as const).map((label) => {
-      const quote = make(label, "session_runtime", "minute", {
-        session_state: label === "Active rate" ? "active" : "webrtc_standby",
+  if (table.section === "GPT-Live sessions") {
+    if (headers === "Model|Price per minute")
+      return [make("Price per minute", "session_runtime", "minute", {})];
+    const states = hasColumns("Model", "Active audio", "Active audio and video", "Standby")
+      ? {
+          "Active audio": "active_audio",
+          "Active audio and video": "active_audio_and_video",
+          Standby: "webrtc_standby",
+        }
+      : hasColumns("Model", "Active rate", "Standby rate")
+        ? { "Active rate": "active", "Standby rate": "webrtc_standby" }
+        : undefined;
+    if (states !== undefined)
+      return Object.entries(states).map(([label, session_state]) => {
+        const quote = make(label, "session_runtime", "minute", { session_state });
+        if (!quote.value.endsWith(" / minute")) {
+          delete quote.unit;
+          quote.rawUnit = label;
+        }
+        return quote;
       });
-      if (!quote.value.endsWith(" / minute")) {
-        delete quote.unit;
-        quote.rawUnit = label;
-      }
-      return quote;
-    });
+  }
   if (headers.startsWith("Model|Short context input|")) {
     return table.headers.slice(1).map((header) => {
       const match = header.match(/^(?:(Short|Long) context )?(.+)$/);

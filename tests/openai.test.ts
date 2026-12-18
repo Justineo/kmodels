@@ -6,6 +6,7 @@ import { compareUtf8 } from "../src/catalog/canonical-value.ts";
 import { parseSource } from "../src/catalog/adapters.ts";
 import { assembleParsedProviderPricing } from "../src/catalog/pricing-adapter.ts";
 import { validateAdoptedTopology } from "../src/catalog/pricing-adopted-topology.ts";
+import { evaluateApplicability } from "../src/catalog/pricing-applicability.ts";
 import type { ProviderPricingPartition } from "../src/catalog/pricing-assembly.ts";
 import { publishedRate } from "../src/catalog/pricing.ts";
 import { applyGroups } from "../src/catalog/collector.ts";
@@ -1767,6 +1768,89 @@ describe("OpenAI adapters", () => {
       ]),
     );
     expect(parse("$0.02 / hour")?.price_facts).toHaveLength(1);
+  });
+  it("prices the reviewed GPT-Live audio, audio with video, and standby intervals independently", async () => {
+    const value = manifest("openai");
+    const source = value.sources.find(({ id }) => id === "openai-pricing");
+    if (source === undefined) throw new Error("Missing OpenAI pricing source");
+    const ids = ["gpt-live-1.2", "gpt-live-1.1", "gpt-live-1"];
+    const catalogModels = ids.map((id) => openAiModel(id, ["speech_to_speech"]));
+    const body = await fixture("openai/live-session-video-pricing.md");
+    const parse = (body: string) =>
+      parseSource({ provider: provider(value), source, body, observedAt, catalogModels });
+    const result = parse(body);
+    const partition = assembleParsedProviderPricing(
+      "openai",
+      observedAt,
+      [{ source, ...result }],
+      result.models,
+      value.pricingCategoricalLabels,
+    );
+    validateParsedPricing(value, source, result.models, partition);
+    const dimension = {
+      namespace: "provider",
+      provider_id: "openai",
+      value: "session_state",
+    } as const;
+    for (const id of ids) {
+      const variants =
+        partition?.books
+          .find(({ book_key }) => book_key === `model:openai/${id}`)
+          ?.offers.flatMap(({ terms }) =>
+            terms.flatMap((term) => (term.kind === "rate" ? term.variants : [])),
+          ) ?? [];
+      expect(variants).toHaveLength(id === "gpt-live-1.2" ? 3 : 2);
+      for (const [state, amount, numerator, denominator] of [
+        ["active_audio", "0.05", "1", "1200"],
+        ["active_audio_and_video", "0.07", "7", "6000"],
+        ["webrtc_standby", "0.02", "1", "3000"],
+      ] as const) {
+        const applicable = variants.filter(
+          ({ applicability }) =>
+            evaluateApplicability(applicability, [
+              {
+                dimension,
+                kind: "categorical",
+                value: { ...dimension, value: state },
+              },
+            ]).state === "true",
+        );
+        if (state === "active_audio_and_video" && id !== "gpt-live-1.2") {
+          expect(applicable).toEqual([]);
+          continue;
+        }
+        expect(applicable).toEqual([
+          expect.objectContaining({
+            price: {
+              value: { numerator, denominator },
+              denomination: { kind: "fiat", currency: "USD" },
+              per: { factors: [{ unit: { namespace: "kmodels", value: "second" }, power: 1 }] },
+            },
+            observations: [
+              expect.objectContaining({
+                raw: expect.objectContaining({
+                  amount,
+                  denomination: "USD",
+                  unit: "per minute",
+                  meter: "session_runtime",
+                }),
+              }),
+            ],
+            charge_binding: expect.objectContaining({ aggregation: "session" }),
+          }),
+        ]);
+      }
+    }
+    const wrongUnit = parse(body.replace("$0.07 / minute", "$0.07 / hour")).models.find(
+      ({ model_id }) => model_id === "gpt-live-1.2",
+    );
+    expect(wrongUnit?.price_facts).toHaveLength(2);
+    expect(wrongUnit?.raw_price_facts).toEqual([
+      expect.objectContaining({
+        reason: "unknown_unit",
+        raw: expect.objectContaining({ label: "Active audio and video", amount: "$0.07 / hour" }),
+      }),
+    ]);
   });
   it("requires matching guide percentages before discounting eligible Standard token rates", () => {
     const value = manifest("openai");
