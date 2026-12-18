@@ -6850,8 +6850,18 @@
       "evidence": "130f1da3f9032024cfa46bedab9b72a25b9b62db5869a8ea6b9020735ed3d67b",
       "sample": "5e09fc0d1113f3608cd5d17c9e1b430ca2f3a9500442ffce8aaf47416bab12f4",
       "reserved_usd": 0.090125,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.009694,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "grok-4.7",
+          "source": "first_party_documents.0.source_excerpt.truncated_preview",
+          "target": "published.0.capabilities.reasoning_efforts",
+          "observation": "The model-specific documentation lists supported reasoning efforts as `low`, `medium`, `high`, and `xhigh`, with `high` as the default. The exact public API variant exposes `reasoning: true` and `effort_control: true` but neither the accepted values nor the default. Users can discover that effort is configurable, but cannot determine from the export which values to send or what happens when they omit the setting.",
+          "counterevidence": "An export field or linked parameter schema for the same API variant that exposes all four values and the default would refute the omission. First-party evidence that the documented values apply only to a different deployment would refute the scope match. The overview's generic 'Reasoning Configurable' label corroborates configurability, not the values or default.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
