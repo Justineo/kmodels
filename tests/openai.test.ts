@@ -2659,6 +2659,75 @@ describe("OpenAI adapters", () => {
     else expect(paths).toEqual(expect.arrayContaining(testCase.diagnostics));
   });
 
+  it.each([
+    {
+      rows: ["| Batch | `v1/batches` | Supported |"],
+      batch: true,
+      diagnostics: [],
+    },
+    {
+      rows: ["| Batch | `v1/batches` | Not supported |"],
+      batch: false,
+      diagnostics: [],
+    },
+    {
+      rows: ["| Batch | `v1/batches` | Limited |"],
+      batch: "unknown",
+      diagnostics: ["/models/endpoints/v1/batches/support"],
+    },
+    {
+      rows: ["| Batches | `v1/batches` | Supported |"],
+      batch: "unknown",
+      diagnostics: ["/models/endpoints/v1/batch/missing", "/models/endpoints/v1/batches"],
+    },
+    {
+      rows: ["| Batch | `v1/batch` | Supported |", "| Batch | `v1/batches` | Supported |"],
+      batch: true,
+      diagnostics: ["/models/endpoints/v1/batches/duplicate"],
+    },
+    {
+      rows: [
+        "| Batch | `v1/batches` | Supported |",
+        "| Batch | `v1/batch` | Not supported |",
+        "| Batch | `v1/batches` | Supported |",
+      ],
+      batch: "unknown",
+      diagnostics: [
+        "/models/endpoints/v1/batch/duplicate",
+        "/models/endpoints/v1/batches/duplicate",
+      ],
+    },
+  ])("reads Batch endpoint support from $rows", async ({ rows, batch, diagnostics }) => {
+    const value = manifest("openai");
+    const source = value.sources.find(({ id }) => id === "openai-models");
+    if (source === undefined) throw new Error("Missing OpenAI catalog source");
+    const body = (await fixture("openai/compact-catalog.json")).replace(
+      "| Batch | `v1/batch` | Supported |",
+      rows.join("\\n"),
+    );
+    const findings: SourceContractEvidence[] = [];
+    const { models } = parseSource({
+      provider: provider(value),
+      source,
+      body,
+      observedAt,
+      onContractFinding: (finding) => findings.push(finding),
+    });
+    expect(models).toHaveLength(1);
+    expect(models[0]).toMatchObject({
+      tasks: ["text_generation"],
+      capabilities: { batch },
+      api_endpoints: [
+        { name: "Chat Completions", path: "v1/chat/completions" },
+        { name: "Responses", path: "v1/responses" },
+        ...(batch === true ? [{ name: "Batch", path: "v1/batches" }] : []),
+      ],
+    });
+    expect(findings.flatMap(({ diagnostics }) => diagnostics.map(({ path }) => path))).toEqual(
+      diagnostics,
+    );
+  });
+
   it("accepts reviewed Live endpoints and names identical to model IDs", async () => {
     const value = manifest("openai");
     const source = value.sources[0];

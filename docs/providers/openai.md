@@ -184,6 +184,10 @@ is inferred from an API path, and no snapshot or alias borrows a price by name s
   or table column is withheld locally and reported; known sibling facts remain usable.
   Repeated endpoint rows must agree. A conflicting or unreadable peer withholds that route's
   support; a third matching row cannot erase the conflict. Equal peers retain the known support.
+  The `Batch` row now lists `v1/batches`; older captures list `v1/batch`. Either spelling
+  supplies the same Batch capability, and both together follow the repeated-row rule. A supported
+  row exports its published path, preferring `v1/batches` if both agree. Neither spelling
+  establishes a model task, a tariff, or regional-processing eligibility.
   The reviewed `Live` / `v1/live/sessions` pair supplies speech-to-speech session support;
   it does not replace separately declared backend Responses endpoints.
   The owned `Decisions` / `v1/decisions` pair establishes classification and exact regional support;

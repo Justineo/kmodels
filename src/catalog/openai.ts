@@ -88,6 +88,9 @@ function pricingOwners($: LoadedDocument): Selection {
   );
 }
 
+const openAiBatchCardKey = "v1/batch";
+const openAiBatchRoute = "v1/batches";
+
 const openAiEndpointDefinitions = new Map<string, { name: string; tasks: ModelTask[] }>([
   ["v1/chat/completions", { name: "Chat Completions", tasks: ["text_generation"] }],
   ["v1/responses", { name: "Responses", tasks: ["text_generation"] }],
@@ -99,7 +102,7 @@ const openAiEndpointDefinitions = new Map<string, { name: string; tasks: ModelTa
     { name: "Realtime transcription", tasks: ["transcription"] },
   ],
   ["v1/assistants", { name: "Assistants", tasks: ["text_generation"] }],
-  ["v1/batch", { name: "Batch", tasks: [] }],
+  [openAiBatchCardKey, { name: "Batch", tasks: [] }],
   ["v1/fine-tuning", { name: "Fine-tuning", tasks: [] }],
   ["v1/embeddings", { name: "Embeddings", tasks: ["embeddings"] }],
   ["v1/images/generations", { name: "Image generation", tasks: ["image_generation"] }],
@@ -157,7 +160,7 @@ function openAiEndpointEvidence(
   }
   const endpoints: NonNullable<ProviderModel["api_endpoints"]> = [];
   const tasks: ModelTask[] = [];
-  const groupedSupport = new Map<string, boolean | null>();
+  const groupedSupport = new Map<string, { path: string; supported: boolean | null }>();
   const findings: string[] = [];
   for (let index = headerIndex + 2; index < lines.length; index += 1) {
     const line = lines[index] ?? "";
@@ -170,23 +173,28 @@ function openAiEndpointEvidence(
     const name = cells[0] ?? "";
     const path = (cells[1] ?? "").replace(/^`|`$/g, "");
     const support = cells[2];
-    const definition = openAiEndpointDefinitions.get(path);
+    // Both card spellings describe the same support fact, not two endpoints.
+    const key = path === openAiBatchRoute ? openAiBatchCardKey : path;
+    const definition = openAiEndpointDefinitions.get(key);
     if (definition === undefined || definition.name !== name) {
       findings.push(`/models/endpoints/${path || "unknown"}`);
       continue;
     }
-    if (groupedSupport.has(path)) findings.push(`/models/endpoints/${path}/duplicate`);
+    const current = groupedSupport.get(key);
+    if (current !== undefined) findings.push(`/models/endpoints/${path}/duplicate`);
     if (support !== "Supported" && support !== "Not supported")
       findings.push(`/models/endpoints/${path}/support`);
     const supported = support === "Supported" ? true : support === "Not supported" ? false : null;
-    const current = groupedSupport.get(path);
-    groupedSupport.set(path, current === undefined || current === supported ? supported : null);
+    groupedSupport.set(key, {
+      path: current?.path === openAiBatchRoute ? current.path : path,
+      supported: current === undefined || current.supported === supported ? supported : null,
+    });
   }
   const supportByPath = new Map<string, boolean>();
-  for (const [path, supported] of groupedSupport) {
+  for (const [key, { path, supported }] of groupedSupport) {
     if (supported === null) continue;
-    supportByPath.set(path, supported);
-    const definition = openAiEndpointDefinitions.get(path);
+    supportByPath.set(key, supported);
+    const definition = openAiEndpointDefinitions.get(key);
     if (supported && definition !== undefined) {
       endpoints.push({ name: definition.name, path });
       tasks.push(...definition.tasks);
@@ -2221,7 +2229,7 @@ function openAiMarkdownModel(
       tool_call: feature("function_calling"),
       structured_output: feature("structured_outputs"),
       streaming: feature("streaming"),
-      batch: endpointEvidence.support.get("v1/batch") ?? "unknown",
+      batch: endpointEvidence.support.get(openAiBatchCardKey) ?? "unknown",
       prompt_cache: pricedCachedInput || feature("prompt_caching"),
       fine_tuning: endpointEvidence.support.get("v1/fine-tuning") ?? "unknown",
       code_execution: tool(["code_interpreter", "hosted_shell"]),
