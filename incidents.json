@@ -67,13 +67,13 @@
         "76ba335b26c2f17dba8559c93a9d16d3c87fb0b0c65d5f8cfeff20d7117ff811",
         "f69422a5f4d7aa059f83b130386ea7f7b11f6b63f9ab20cdf98a513760b6917f"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-18T14:02:32.631Z",
       "run": "50313153285",
       "refresh": "50310833311",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "59d587a5522bc0615ccdc6d7ad10dbcf1b9d469b51eb2b164798867d3f9f337f",
         "f69422a5f4d7aa059f83b130386ea7f7b11f6b63f9ab20cdf98a513760b6917f"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-18T14:02:32.631Z",
       "run": "50313153285",
       "refresh": "50310833311",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "d0b4f07088bff141f9dbcf39b696462ddb7a787f04eec4b6d92676a4c3b58177",
         "f69422a5f4d7aa059f83b130386ea7f7b11f6b63f9ab20cdf98a513760b6917f"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-18T14:02:32.631Z",
       "run": "50313153285",
       "refresh": "50310833311",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -6541,7 +6541,20 @@
           "target": "published.0.modalities.input.image",
           "observation": "The exact model's official row lists its modality as \"Text\", but the exported variant lists both \"text\" and \"image\" as inputs. Catalog users could select this model for image requests that the exact API variant does not support.",
           "counterevidence": "First-party documentation showing that command-r-plus-08-2024 accepts image inputs on an exported endpoint, or that the official row's \"Text\" label describes only output or a narrower deployment scope, would refute the discrepancy.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "50313153285",
+            "at": "2026-12-18T14:16:49.119Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-a319b981deec25912859",
+              "url": "https://docs.cohere.com/v2/docs/image-inputs",
+              "hash": "730f9f32267dfe6aaca5d453156ed177c5cf2e07abf7bb9cab7a416e5eecdfb1",
+              "excerpt": "Skip to navigationOn this pageIntroductionImage DetailPassing in an ImageImage URL FormatsLimitationsImage CountsFile typesNon-Latin AlphabetsText SizeRate LimitsUnderstanding CostsAcceptable UsePrompt Engineering for Image ModelsBest PracticesResizing Large ImagesStructured Outputs and JSON ModeGetting the best Results out of the ModelScroll to topText GenerationUsing Cohere's Models to Work with Image InputsCopy pageThis page is for version v2 API (default). For other versions, use one of these documentation indexes: - v2 API (default): https://docs.cohere.com/v2/llms.txt - v1 API: https://docs.cohere.com/v1/llms.txtIntroduction Models with vision capabilities can understand and interpret image data, map relationships between text and visual inputs, and handle many other tasks where a mi"
+            }
+          ]
         }
       ]
     }
