@@ -1131,10 +1131,7 @@ describe("Anthropic adapters", () => {
       (await fixture("anthropic/overview.md")) +
       "\n| Feature | Claude Opus 5.5 |\n| --- | --- |\n| Claude API ID | claude-opus-5-5 |\n| Claude API alias | claude-opus-5-5 |\n";
     const pricing =
-      (await fixture("anthropic/pricing.md")).replace(
-        "0.1x base input price",
-        "0.1x base input price on most models",
-      ) +
+      (await fixture("anthropic/pricing.md")) +
       [
         "",
         "| Model | Base Input Tokens | 5m Cache Writes | 1h Cache Writes | Cache Hits & Refreshes | Output Tokens |",
@@ -1152,11 +1149,12 @@ describe("Anthropic adapters", () => {
       ].join("\n");
     const fast =
       (await fixture("anthropic/fast-mode.md")) + "\n- Claude Opus 5.5 (`claude-opus-5-5`)\n";
-    const parse = (table: string) =>
+    const parse = (table: string, summary = "0.025x to 0.1x base input price") =>
       anthropicSource({
         overview,
         overrides: {
-          "/docs/en/about-claude/pricing.md": pricing + "\n" + table,
+          "/docs/en/about-claude/pricing.md":
+            pricing.replace("0.1x base input price", summary) + "\n" + table,
           "/docs/en/build-with-claude/fast-mode.md": fast,
         },
       });
@@ -1183,6 +1181,15 @@ describe("Anthropic adapters", () => {
         }),
       ]),
     );
+    const batchCacheGap = expect.objectContaining({
+      term_key: "unparsed:cache-policy",
+      conditions: expect.objectContaining({ service_tier: "batch" }),
+    });
+    const rawFacts = (result: SourceParseResult) =>
+      result.models.find(({ model_id }) => model_id === "claude-opus-5-5")?.raw_price_facts;
+    expect(rawFacts(result)).not.toContainEqual(batchCacheGap);
+    const legacy = await parse(hitTable, "0.1x base input price on most models");
+    expect(rates(legacy, "claude-opus-5-5")).toEqual(rates(result, "claude-opus-5-5"));
     const conflict = await parse(
       hitTable.trimEnd() +
         "\n| Claude Opus 5.5 | 0.1x | $0.40 USD |\n| Claude Opus 5.5 | 0.05x | $0.20 USD |\n",
@@ -1201,9 +1208,12 @@ describe("Anthropic adapters", () => {
       }),
     );
     const fenced = await parse("```\n" + hitTable + "\n```");
+    expect(rawFacts(fenced)).toContainEqual(batchCacheGap);
     expect(
       rates(fenced, "claude-opus-5-5")?.some(
-        ({ meter, conditions }) => meter === "cache_read_text" && conditions.speed === "fast",
+        ({ meter, conditions }) =>
+          meter === "cache_read_text" &&
+          (conditions.speed === "fast" || conditions.service_tier === "batch"),
       ),
     ).toBe(false);
     const missingDefault = await parse(

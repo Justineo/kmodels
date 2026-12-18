@@ -338,9 +338,10 @@ list owns current compatibility; reviewed legacy explicit model bullets remain r
 Tool-overhead tables may use separate auto/none and any/tool columns. Their tokens remain
 included in returned model usage; column layout does not create an additional service charge.
 Conflicting facts are reported and the directly published row remains
-authoritative. The current `Model | Cache hit multiplier | Cache hit price per million tokens`
-table qualifies the generic `0.1x ... on most models` policy. Exact grouped model labels own their
-exceptions; `All other models` owns the default. Conflicting or invalid known rows withhold only
+authoritative. The `0.025x to 0.1x base input price` and legacy `0.1x ... on most models` summaries
+require the `Model | Cache hit multiplier | Cache hit price per million tokens` table; neither
+summary supplies a multiplier on its own. Exact grouped model labels own their exceptions;
+`All other models` owns the default. Conflicting or invalid known rows withhold only
 that model's derived read price, including repeated matching rows after a conflict. A missing or
 unbound default cannot erase valid exact exceptions. Explicit ordinary cache quotes survive an
 uncertain derived Fast/Batch policy; fenced tables cannot supply multipliers. The literal table

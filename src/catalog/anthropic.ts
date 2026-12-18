@@ -1143,7 +1143,8 @@ function cacheMultipliers(
     if (
       operation === "Cache read" &&
       values.length === 3 &&
-      values[1] === "0.1x base input price on most models" &&
+      (values[1] === "0.025x to 0.1x base input price" ||
+        values[1] === "0.1x base input price on most models") &&
       values[2] === "Same duration as the preceding write"
     )
       return cacheReadTable(parsedTables, input, resolve);
