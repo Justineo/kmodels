@@ -67,13 +67,13 @@
         "b3ce5240a8fb11e22ac8fed52b76eb08538a84e14c4e1ef75f079eb5c9f6db16",
         "4ea45dc2ac247797d879484cdce53bdf3c5ac11e1a9c4ec3396780b3e8361967"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-18T09:02:52.078Z",
       "run": "50264627112",
       "refresh": "50262275668",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "4f450c87a7b6763efa9a3bafaf980160bb28bafc279e7998f058988305f9017b",
         "4ea45dc2ac247797d879484cdce53bdf3c5ac11e1a9c4ec3396780b3e8361967"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-18T09:02:52.078Z",
       "run": "50264627112",
       "refresh": "50262275668",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "b827192f0e9cf68cd6c2110f33c790df6d522c311ac36dcd2c8007d1dd009372",
         "4ea45dc2ac247797d879484cdce53bdf3c5ac11e1a9c4ec3396780b3e8361967"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-18T09:02:52.078Z",
       "run": "50264627112",
       "refresh": "50262275668",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -6455,7 +6455,20 @@
           "target": "samples.0.published.0.capabilities.batch",
           "observation": "The first-party Batch inference documentation explicitly lists `qwen4-max` under supported text-generation and multimodal models for China (Beijing). The public variant lists a China (Beijing) `model_api` deployment but exports `batch: \"unknown\"`, so users cannot discover documented Beijing batch support from the catalog. The Singapore (International) supported-model list does not include `qwen4-max`; the evidence does not support a region-wide or global batch flag.",
           "counterevidence": "This would not be an export defect if `capabilities.batch` is defined to describe only synchronous endpoint features or capabilities supported across every listed region, or if Beijing batch support is already exported in a separate deployment-specific field. Documentation showing that the Beijing batch listing refers to a distinct API variant would also refute the finding.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "50264627112",
+            "at": "2026-12-18T09:18:39.362Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-1d9832fea8fe41b02fb7",
+              "url": "https://www.alibabacloud.com/help/en/model-studio/batch-inference",
+              "hash": "dac0c8ed7d164c923690ac1f1e73d368d166ad995b67c019e4ed784e1f8e90a1",
+              "excerpt": "lus, qwen-plus Qwen Flash: qwen-flash Multi-modal models Image and video understanding: qwen3.8-max, qwen3.7-plus China (Beijing)Supported models: Text generation models Qwen Max: qwen4-max, qwen3.8-max, qwen3.7-max, qwen-max, qwen-max-latest Qwen Plus: qwen3.7-plus, qwen3.6-plus, qwen3.5-plus, qwen-plus, qwen-plus-latest Qwen Flash: qwen3.8-flash, qwen3.7-flash, qwen3.6-flash, qwen3.5-flash, qwen-flash Multi-modal models Image and video understanding: qwen4-max, qwen3.8-max, qwen3.8-flash, qwen3.7-plus, qwen3.6-plus, qwen3.7-flash, qwen3.6-flash, qwen3.5-plus, qwen3.5-flash, qwen3-vl-plus, qwen-vl-max-latest, qwen-vl-plus-latest Text extraction: qwen-vl-ocr Omni-modal: qwen3.5-omni-plus, qwen3.5-omni-flash Text embedding models: text-embedding-v4 Important In Batch scenarios, qwen4-max, q"
+            }
+          ]
         }
       ]
     }
