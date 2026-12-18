@@ -67,13 +67,13 @@
         "f344dc1a8c0353b18d068fa517a2957fc19521b9ed2cffeeb8661d4cc3c58a8c",
         "67c293545040e6feec56869c7e2f6d25915046d233cf5564f7b3f93587668da1"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-18T16:02:42.886Z",
       "run": "50335347036",
       "refresh": "50333280665",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "6866cce780dfafa05a29e8b6edecaa08bdc443061c52ae8684193245b923e986",
         "67c293545040e6feec56869c7e2f6d25915046d233cf5564f7b3f93587668da1"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-18T16:02:42.886Z",
       "run": "50335347036",
       "refresh": "50333280665",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "007903d7da6e38507625c6d616bd55e2b2ccad47c3c3e3a3471ccfd311570389",
         "67c293545040e6feec56869c7e2f6d25915046d233cf5564f7b3f93587668da1"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-18T16:02:42.886Z",
       "run": "50335347036",
       "refresh": "50333280665",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -2885,32 +2885,6 @@
     "version": 1,
     "entries": [
       {
-        "run_id": "47351669874",
-        "run_attempt": 1,
-        "provider_id": "mistral",
-        "incident_fingerprint": "73908915bf9b8eaacd6c3e245d95a0d55950c5822c3b6e126220f2c182b9cf88",
-        "recorded_at": "2026-12-04T14:28:17.466Z",
-        "usage_known": true,
-        "input_tokens": 1880001,
-        "output_tokens": 22292,
-        "estimated_usd": 0.91977,
-        "observed_usd": 0.91977,
-        "outcome": "auto_push"
-      },
-      {
-        "run_id": "47362554808",
-        "run_attempt": 1,
-        "provider_id": "mistral",
-        "incident_fingerprint": "645b46fc3308978bdb1341ac86a976f6693d751619375056c3b1e35367ee9fbd",
-        "recorded_at": "2026-12-04T15:29:14.828Z",
-        "usage_known": true,
-        "input_tokens": 1831273,
-        "output_tokens": 15846,
-        "estimated_usd": 0.819042,
-        "observed_usd": 0.819042,
-        "outcome": "auto_push"
-      },
-      {
         "run_id": "47373891537",
         "run_attempt": 1,
         "provider_id": "xai",
@@ -3672,6 +3646,19 @@
         "estimated_usd": 0.611049,
         "observed_usd": 0.611049,
         "outcome": "auto_push"
+      },
+      {
+        "run_id": "50335347036",
+        "run_attempt": 1,
+        "provider_id": "openai",
+        "continuation_identity": "a1c0661a9d7f0674d3b9e5a09f77ded7ec00f9e11c81f7052111a9ae06b698f9",
+        "incident_fingerprint": "fcd4a4ab26e9a27a5108b20d9742b1563ba775ec90f6740aaea17dbc1e29fb9e",
+        "recorded_at": "2026-12-18T16:14:30.567Z",
+        "usage_known": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "estimated_usd": 2,
+        "outcome": "reserved"
       }
     ]
   },
