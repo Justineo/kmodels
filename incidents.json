@@ -67,13 +67,13 @@
         "0aab4d4e76bd1ed4a1e4a19d02e6950783688221a5c54d7a21392acb9dd41b33",
         "6657ed114e208cd5c1997cacde8c906d28d362e67f66b184aca1e656e7783507"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-18T11:02:40.107Z",
       "run": "50283880288",
       "refresh": "50281647639",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "36a5aa43260eed8b2fb56e7eb31ddfde701b63c83c8a821fb1c991d2deb05530",
         "6657ed114e208cd5c1997cacde8c906d28d362e67f66b184aca1e656e7783507"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-18T11:02:40.107Z",
       "run": "50283880288",
       "refresh": "50281647639",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "1b793965e62dfcadceaa9fb1b1467b03987c8932eb57f74c4d352f8f351a7860",
         "6657ed114e208cd5c1997cacde8c906d28d362e67f66b184aca1e656e7783507"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-18T11:02:40.107Z",
       "run": "50283880288",
       "refresh": "50281647639",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -6491,7 +6491,20 @@
           "target": "published.0.tasks",
           "observation": "The native row tags the model as \"sound-effects\" and describes it as generating sound effects from text prompts. The public variant lists only \"speech_synthesis\". Although the public description preserves the distinction, task-based filters may surface the model for speech synthesis and omit it from sound-effects searches.",
           "counterevidence": "A catalog task definition that explicitly includes non-speech sound effects under \"speech_synthesis\", or an alternate public task mapping that makes this exact API variant discoverable as a sound-effects generator, would refute the discrepancy. The native type \"speech\" alone does not establish either.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "50283880288",
+            "at": "2026-12-18T11:17:46.194Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-8261d0ed911a3f1049ce",
+              "url": "https://vercel.com/docs/cron-jobs.md",
+              "hash": "948e50eda48f733aa6799122df8690a9bfe8ea6df53961987f13a82c5cc584da",
+              "excerpt": "lso create schedules at runtime. Migrate your Cron Jobs to Schedules . > Cron Jobs are available on all plans Cron jobs are time-based scheduling tools used to automate repetitive tasks. By using a specific syntax called a [cron expression](#cron-expressions), you can define the frequency and timing of each task. This helps improve efficiency and ensures that important processes are performed consistently. Some common use cases of cron jobs are: - Automating backups and archiving them - Sending email and Slack notifications - Updating Stripe subscription quantities Vercel supports cron jobs for [Vercel Functions](/docs/functions). Cron jobs can be added through [`vercel.json`](/docs/project-configuration) or the [Build Output API](/docs/build-output-api/configuration#crons). See [Managing "
+            }
+          ]
         }
       ]
     }
