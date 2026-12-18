@@ -15,6 +15,9 @@ interface Card {
   prose: string;
 }
 
+const batchOutputLabel =
+  "[Max output (Batch API, beta)](https://platform.claude.com/docs/en/build-with-claude/batch-processing#extended-output-beta)";
+
 function title(body: string): string | undefined {
   const values = [...body.matchAll(/^title: ([^\r\n]+)$/gm)].map((m) =>
     m[1]?.replace(/^"(.*)"$/, "$1"),
@@ -34,6 +37,44 @@ function identityExcerpt(card: Card): string {
     .split(/\r?\n/)
     .filter((line) => /^title: |^Model ID: |^\| Claude API\s*\|/.test(line))
     .join("\n");
+}
+
+function batchOutputContract(body: string) {
+  const section = markdownSection(markdownProse(body), 3, "Extended output (beta)") ?? "";
+  const legacy = [
+    ...section.matchAll(
+      /^The `([^`]+)` beta header raises the `max_tokens` cap to ([\d,]+) for batch requests using (.+?)\. Include the header to generate outputs far longer than the standard ([\d.]+[kKmM]?) `max_tokens` limit in a single turn\.$/gm,
+    ),
+  ];
+  const current = [
+    ...section.matchAll(
+      /(?:^|(?<=\. ))Send the `([^`]+)` beta header to raise a batch request’s `max_tokens`(?: \(java, php: `maxTokens`; csharp, go: `MaxTokens`\))? cap from ([\d,]+) to ([\d,]+)\.$/gm,
+    ),
+  ];
+  const declaration = legacy[0] ?? current[0];
+  const header = declaration?.[1];
+  const tokens = limitTokenCount(legacy[0]?.[2] ?? current[0]?.[3] ?? "");
+  const standard = limitTokenCount(legacy[0]?.[4] ?? current[0]?.[2] ?? "");
+  const names = legacy[0]?.[3]?.split(/,\s+(?:or\s+)?|\s+or\s+/);
+  const scope = section.match(
+    current.length > 0
+      ? /^ {0,3}Extended output works only on the Message Batches API\. Use a model that has a batches ceiling in the \[output limits table\]\(https:\/\/platform\.claude\.com\/docs\/en\/build-with-claude\/thinking#output-limits\)\.$/gm
+      : /^ {0,3}Extended output is available on the Message Batches API only, not the synchronous Messages API\.(?: It is available on the Claude API and Claude Platform on AWS\.)?$/gm,
+  );
+  if (
+    legacy.length + current.length !== 1 ||
+    !declaration ||
+    !header ||
+    !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(header) ||
+    tokens === undefined ||
+    standard === undefined ||
+    tokens <= standard ||
+    (names !== undefined &&
+      (names.some((name) => !name.trim()) || new Set(names).size !== names.length)) ||
+    scope?.length !== 1
+  )
+    return;
+  return { header, tokens, standard, names, excerpt: `${declaration[0]}\n${scope[0]}` };
 }
 
 export function applyAnthropicLimitDetails(
@@ -88,42 +129,27 @@ export function applyAnthropicLimitDetails(
     limitDetailFinding(input, "batch_output_beta");
     return;
   }
-  const section = markdownSection(markdownProse(document.body), 3, "Extended output (beta)");
-  const declarations = [
-    ...(section ?? "").matchAll(
-      /^The `([^`]+)` beta header raises the `max_tokens` cap to ([\d,]+) for batch requests using (.+?)\. Include the header to generate outputs far longer than the standard ([\d.]+[kKmM]?) `max_tokens` limit in a single turn\.$/gm,
-    ),
-  ];
-  const declaration = declarations[0];
-  const header = declaration?.[1];
-  const tokens = limitTokenCount(declaration?.[2] ?? "");
-  const standard = limitTokenCount(declaration?.[4] ?? "");
-  const names = declaration?.[3]?.split(/,\s+(?:or\s+)?|\s+or\s+/);
-  const scope = section?.match(
-    /^ {0,3}Extended output is available on the Message Batches API only, not the synchronous Messages API\.(?: It is available on the Claude API and Claude Platform on AWS\.)?$/gm,
-  );
-  if (
-    declarations.length !== 1 ||
-    !header ||
-    !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(header) ||
-    tokens === undefined ||
-    standard === undefined ||
-    !names?.length ||
-    names.some((n) => !n.trim()) ||
-    new Set(names).size !== names.length ||
-    scope?.length !== 1
-  ) {
+  const contract = batchOutputContract(document.body);
+  if (!contract) {
     limitDetailFinding(input, "batch_output_beta");
     return;
   }
-  for (const name of names) {
-    const matches = cards.filter((card) => title(card.prose) === name);
-    const card = matches[0];
-    if (matches.length !== 1 || !card) {
-      limitDetailFinding(input, "batch_output_beta/identity");
-      continue;
-    }
+  const { header, tokens, standard, names, excerpt } = contract;
+  // The current guide refers readers to a separate limits table. Without that table,
+  // require the exact model card's explicit row rather than treating the example as a list.
+  const candidates =
+    names === undefined
+      ? cards
+      : names.map((name) => cards.find((card) => title(card.prose) === name));
+  for (const card of candidates) {
     try {
+      const betaRows = card ? outputRows(card.prose, batchOutputLabel) : [];
+      if (names === undefined && betaRows.length === 0) continue;
+      const name = card && title(card.prose);
+      if (!card || !name || cards.filter((other) => title(other.prose) === name).length !== 1) {
+        limitDetailFinding(input, "batch_output_beta/identity");
+        continue;
+      }
       const captions = card.prose.match(/^[*-] \*\*Max output:\*\*[^\r\n]+/gm) ?? [];
       const footnotes = captions.filter((caption) =>
         caption.includes("On the Message Batches API,"),
@@ -143,7 +169,7 @@ export function applyAnthropicLimitDetails(
           !footnoteNames ||
           new Set(footnoteNames).size !== footnoteNames.length ||
           footnoteNames.filter((candidate) => candidate === name).length !== 1 ||
-          footnoteNames.some((candidate) => !names.includes(candidate)) ||
+          (names !== undefined && footnoteNames.some((candidate) => !names.includes(candidate))) ||
           limitTokenCount(beta[2] ?? "") !== tokens ||
           beta[3] !== header
         ) {
@@ -151,10 +177,6 @@ export function applyAnthropicLimitDetails(
           continue;
         }
       }
-      const betaRows = outputRows(
-        card.prose,
-        "[Max output (Batch API, beta)](https://platform.claude.com/docs/en/build-with-claude/batch-processing#extended-output-beta)",
-      );
       if (betaRows.length > 1 || betaRows.some((row) => limitTokenCount(row) !== tokens)) {
         limitDetailFinding(input, "batch_output_beta/conflict");
         continue;
@@ -190,15 +212,16 @@ export function applyAnthropicLimitDetails(
           modelDocumentEvidence(
             input,
             card.document,
-            "Native title; Model ID; Specifications / Model IDs / Claude API",
-            identityExcerpt(card),
+            "Native title; Model ID; Specifications / Model IDs / Claude API; Capabilities",
+            [
+              identityExcerpt(card),
+              ...(markdownSection(card.prose, 3, "Capabilities") ?? "")
+                .split(/\r?\n/)
+                .filter((line) => line.startsWith(`| ${batchOutputLabel}`)),
+              ...footnotes,
+            ].join("\n"),
           ),
-          modelDocumentEvidence(
-            input,
-            document,
-            "Extended output (beta)",
-            `${declaration[0]}\n${scope[0]}`,
-          ),
+          modelDocumentEvidence(input, document, "Extended output (beta)", excerpt),
         ],
       });
     } catch {

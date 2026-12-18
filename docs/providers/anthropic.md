@@ -132,12 +132,14 @@ associations, and a card without those contracts keeps metadata without inventin
 
 The same source owns optional `limit_details` in independent `card_limits` and
 `batch_output_beta` groups. The card's own ordinary output row requires the explicit synchronous
-Messages caption. The direct Claude API Batch guide owns its finite cap, standard Batch cap, exact
-beta header and complete support list. The Batch-only declaration remains usable when the guide
-omits the historical sentence naming AWS. Support names must resolve uniquely through an owned
-card title and its agreed Claude API ID; names are never converted into IDs. The card's separate
-beta row and any beta declaration in its caption must agree with the guide. A contradiction
-withholds only the beta observation, preserving the independently known synchronous bound.
+Messages caption. The direct Claude API Batch guide owns the extended and standard Batch caps,
+exact beta header and Batch-only scope. When the guide names supported models, each name must
+resolve uniquely through an owned card title and its agreed Claude API ID. When it delegates model
+eligibility to the thinking guide's output limits table, which the card bundle does not fetch,
+the model's own linked `Max output (Batch API, beta)` row must establish eligibility and agree
+with the Batch guide. A guide example or shared card caption is not enough. Any beta declaration
+in the card caption must also agree. A contradiction withholds only the beta observation,
+preserving the independently known synchronous bound.
 The two documented Batch maxima carry the native Batch path and complementary structured
 `anthropic-beta` conditions. The inspector can annotate Maximum output with the differing cap
 and link to the source for request setup. Missing or malformed companions are not withdrawal
@@ -149,8 +151,10 @@ and source observation time. Retention preserves that complete revision. Neither
 nor a newer source record may masquerade as an older document's evidence revision.
 
 The card source also owns optional `messages_reasoning_effort` in `capability_details`.
-The effort guide's direct Messages availability, named option cohorts and default exceptions
-must agree with the exact card title, Claude API ID and native default. These values describe
+The effort guide's direct Messages availability must match the exact card title, link and Claude
+API ID. The guide provides option cohorts either inline or through the linked version boundary
+and named `max`-only exceptions. Apply that boundary only to those matched cards. The guide's
+default rule and named exceptions must agree with each card's native default. These values describe
 top-level effort with the model's default thinking configuration. The separate Managed Agents
 and seller scopes require their own evidence. Missing or conflicting effort evidence withholds
 that claim independently of the card's limit and identity facts. The guide's Messages usage line

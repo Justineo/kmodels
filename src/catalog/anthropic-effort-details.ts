@@ -124,27 +124,12 @@ function recommendationSections(prose: string): Map<string, string> {
   return result;
 }
 
-function effortContract(document: Document, ids: string[]) {
-  const metadata = yamlBlock(frontmatter(document.body), "featureMetadata", 0);
-  const platforms = metadata && yamlBlock(metadata, "supportedPlatforms", 2);
-  if (uniqueMatch(platforms ?? "", /^    Claude API: (\S+)\r?$/gm)[1] !== "stable")
-    throw new Error("Missing direct Claude API support");
-  const prose = markdownProse(document.body);
-  const messages = messagesModels(prose);
-  const effort = markdownSection(prose, 2, "How effort works") ?? "";
-  const section = markdownSection(effort, 3, "Effort levels") ?? "";
-  const levels = new Map<string, { text: string; members?: string[] }>();
-  for (const row of markdownTableRows(section, ["Level", "Description", "Typical use case"])) {
-    const value = /^`([a-z][a-z0-9_-]*)`$/.exec(row.get("Level") ?? "")?.[1];
-    const description = row.get("Description") ?? "";
-    if (value === undefined || levels.has(value) || description === "")
-      throw new Error("Invalid effort option row");
-    const members = /\. Available on (.+)\.$/.exec(description)?.[1];
-    levels.set(value, {
-      text: description,
-      ...(members === undefined ? {} : { members: nativeNames(members) }),
-    });
-  }
+interface EffortLevel {
+  text: string;
+  supports?: (title: string) => boolean;
+}
+
+function inlineDefaults(effort: string, levels: ReadonlyMap<string, EffortLevel>) {
   const summarized = uniqueMatch(
     effort,
     /^Most Claude models default to ([a-z][a-z0-9_-]*) effort, [^;\n]+; (.+?) default to ([a-z][a-z0-9_-]*)\./gm,
@@ -175,13 +160,91 @@ function effortContract(document: Document, ids: string[]) {
     !sameExceptions(omission[2])
   )
     throw new Error("Contradictory effort default cohorts");
-  // The general rows are low and the two explicit default rows. Other levels
-  // require their own positive model list, never a family or version guess.
+  return { exceptions, general, exception, excerpt: omission[0] };
+}
+
+function sectionDefaults(section: string) {
+  const body = markdownSection(section, 4, "Default effort level")?.trim() ?? "";
+  const match =
+    /^The following models default to `([a-z][a-z0-9_-]*)`:\r?\n\s*([\s\S]+?)\r?\n\s*Every other \[model that supports effort\]\(https:\/\/platform\.claude\.com\/docs\/en\/build-with-claude\/effort#feature-availability\) defaults to `([a-z][a-z0-9_-]*)`\. Setting the effort parameter to the model’s default produces exactly the same behavior as omitting it\.$/.exec(
+      body,
+    );
+  if (!match?.[1] || !match[2] || !match[3] || match[1] === match[3])
+    throw new Error("Unrecognized effort default section");
+  const exceptions = nativeNames(
+    match[2]
+      .split(/\r?\n/)
+      .map((line) => {
+        const bullet = /^[*-] (Claude .+)$/.exec(line)?.[1];
+        if (!bullet) throw new Error("Invalid effort default exception");
+        return bullet;
+      })
+      .join(", "),
+  );
+  return { exceptions, general: match[3], exception: match[1], excerpt: body };
+}
+
+const versionCohortLink =
+  "[most models](https://platform.claude.com/docs/en/build-with-claude/effort#models-that-support-max-and-xhigh)";
+
+function versionCohort(section: string) {
+  const body = markdownSection(section, 4, "Models that support `max` and `xhigh`")?.trim() ?? "";
+  const match =
+    /^Claude (\d+)\.(\d+) and later models support both levels\. The only other models that support `max` are (.+)\. They don’t support `xhigh`\.$/.exec(
+      body,
+    );
+  if (!match?.[1] || !match[2] || !match[3]) throw new Error("Unrecognized effort option section");
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
+  const maxOnly = nativeNames(match[3]);
+  return {
+    excerpt: body,
+    supports(value: "max" | "xhigh", title: string) {
+      const version = /^Claude [A-Za-z]+ (\d+)(?:\.(\d+))?$/.exec(title);
+      if (!version && !maxOnly.includes(title)) throw new Error("Unrecognized Claude version");
+      const modelMajor = Number(version?.[1]);
+      const both =
+        modelMajor > major || (modelMajor === major && Number(version?.[2] ?? 0) >= minor);
+      if (both && maxOnly.includes(title)) throw new Error("Conflicting effort option cohorts");
+      return both || (value === "max" && maxOnly.includes(title));
+    },
+  };
+}
+
+function effortContract(document: Document, ids: string[]) {
+  const metadata = yamlBlock(frontmatter(document.body), "featureMetadata", 0);
+  const platforms = metadata && yamlBlock(metadata, "supportedPlatforms", 2);
+  if (uniqueMatch(platforms ?? "", /^    Claude API: (\S+)\r?$/gm)[1] !== "stable")
+    throw new Error("Missing direct Claude API support");
+  const prose = markdownProse(document.body);
+  const messages = messagesModels(prose);
+  const effort = markdownSection(prose, 2, "How effort works") ?? "";
+  const section = markdownSection(effort, 3, "Effort levels") ?? "";
+  const cohort = section.includes(versionCohortLink) ? versionCohort(section) : undefined;
+  const levels = new Map<string, EffortLevel>();
+  for (const row of markdownTableRows(section, ["Level", "Description", "Typical use case"])) {
+    const value = /^`([a-z][a-z0-9_-]*)`$/.exec(row.get("Level") ?? "")?.[1];
+    const text = row.get("Description") ?? "";
+    if (value === undefined || levels.has(value) || text === "")
+      throw new Error("Invalid effort option row");
+    const declaration = /\. Available on (.+)\.$/.exec(text)?.[1];
+    if (cohort && (value === "max" || value === "xhigh")) {
+      if (declaration !== versionCohortLink) throw new Error("Missing effort option cohort link");
+      levels.set(value, { text, supports: (title) => cohort.supports(value, title) });
+    } else if (declaration !== undefined) {
+      const members = nativeNames(declaration);
+      levels.set(value, { text, supports: (title) => members.includes(title) });
+    } else {
+      levels.set(value, { text });
+    }
+  }
+  const defaults = cohort ? sectionDefaults(section) : inlineDefaults(effort, levels);
   if (
-    !levels.has("low") ||
+    !["low", defaults.general, defaults.exception].every((value) => levels.has(value)) ||
+    (cohort && (!levels.has("max") || !levels.has("xhigh"))) ||
     [...levels].some(
-      ([value, { members }]) =>
-        members === undefined && !["low", general, exception].includes(value),
+      ([value, { supports }]) =>
+        supports === undefined && !["low", defaults.general, defaults.exception].includes(value),
     )
   )
     throw new Error("Unowned effort option cohort");
@@ -189,10 +252,8 @@ function effortContract(document: Document, ids: string[]) {
     ids: new Set(ids),
     levels,
     messages,
-    exceptions,
-    general,
-    exception,
-    omission: omission[0],
+    ...defaults,
+    cohortExcerpt: cohort?.excerpt,
     recommendations: recommendationSections(prose),
   };
 }
@@ -267,9 +328,7 @@ export function applyAnthropicEffortDetails(
         continue;
       }
       try {
-        const listed = [...contract.levels].filter(
-          ([, { members }]) => members?.includes(title) ?? true,
-        );
+        const listed = [...contract.levels].filter(([, { supports }]) => supports?.(title) ?? true);
         const values = listed.map(([value]) => value);
         const defaultValue = contract.exceptions.includes(title)
           ? contract.exception
@@ -307,7 +366,8 @@ export function applyAnthropicEffortDetails(
         const guideExcerpt = [
           messagesUsage,
           direct.excerpt,
-          contract.omission,
+          contract.excerpt,
+          ...(contract.cohortExcerpt === undefined ? [] : [contract.cohortExcerpt]),
           ...listed.map(([value, { text }]) => `${value} | ${text}`),
           ...recommendation,
         ].join("\n");

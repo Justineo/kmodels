@@ -1261,7 +1261,7 @@ export const manifests = [
         format: "markdown",
         stability: "semi_structured",
         extractor: { kind: "anthropic-model-cards" },
-        extractorVersion: "anthropic-model-cards-v4",
+        extractorVersion: "anthropic-model-cards-v5",
         fields: [
           "model_id",
           "aliases",

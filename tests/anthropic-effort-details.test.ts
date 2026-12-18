@@ -12,16 +12,17 @@ const overview = "https://platform.claude.com/docs/en/models/overview.md";
 const fixture = (path: string) =>
   readFile(new URL(`./fixtures/anthropic/${path}`, import.meta.url), "utf8");
 
-async function bundle() {
+async function bundle(current = false) {
   const [card, effort] = await Promise.all([
     fixture("scoped-limit-card.md"),
-    fixture("scoped-effort.md"),
+    fixture(current ? "scoped-effort-current.md" : "scoped-effort.md"),
   ]);
-  const modelCard = (slug: string, name: string, defaultValue: string) => ({
+  const modelCard = (slug: string, name: string, defaultValue: string, id = `claude-${slug}`) => ({
     url: `https://platform.claude.com/docs/en/models/${slug}/overview.md`,
     body: card
       .replace("title: Claude Opus 4.6", `title: ${name}`)
-      .replaceAll("opus-4-6", slug)
+      .replaceAll("claude-opus-4-6", id)
+      .replace("/models/opus-4-6/overview", `/models/${slug}/overview`)
       .replace(
         /^\| Max output\s*\| 128K tokens \|$/m,
         `| Max output | 128K tokens |\n| [Default effort](https://platform.claude.com/docs/en/build-with-claude/effort) | \`${defaultValue}\` |`,
@@ -35,6 +36,12 @@ async function bundle() {
       modelCard("haiku-5-5", "Claude Haiku 5.5", "medium"),
       modelCard("opus-4-6", "Claude Opus 4.6", "high"),
       modelCard("other", "Claude Other", "high"),
+      ...(current
+        ? [
+            modelCard("opus-4-7", "Claude Opus 4.7", "high"),
+            modelCard("opus-4-5", "Claude Opus 4.5", "high", "claude-opus-4-5-20251101"),
+          ]
+        : []),
     ],
   } satisfies LinkedBundle;
 }
@@ -55,6 +62,44 @@ function parse(value: LinkedBundle) {
 }
 
 describe("Anthropic Messages effort details", () => {
+  it("uses the linked guide's version boundary, named max exceptions and default section", async () => {
+    const { models } = parse(await bundle(true));
+    for (const [id, defaultValue, extended] of [
+      ["claude-opus-5-5", "medium", ["max", "xhigh"]],
+      ["claude-haiku-5-5", "medium", ["max", "xhigh"]],
+      ["claude-opus-4-7", "high", ["max", "xhigh"]],
+      ["claude-opus-4-6", "high", ["max"]],
+      ["claude-opus-4-5-20251101", "high", []],
+    ] as const) {
+      const group = models.find(({ model_id }) => model_id === id)?.capability_details?.[0];
+      expect(group?.statements[0]).toMatchObject({
+        applicability: { endpoint: "v1/messages", parameter: "output_config.effort" },
+        default_value: defaultValue,
+        supported_values: [...extended, "high", "medium", "low"],
+      });
+      const guide = group?.evidence.find(({ document_url }) => document_url === effortUrl);
+      expect(guide?.excerpt).toContain("Claude 4.7 and later models support both levels.");
+      expect(guide?.excerpt).toContain("The following models default to `medium`:");
+    }
+    expect(
+      models.find(({ model_id }) => model_id === "claude-other")?.capability_details,
+    ).toBeUndefined();
+  });
+
+  it("withholds effort when the guide's linked option cohort stops supplying a version rule", async () => {
+    const value = await bundle(true);
+    const guide = value.documents[0];
+    if (!guide) throw new Error("Missing effort guide");
+    guide.body = guide.body.replace(/^Claude 4\.7 and later models support both levels\..*$/m, "");
+    const { models, findings } = parse(value);
+    const opus = models.find(({ model_id }) => model_id === "claude-opus-4-7");
+    expect(opus?.limits.max_output_tokens).toBe(128000);
+    expect(opus?.capability_details).toBeUndefined();
+    expect(findings.flatMap(({ diagnostics }) => diagnostics.map(({ path }) => path))).toContain(
+      "/capability_details/messages_reasoning_effort/guide",
+    );
+  });
+
   it("joins exact cards to direct API option cohorts and native default exceptions", async () => {
     const value = await bundle();
     const { models } = parse(value);
