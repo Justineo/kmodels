@@ -6609,8 +6609,18 @@
       "evidence": "ca2db86bea4683322e7245826715138c5c72e6f92c278cce1431eff9fbeeca03",
       "sample": "477078acb753f7319250b8882410a0bb282c54e8dca0651de23fd1956b940971",
       "reserved_usd": 0.08802,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.007807,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "databricks-kimi-k3-1-pro",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "published.0.limits.context_window",
+          "observation": "The excerpt names endpoint `databricks-kimi-k3-1-pro` and states that the model \"supports a context window of up to 1,048,576 tokens.\" The matching public variant has `limits: {}`, leaving users without the documented context ceiling when comparing models or planning long-context requests. The stated ceiling is not a separate maximum input or output token count.",
+          "counterevidence": "Endpoint-specific documentation showing that 1,048,576 tokens applies only to the underlying model or a different serving configuration would refute the proposed attribution. An equivalent limit already exposed to users for this exact variant would refute the omission.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
