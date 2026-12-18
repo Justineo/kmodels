@@ -735,55 +735,97 @@ describe("DeepSeek adapters", () => {
       "deepseek-v4-pro",
     ]);
   });
-  it("retains explicit legacy redirects when the served model version has a dated suffix", async () => {
-    const catalog = (await fixture("deepseek/redirects.html")).replaceAll(
-      "DeepSeek-V4.1-Flash",
-      "DeepSeek-V4.1-Flash-1017",
-    );
-    const models = await deepseekCatalog({ catalog, observedAt: "2026-10-19T00:00:00.000Z" });
-    const target = models.find(({ model_id }) => model_id === "deepseek-flash");
-    expect(target?.name).toBe("DeepSeek-V4.1-Flash-1017");
-    for (const id of ["deepseek-v4-flash", "deepseek-v4-flash-vision-exp"]) {
-      const legacy = models.find(({ model_id }) => model_id === id);
-      expect(legacy).toMatchObject({ status: "legacy", replacement_model_ids: ["deepseek-flash"] });
-      expect(
-        legacy?.price_facts.map(({ meter, price, currency, conditions }) => ({
-          meter,
-          price,
-          currency,
-          conditions,
-        })),
-      ).toEqual(
-        target?.price_facts.map(({ meter, price, currency, conditions }) => ({
-          meter,
-          price,
-          currency,
-          conditions,
-        })),
+  it.each(["1017", "1214"])(
+    "retains explicit legacy redirects for Flash revision %s",
+    async (revision) => {
+      const version = `DeepSeek-V4.1-Flash-${revision}`;
+      const introduction =
+        revision === "1214"
+          ? `It is now served by ${version}, and the calling method remains unchanged. `
+          : "";
+      const catalog = (await fixture("deepseek/redirects.html"))
+        .replaceAll("DeepSeek-V4.1-Flash", version)
+        .replace(
+          "as the model name. The legacy names",
+          `as the model name. ${introduction}The legacy names`,
+        );
+      const models = await deepseekCatalog({ catalog, observedAt: "2026-12-18T06:03:49.866Z" });
+      const target = models.find(({ model_id }) => model_id === "deepseek-flash");
+      expect(target?.name).toBe(version);
+      expect(target?.price_facts.length).toBeGreaterThan(0);
+      for (const id of ["deepseek-v4-flash", "deepseek-v4-flash-vision-exp"]) {
+        const legacy = models.find(({ model_id }) => model_id === id);
+        expect(legacy).toMatchObject({
+          status: "legacy",
+          replacement_model_ids: ["deepseek-flash"],
+        });
+        expect(legacy?.price_facts).toEqual(
+          target?.price_facts.map((fact) => ({
+            ...fact,
+            derived: true,
+            derivation: expect.stringContaining("deepseek-flash"),
+          })),
+        );
+      }
+      for (const changed of [
+        catalog.replace("billed at the Flash price", "billed at the Pro price"),
+        catalog.replace(`${version} model and billed`, "DeepSeek-V4.1-Flash-1018 model and billed"),
+        ...(introduction === ""
+          ? []
+          : [
+              catalog.replace(
+                introduction,
+                introduction.replace(version, "DeepSeek-V4.1-Flash-1018"),
+              ),
+            ]),
+      ]) {
+        expect(
+          (await deepseekCatalog({ catalog: changed })).map(({ model_id }) => model_id),
+        ).toEqual(["deepseek-flash", "deepseek-v4-pro"]);
+      }
+    },
+  );
+  it.each(["published", "unrecognized", "omitted"])(
+    "keeps image support tied to the %s Vision table claim when the guide is unavailable",
+    async (claim) => {
+      const catalog = changedHtml(await fixture("deepseek/inference-current.html"), ($) => {
+        const visionRow = $('a[href="/guides/vision"]').closest("tr");
+        expect(visionRow).toHaveLength(1);
+        if (claim === "omitted") {
+          visionRow.prevAll().find('td[rowspan="7"]').attr("rowspan", "6");
+          visionRow.remove();
+        }
+        if (claim === "unrecognized") visionRow.find("td").eq(1).text("Coming soon");
+      });
+      const findings: SourceContractEvidence[] = [];
+      const models = await deepseekCatalog({
+        catalog,
+        omit: ["guides/vision"],
+        observedAt: "2026-12-18T06:03:49.866Z",
+        overrides: {
+          "zh-cn/quick_start/pricing/": await fixture("deepseek/inference-current-cny.html"),
+        },
+        onContractFinding: (finding) => findings.push(finding),
+      });
+      const flash = models.find(({ model_id }) => model_id === "deepseek-flash");
+      const pro = models.find(({ model_id }) => model_id === "deepseek-v4-pro");
+      expect(flash?.modalities.input).toEqual(claim === "published" ? ["text", "image"] : ["text"]);
+      expect(pro?.modalities.input).toEqual(["text"]);
+      expect(flash?.pricing_state).toBe("numeric");
+      const paths = contractPaths(findings);
+      expect(paths.includes("/deepseek/commercial_companion_missing//guides/vision")).toBe(
+        claim === "omitted",
       );
-      expect(
-        legacy?.price_facts.every(
-          ({ derived, derivation }) => derived && derivation?.includes("deepseek-flash"),
-        ),
-      ).toBe(true);
-    }
-    for (const changed of [
-      catalog.replace("billed at the Flash price", "billed at the Pro price"),
-      catalog.replace(
-        "DeepSeek-V4.1-Flash-1017 model and billed",
-        "DeepSeek-V4.1-Flash-1018 model and billed",
-      ),
-    ]) {
-      expect((await deepseekCatalog({ catalog: changed })).map(({ model_id }) => model_id)).toEqual(
-        ["deepseek-flash", "deepseek-v4-pro"],
+      expect(paths.includes("/deepseek/vision_table_claim_drift/deepseek-flash:Vision")).toBe(
+        claim === "unrecognized",
       );
-    }
-  });
+    },
+  );
   it("reads the current callable catalog without a product-name allowlist", async () => {
     expect(manifest("deepseek")).not.toHaveProperty("supersededModelIds");
     const catalogSource = source("deepseek-catalog");
     expect(catalogSource).toMatchObject({
-      extractorVersion: "deepseek-catalog-v33",
+      extractorVersion: "deepseek-catalog-v34",
       fields: expect.arrayContaining(["api_endpoints", "pricing_inputs"]),
       linkedDocuments: {
         minDocuments: 0,

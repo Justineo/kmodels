@@ -1121,15 +1121,17 @@ function attachLegacyRedirects(input: Input, body: string, models: ProviderModel
       "legacy_redirect_contract_drift",
       "legacy model names",
       () => {
-        const match =
-          /^\(\d+\) Use (\S+) as the model name\. The legacy names (.+?) are still accepted, but the corresponding models have been retired, their requests are served by the (.+?) model and billed at the (.+?) price\.$/.exec(
+        const claims =
+          /^\(\d+\) Use (?<id>\S+) as the model name\. (?:It is now served by (?<currentVersion>.+?), and the calling method remains unchanged\. )?The legacy names (?<legacyIds>.+?) are still accepted, but the corresponding models have been retired, their requests are served by the (?<servedVersion>.+?) model and billed at the (?<label>.+?) price\.$/.exec(
             text,
-          );
-        const target = match?.[1] === undefined ? undefined : byId.get(match[1]);
-        const label = match?.[4];
+          )?.groups;
+        const target = claims?.id === undefined ? undefined : byId.get(claims.id);
+        const label = claims?.label;
         if (
+          claims === undefined ||
           target === undefined ||
-          target.name !== match?.[3] ||
+          target.name !== claims.servedVersion ||
+          (claims.currentVersion !== undefined && target.name !== claims.currentVersion) ||
           label === undefined ||
           !target.model_id.endsWith(`-${label.toLowerCase()}`)
         )
@@ -1145,7 +1147,7 @@ function attachLegacyRedirects(input: Input, body: string, models: ProviderModel
           legacyIds.length !== ids.length - 1 ||
           new Set(ids).size !== ids.length ||
           legacyIds.some((id) => byId.has(id)) ||
-          match?.[2] !== legacyIds.join(" and ")
+          claims.legacyIds !== legacyIds.join(" and ")
         )
           throw new Error("expected distinct legacy IDs bound only by the redirect notice");
         return { target, legacyIds };
@@ -1182,7 +1184,6 @@ export function parseDeepseekCatalog(input: Input): SourceParseResult {
   const responses = responseClaims(input, companion(input, bundle, "/api/create-response"));
   const fim = fimClaims(input, companion(input, bundle, "/api/create-completion"));
   const anthropic = anthropicClaims(input, companion(input, bundle, "/guides/anthropic_api"));
-  const vision = visionClaims(input, companion(input, bundle, "/guides/vision"));
   const modelTables = htmlTables(bundle.index.body).filter(
     ({ headers, rows }) =>
       headers[0] === "MODEL" && rows.some((item) => rowLabel(item) === "MODEL VERSION"),
@@ -1212,6 +1213,9 @@ export function parseDeepseekCatalog(input: Input): SourceParseResult {
     table,
     columns.map(({ column }) => column),
   );
+  const vision = table.rows.some((item) => rowLabel(item) === "Vision")
+    ? { modelIds: supportedModelIds(input, table, columns, "Vision", "vision_table_claim_drift") }
+    : visionClaims(input, companion(input, bundle, "/guides/vision"));
   const tableResponseIds = supportedModelIds(
     input,
     table,

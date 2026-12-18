@@ -27,11 +27,11 @@ not create current rows. The current table is also authoritative over
 orphaned `pricing-details-*` pages that still describe retired models.
 
 Redirect validation compares the served version with the current row's exact version text and the
-billing label with its callable ID. A date suffix in a served version, such as
-`DeepSeek-V4.1-Flash-1017`, is not part of the billing label. It cannot discard an explicitly
-accepted legacy ID; a different served version or billing target still cannot establish a redirect.
+billing label with its callable ID. If the notice also introduces the updated model version before
+listing legacy names, both versions must match the current row. The date suffix in
+`DeepSeek-V4.1-Flash-1214` belongs to the served version, not the billing label.
 
-The fetch bundle contains only companions that contribute a current catalog or rate-book field:
+The fetch bundle includes companions for catalog and rate-book fields:
 
 - the official [Chinese price table](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/) for
   CNY-denominated variants;
@@ -42,8 +42,8 @@ The fetch bundle contains only companions that contribute a current catalog or r
 - the [Anthropic API guide](https://api-docs.deepseek.com/guides/anthropic_api) for compatible
   Messages support, and the independent [Messages API reference](https://api-docs.deepseek.com/api/create-message)
   for its owned response usage and terminal `message_delta` envelope;
-- the [Vision guide](https://api-docs.deepseek.com/guides/vision) for the exact image-input model and
-  its image-to-token billing rule;
+- the [Vision guide](https://api-docs.deepseek.com/guides/vision) as a fallback for image-input
+  support when the catalog table has no Vision row;
 - the public [Lists Models](https://api-docs.deepseek.com/api/list-models) example as a second
   current-inventory witness and typed, exact token-limit evidence; and
 - the [Search & Fetch guide](https://api-docs.deepseek.com/guides/search/) for successful-request
@@ -151,10 +151,12 @@ offers when they use the same model rates.
 
 `deepseek-flash` is the current Flash identity. The explicitly accepted legacy IDs
 `deepseek-v4-flash` and `deepseek-v4-flash-vision-exp` route to it and use its current rates, rather
-than retaining the retired underlying models' prices. Images are converted to tokens from their dimensions and included with text input
-tokens, so the price book does not duplicate that aggregate input usage as a second image rate. The
-Vision guide establishes image input in the model catalog, while verified Chat Completions and
-Responses usage counters remain the charge bindings for the combined billable input-token totals.
+than retaining the retired underlying models' prices. The catalog table's Vision row establishes
+image input per model: Flash supports it and Pro does not. An unreadable or duplicate Vision row
+reports a contract finding and does not fall back to the guide. If the row and guide are both absent,
+image support remains unverified. Image support alone does not establish a separate tariff or
+meter; verified Chat Completions and Responses usage counters remain the charge bindings for
+billable input tokens.
 
 Model books cover generation token rates. Native server-tool responses report the whole request's
 summed inference usage; do not add the same internal steps again. Generic function calling
