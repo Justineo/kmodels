@@ -67,13 +67,13 @@
         "71e624965a194942556cf1fa84480143c017cbd9afe4557634cea1f01538a2d3",
         "afba853c8e2f224657e7948cf3fd9cf715c4c9d514cb66ff85034b20b9870db9"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-18T19:02:59.533Z",
       "run": "50369738378",
       "refresh": "50366771475",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "6017e002a453df5b9641c8b089c05348a42b90b0391c0404fa83f8b55f608084",
         "afba853c8e2f224657e7948cf3fd9cf715c4c9d514cb66ff85034b20b9870db9"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-18T19:02:59.533Z",
       "run": "50369738378",
       "refresh": "50366771475",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "818b82e27143d90d6f1db15ac9e3c82e2ffd1a1611faf1f37458282db7ab49e7",
         "afba853c8e2f224657e7948cf3fd9cf715c4c9d514cb66ff85034b20b9870db9"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-18T19:02:59.533Z",
       "run": "50369738378",
       "refresh": "50366771475",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -6823,7 +6823,20 @@
           "target": "published.0.limits.context_window",
           "observation": "The excerpt names endpoint `databricks-kimi-k3-1-pro` and states that the model \"supports a context window of up to 1,048,576 tokens.\" The matching public variant has `limits: {}`, leaving users without the documented context ceiling when comparing models or planning long-context requests. The stated ceiling is not a separate maximum input or output token count.",
           "counterevidence": "Endpoint-specific documentation showing that 1,048,576 tokens applies only to the underlying model or a different serving configuration would refute the proposed attribution. An equivalent limit already exposed to users for this exact variant would refute the omission.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "50369738378",
+            "at": "2026-12-18T19:19:27.331Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-b07fb57ad056949e3551",
+              "url": "https://docs.databricks.com/agents/mcp-tools/index.md",
+              "hash": "52fb0afbdfee643c1cf4186ac7fad335e2ab28154a8c679bba056a64f162d360",
+              "excerpt": "erver, connect it to a coding agent or Python agent, and govern access through Unity Gateway. canonical_url: https://docs.databricks.com/aws/en/agents/mcp-tools/ --- # MCPs [Model Context Protocol (MCP)](https://modelcontextprotocol.io/introduction) lets your agent query data, search documents, and call external services. In your workspace, open **Unity Gateway** and select **MCPs** to find available servers or register your own. ![The MCPs tab in ai-gateway listing available MCP servers in the workspace.](https://docs.databricks.com/aws/en/images/ai-gateway/ai-gateway-mcp-tab.png) ## Choose an MCP Use a Databricks-provided MCP, register an existing server, or build your own. For business questions asked in natural language, Databricks recommends the [Genie One MCP server](https://docs.dat"
+            }
+          ]
         }
       ]
     }
