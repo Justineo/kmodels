@@ -2280,7 +2280,7 @@
       "detail": "Inspect run 49883586611. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 49883586611. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "at": "2026-12-18T18:02:54.659Z",
-      "run": "50357866481",
+      "run": "50359000097",
       "refresh": "50355994050",
       "refresh_attempt": 1,
       "state": "open"
@@ -2789,7 +2789,7 @@
       "detail": "Trigger(s) cannot be verified via single-source offline replay: source_location_change(azure-retail-prices)",
       "next": "Capture the missing reviewed input or provider context and replay it offline.",
       "at": "2026-12-18T18:02:54.659Z",
-      "run": "50357866481",
+      "run": "50359000097",
       "refresh": "50355994050",
       "refresh_attempt": 1,
       "state": "open"
@@ -2954,7 +2954,7 @@
       "detail": "Reconsider this source after the selected repair.",
       "next": "Reconsider this source after the selected repair.",
       "at": "2026-12-18T18:02:54.659Z",
-      "run": "50357866481",
+      "run": "50359000097",
       "refresh": "50355994050",
       "refresh_attempt": 1,
       "state": "open"
@@ -3012,6 +3012,7 @@
           ]
         }
       ],
+      "audited_snapshot_at": "2026-12-18T18:02:54.659Z",
       "evidence": [
         "5c3aeb911a714627053a4d557592cb248844043c326fb5ef78b2137025536576",
         "1965c1a5af20038aeb063c03fe3f73e52bf5285bbddfcf45537b5c364c53cfb2",
@@ -3020,10 +3021,43 @@
       "blocker": "mismatch",
       "next": "Recapture official evidence and replay the published consumer check.",
       "audit": "anthropic_token_rates",
-      "at": "2026-12-18T18:17:26.743Z",
-      "run": "50357846506",
-      "state": "open",
-      "audited_snapshot_at": "2026-12-18T18:02:54.659Z"
+      "at": "2026-12-18T18:32:58.835Z",
+      "run": "50359000097",
+      "state": "open"
+    },
+    "155164cc6b59e77fc296a8e07ff0bf7df7c6dcbb26802b17c474fe663407dbe8": {
+      "id": "155164cc6b59e77fc296a8e07ff0bf7df7c6dcbb26802b17c474fe663407dbe8",
+      "provider": "anthropic",
+      "triggers": [
+        "published_consumer_audit"
+      ],
+      "findings": [
+        {
+          "subject": "anthropic_token_rates",
+          "message": "Published consumer mismatch: /public_token_rates/claude-fable-5-2/batch/input_text, /public_token_rates/claude-fable-5-2/batch/output_text, /public_token_rates/claude-opus-5-5/batch/input_text, /public_token_rates/claude-opus-5-5/batch/output_text, /public_token_rates/claude-sonnet-5-5/batch/input_text, /public_token_rates/claude-sonnet-5-5/batch/output_text",
+          "paths": [
+            "/public_token_rates/claude-fable-5-2/batch/input_text",
+            "/public_token_rates/claude-fable-5-2/batch/output_text",
+            "/public_token_rates/claude-opus-5-5/batch/input_text",
+            "/public_token_rates/claude-opus-5-5/batch/output_text",
+            "/public_token_rates/claude-sonnet-5-5/batch/input_text",
+            "/public_token_rates/claude-sonnet-5-5/batch/output_text"
+          ]
+        }
+      ],
+      "evidence": [
+        "8697ff19f7c92989c2f46639122312f8b11be0166e56ff2ed0fbb8735c2fa4a5",
+        "3cc058156e911c8c798185b44a990dc7b53def273ac111851204e1b6403bad49"
+      ],
+      "blocker": "selected",
+      "detail": "Run offline repair and verify the published consumer.",
+      "next": "Run offline repair and verify the published consumer.",
+      "audit": "anthropic_token_rates",
+      "at": "2026-12-18T18:02:54.659Z",
+      "run": "50359000097",
+      "refresh": "50355994050",
+      "refresh_attempt": 1,
+      "state": "open"
     }
   },
   "budget": {
@@ -7925,8 +7959,8 @@
         "/public_token_rates/claude-sonnet-5-5/batch/input_text",
         "/public_token_rates/claude-sonnet-5-5/batch/output_text"
       ],
-      "at": "2026-12-18T18:17:26.743Z",
-      "run": "50357846506",
+      "at": "2026-12-18T18:32:58.835Z",
+      "run": "50359000097",
       "generated_at": "2026-12-18T18:02:54.659Z",
       "catalog_version": "b9619a135110ffb8925a9561839951bfc146ef093a61da48cf85f5bc2f3026f7",
       "pricing_data_version": "f169437f563c793b531f523546853f70748219c495ca7fe47604e7cbffcc4248",
