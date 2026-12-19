@@ -2235,7 +2235,8 @@ function retailDurationMeter(price: RetailPrice) {
     price.unitOfMeasure !== "1 Hour"
   )
     return;
-  if (/^Live 1 (?:Gl|DZ)$/.test(price.skuName)) return "session_runtime";
+  if (/^(?:Live 1 (?:Gl|DZ)|gpt-live-1\.1 (?:Gl|Dz))$/.test(price.skuName))
+    return "session_runtime";
   const id =
     /^(gpt-realtime-(?:whisper|translate)) Opt Gl$/.exec(price.skuName)?.[1] ??
     /^(gpt-(?:live-)?transcribe) (?:Gl|Dz)$/.exec(price.skuName)?.[1];

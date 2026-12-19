@@ -315,8 +315,9 @@ For the exact `Microsoft Decision 1 1M Tokens` Retail meter, Microsoft's
 places the Decision 1 tariff under input tokens and marks cached input and output unavailable.
 Retail supplies each region, amount, start and meter ID. This mapping is specific to Decision 1.
 
-Azure OpenAI Media's `Live 1 Gl` and `Live 1 DZ` consumption SKUs publish the exact
-`<SKU> Unit` meter per `1 Hour`. The [GPT-Live cost model](https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/gpt-live#cost-model)
+Azure OpenAI Media's `Live 1 Gl`, `Live 1 DZ`, `gpt-live-1.1 Gl` and `gpt-live-1.1 Dz`
+consumption SKUs publish the exact `<SKU> Unit` meter per `1 Hour`. The
+[GPT-Live cost model](https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/gpt-live#cost-model)
 identifies the billed duration as the voice session, including silence. These rates use
 `session_runtime` per hour with their native region and deployment scope. Backend model usage
 is billed separately. WebRTC has a 15-second minimum. This mapping publishes the unit price and

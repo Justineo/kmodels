@@ -1439,6 +1439,72 @@ describe("Azure adapters", () => {
       expect.objectContaining({ namespace: "kmodels", value: "session_runtime" }),
     );
   });
+  it("preserves both GPT-Live 1.1 Retail session quotes only for explicit hours", () => {
+    const global = {
+      skuName: "gpt-live-1.1 Gl",
+      meterName: "gpt-live-1.1 Gl Unit",
+      meterId: "da2ef534-2119-af9c-ca87-54f5700289bd",
+      retailPrice: 3,
+      currencyCode: "USD",
+      armRegionName: "eastus2",
+      effectiveStartDate: "2026-12-01T00:00:00Z",
+      productName: "Azure OpenAI Media",
+      serviceName: "Foundry Models",
+      type: "Consumption",
+      unitOfMeasure: "1 Hour",
+    };
+    const dataZone = {
+      ...global,
+      skuName: "gpt-live-1.1 Dz",
+      meterName: "gpt-live-1.1 Dz Unit",
+      meterId: "2ee81dee-00c2-a9f4-4d86-16ac7dafc32a",
+      retailPrice: 3.3,
+    };
+    const diagnostics: PricingReconciliationItem[] = [];
+    const parsed = parseSource({
+      provider: provider(manifest("azure")),
+      source: azureRetailSource(1, 1),
+      catalogModels: [
+        azurePricingModel("gpt-live-1", "2026-09-10"),
+        azurePricingModel("gpt-live-1.1", "2026-11-19"),
+      ],
+      observedAt: "2026-12-19T12:02:56.733Z",
+      body: JSON.stringify({
+        prices: [global, dataZone, { ...global, unitOfMeasure: "1 Unit", retailPrice: 7 }],
+      }),
+      onPricingReconciliation: (item) => diagnostics.push(item),
+    });
+    expect(parsed.models).toMatchObject([
+      {
+        uid: "azure/gpt-live-1.1@2026-11-19",
+        price_facts: [
+          { row: global, scope: "GlobalStandard" },
+          { row: dataZone, scope: "DataZoneStandard" },
+        ].map(({ row, scope }) => ({
+          meter: "session_runtime",
+          unit: "hour",
+          currency: "USD",
+          price: String(row.retailPrice),
+          raw_price: String(row.retailPrice),
+          raw_unit: "1 Hour",
+          raw_validity: global.effectiveStartDate,
+          source_locator: { kind: "meter", value: row.meterId },
+          conditions: {
+            region: "eastus2",
+            deployment_scope: scope,
+            service_tier: "standard",
+            effective_from: global.effectiveStartDate,
+          },
+        })),
+      },
+    ]);
+    expect(diagnostics.filter(({ disposition }) => disposition === "unsupported")).toMatchObject([
+      {
+        reason_code: "retail_meter_or_unit_unsupported",
+        repair_subject: ["gpt-live-1.1", "2026-11-19", global.meterId, "eastus2", "1 Unit"],
+      },
+    ]);
+  });
   it("binds compact GPT identities and keeps Standard, Flex and Priority tariffs disjoint", () => {
     const source = azureRetailSource(1, 1);
     const catalog = azurePricingModel("gpt-6.1-terra", "2026-10-26");
