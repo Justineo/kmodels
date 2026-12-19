@@ -67,13 +67,13 @@
         "79363fc5dd9a4ab7094286863c737074508f013b92e52db084b121638c2c3b19",
         "bc32a2f44e60f019fee124a697dc6add051006361f83b21697a08b3869936698"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-19T11:02:04.212Z",
       "run": "50480394440",
       "refresh": "50479322536",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "540b95da9615c401d7dcae53d65494473f5385edb06605048208df172ec4af66",
         "bc32a2f44e60f019fee124a697dc6add051006361f83b21697a08b3869936698"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-19T11:02:04.212Z",
       "run": "50480394440",
       "refresh": "50479322536",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "5756f50e357142237653ff83849c02901c6ccfa5270732a9bc0288e8e020256f",
         "bc32a2f44e60f019fee124a697dc6add051006361f83b21697a08b3869936698"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-19T11:02:04.212Z",
       "run": "50480394440",
       "refresh": "50479322536",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -6859,11 +6859,17 @@
               "url": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/limits-quotas-regions",
               "hash": "f95a18f55ff587feef3ddb8cfd525632ff76bfe43c03e70089b671e3bc401bc0",
               "excerpt": "is page requires authorization. You can try signing in or changing directories. Access to this page requires authorization. You can try changing directories. Foundry Agent Service limits, quotas, and regional support Feedback Summarize this article for me Foundry Agent Service enforces quotas and limits on agent artifacts, file uploads, messages, and tool registrations. Understanding these limits helps you design applications that scale without hitting service boundaries. This article lists default limits, supported regions, compatible models, and guidance for handling limit errors. Note Foundry Agent Service is generally available (GA). Some sub-features are in public preview and might have different constraints. Voice-based agents support real-time spoken conversations. For model configu"
+            },
+            {
+              "key": "link-67a71bd2eeaff4c8e8e6",
+              "url": "https://learn.microsoft.com/en-us/azure/foundry/foundry-models/quotas-limits",
+              "hash": "a204027281dd2d20e13dfc9c2f80c2773ae7e650a600e6dddf188f4717bce091",
+              "excerpt": "es authorization. You can try signing in or changing directories. Access to this page requires authorization. You can try changing directories. Microsoft Foundry Models quotas and limits Feedback Summarize this article for me This article provides a quick reference and detailed description of the quotas and limits for Foundry Models sold by Azure. For quotas and limits specific to the Azure OpenAI in Foundry Models, see Quotas and limits in Azure OpenAI. Subscription-level quota management Important Subscription-level quota management in Microsoft Foundry started after May 7, 2026. Starting with Realtime Translate and Realtime Transcribe, and soon all models, Foundry tracks quota for deployments at the subscription level rather than per resource or per region. This approach brings consiste"
             }
           ],
           "followup": {
-            "run": "50190774954",
-            "at": "2026-12-18T00:18:00.258Z",
+            "run": "50480394440",
+            "at": "2026-12-19T11:14:42.597Z",
             "strategy": 2
           }
         },
@@ -6880,11 +6886,17 @@
               "url": "https://learn.microsoft.com/en-us/azure/foundry/fine-tuning/overview",
               "hash": "976e1e6415b0c8270f56b4bc51a10fcc7a988b23f150b26d081b29aada5c328f",
               "excerpt": "erverless: ❌Managed compute: ✅ Llama-3.3-70B-Instruct Managed Training: ✅ (SFT)Programmed Training: ❌ Standard: ❌Data zone: ✅Global: ✅Developer: ❌ Serverless: ✅1Managed compute: ❌ Qwen3-32B Managed Training: ✅ (SFT)Programmed Training: ❌ Standard: ❌Data zone: ✅Global: ✅Developer: ❌ Serverless: ✅1Managed compute: ❌ Qwen3.6-35B-A3B(preview) Managed Training: ✅ (SFT, RFT)Programmed Training: ✅ Standard: ❌Data zone: ❌Global: ✅Developer: ✅ Serverless: ❌Managed compute: ✅ Qwen3.8-27B(preview) Managed Training: ✅ (SFT, RFT)Programmed Training: ✅ Standard: ❌Data zone: ❌Global: ✅Developer: ✅ Serverless: ❌Managed compute: ✅ gpt-oss-20b Managed Training: ✅ (SFT)Programmed Training: ✅ Standard: ❌Data zone: ✅Global: ✅Developer: ❌ Serverless: ✅1Managed compute: ❌ gpt-oss-120b(preview) Managed Training: "
+            },
+            {
+              "key": "link-0593c3d21d37513c27aa",
+              "url": "https://azure.microsoft.com/en-us/pricing/details/ai-foundry-models/fine-tuning-models/",
+              "hash": "a7190bfddbf51d495684f39ecaeb45da3a06c95c1c1c68fb6ee75ce8df37c52c",
+              "excerpt": "ty across multiple models, such as OpenAI and DeepSeek, for greater efficiency and control. AOAI MAI Fireworks Mistral AI DeepSeek Cohere Grok Baseten Llama Black Forest Labs Kimi Fine-tuning models Model Router Fine-tuning models Models AOAI Open AI Pricing Page: Azure OpenAI Service - Pricing | Microsoft Azure Models Training per 1M tokens Hosting per hour Input Usage per 1M tokens Output Usage per 1M tokens Qwen3 32B Global $- $- $- $- Qwen3 32B Data Zone $- $- $- $- Qwen36 35b Global $- N/A N/A N/A Qwen36 35b Data Zone $- N/A N/A N/A Qwen38 27b Global $- N/A N/A N/A Qwen38 27b Data Zone $- N/A N/A N/A Mistral Ministral 3B Global $- $- $- $- Mistral Ministral 3B Data Zone $- $- $- $- Mistral Ministral 3B Regional $- $- $- $- Muse Glimmer Global $- N/A N/A N/A Muse Glimmer Data Zone $- N"
             }
           ],
           "followup": {
-            "run": "50190774954",
-            "at": "2026-12-18T00:18:00.258Z",
+            "run": "50480394440",
+            "at": "2026-12-19T11:14:42.597Z",
             "strategy": 2
           }
         }
