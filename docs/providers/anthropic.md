@@ -152,7 +152,10 @@ nor a newer source record may masquerade as an older document's evidence revisio
 
 The card source also owns optional `messages_reasoning_effort` in `capability_details`.
 The effort guide's direct Messages availability must match the exact card title, link and Claude
-API ID. The guide provides option cohorts either inline or through the linked version boundary
+API ID. Under Availability / API support, use the available Messages row in the Claude API
+table, or the earlier dedicated Messages API table. A matching row in a hosted platform's
+table or the Managed Agents row cannot establish direct Messages support. The guide provides
+option cohorts either inline or through the linked version boundary
 and named `max`-only exceptions. Apply that boundary only to those matched cards. The guide's
 default rule and named exceptions must agree with each card's native default. These values describe
 top-level effort with the model's default thinking configuration. The separate Managed Agents

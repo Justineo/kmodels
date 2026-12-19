@@ -20,6 +20,8 @@ interface Card {
 }
 
 const claim = "messages_reasoning_effort";
+const messagesLink =
+  "[Messages API](https://platform.claude.com/docs/en/build-with-claude/working-with-messages)";
 const messagesUsage =
   "Set `output_config.effort` on the request. With no value, the model’s default level applies.";
 
@@ -61,29 +63,30 @@ function cardPath(url: string): string | undefined {
 
 function messagesModels(prose: string) {
   const availability = markdownSection(prose, 2, "Availability") ?? "";
-  const section =
-    markdownSection(
-      availability,
-      4,
-      "[Messages API](https://platform.claude.com/docs/en/build-with-claude/working-with-messages)",
-    ) ?? "";
-  if (
-    !prose
-      .split(/\r?\n/)
-      .some(
-        (line) => line.slice(2) === `**Messages API**: ${messagesUsage}` && /^[*-] /.test(line),
-      ) ||
-    !section
-      .split(/\r?\n/)
-      .some((line) => line.slice(2) === `Usage: ${messagesUsage}` && /^[*-] /.test(line))
-  )
+  const apiSupport = markdownSection(availability, 3, "API support") ?? "";
+  const claudeApi = markdownSection(apiSupport, 4, "Claude API");
+  const section = claudeApi ?? markdownSection(apiSupport, 4, messagesLink) ?? "";
+  const usage =
+    claudeApi === undefined
+      ? `Usage: ${messagesUsage}`
+      : `**${messagesLink}**: Always on. ${messagesUsage}`;
+  const usageSection =
+    claudeApi === undefined ? section : (apiSupport.split(/^#{1,6} /m, 1)[0] ?? "");
+  const hasBullet = (body: string, label: string) =>
+    body.split(/\r?\n/).some((line) => /^[*-] /.test(line) && line.slice(2) === label);
+  if (!hasBullet(prose, `**Messages API**: ${messagesUsage}`) || !hasBullet(usageSection, usage))
     throw new Error("Missing direct Messages effort scope");
-  const rows = markdownTableRows(section, ["Status", "Cloud platforms", "Models"]);
+  const rows =
+    claudeApi === undefined
+      ? markdownTableRows(section, ["Status", "Cloud platforms", "Models"])
+      : markdownTableRows(section, ["API", "Status", "Models"]).filter(
+          (row) => row.get("API") === messagesLink,
+        );
   const row = rows[0];
   if (
     rows.length !== 1 ||
     row?.get("Status") !== "Available" ||
-    row.get("Cloud platforms") !== "All supported platforms"
+    (claudeApi === undefined && row.get("Cloud platforms") !== "All supported platforms")
   )
     throw new Error("Messages effort availability changed");
   const models = new Map<string, { path?: string; excerpt: string }>();
@@ -99,7 +102,10 @@ function messagesModels(prose: string) {
       throw new Error("Unrecognized Messages effort model");
     models.set(name, { ...(path === undefined ? {} : { path }), excerpt: cell });
   }
-  return models;
+  return {
+    models,
+    locator: claudeApi === undefined ? "Messages API" : "Claude API / Messages API",
+  };
 }
 
 function recommendationSections(prose: string): Map<string, string> {
@@ -317,7 +323,7 @@ export function applyAnthropicEffortDetails(
         )
       )
         continue;
-      const direct = title === undefined ? undefined : contract.messages.get(title);
+      const direct = title === undefined ? undefined : contract.messages.models.get(title);
       if (
         title === undefined ||
         direct?.path === undefined ||
@@ -384,7 +390,7 @@ export function applyAnthropicEffortDetails(
             modelDocumentEvidence(
               input,
               document,
-              "Availability / Messages API; How effort works / Effort levels",
+              `Availability / API support / ${contract.messages.locator}; How effort works / Effort levels`,
               guideExcerpt,
             ),
           ],

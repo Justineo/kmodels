@@ -61,7 +61,69 @@ function parse(value: LinkedBundle) {
   return { ...result, findings };
 }
 
+async function platformAvailabilityBundle() {
+  const value = await bundle(true);
+  const guide = value.documents[0];
+  if (!guide) throw new Error("Missing effort guide");
+  const availability = await fixture("scoped-effort-platform-availability.md");
+  guide.body = guide.body.replace(/^## Availability\n[\s\S]+$/m, () => availability);
+  return { value, guide };
+}
+
 describe("Anthropic Messages effort details", () => {
+  it("joins cards only to the direct Claude API Messages row in platform availability", async () => {
+    const { value, guide } = await platformAvailabilityBundle();
+    const { models, findings } = parse(value);
+    expect(
+      findings.flatMap(({ diagnostics }) => diagnostics.map(({ path }) => path)),
+    ).not.toContain("/capability_details/messages_reasoning_effort/guide");
+    const opus = models.find(({ model_id }) => model_id === "claude-opus-5-5");
+    const group = opus?.capability_details?.[0];
+    expect(group?.statements[0]).toMatchObject({
+      applicability: { endpoint: "v1/messages", parameter: "output_config.effort" },
+      default_value: "medium",
+      supported_values: ["max", "xhigh", "high", "medium", "low"],
+    });
+    expect(group?.evidence.find(({ document_url }) => document_url === effortUrl)).toMatchObject({
+      locator: expect.stringContaining("Claude API / Messages API"),
+      content_hash: sha256(guide.body),
+      excerpt: expect.stringContaining(
+        "[Claude Opus 5.5](https://platform.claude.com/docs/en/models/opus-5-5/overview)",
+      ),
+    });
+
+    // The same name still appears in metadata, Managed Agents, and Bedrock.
+    guide.body = guide.body.replace(
+      "[Claude Haiku 5.5](https://platform.claude.com/docs/en/models/haiku-5-5/overview), ",
+      "",
+    );
+    const withoutDirectHaiku = parse(value);
+    const haiku = withoutDirectHaiku.models.find(({ model_id }) => model_id === "claude-haiku-5-5");
+    expect(haiku?.limits.max_output_tokens).toBe(128000);
+    expect(haiku?.capability_details).toBeUndefined();
+    expect(
+      withoutDirectHaiku.models.find(({ model_id }) => model_id === "claude-opus-5-5")
+        ?.capability_details?.[0]?.statements,
+    ).toEqual(group?.statements);
+  });
+
+  it.each(["missing", "contradictory"])(
+    "withholds effort when the direct Messages row is %s, despite hosted availability",
+    async (change) => {
+      const { value, guide } = await platformAvailabilityBundle();
+      guide.body = guide.body.replace(/^\| \[Messages API\].*\|\n/m, (row) =>
+        change === "missing" ? "" : row + row.replace("Available", "Unavailable"),
+      );
+      const { models, findings } = parse(value);
+      const opus = models.find(({ model_id }) => model_id === "claude-opus-5-5");
+      expect(opus?.limits.max_output_tokens).toBe(128000);
+      expect(opus?.capability_details).toBeUndefined();
+      expect(findings.flatMap(({ diagnostics }) => diagnostics.map(({ path }) => path))).toContain(
+        "/capability_details/messages_reasoning_effort/guide",
+      );
+    },
+  );
+
   it("uses the linked guide's version boundary, named max exceptions and default section", async () => {
     const { models } = parse(await bundle(true));
     for (const [id, defaultValue, extended] of [
