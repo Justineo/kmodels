@@ -7729,8 +7729,18 @@
       "evidence": "e8edcf88a5d08693032b82c20e83916e308c55d501db36cf90052d5413551a97",
       "sample": "e98a4817833d345b5a6da892fbf7e1f55159d533dcead3c938262739d9c36921",
       "reserved_usd": 0.088005,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.008437,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "deepseek-v4-flash-vision-exp",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "status",
+          "observation": "The provider says the underlying model was retired and that requests to its old ID are served by DeepSeek-V4.1-Flash-1017 at the Flash price. The Chinese pricing document explicitly distinguishes the old ID, which remains callable (仍可调用), from the corresponding model, which is offline (对应模型已下线). The export lists the ID as a legacy model. Although it names the current backend and lists deepseek-flash as the replacement, it does not explicitly distinguish an already-rerouted ID from a legacy model that still serves requests on its original backend.",
+          "counterevidence": "Catalog documentation defining this combination of legacy status, current backend name, and replacement ID as an already-rerouted callable ID would refute the display discrepancy. First-party evidence that the original experimental backend still serves this ID would refute the retirement interpretation.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
