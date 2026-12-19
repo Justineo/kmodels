@@ -67,13 +67,13 @@
         "07ca85bd8a0ec0ff7938402f4ca472af1c24161c722efa91927ab873d4c18758",
         "a29eee058eb490337bc92d313e9c1d3ab24584fe9199cf3cb80b46b089fbd147"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-19T15:02:15.186Z",
       "run": "50503653572",
       "refresh": "50502263414",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "a32513b0cf29f8194a8894bc6e9af33baf9a8b7c7afa34bc297841dd676b9811",
         "a29eee058eb490337bc92d313e9c1d3ab24584fe9199cf3cb80b46b089fbd147"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-19T15:02:15.186Z",
       "run": "50503653572",
       "refresh": "50502263414",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "74a0bf72daebe709346ddc5302f81be5f98855aa482d12788a2dce747b08ecff",
         "a29eee058eb490337bc92d313e9c1d3ab24584fe9199cf3cb80b46b089fbd147"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-19T15:02:15.186Z",
       "run": "50503653572",
       "refresh": "50502263414",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3536,9 +3536,9 @@
       "blocker": "selected",
       "detail": "Run offline repair and verify the published consumer.",
       "next": "Run offline repair and verify the published consumer.",
+      "at": "2026-12-19T15:02:15.186Z",
       "first_seen_at": "2026-12-19T12:02:56.733Z",
       "recurrences": 0,
-      "at": "2026-12-19T15:02:15.186Z",
       "run": "50503653572",
       "refresh": "50502263414",
       "refresh_attempt": 1,
@@ -3603,19 +3603,6 @@
   "budget": {
     "version": 1,
     "entries": [
-      {
-        "run_id": "47533889089",
-        "run_attempt": 1,
-        "provider_id": "amazon-bedrock",
-        "incident_fingerprint": "550aec005eb479642c9458b535f53c2e9d5b20d83f1c72a764a65d464bda598b",
-        "recorded_at": "2026-12-05T15:13:31.568Z",
-        "usage_known": true,
-        "input_tokens": 1802848,
-        "output_tokens": 12819,
-        "estimated_usd": 0.609636,
-        "observed_usd": 0.609636,
-        "outcome": "publish_failed"
-      },
       {
         "run_id": "47665745705",
         "run_attempt": 1,
@@ -4479,6 +4466,19 @@
         "estimated_usd": 0.603664,
         "observed_usd": 0.603664,
         "outcome": "rejected"
+      },
+      {
+        "run_id": "50503653572",
+        "run_attempt": 1,
+        "provider_id": "dashscope",
+        "continuation_identity": "f5fe5ebdc04aa508d3d433cce9e2292efd72d04144ee65ad65e6f4fca7fe428e",
+        "incident_fingerprint": "a5605b6081403dceef22adc96fc1aefa6242724ee0dd9784b239729b7109defb",
+        "recorded_at": "2026-12-19T15:16:40.263Z",
+        "usage_known": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "estimated_usd": 2,
+        "outcome": "reserved"
       }
     ]
   },
