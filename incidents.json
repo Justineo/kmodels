@@ -7757,8 +7757,18 @@
       "evidence": "cdc823fc44b0da7f11ce640c89b269ce8f16012931f8a2ea65bfd56d868f8851",
       "sample": "49b830df2a3f211fd413cc47484a41e3975d810d52dd0fe404dc0d7c9f7dfbd6",
       "reserved_usd": 0.094765,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.008599,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "kimi-k2.7-code-highspeed",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "description",
+          "observation": "The API model parameter explicitly lists `kimi-k2.7-code-highspeed` and says it has identical parameters to `kimi-k2.7-code` while producing approximately 180 tokens/s, up to 260 tokens/s in short-context scenarios. The public description only covers availability and planned retirement. Users comparing the two API variants cannot see what the high-speed variant offers or that the higher throughput figure is conditional rather than guaranteed.",
+          "counterevidence": "An equivalent, user-visible throughput and variant comparison elsewhere on the exact public variant would refute the omission. First-party documentation showing that the figures apply only to a different deployment scope or have been superseded would refute their applicability. No independent first-party document for this variant is included in the sample.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
