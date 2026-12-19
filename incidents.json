@@ -67,13 +67,13 @@
         "504e85a0f5ac0ab1997fb761484ececab8d832b936d2246e7592eaa39585d1c3",
         "5d72fadf85d9564862d9e6a66fa0c4eded424f27daaf060f21b234c3ee58d278"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-19T10:02:37.301Z",
       "run": "50476736806",
       "refresh": "50473869497",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "071a197753435c3bd1801e09facd71fee84fd6b737cfbd919373f5bad03b3683",
         "5d72fadf85d9564862d9e6a66fa0c4eded424f27daaf060f21b234c3ee58d278"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-19T10:02:37.301Z",
       "run": "50476736806",
       "refresh": "50473869497",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "f57b37b5aa7216840cf61b996d0a8a7468ae00638a9beb1683e494461da3cf72",
         "5d72fadf85d9564862d9e6a66fa0c4eded424f27daaf060f21b234c3ee58d278"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-19T10:02:37.301Z",
       "run": "50476736806",
       "refresh": "50473869497",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -7342,7 +7342,20 @@
           "target": "published.0.limits.context_tokens",
           "observation": "The provider lists \"64K / 256K\" for free and paid access, respectively. The global catalog exports only 262144 tokens, preserving the paid maximum but omitting the lower free-tier limit. Free-tier users could plan requests that exceed their available context window.",
           "counterevidence": "The first-party models API also reports 262144 as the model maximum, and the model page notes that dedicated endpoint limits can differ. The finding would be refuted if the public field is explicitly defined as the maximum across tiers and the free-tier limit is surfaced separately, or if current first-party documentation establishes that 64K no longer applies.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "50476736806",
+            "at": "2026-12-19T10:34:46.396Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-b956807e3cfc8a0a73df",
+              "url": "https://inference-docs.cerebras.ai/models/inkling-2-small",
+              "hash": "90e326408ce50a9186eec479c892f2a3692cbd3f98ccb7f5eadc45f746b862b2",
+              "excerpt": "ltimodal model for coding, tool use, and general-purpose applications, with configurable reasoning and text and image inputs. Inkling 2 Small is available as a limited preview.Use inkling-2-small with Shared Inference or your assigned endpoint ID with Dedicated Inference. Dedicated endpoint limits can differ. Use max_completion_tokens to request an output budget within your tier’s output limit and remaining context window. Free Trial has separate caps of 1M tokens per hour and 1M tokens per day. Was this page helpful?YesNo⌘I"
+            }
+          ]
         },
         {
           "model_id": "inkling-2-small",
@@ -7350,7 +7363,20 @@
           "target": "published.0.capabilities.effort_control",
           "observation": "The native row marks reasoning as supported and describes it as \"configurable reasoning\"; the linked first-party model page repeats that description. The export marks reasoning true but effort_control unknown, so clients cannot discover the advertised configurability through that capability field.",
           "counterevidence": "Neither excerpt identifies a request parameter or supported effort levels. If configurability means only toggling reasoning, applies only to a different endpoint scope, or otherwise falls outside the catalog's effort_control definition, unknown is appropriate.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "50476736806",
+            "at": "2026-12-19T10:34:46.396Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-b956807e3cfc8a0a73df",
+              "url": "https://inference-docs.cerebras.ai/models/inkling-2-small",
+              "hash": "90e326408ce50a9186eec479c892f2a3692cbd3f98ccb7f5eadc45f746b862b2",
+              "excerpt": "ltimodal model for coding, tool use, and general-purpose applications, with configurable reasoning and text and image inputs. Inkling 2 Small is available as a limited preview.Use inkling-2-small with Shared Inference or your assigned endpoint ID with Dedicated Inference. Dedicated endpoint limits can differ. Use max_completion_tokens to request an output budget within your tier’s output limit and remaining context window. Free Trial has separate caps of 1M tokens per hour and 1M tokens per day. Was this page helpful?YesNo⌘I"
+            }
+          ]
         }
       ]
     }
