@@ -7195,8 +7195,26 @@
       "evidence": "cb5158875e1ecd7824e26c2bdc6f8e1629836213cfdafc20b64b1a9e7e51153a",
       "sample": "9355b607a71d524b898ff0062e4560370d9b7b2ebdb5e61a192c04738bf9dbb6",
       "reserved_usd": 0.098445,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.011944,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "muse-spark-1.3",
+          "source": "first_party_documents.0.source_excerpt.truncated_preview",
+          "target": "published.0.catalog_overview",
+          "observation": "Meta's pricing excerpt lists muse-spark-1.3 in Standard mode at $1.25 per 1M input tokens and $4.25 per 1M output tokens. The exported API ID is muse-spark-1.3 and its description identifies Standard mode, but both request-token meters are marked different_deployment and the overview shows neither rate. Users cannot see the documented Standard-mode prices for this variant.",
+          "counterevidence": "A deployment mapping showing that this export serves a different endpoint or billing scope would refute the omission. The cheaper Contributor rates apply to the separately named muse-spark-1.3-contributor variant; the $0.15 Standard cached-input rate is a different meter.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "muse-spark-1.2",
+          "source": "first_party_documents.0.source_excerpt.truncated_preview",
+          "target": "published.0.catalog_overview",
+          "observation": "Meta's pricing excerpt lists muse-spark-1.2 in Standard mode at $1.25 per 1M input tokens and $4.25 per 1M output tokens. The exported API ID is muse-spark-1.2 and its description identifies Standard mode, but both request-token meters are marked different_deployment and the overview shows neither rate. Users cannot see the documented Standard-mode prices for this variant.",
+          "counterevidence": "A deployment mapping showing that this export serves a different endpoint or billing scope would refute the omission. The cheaper Contributor rates apply to the separately named muse-spark-1.2-contributor variant; the $0.15 Standard cached-input rate is a different meter.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
