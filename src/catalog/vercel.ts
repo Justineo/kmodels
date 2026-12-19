@@ -1621,6 +1621,10 @@ function model(
             reason_code: catalogRawFacts.some((fact) => fact.reason === "unknown_unit")
               ? "pricing_unit_unsupported"
               : "pricing_policy_unavailable",
+            repair_subject: [
+              item.id,
+              ...[...new Set(catalogRawFacts.map((f) => f.term_key))].sort(),
+            ],
             sample: item.id,
           }
         : catalogRates.length === 0
@@ -1645,6 +1649,7 @@ function model(
           fact.reason === "unknown_unit"
             ? "pricing_unit_unsupported"
             : "pricing_policy_unavailable",
+        repair_subject: [item.id, endpoint.provider_name, fact.term_key],
         sample: `${item.id}:${endpoint.provider_name}:${fact.raw.meter}`,
       });
   }
@@ -1666,6 +1671,7 @@ function model(
           : item.type === "video" || item.type === "image"
             ? "public_price_shape_unsupported"
             : "model_page_ambiguous_variants",
+      repair_subject: [item.id, fact.term_key],
       sample: item.id,
     });
   }
@@ -1693,6 +1699,7 @@ function model(
     input.onPricingReconciliation?.({
       disposition: "unresolved",
       reason_code: "public_price_shape_unsupported",
+      repair_subject: [item.id, "video_inputs"],
       sample: item.id,
     });
   const deprecatedAt = date(item.deprecated_at, true);

@@ -9,7 +9,12 @@ import { sha256 } from "../../src/catalog/io.ts";
 import { interruptedProposal, readBudgetLedger, type BudgetUsageEntry } from "./budget.ts";
 import { continuationSchema } from "./continuation.ts";
 import { proposalSchema, usageReportSchema } from "./generate.ts";
-import { auditDiffSafety, classifyChangedPaths, parsePatchPaths } from "./gate.ts";
+import {
+  auditDiffSafety,
+  classifyChangedPaths,
+  extractorVersionFeedback,
+  parsePatchPaths,
+} from "./gate.ts";
 import { runGit, SELF_HEAL_MAX_BUFFER } from "./runtime.ts";
 import { continuationIdentity, feedbackDigest, targetDigest } from "./incident-identity.ts";
 import { readActionableTriage, type SelfHealTarget } from "./triage.ts";
@@ -234,11 +239,22 @@ export async function restorePriorProposal(
   if (target.reproduce_run) return;
   const identity = continuationIdentity(target);
   const ledger = await readBudgetLedger(ledgerPath);
+  // A published solution ends the search for edits to port, even if that incident recurs.
+  const published = ledger.entries.reduce(
+    (latest, entry) =>
+      entry.outcome === "auto_push" && entry.continuation_identity === identity
+        ? Math.max(latest, Date.parse(entry.recorded_at))
+        : latest,
+    0,
+  );
+  const scopedPricing = target.candidates.some((c) => c.repair_subjects_sha256);
   const entries = ledger.entries
     .filter(
       (entry) =>
         (entry.outcome === "rejected" || entry.outcome === "budget_rejected") &&
-        (!entry.continuation_identity || entry.continuation_identity === identity) &&
+        Date.parse(entry.recorded_at) > published &&
+        (entry.continuation_identity === identity ||
+          (!entry.continuation_identity && !scopedPricing)) &&
         entry.provider_id === target.provider_id &&
         /^\d+$/.test(entry.run_id),
     )
@@ -303,18 +319,21 @@ export async function restorePriorProposal(
           receipt.verification_blocked
         )
           continue;
-        // Legacy receipts prove complete replay by recording the source and only a validation
-        // failure. New partial receipts explicitly attest improvement with no sibling regression.
+        // Only a complete replay can leave version or validation work for the next session.
+        // Partial receipts explicitly attest improvement with no sibling regression.
+        const [violation] = receipt.violations;
+        const replayPassed =
+          prior.source_id &&
+          receipt.replayed_sources.includes(prior.source_id) &&
+          receipt.violations.length === 1 &&
+          (violation === "validate-changes failed" ||
+            (violation === extractorVersionFeedback(prior.source_id) &&
+              receipt.validation_feedback === violation));
         if (
           receipt.ok ||
           receipt.mode !== "rejected" ||
           !prior.source_id ||
-          !(
-            receipt.partial_replay === true ||
-            (receipt.violations.length === 1 &&
-              receipt.violations[0] === "validate-changes failed" &&
-              receipt.replayed_sources.includes(prior.source_id))
-          )
+          (!receipt.partial_replay && !replayPassed)
         ) {
           excluded.add(receipt.patch_sha256);
           break;

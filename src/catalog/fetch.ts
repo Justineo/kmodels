@@ -1,5 +1,10 @@
 import { setTimeout as wait } from "node:timers/promises";
-import { fixedDocumentLimits, maxReplayInputBytes } from "./acquisition-budget.ts";
+import {
+  fixedDocumentLimits,
+  maxAcquisitionInputs,
+  maxPagedRows,
+  maxReplayInputBytes,
+} from "./acquisition-budget.ts";
 import type { PublicTransfer } from "./transport/streamed-curl.ts";
 import { load } from "cheerio";
 import { fireworksConsoleTargets, fireworksModelPaths } from "./fireworks.ts";
@@ -47,6 +52,8 @@ import {
   SourceContractError,
 } from "./source-contract.ts";
 import {
+  assertBundleBytes,
+  PaginationLimitError,
   ResponseByteLimitError,
   SourceFetchError,
   sourceFailure,
@@ -58,6 +65,8 @@ import {
   cloudJson,
   curlTransportFailure,
   readLimited,
+  retailQuotaExhausted,
+  retryableStatus,
   retryDelay,
   retryTransient,
   runCurl,
@@ -278,33 +287,60 @@ async function curlRequest(
   }
 }
 
+// Reserve time in the 40-minute collection job to record failures and retain prior data.
+const publicPageBudgetMs = 30 * 60_000;
+
+// Preserve the exact anonymous page identity for offline acquisition replay. A failed
+// request leaves the capture incomplete. Only a successful reply can prove a bad envelope.
+function publicJsonPage(
+  source: SourceManifest,
+  label: string,
+  url: URL,
+  options: {
+    request: string;
+    deadline: number;
+    form?: readonly { name: string; value: string }[];
+    onSuccess?: (response: Response) => void;
+  },
+) {
+  return withAcquisitionResponse(
+    { ...source, url: url.href },
+    options.form ? { body: JSON.stringify(options.form) } : {},
+    z.unknown(),
+    () =>
+      cloudJson(
+        label,
+        url,
+        source.maxResponseBytes,
+        options.form ? [] : ["Accept: application/json"],
+        options,
+      ),
+  );
+}
+
 async function fetchAzureRetailPrices(source: SourceManifest): Promise<string> {
   const label = "Azure Retail Prices";
-  const first = new URL(source.url);
+  const first = checkedUrl(source.url, source);
   first.searchParams.set("api-version", "2023-01-01-preview");
   first.searchParams.set("currencyCode", "USD");
   first.searchParams.set(
     "$filter",
     "serviceName eq 'Foundry Models' and priceType eq 'Consumption'",
   );
-  const prices: unknown[] = [];
+  const pages: string[] = [];
+  const deadline = Date.now() + publicPageBudgetMs;
+  let rows = 0;
+  let bytes = Buffer.byteLength('{"prices":[]}');
   let next = first;
   for (let pageNumber = 1; ; pageNumber += 1) {
     let cooldown = 0;
-    const payload = await cloudJson(
-      label,
-      next,
-      source.maxResponseBytes,
-      ["Accept: application/json"],
-      {
-        onSuccess(response) {
-          if (
-            response.headers.get("x-ms-ratelimit-remaining-retailprices-requests")?.trim() === "0"
-          )
-            cooldown = retryDelay(response) || 60_000;
-        },
+    const payload = await publicJsonPage(source, label, next, {
+      request: `${source.id}/page-${pageNumber}`,
+      deadline,
+      onSuccess(response) {
+        if (retailQuotaExhausted(response)) cooldown = retryDelay(response);
       },
-    ).catch((error: unknown) => {
+    }).catch((error: unknown) => {
       if (error instanceof SourceFetchError && error.status === 429)
         throw new Error(`${error.message} on page ${pageNumber}`, { cause: error });
       throw error;
@@ -320,11 +356,17 @@ async function fetchAzureRetailPrices(source: SourceManifest): Promise<string> {
       page.Count,
       ["Count"],
     );
-    prices.push(...page.Items);
+    rows += page.Count;
+    if (rows > maxPagedRows) throw new PaginationLimitError(label, pageNumber, rows, "item");
+    const items = JSON.stringify(page.Items).slice(1, -1);
+    bytes += Buffer.byteLength(items) + (pages.length > 0 ? 1 : 0);
+    if (bytes > maxReplayInputBytes)
+      throw new ResponseByteLimitError(maxReplayInputBytes, `${label} bundle`, bytes);
+    pages.push(items);
     if (page.NextPageLink === null) break;
     next = new URL(page.NextPageLink);
     const expected = new URL(first);
-    expected.searchParams.set("$skip", String(prices.length));
+    expected.searchParams.set("$skip", String(rows));
     expected.searchParams.sort();
     const continuationQuery = new URLSearchParams(next.searchParams);
     continuationQuery.sort();
@@ -339,19 +381,18 @@ async function fetchAzureRetailPrices(source: SourceManifest): Promise<string> {
       page.NextPageLink,
       ["NextPageLink"],
     );
-    if (pageNumber === 50) throw new Error("Azure Retail Prices API exceeded page limit");
+    if (pageNumber >= maxAcquisitionInputs) throw new PaginationLimitError(label, pageNumber, rows);
     if (cooldown > 0) {
-      if (cooldown > sourceRetryBudgetMs)
-        throw new Error(
+      if (cooldown > sourceRetryBudgetMs || Date.now() + cooldown >= deadline)
+        throw new SourceFetchError(
           `Azure Retail Prices cooldown exceeded the budget after page ${pageNumber}`,
+          undefined,
+          "rate_limit",
         );
       await wait(cooldown);
     }
   }
-  const body = JSON.stringify({ prices });
-  if (Buffer.byteLength(body) > source.maxResponseBytes)
-    throw new Error("Azure Retail Prices bundle exceeded byte limit");
-  return body;
+  return `{"prices":[${pages.join(",")}]}`;
 }
 
 async function fetchAzurePortalModels(
@@ -441,7 +482,12 @@ async function fetchAzurePortalModels(
         extractor.maxModels,
       );
       if (expectedTotal > transport.maxModels)
-        throw new Error("Azure portal model search exceeded item limit");
+        throw new PaginationLimitError(
+          "Azure portal model search",
+          pageCount + 1,
+          expectedTotal,
+          "item",
+        );
     } else {
       assertSourceConstraint(
         "Azure portal model-search total changed during pagination",
@@ -472,8 +518,7 @@ async function fetchAzurePortalModels(
         ["indexEntitiesResponse", "continuationToken"],
       );
       const body = JSON.stringify({ models });
-      if (Buffer.byteLength(body) > source.maxResponseBytes)
-        throw new Error("Azure portal model bundle exceeded byte limit");
+      assertBundleBytes(body, source.maxResponseBytes, "Azure portal model bundle");
       return body;
     }
     assertSourceConstraint(
@@ -491,7 +536,7 @@ async function fetchAzurePortalModels(
     seenTokens.add(next);
     continuationToken = next;
   }
-  throw new Error("Azure portal model search exceeded page limit");
+  throw new PaginationLimitError("Azure portal model search", transport.maxPages, models.length);
 }
 
 async function request(
@@ -599,7 +644,7 @@ async function attemptFetch(
     transfer,
     recordMove,
   );
-  if (response.status === 429 || response.status >= 500)
+  if (retryableStatus(response.status))
     throw new TransientFetchError(
       `Transient HTTP ${response.status}`,
       retryDelay(response),
@@ -643,7 +688,7 @@ async function attemptPost(
         });
   if (response.status !== 200 && response.status !== 404 && response.status !== 410) {
     if (send !== undefined) void response.body?.cancel().catch(() => undefined);
-    if (response.status === 429 || response.status >= 500)
+    if (retryableStatus(response.status))
       throw new TransientFetchError(
         `Transient HTTP ${response.status}`,
         retryDelay(response),
@@ -810,10 +855,7 @@ function requestSource(
   format: SourceManifest["format"],
   maxResponseBytes: number,
 ): SourceManifest {
-  const { linkedDocuments: _linkedDocuments, ...base } = source;
-  const { transport: _transport, ...plain } = base;
-  void _linkedDocuments;
-  void _transport;
+  const { linkedDocuments: _linkedDocuments, transport: _transport, ...plain } = source;
   return {
     ...plain,
     id: key,
@@ -884,7 +926,8 @@ async function fetchHuggingFaceModels(source: SourceManifest): Promise<FetchResu
   const cursors = new Set<string | null>();
   let next: URL | undefined = huggingFaceModelsUrl(source.url, source);
   while (next !== undefined) {
-    if (pages.length >= transport.maxPages) throw new Error("Hugging Face Hub exceeded page limit");
+    if (pages.length >= transport.maxPages)
+      throw new PaginationLimitError("Hugging Face Hub", pages.length, models.length);
     const cursor = next.searchParams.get("cursor");
     if (cursors.has(cursor)) throw new Error("Hugging Face Hub repeated a pagination cursor");
     cursors.add(cursor);
@@ -897,14 +940,14 @@ async function fetchHuggingFaceModels(source: SourceManifest): Promise<FetchResu
         json(page.payload.body),
       ),
     );
-    assertItemCount("Hugging Face Hub transport models", models.length, 0, transport.maxModels);
+    if (models.length > transport.maxModels)
+      throw new PaginationLimitError("Hugging Face Hub", pages.length + 1, models.length, "item");
     pages.push({ key, payload: page.payload });
     next = page.next;
   }
-  assertItemCount("Hugging Face Hub transport models", models.length, 1, transport.maxModels);
+  assertItemCount("Hugging Face Hub transport models", models.length, 1);
   const body = JSON.stringify({ models });
-  if (Buffer.byteLength(body) > source.maxResponseBytes)
-    throw new Error("Hugging Face Hub bundle exceeded byte limit");
+  assertBundleBytes(body, source.maxResponseBytes, "Hugging Face Hub bundle");
   return {
     body,
     contentHash: sha256(body),
@@ -948,7 +991,8 @@ async function fetchTokenPaginatedModels(
     );
     const page = parsePage(payload.body);
     models.push(...page.models);
-    assertItemCount(`${name} transport`, models.length, 0, transport.maxModels);
+    if (models.length > transport.maxModels)
+      throw new PaginationLimitError(name, index + 1, models.length, "item");
     pages.push({ key, payload });
     if (page.nextPageToken === undefined) {
       pageToken = undefined;
@@ -962,11 +1006,10 @@ async function fetchTokenPaginatedModels(
     tokens.add(page.nextPageToken);
     pageToken = page.nextPageToken;
   }
-  if (pageToken !== undefined) throw new Error(`${name} exceeded page limit`);
-  assertItemCount(`${name} transport`, models.length, 1, transport.maxModels);
+  if (pageToken !== undefined) throw new PaginationLimitError(name, pages.length, models.length);
+  assertItemCount(`${name} transport`, models.length, 1);
   const body = JSON.stringify({ models });
-  if (Buffer.byteLength(body) > source.maxResponseBytes)
-    throw new Error(`${name} bundle exceeded byte limit`);
+  assertBundleBytes(body, source.maxResponseBytes, `${name} bundle`);
   return {
     body,
     contentHash: sha256(body),
@@ -1135,7 +1178,7 @@ async function fetchDashscopeDeployableModels(source: SourceManifest): Promise<F
         extractor.maxModels,
       );
       if (expectedTotal > transport.maxModels)
-        throw new Error("DashScope deployment API exceeded item limit");
+        throw new PaginationLimitError("DashScope deployment API", pageNo, expectedTotal, "item");
     } else {
       assertSourceConstraint(
         "DashScope deployment total changed during pagination",
@@ -1172,8 +1215,7 @@ async function fetchDashscopeDeployableModels(source: SourceManifest): Promise<F
           models,
         },
       });
-      if (Buffer.byteLength(body) > source.maxResponseBytes)
-        throw new Error("DashScope deployment bundle exceeded byte limit");
+      assertBundleBytes(body, source.maxResponseBytes, "DashScope deployment bundle");
       return {
         body,
         contentHash: sha256(body),
@@ -1185,7 +1227,7 @@ async function fetchDashscopeDeployableModels(source: SourceManifest): Promise<F
       };
     }
   }
-  throw new Error("DashScope deployment API exceeded page limit");
+  throw new PaginationLimitError("DashScope deployment API", pages.length, models.length);
 }
 
 interface FetchedDocument {
@@ -1336,7 +1378,7 @@ async function fetchTogetherModelLibrary(
     pageUrl = next === undefined ? undefined : togetherNextLibraryPage(next, pageUrl);
   }
   if (pageUrl !== undefined)
-    throw new Error("Together Model Library exceeded the reviewed page limit");
+    throw new PaginationLimitError("Together Model Library", pages.length, urls.size);
   assertItemCount("Together Serverless model cards", urls.size, pricing === undefined ? 1 : 0, 150);
   const [index, ...otherPages] = pages;
   if (index === undefined) throw new Error("Together Model Library omitted its index");
@@ -1359,8 +1401,7 @@ async function fetchTogetherModelLibrary(
     index: { url: index.url, body: index.payload.body },
     documents: documents.map(({ url, payload }) => ({ url, body: payload.body })),
   });
-  if (Buffer.byteLength(body) > source.maxResponseBytes)
-    throw new Error("Together Model Library exceeded the aggregate byte limit");
+  assertBundleBytes(body, source.maxResponseBytes, "Together Model Library");
   return {
     ...generatedFetchResult(body),
     dependencies: [
@@ -1399,8 +1440,7 @@ async function fetchTogetherServerless(source: SourceManifest): Promise<FetchRes
     ...bundle,
     documents: [...bundle.documents, cards.index, ...cards.documents],
   });
-  if (Buffer.byteLength(body) > source.maxResponseBytes)
-    throw new Error("Together pricing evidence exceeded aggregate byte limit");
+  assertBundleBytes(body, source.maxResponseBytes, "Together pricing evidence");
   return {
     ...generatedFetchResult(body),
     dependencies: [...documents.dependencies, ...library.dependencies],
@@ -1430,8 +1470,7 @@ async function fetchFireworksServerless(source: SourceManifest): Promise<FetchRe
       ...profiles.map(({ url, payload }) => ({ url, body: payload.body })),
     ],
   });
-  if (Buffer.byteLength(body) > source.maxResponseBytes)
-    throw new Error("Fireworks pricing evidence exceeded aggregate byte limit");
+  assertBundleBytes(body, source.maxResponseBytes, "Fireworks pricing evidence");
   return {
     ...documents,
     body,
@@ -1540,8 +1579,7 @@ async function fetchNvidiaCards(
     documents,
     ...(previous.length === 0 ? {} : { previousModelIds: previous }),
   });
-  if (Buffer.byteLength(body) > source.maxResponseBytes)
-    throw new Error("NVIDIA endpoint bundle exceeded aggregate byte limit");
+  assertBundleBytes(body, source.maxResponseBytes, "NVIDIA endpoint bundle");
   return {
     ...generatedFetchResult(body),
     dependencies,
@@ -1603,8 +1641,7 @@ function vercelModelsBundle(
     index: { url: source.url, body: index.body },
     documents: documents.map(({ url, payload }) => ({ url, body: payload.body })),
   });
-  if (Buffer.byteLength(body) > source.maxResponseBytes)
-    throw new Error("Vercel models bundle exceeded byte limit");
+  assertBundleBytes(body, source.maxResponseBytes, "Vercel models bundle");
   return {
     ...index,
     body,
@@ -2445,8 +2482,7 @@ async function fetchOllamaCloud(source: SourceManifest): Promise<FetchResult> {
     })),
     documents: documents.map(({ url, payload }) => ({ url, body: payload.body })),
   });
-  if (Buffer.byteLength(body) > source.maxResponseBytes)
-    throw new Error("Ollama cloud bundle exceeded byte limit");
+  assertBundleBytes(body, source.maxResponseBytes, "Ollama cloud bundle");
   return {
     body,
     contentHash: sha256(body),
@@ -2494,6 +2530,7 @@ async function fetchDashscopePricing(source: SourceManifest): Promise<FetchResul
   if (transport?.kind !== "dashscope-pricing") throw new Error("Invalid DashScope transport");
   const documents = await fetchSource(documentsSource);
   const bundle = linkedBundleSchema.parse(json(documents.body));
+  const deadline = Date.now() + publicPageBudgetMs;
   const regions = await mapConcurrent(
     dashscopeMarketRegions,
     transport.concurrency,
@@ -2505,21 +2542,21 @@ async function fetchDashscopePricing(source: SourceManifest): Promise<FetchResul
         const ids = new Set<string>();
         let total: number | undefined;
         for (let pageNo = 1; ; pageNo += 1) {
-          assertItemCount("DashScope market pages", pageNo, 1, transport.maxPages);
+          if (pageNo > transport.maxPages)
+            throw new PaginationLimitError("DashScope market", pageNo - 1, models.length);
           const request = dashscopeMarketRequest(region, scope, pageNo, transport.pageSize);
           const url = checkedUrl(request.url.href, source);
-          const value = await cloudJson(
-            "DashScope public market",
-            url,
-            source.maxResponseBytes,
-            [],
-            {
-              form: request.form,
-            },
-          );
+          const key = `${source.id}/market/${region.id}/${scope.id}/${pageNo}`;
+          const value = await publicJsonPage(source, "DashScope public market", url, {
+            request: key,
+            deadline,
+            form: request.form,
+          });
           const page = dashscopeMarketPage(value);
           total ??= page.total;
-          assertItemCount("DashScope market models", total, 1, transport.maxModelsPerContext);
+          assertItemCount("DashScope market models", total, 1);
+          if (total > transport.maxModelsPerContext)
+            throw new PaginationLimitError("DashScope market", pageNo, total, "item");
           assertSourceConstraint(
             "DashScope market pagination changed",
             page.total === total &&
@@ -2541,7 +2578,7 @@ async function fetchDashscopePricing(source: SourceManifest): Promise<FetchResul
             models.push(row);
           }
           dependencies.push({
-            key: `${source.id}/market/${region.id}/${scope.id}/${pageNo}`,
+            key,
             contentHash: sha256(JSON.stringify(value)),
             etag: undefined,
             lastModified: undefined,
@@ -2554,8 +2591,7 @@ async function fetchDashscopePricing(source: SourceManifest): Promise<FetchResul
     },
   );
   const body = JSON.stringify({ ...bundle, market: regions.flatMap(({ contexts }) => contexts) });
-  if (Buffer.byteLength(body) > source.maxResponseBytes)
-    throw new Error("DashScope pricing bundle exceeded byte limit");
+  assertBundleBytes(body, source.maxResponseBytes, "DashScope pricing bundle");
   return {
     ...generatedFetchResult(body),
     dependencies: [

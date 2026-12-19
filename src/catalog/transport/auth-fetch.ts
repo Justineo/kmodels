@@ -11,6 +11,7 @@ import { z } from "zod";
 import { azureModelLocations } from "../azure-locations.ts";
 import { mapConcurrent } from "../concurrency.ts";
 import { assertItemCount, assertSourceConstraint, recognizeValue } from "../source-contract.ts";
+import { assertBundleBytes, PaginationLimitError } from "../source-failure.ts";
 import { cloudJson, runCurl, type TransportAuth, type TransportSource } from "./http.ts";
 
 export interface AzureModelsTransportConfig {
@@ -159,7 +160,7 @@ export async function fetchBedrockInventory(region: string, maxBytes: number): P
     if (result.modelSummaries === undefined || result.modelSummaries.length === 0)
       throw new Error("Bedrock API returned an empty model list");
     const body = JSON.stringify({ modelSummaries: result.modelSummaries });
-    if (Buffer.byteLength(body) > maxBytes) throw new Error("Bedrock API exceeded byte limit");
+    assertBundleBytes(body, maxBytes, "Bedrock API");
     return body;
   } finally {
     client.destroy();
@@ -192,14 +193,15 @@ async function fetchAzureArmItems(
   let next: URL | undefined = first;
   let pages = 0;
   while (next !== undefined) {
-    if (pages === limits.pages) throw new Error(`${label} exceeded page limit`);
+    if (pages === limits.pages) throw new PaginationLimitError(label, pages, items.length);
     const page: z.infer<typeof azureArmPageSchema> = recognizeValue(
       label,
       azureArmPageSchema,
       await cloudJson(label, next, maxResponseBytes, headers),
     );
     items.push(...page.value);
-    if (items.length > limits.items) throw new Error(`${label} exceeded item limit`);
+    if (items.length > limits.items)
+      throw new PaginationLimitError(label, pages + 1, items.length, "item");
     next =
       page.nextLink === undefined || page.nextLink === null
         ? undefined
@@ -285,8 +287,7 @@ export async function fetchAzureModels(
     throw new Error("Azure Models API exceeded total item limit");
 
   const body = JSON.stringify({ regions });
-  if (Buffer.byteLength(body) > source.maxResponseBytes)
-    throw new Error("Azure inventory bundle exceeded byte limit");
+  assertBundleBytes(body, source.maxResponseBytes, "Azure inventory bundle");
   return body;
 }
 
@@ -399,11 +400,16 @@ export async function fetchGoogleModelGarden(
         );
         models.push(...page.publisherModels);
         if (models.length > transport.maxModelsPerPublisher)
-          throw new Error("Model Garden publisher exceeded item limit");
+          throw new PaginationLimitError(
+            "Model Garden publisher",
+            pageCount + 1,
+            models.length,
+            "item",
+          );
         pageToken = page.nextPageToken;
         if (pageToken === undefined) break;
         if (pageCount === transport.maxPages - 1)
-          throw new Error("Model Garden publisher exceeded page limit");
+          throw new PaginationLimitError("Model Garden publisher", pageCount + 1, models.length);
       }
       return { publisher, models };
     },
@@ -414,7 +420,6 @@ export async function fetchGoogleModelGarden(
     1,
   );
   const body = JSON.stringify({ publishers: results });
-  if (Buffer.byteLength(body) > source.maxResponseBytes)
-    throw new Error("Agent Platform Model Garden inventory exceeded byte limit");
+  assertBundleBytes(body, source.maxResponseBytes, "Agent Platform Model Garden inventory");
   return body;
 }

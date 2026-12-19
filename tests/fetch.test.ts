@@ -15,7 +15,8 @@ import {
 import { sha256 } from "../src/catalog/io.ts";
 import { manifests, type SourceManifest } from "../src/catalog/manifests.ts";
 import { linkedPublicSource, reviewedPublicSource } from "../src/catalog/public-evidence.ts";
-import { sourceFailure } from "../src/catalog/source-failure.ts";
+import { acquisitionIssue, sourceFailure } from "../src/catalog/source-failure.ts";
+import { maxPagedRows } from "../src/catalog/acquisition-budget.ts";
 import { fireworksBundle } from "./fireworks-fixture.ts";
 import { nvidiaBuildUrl, qaMetadata, qaOperation } from "../src/catalog/nvidia-build.ts";
 import { linkedBundleSchema } from "../src/catalog/bundle.ts";
@@ -27,7 +28,7 @@ import {
   replayRepairEvidence,
 } from "../scripts/replay-catalog-evidence.ts";
 import { discoverEvidenceFiles, selectSelfHealTarget } from "../scripts/self-heal/triage.ts";
-import { replayAcquisition } from "../src/catalog/transport/repair-replay.ts";
+import { captureAcquisition, replayAcquisition } from "../src/catalog/transport/repair-replay.ts";
 import { xaiInferenceBundle } from "./xai-inference-fixture.ts";
 
 const transport = vi.hoisted(() => {
@@ -1338,6 +1339,93 @@ function retailContinuation(skip: number): string {
   return `https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&currencyCode=USD&$filter=serviceName%20eq%20%27Foundry%20Models%27%20and%20priceType%20eq%20%27Consumption%27&$skip=${skip}`;
 }
 
+function retailPage(items: unknown[], offset?: number, headers = ""): string {
+  return (
+    `HTTP/1.1 200 OK\r\n${headers}\r\n` +
+    JSON.stringify({
+      Count: items.length,
+      Items: items,
+      NextPageLink: offset === undefined ? null : retailContinuation(offset),
+    })
+  );
+}
+
+it("walks and replays the whole public price feed past 50,000 rows without a network fallback", async () => {
+  const source = retailSource();
+  const pages = Array.from({ length: 50 }, (_, n) =>
+    retailPage(
+      Array.from({ length: 1000 }, (_, i) => n * 1000 + i),
+      (n + 1) * 1000,
+    ),
+  );
+  transport.responses.set("prices.azure.com", [...pages, retailPage([50_000, 50_001])]);
+  let trace = "";
+  const captured = await captureAcquisition(
+    source,
+    [],
+    () => fetchSource(source),
+    (value) => {
+      trace = value;
+    },
+    () => true,
+  );
+  expect(transport.calls).toHaveLength(51);
+  expect(transport.calls.at(-1)).toBe(retailContinuation(50_000));
+  expect(JSON.parse(captured.body).prices).toHaveLength(50_002);
+  expect(captured.body.endsWith("49999,50000,50001]}")).toBe(true);
+  await expect(replayAcquisition(source, trace, () => fetchSource(source))).resolves.toEqual(
+    captured,
+  );
+  const partial = z
+    .object({
+      version: z.number(),
+      previous_model_ids: z.array(z.string()),
+      responses: z.record(z.string(), z.string()),
+    })
+    .parse(JSON.parse(trace));
+  partial.responses = Object.fromEntries(Object.entries(partial.responses).slice(1));
+  await expect(
+    replayAcquisition(source, JSON.stringify(partial), () => fetchSource(source)),
+  ).rejects.toThrow("outside its evidence");
+  expect(transport.calls).toHaveLength(51);
+});
+
+it("keeps the per-response limit independent of the complete replay budget", async () => {
+  const source = { ...retailSource(), maxResponseBytes: 600 };
+  const item = "x".repeat(250);
+  transport.responses.set("prices.azure.com", [
+    retailPage([item], 1),
+    retailPage([item], 2),
+    retailPage([item]),
+  ]);
+  const result = await fetchSource(source);
+  expect(Buffer.byteLength(result.body)).toBeGreaterThan(source.maxResponseBytes);
+  expect(JSON.parse(result.body)).toEqual({ prices: [item, item, item] });
+
+  transport.responses.set("prices.azure.com", [
+    retailPage([item], 1),
+    retailPage([item.repeat(3)]),
+  ]);
+  const error: unknown = await fetchSource(source).catch((cause: unknown) => cause);
+  expect(sourceFailure(error)).toMatchObject({ outcome: "fetch_failed", response_byte_limit: 600 });
+});
+
+it("stops a growing feed before it exceeds the parser work budget", async () => {
+  const pages = Math.ceil(maxPagedRows / 1000);
+  transport.responses.set(
+    "prices.azure.com",
+    Array.from({ length: pages + 1 }, (_, n) =>
+      retailPage(
+        Array.from({ length: 1000 }, () => 0),
+        (n + 1) * 1000,
+      ),
+    ),
+  );
+  const error: unknown = await fetchSource(retailSource()).catch((cause: unknown) => cause);
+  expect(acquisitionIssue(sourceFailure(error))).toBe("pagination_limit");
+  expect(transport.calls).toHaveLength(pages);
+});
+
 it.each([
   { Count: 1, Items: [1] },
   { Count: 2, Items: [1], NextPageLink: null },
@@ -1358,14 +1446,57 @@ it.each([
 });
 
 describe("source retry cooldown", () => {
+  it("stops at the shared walk budget even if each individual cooldown fits", async () => {
+    vi.useFakeTimers();
+    transport.responses.set(
+      "prices.azure.com",
+      Array.from({ length: 7 }, (_, i) =>
+        retailPage(
+          [i],
+          i + 1,
+          "Retry-After: 300\r\nx-ms-ratelimit-remaining-retailprices-requests: 0\r\n",
+        ),
+      ),
+    );
+    const failure = fetchSource(retailSource()).catch((error: unknown) => sourceFailure(error));
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(await failure).toMatchObject({
+      outcome: "fetch_failed",
+      acquisition_issue: "rate_limit",
+    });
+    expect(transport.calls).toHaveLength(6);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("retries request timeouts on the same page without appending it twice", async () => {
+    vi.useFakeTimers();
+    transport.responses.set("prices.azure.com", [
+      retailPage([1], 1),
+      retailResponse(408, "Retry-After: 1\r\n"),
+      retailPage([2]),
+    ]);
+    const result = fetchSource(retailSource());
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(JSON.parse((await result).body)).toEqual({ prices: [1, 2] });
+    expect(transport.calls.slice(1)).toEqual([retailContinuation(1), retailContinuation(1)]);
+  });
+
   it("waits for the reported Retail Prices quota reset before requesting the next page", async () => {
     vi.useFakeTimers();
     const second = retailContinuation(1);
     const third = retailContinuation(2);
     transport.responses.set("prices.azure.com", [
-      `HTTP/1.1 200 OK\r\nx-ms-ratelimit-remaining-retailprices-requests: 1\r\nx-ms-ratelimit-retailprices-retry-after: 60\r\n\r\n${JSON.stringify({ Count: 1, Items: [1], NextPageLink: second })}`,
-      `HTTP/1.1 200 OK\r\nx-ms-ratelimit-remaining-retailprices-requests: 0\r\nx-ms-ratelimit-retailprices-retry-after: 60\r\nRetry-After: 90\r\n\r\n${JSON.stringify({ Count: 1, Items: [2], NextPageLink: third })}`,
-      'HTTP/1.1 200 OK\r\nx-ms-ratelimit-remaining-retailprices-requests: 0\r\n\r\n{"Count":1,"Items":[3],"NextPageLink":null}',
+      retailPage(
+        [1],
+        1,
+        "x-ms-ratelimit-remaining-retailprices-requests: 1\r\nx-ms-ratelimit-retailprices-retry-after: 60\r\n",
+      ),
+      retailPage(
+        [2],
+        2,
+        "x-ms-ratelimit-remaining-retailprices-requests: 0\r\nx-ms-ratelimit-retailprices-retry-after: 60\r\nRetry-After: 90\r\n",
+      ),
+      retailPage([3], undefined, "x-ms-ratelimit-remaining-retailprices-requests: 0\r\n"),
     ]);
     const result = fetchSource(retailSource());
     await vi.advanceTimersByTimeAsync(89_999);
@@ -1377,18 +1508,42 @@ describe("source retry cooldown", () => {
   });
 
   it("reports the throttled page without returning prices from an incomplete crawl", async () => {
-    const next = retailContinuation(1);
     transport.responses.set("prices.azure.com", [
-      `HTTP/1.1 200 OK\r\n\r\n${JSON.stringify({ Count: 1, Items: [1], NextPageLink: next })}`,
+      retailPage([1], 1),
       retailResponse(429, "Retry-After: 301\r\n"),
     ]);
-    const error: unknown = await fetchSource(retailSource()).catch((failure: unknown) => failure);
-    expect(sourceFailure(error)).toEqual({
+    const source = retailSource();
+    const capture = vi.fn();
+    const error: unknown = await captureAcquisition(
+      source,
+      [],
+      () => fetchSource(source),
+      capture,
+    ).catch((failure: unknown) => failure);
+    expect(sourceFailure(error)).toMatchObject({
       outcome: "fetch_failed",
       message: "Azure Retail Prices HTTP 429 on page 2",
       http_status: 429,
+      retry_failure: {
+        request: "azure-retail-prices/page-2",
+        attempts: 1,
+        delay_ms: 301000,
+        reason: "retry_after_exceeds_budget",
+      },
     });
+    expect(acquisitionIssue(sourceFailure(error))).toBe("rate_limit");
+    expect(capture).not.toHaveBeenCalled();
     expect(transport.calls).toHaveLength(2);
+  });
+
+  it("recognizes a throttling payload without inventing an HTTP error status", async () => {
+    transport.responses.set("prices.azure.com", [
+      "HTTP/1.1 200 OK\r\nRetry-After: 301\r\n\r\nToo many requests",
+    ]);
+    const error: unknown = await fetchSource(retailSource()).catch((cause: unknown) => cause);
+    const failure = sourceFailure(error);
+    expect(failure.http_status).toBeUndefined();
+    expect(acquisitionIssue(failure)).toBe("rate_limit");
   });
 
   it.each([
@@ -1397,6 +1552,7 @@ describe("source retry cooldown", () => {
     { headers: "Retry-After: 30, 90\r\n", delay: 90_000 },
     { headers: "Retry-After: Tue, 29 Sep 2026 00:01:30 GMT\r\n", delay: 90_000 },
     { headers: "x-ms-ratelimit-retailPrices-retry-after: 60\r\n", delay: 60_000 },
+    { headers: "x-ms-ratelimit-remaining-retailprices-requests: 0\r\n", delay: 60_000 },
     {
       headers: "Retry-After: 30\r\nx-ms-ratelimit-retailPrices-retry-after: 90\r\n",
       delay: 90_000,
@@ -1942,6 +2098,12 @@ describe("authenticated cloud fetch", () => {
       const failure: unknown = await fetchSource(source).catch((error: unknown) => error);
       expect(failure).toMatchObject({
         message: `Azure Retail Prices transport failure (curl ${code}: ${reason})`,
+      });
+      expect(acquisitionIssue(sourceFailure(failure))).toBe("transport");
+      expect(sourceFailure(failure).retry_failure).toEqual({
+        request: "azure-retail-prices/page-1",
+        attempts: 3,
+        reason: "attempt_limit",
       });
       expect(transport.calls).toHaveLength(3);
     },

@@ -525,6 +525,40 @@ it("withholds a candidate missing a current region, a previously announced futur
   expect(retailLoss([native, sibling], [native], { retired: true })).toBeUndefined();
 });
 
+it("admits a newly announced future end only on the same active scoped quote", () => {
+  const ending = { ...native, effectiveEndDate: "2026-12-31T23:59:00Z" };
+  expect(retailLoss([native], [ending])).toBeUndefined();
+  expect(retailLoss([ending], [ending])).toBeUndefined();
+  expect(parse([ending]).models[0]?.price_facts[0]?.raw_validity).toBe(
+    "2026-03-01T00:00:00Z – 2026-12-31T23:59:00Z",
+  );
+  expect(rates(assemble([ending]).data)[0]?.validity?.until).toBeUndefined();
+  for (const change of [
+    { effectiveEndDate: at },
+    { effectiveEndDate: "2026-11-17T15:13:45.343Z" },
+    { effectiveEndDate: "2026-12-31" },
+    { effectiveEndDate: "not a date" },
+    { effectiveStartDate: "2026-03-02T00:00:00Z" },
+    { retailPrice: 280 },
+    { armRegionName: "eastus" },
+    { meterId: "other-meter" },
+    { unitOfMeasure: "1K" },
+  ])
+    expect(retailLoss([native], [{ ...ending, ...change }])).toContain("lost 1");
+  const future = { ...native, effectiveStartDate: "2026-12-01T00:00:00Z" };
+  expect(
+    retailLoss([future], [{ ...future, effectiveEndDate: ending.effectiveEndDate }]),
+  ).toContain("lost 1");
+  expect(retailLoss([withoutStart], [ending])).toContain("lost 1");
+  expect(retailLoss([ending], [native])).toContain("lost 1");
+  expect(retailLoss([ending], [{ ...ending, effectiveEndDate: "2027-01-01T00:00:00Z" }])).toContain(
+    "lost 1",
+  );
+  const expired = { ...native, effectiveEndDate: "2026-10-01T00:00:00Z" };
+  const other = { ...native, meterId: "other-meter" };
+  expect(retailLoss([expired], [other])).toContain("lost 1");
+});
+
 it("requires exact current evidence to remove a legacy unmatched-version binding", () => {
   const sibling = { ...native, armRegionName: "eastus", meterId: "eastus-output" };
   const witness = azureRetailMeterKey(model.uid, String(native.meterId), "centralus");

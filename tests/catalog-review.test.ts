@@ -28,6 +28,8 @@ import {
   repeatedDocuments,
 } from "../scripts/self-heal/research-links.ts";
 import { applyEvent, incidentLedger, ledgerRules } from "../scripts/self-heal/incidents.ts";
+import { catalogProof } from "../scripts/self-heal/semantic-review.ts";
+import { pendingConsumerAudits } from "../scripts/self-heal/investigate-consumers.ts";
 
 const kind = "catalog_together",
   field = "wireFeature",
@@ -78,6 +80,24 @@ it("discovers new links and cross-checks an unseen field without any correct bas
       generated_at: "2026-12-14T01:00:00.000Z",
     };
     const evidence = JSON.stringify({ guide, witnesses: docs });
+    const review = (tool_call: boolean | undefined, witnesses = docs) =>
+      catalogProof(
+        k,
+        { model_id: "never-seen", source: "official.wireFeature", target },
+        guide,
+        [
+          {
+            model_id: "never-seen",
+            variants: [{ id_kind: "api_id", status: "active", capabilities: { tool_call } }],
+          },
+        ],
+        witnesses,
+        { generatedAt: meta.generated_at, coreCatalogVersion: meta.catalog_version },
+      );
+    expect(review(undefined, [])).toBeUndefined();
+    expect(review(false)).toBeUndefined();
+    expect(review(true)?.checks.map((c) => c.ok)).toEqual([true]);
+    expect(review(undefined)).toMatchObject({ binding: pairedCatalog, checks: [{ ok: false }] });
     const check = (capabilities: Record<string, boolean>) =>
       modelConsumer(
         k,
@@ -131,6 +151,87 @@ it("discovers new links and cross-checks an unseen field without any correct bas
       corroborate(k, guide.replace("# Chat models", "# Regional models"), docs).catalog,
     ).toEqual([]);
   }
+});
+it("routes a confirmed unseen input limit to a live audit, retaining the original evidence reservation", () => {
+  const first = "inputCeiling";
+  const body = JSON.stringify({
+    models: ["first", "second", "third"].map((id) => ({ id, [first]: 1024 })),
+    definitions: [{ Field: first, Meaning: "Maximum input tokens" }],
+  });
+  const subjects = ["first", "second", "third"].map((model_id) => ({
+    model_id,
+    variants: [
+      {
+        id_kind: "api_id",
+        status: "active",
+        limits: { max_input_tokens: model_id === "third" ? undefined : 1024 },
+      },
+    ],
+  }));
+  const finding = {
+    model_id: "third",
+    source: "official." + first,
+    target: "limits.max_input_tokens",
+    observation: "Missing limit",
+    counterevidence: "Different scope",
+    decision: "needs_evidence" as const,
+  };
+  const at = "2026-12-10T00:00:00.000Z",
+    snapshot = { generatedAt: at, coreCatalogVersion: "a".repeat(64) };
+  const proof = catalogProof(kind, finding, body, subjects, [], snapshot);
+  if (!proof) throw Error("Expected two independent controls");
+  expect(proof.checks.map((c) => c.ok)).toEqual([false]);
+  expect(catalogProof(kind, finding, body, subjects.slice(1), [], snapshot)).toBeUndefined();
+  expect(
+    catalogProof(
+      kind,
+      finding,
+      body.replace("Maximum input", "Maximum output"),
+      subjects,
+      [],
+      snapshot,
+    ),
+  ).toBeUndefined();
+  const review = {
+    kind: "semantic_review" as const,
+    audit: kind,
+    run: "1",
+    at,
+    evidence_run: "2",
+    sample: sha256("sample"),
+    evidence: sha256(body),
+    reserved_usd: 0.05,
+    spent_usd: 0.01,
+    state: "completed" as const,
+    findings: [finding],
+  };
+  const ledger = incidentLedger.parse({ incidents: {}, attempts: {}, reviews: { "1": review } });
+  const event = {
+    kind: "review_evidence" as const,
+    at,
+    review: "1",
+    run: "3",
+    sample: review.sample,
+    index: 0,
+    document: {
+      key: "verified-catalog-declaration",
+      url: catalogCase(kind).guide,
+      hash: sha256(body),
+      excerpt: "failed",
+    },
+    refuted: false,
+    binding: proof.binding,
+    strategy: 3 as const,
+  };
+  expect(() => applyEvent(ledger, { ...event, refuted: true })).toThrow("Unbound");
+  expect(pendingConsumerAudits(ledger)).toEqual([]);
+  applyEvent(ledger, event);
+  expect(ledger.reviews?.["1"]).toMatchObject({
+    spent_usd: 0.01,
+    findings: [{ decision: "confirmed", binding: proof.binding }],
+  });
+  expect(pendingConsumerAudits(ledger)).toEqual([kind]);
+  expect(ledgerRules(ledger, kind)).toEqual([proof.binding]);
 });
 it("learns an unseen dictionary and envelope from two controls, then detects a third model's omission", () => {
   const learned = learnDeclarations(kind, data, models);

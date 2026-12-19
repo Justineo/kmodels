@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 import { fetchSource } from "../src/catalog/fetch.ts";
+import { acquisitionIssue, sourceFailure } from "../src/catalog/source-failure.ts";
+import { captureAcquisition, replayAcquisition } from "../src/catalog/transport/repair-replay.ts";
 import { dashscopeMarketBundleSchema } from "../src/catalog/dashscope-market.ts";
 import { reviewedPublicSource } from "../src/catalog/public-evidence.ts";
 
@@ -113,10 +115,31 @@ it("enforces reviewed hosts and page/model bounds", async () => {
   await expect(fetchSource({ ...input, allowedHosts: ["www.alibabacloud.com"] })).rejects.toThrow(
     "allowlist",
   );
+  const bounded = { ...input, transport: { ...input.transport, maxPages: 1 } };
+  const error: unknown = await fetchSource(bounded).catch((cause: unknown) => cause);
+  expect(acquisitionIssue(sourceFailure(error))).toBe("pagination_limit");
+  const models: unknown = await fetchSource({
+    ...input,
+    transport: { ...input.transport, maxModelsPerContext: 1 },
+  }).catch((cause: unknown) => cause);
+  expect(sourceFailure(models, "parse_failed")).toMatchObject({
+    outcome: "fetch_failed",
+    acquisition_issue: "pagination_limit",
+  });
+});
+
+it("replays market pagination errors from the captured POST requests for each scope", async () => {
+  state.mode = "total drift";
+  const input = source();
+  let trace = "";
+  const fetch = () => fetchSource(input);
   await expect(
-    fetchSource({ ...input, transport: { ...input.transport, maxPages: 1 } }),
-  ).rejects.toThrow();
-  await expect(
-    fetchSource({ ...input, transport: { ...input.transport, maxModelsPerContext: 1 } }),
-  ).rejects.toThrow();
+    captureAcquisition(input, [], fetch, (value) => {
+      trace = value;
+    }),
+  ).rejects.toThrow("pagination changed");
+  const count = state.requests.length;
+  state.mode = "complete";
+  await expect(replayAcquisition(input, trace, fetch)).rejects.toThrow("pagination changed");
+  expect(state.requests).toHaveLength(count);
 });

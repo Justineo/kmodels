@@ -1461,9 +1461,10 @@ export function parseOpenAiPricing(input: ParseInput): SourceParseResult {
               reason_code: "provider_service_pricing_bound",
               sample: (row[0] ?? "Tool").slice(0, 256),
             })),
-            ...rawQuotes.map((): PricingReconciliationItem => ({
+            ...rawQuotes.map((raw): PricingReconciliationItem => ({
               disposition: "raw",
               reason_code: "unsupported_pricing_cell_preserved",
+              repair_subject: [row[0] ?? "Tool", raw.term_key, raw.conditions],
               sample: (row[0] ?? "Tool").slice(0, 256),
             })),
           );
@@ -1511,6 +1512,7 @@ export function parseOpenAiPricing(input: ParseInput): SourceParseResult {
             target === undefined || target === null
               ? "unreviewed_pricing_table"
               : "public_price_shape_unsupported",
+          repair_subject: [rawId, table.section, ...[...new Set(table.headers)].sort()],
           sample: table.headers.join(" | ").slice(0, 256),
         });
         continue;
@@ -1542,7 +1544,18 @@ export function parseOpenAiPricing(input: ParseInput): SourceParseResult {
                         : { effective_from: cutoff },
                   }),
             };
-      const claims = cells.map((cell) => parseOpenAiPricingCell(cell, input.source.id, validity));
+      const claims = cells.map((cell) => {
+        const claim = parseOpenAiPricingCell(cell, input.source.id, validity);
+        if (claim.item.disposition === "raw" || claim.item.disposition === "unsupported")
+          claim.item.repair_subject = [
+            rawId,
+            table.section,
+            cell.label,
+            cell.rawUnit,
+            cell.conditions,
+          ];
+        return claim;
+      });
       if (table.section === "Life sciences models")
         for (const { rate, raw } of claims) {
           if (rate !== undefined)

@@ -1775,6 +1775,7 @@ function cacheStorageTables(
               reconcile?.({
                 disposition: "raw",
                 reason_code: "unsupported_pricing_cell_preserved",
+                repair_subject: [quote.model.model_id, "cache_storage", header, conditions],
                 sample: `${label}; ${header}; ${raw}`.slice(0, 256),
               });
               continue;
@@ -1966,6 +1967,7 @@ function tokenTables(
               reconcile?.({
                 disposition: "unsupported",
                 reason_code: "public_price_label_unsupported",
+                repair_subject: [modelLabel || current[0]?.label || section, descriptor, header],
                 sample:
                   `${modelLabel || current[0]?.label}: ${descriptor}: ${header}: ${raw}`.slice(
                     0,
@@ -2549,6 +2551,7 @@ function mediaTables(
                   reason_code: imagenCount
                     ? "public_price_label_unsupported"
                     : "pricing_unknown_unit",
+                  ...(imagenCount && { repair_subject: [model.model_id, rateMeter, conditions] }),
                   sample: `${model.model_id}: ${rateMeter}: ${raw}`.slice(0, 256),
                 });
                 continue;

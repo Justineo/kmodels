@@ -22,6 +22,8 @@ export const suggestion = z.object({
 });
 export const judgement = z.object({ findings: z.array(suggestion).max(3) });
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
+export const followupStrategy = 3;
+const strategy = z.literal([1, 2, followupStrategy]).optional();
 const document = z.object({
   key: z.string(),
   url: z.url(),
@@ -42,8 +44,9 @@ export const evidenceFollowup = z.object({
     .array(z.union([z.url(), hash]))
     .max(2)
     .optional(),
-  strategy: z.literal([1, 2]).optional(),
+  strategy,
   verified_input: z.literal("text").optional(),
+  binding: z.string().min(1).max(350).optional(),
 });
 export const reviewEvent = z.object({
   kind: z.literal("semantic_review"),
@@ -65,9 +68,7 @@ export const reviewEvent = z.object({
         verified_input: z.literal("text").optional(),
         binding: z.string().max(350).optional(),
         research: z.array(document).max(2).optional(),
-        followup: z
-          .object({ run: z.string(), at: z.iso.datetime(), strategy: z.literal([1, 2]).optional() })
-          .optional(),
+        followup: z.object({ run: z.string(), at: z.iso.datetime(), strategy }).optional(),
       }),
     )
     .max(3),

@@ -2,14 +2,47 @@ import { expect, it } from "vite-plus/test";
 import { z } from "zod";
 import { parseSourceJson, recognizeValue } from "../src/catalog/source-contract.ts";
 import {
+  acquisitionIssue,
   dependencyFailureSchema,
   maxDependencyFailures,
+  PaginationLimitError,
   sourceErrorMessage,
   sourceFailure,
   SourceFetchError,
   summarizeDependencyFailures,
   type DependencyFailure,
 } from "../src/catalog/source-failure.ts";
+import { sourceRefreshAttemptSchema } from "../src/catalog/refresh-attempt.ts";
+
+it("distinguishes quota, access, transport and location by native signals", () => {
+  expect(acquisitionIssue({ http_status: 429 })).toBe("rate_limit");
+  expect(acquisitionIssue({ http_status: 401 })).toBe("access");
+  expect(acquisitionIssue({ http_status: 403 })).toBe("access");
+  expect(acquisitionIssue({ http_status: 410 })).toBe("location");
+  expect(acquisitionIssue({ http_status: 404 })).toBe("location");
+  expect(acquisitionIssue({ http_status: 408 })).toBe("transport");
+  expect(acquisitionIssue({ http_status: 503 })).toBe("transport");
+  expect(acquisitionIssue({ response_byte_limit: 512 })).toBe("response_limit");
+  expect(acquisitionIssue(sourceFailure(new Error("HTTP 429")))).toBeUndefined();
+});
+
+it("keeps an acquisition limit operational even with a captured page prefix", () => {
+  const failure = sourceFailure(
+    new Error("Page acquisition stopped", { cause: new PaginationLimitError("Inventory", 3, 150) }),
+    "parse_failed",
+  );
+  for (const entry of [
+    sourceRefreshAttemptSchema.parse({ ...failure, source_id: "inventory" }),
+    dependencyFailureSchema.parse({
+      ...failure,
+      dependency_id: "inventory/page",
+      impact: "bundle",
+    }),
+  ]) {
+    expect(entry.outcome).toBe("fetch_failed");
+    expect(acquisitionIssue(entry)).toBe("pagination_limit");
+  }
+});
 
 it("preserves HTTP evidence through dependency context without classifying prose as a status", () => {
   const failure = sourceFailure(

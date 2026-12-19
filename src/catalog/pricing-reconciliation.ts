@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sha256, stableCompactJson } from "./io.ts";
 import type { ParsedProviderModel } from "./pricing-source.ts";
 
 // These report missing contracts owned by an extractor, not ordinary unknown prices.
@@ -52,13 +53,26 @@ const pricingReconciliationProblemSchema = z.enum([
   "unsupported",
   "unresolved",
 ]);
+const diagnosticLimit = 8;
 const pricingReconciliationReasonCodeSchema = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);
 
 export const pricingReconciliationItemSchema = z.strictObject({
   disposition: z.enum(pricingReconciliationDispositions),
   reason_code: pricingReconciliationReasonCodeSchema,
   sample: z.string().min(1).max(256).optional(),
+  // Native identity and billing conditions only. Display samples may include prices and counts.
+  repair_subject: z
+    .array(
+      z.union([
+        z.string(),
+        z.record(z.string(), z.union([z.string(), z.number(), z.boolean()]).optional()),
+      ]),
+    )
+    .min(1)
+    .optional(),
 });
+
+export const repairSubjectsDigestSchema = z.string().regex(/^[0-9a-f]{64}$/);
 
 const dispositionCountsSchema = z.strictObject({
   normalized: z.number().int().nonnegative(),
@@ -84,6 +98,7 @@ export const sourcePricingReconciliationSchema = z
     observed_items: z.number().int().nonnegative(),
     disposition_counts: dispositionCountsSchema,
     reason_counts: reasonCountsSchema.optional(),
+    repair_subjects_sha256: repairSubjectsDigestSchema.optional(),
     diagnostic_count: z.number().int().nonnegative(),
     diagnostics: z
       .array(
@@ -93,7 +108,7 @@ export const sourcePricingReconciliationSchema = z
           sample: z.string().min(1).max(256).optional(),
         }),
       )
-      .max(8),
+      .max(diagnosticLimit),
   })
   .superRefine((value, context) => {
     const total = Object.values(value.disposition_counts).reduce((sum, count) => sum + count, 0);
@@ -177,31 +192,46 @@ export function sourcePricingReconciliation(
   allowSamples: boolean,
 ): SourcePricingReconciliation {
   const basis = sourceItems.length > 0 ? "source_item" : "model_output";
-  const items = (sourceItems.length > 0 ? sourceItems : models.map(modelOutputItem)).map((item) => {
-    const parsed = pricingReconciliationItemSchema.parse(item);
-    // Retaining a quote preserves evidence; it does not complete its owned price mapping.
-    return parsed.disposition === "raw" &&
-      parsed.reason_code === "unsupported_pricing_cell_preserved"
-      ? { ...parsed, disposition: "unsupported" as const }
-      : parsed;
-  });
+  const items = sourceItems.length > 0 ? sourceItems : models.map(modelOutputItem);
   const dispositionCounts = emptyDispositionCounts();
   const reasonCounts: Record<string, number> = {};
-  for (const { disposition, reason_code } of items) {
+  const subjects = new Set<string>();
+  const first: PricingReconciliationItem[] = [];
+  const examples = new Map<string, PricingReconciliationItem>();
+  let diagnosticCount = 0;
+  for (const item of items) {
+    const parsed = pricingReconciliationItemSchema.parse(item);
+    const { reason_code, repair_subject } = parsed;
+    // Retaining a quote preserves evidence without completing its owned price mapping.
+    if (parsed.disposition === "raw" && reason_code === "unsupported_pricing_cell_preserved")
+      parsed.disposition = "unsupported";
+    const { disposition } = parsed;
     dispositionCounts[disposition] += 1;
     reasonCounts[reason_code] = (reasonCounts[reason_code] ?? 0) + 1;
+    const actionable = allowSamples && repairableReconciliationReasons.has(reason_code);
+    if (actionable && repair_subject)
+      subjects.add(stableCompactJson([reason_code, repair_subject]));
+    if (!Object.hasOwn(pricingReconciliationProblemSchema.enum, disposition)) continue;
+    diagnosticCount++;
+    if (first.length < diagnosticLimit) first.push(parsed);
+    if (actionable && parsed.sample && !examples.has(reason_code))
+      examples.set(reason_code, parsed);
   }
-  const problems = items.filter(
-    ({ disposition }) => pricingReconciliationProblemSchema.safeParse(disposition).success,
-  );
+  // Prioritize one example per actionable reason only when diagnostics would be truncated.
+  const visible =
+    diagnosticCount <= diagnosticLimit
+      ? first
+      : [...new Set([...examples.values(), ...first])].slice(0, diagnosticLimit);
   return sourcePricingReconciliationSchema.parse({
     basis,
     unit: basis === "source_item" ? "reviewed source pricing item" : "parsed model record",
     observed_items: items.length,
     disposition_counts: dispositionCounts,
     reason_counts: reasonCounts,
-    diagnostic_count: problems.length,
-    diagnostics: problems.slice(0, 8).map(({ disposition, reason_code, sample }) => ({
+    // Cover the entire obligation set before truncating display diagnostics.
+    ...(subjects.size && { repair_subjects_sha256: sha256(JSON.stringify([...subjects].sort())) }),
+    diagnostic_count: diagnosticCount,
+    diagnostics: visible.map(({ disposition, reason_code, sample }) => ({
       disposition,
       reason_code,
       ...(allowSamples && sample !== undefined ? { sample } : {}),

@@ -26,18 +26,26 @@ import {
   overviewRows,
   pricingReviewSchema,
 } from "../../src/catalog/pricing-review.ts";
-import { contextClaim, archivedContexts } from "./review-context.ts";
+import { alternateClaim, archivedContexts, sealCatalog } from "./review-context.ts";
 import { reviewedPublicSource } from "../../src/catalog/public-evidence.ts";
 import { auditCase } from "../publication-audits.ts";
 import { captureOperations, inputEvidence } from "../nvidia-retrieval-contract.ts";
 import { catalogKinds, isCatalogReview, type CatalogReview } from "../review-registry.ts";
-import { sampleDocument, proposalBinding, learnDeclarations } from "../catalog-review.ts";
+import {
+  sampleDocument,
+  proposalBinding,
+  learnDeclarations,
+  bindingChecks,
+  fieldBinding,
+  type Models,
+} from "../catalog-review.ts";
 import {
   discoverWitnesses,
   pairedCatalog,
   pairedPricing,
   verifyWitnesses,
   witnessSamples,
+  type Witness,
 } from "../independent-evidence.ts";
 import { corroborate, crossChecks } from "../corroboration.ts";
 import { mapConcurrent } from "../../src/catalog/concurrency.ts";
@@ -45,6 +53,7 @@ import { capture, verify, modelConsumer } from "../audit-publication.ts";
 import {
   authorizedRule,
   evidenceFollowup,
+  followupStrategy,
   judgement,
   nativeRows,
   publicRows,
@@ -76,6 +85,8 @@ const json = (path: string) => readFile(path, "utf8").then((s) => JSON.parse(s) 
 const save = (path: string, value: unknown) => writeFile(path, JSON.stringify(value));
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const snapshotSchema = z.object({ generatedAt: z.iso.datetime(), coreCatalogVersion: digest });
+type Finding = Review["findings"][number];
+type Nomination = Pick<Finding, "source" | "target" | "model_id">;
 const evidenceMeta = z.object({
   kind: z.enum(reviewKinds),
   observed_at: z.iso.datetime(),
@@ -118,11 +129,11 @@ async function evidence(root: string, kind: ReviewKind) {
   const checked = check([]);
   if (!checked.complete || checked.checks.some((c) => !c.ok))
     throw Error("Blind review requires a healthy, fresh consumer baseline");
+  const subjects = publicRows.parse(models).models;
   const variants = new Map(
-    publicRows
-      .parse(models)
-      .models.map((r) => [r.model_id, r.variants.filter((v) => v.id_kind === "api_id")]),
+    subjects.map((r) => [r.model_id, r.variants.filter((v) => v.id_kind === "api_id")]),
   );
+  if (subjects.length !== variants.size) throw Error("Duplicate public review model");
   const { rows, cards } = isCatalogReview(kind)
     ? await reviewRows(dir, kind, guide, [...variants.keys()])
     : {
@@ -140,7 +151,9 @@ async function evidence(root: string, kind: ReviewKind) {
   for (const id of support.keys()) {
     if (!sampled.has(id)) rows.push({ id, identity_match: "supplementary document only" });
   }
-  return { meta, check, rows, variants, guide, cards, docs, support };
+  const proof = (f: Nomination) =>
+    isCatalogReview(kind) ? catalogProof(kind, f, guide, subjects, docs, meta.snapshot) : undefined;
+  return { meta, check, proof, rows, variants, guide, cards, docs, support, subjects };
 }
 
 export function reviewSpend(reviews: Review[], limits: BudgetLimits, now = Date.now()) {
@@ -191,8 +204,55 @@ const packetSchema = z.object({
   input: z.string().max(18000),
   ids: z.array(z.string()).min(1).max(4),
   price_evidence: digest.optional(),
+  catalog_evidence: digest.optional(),
 });
 type Packet = z.infer<typeof packetSchema>;
+function reviewEvidence(hashes: z.infer<typeof evidenceMeta>["hashes"], catalog?: string) {
+  return sha256(stableCompactJson(catalog ? { ...hashes, catalog } : hashes));
+}
+
+async function optionalCatalog(
+  out: string,
+  snapshot: z.infer<typeof snapshotSchema>,
+  survey?: string,
+) {
+  try {
+    return await sealCatalog(out, snapshot, survey);
+  } catch (error) {
+    console.warn(
+      "Full catalog unavailable for review:",
+      error instanceof Error ? error.message : "unknown failure",
+    );
+  }
+}
+
+// Hashes seal the original documents for replay. Sending them to the reviewer would
+// turn unrelated edits outside an excerpt into a new paid comparison.
+export function reviewInput(packet: {
+  provider: string;
+  samples: readonly {
+    official: Record<string, unknown>;
+    first_party_documents?: readonly Record<string, unknown>[] | undefined;
+  }[];
+  available: string[];
+  links: { key: string; label: string }[];
+  documents: NonNullable<Finding["document"]>[];
+}) {
+  function excerpt(row: Record<string, unknown>) {
+    if (!row.source_document) return row;
+    const { source_sha256: _hash, ...content } = row;
+    return content;
+  }
+  return JSON.stringify({
+    ...packet,
+    samples: packet.samples.map((row) => ({
+      ...row,
+      official: excerpt(row.official),
+      first_party_documents: row.first_party_documents?.map(excerpt),
+    })),
+    documents: packet.documents.map(({ key, url, excerpt }) => ({ key, url, excerpt })),
+  });
+}
 
 function preview(row: Record<string, unknown>) {
   return Object.fromEntries(
@@ -234,7 +294,10 @@ async function researchSample(
   await writeFile(join(dir, "witnesses"), raw);
   const claims = corroborate(kind, guide, witnesses);
   const prices =
-    claims.pricing.length || claims.ratios.length
+    claims.pricing.length ||
+    claims.ratios.length ||
+    (reviewedPublicSource(auditCase(kind).source).fields.includes("pricing") &&
+      /\bpric(?:e|ing)\b/i.test(guide))
       ? await captureReviewPrices(kind, join(dir, "public-pricing")).catch(() => undefined)
       : undefined;
   await save(join(dir, "result.json"), {
@@ -266,6 +329,7 @@ export async function deployedSnapshot(root: string) {
 }
 async function survey(root: string, out: string) {
   const snapshot = await deployedSnapshot(root);
+  await optionalCatalog(out, snapshot);
   return mapConcurrent(catalogKinds, 3, async (kind) => {
     try {
       await researchSample(out, kind, snapshot);
@@ -513,18 +577,11 @@ async function plan(root: string, history: string, out: string) {
       const meta = evidenceMeta.safeParse(
         await json(join(origin, kind, "result.json")).catch(() => null),
       ).data;
-      if (
-        !meta ||
-        meta.kind !== kind ||
-        meta.snapshot.generatedAt !== snapshot.generatedAt ||
-        meta.snapshot.coreCatalogVersion !== snapshot.coreCatalogVersion
-      )
-        continue;
+      if (!meta || meta.kind !== kind || !matchesSnapshot(meta.snapshot, snapshot)) continue;
     }
     const captured = await evidence(origin, kind);
     const { support } = captured;
     const sameSnapshot = live && matchesLocal(captured.meta.snapshot);
-    const sourceHash = sha256(stableCompactJson(captured.meta.hashes));
     let priceData: ReturnType<typeof captureReviewPrices> | undefined;
     const priorFindings = reviews
       .filter((r) => r.audit === kind)
@@ -541,6 +598,7 @@ async function plan(root: string, history: string, out: string) {
       // Preserve both sides of each pair when one model has a large price book or route list.
       if (
         !priceData &&
+        (captured.meta.hashes.tariffs || matchesSnapshot(captured.meta.snapshot, snapshot)) &&
         rows.some((r) => Object.keys(r).some((k) => /pric(?:e|ing)/i.test(k)) || support.has(r.id))
       )
         priceData = captured.meta.hashes.tariffs
@@ -560,11 +618,8 @@ async function plan(root: string, history: string, out: string) {
           .slice(0, 2)
           .map(preview),
         ...(prices && {
-          public_request_token_rates: publishedRates(
-            prices.lookup,
-            auditCase(kind).provider,
-            row.id,
-            captured.meta.snapshot,
+          public_request_token_rates: reviewRates(
+            publishedRates(prices.lookup, auditCase(kind).provider, row.id, captured.meta.snapshot),
           ),
         }),
         published: captured.variants
@@ -586,18 +641,17 @@ async function plan(root: string, history: string, out: string) {
       const available = companions(kind)
         .map((d) => d.key)
         .slice(0, 32);
+      const packet = {
+        provider: auditCase(kind).provider,
+        samples,
+        available,
+        links: links.slice(0, 6).map(({ key, label }) => ({ key, label })),
+        documents: [...docs.values()].slice(-3),
+      };
       let input = "",
-        reserved = 0,
-        sample = "";
+        reserved = 0;
       while (samples.length) {
-        input = JSON.stringify({
-          provider: auditCase(kind).provider,
-          samples,
-          available,
-          links: links.slice(0, 6).map(({ key, label }) => ({ key, label })),
-          documents: [...docs.values()].slice(-3),
-        });
-        sample = sha256(input);
+        input = reviewInput(packet);
         reserved = estimateRequestReservationUsd(
           model,
           Buffer.byteLength(JSON.stringify(reviewRequest(model, input))),
@@ -608,8 +662,17 @@ async function plan(root: string, history: string, out: string) {
         samples.pop();
       }
       start += Math.max(1, samples.length);
-      if (!samples.length || reviews.some((r) => r.sample === sample)) continue;
+      if (!samples.length) continue;
+      const sample = sha256(input);
+      // Earlier reviews included document hashes in the paid input.
+      const legacySample = sha256(JSON.stringify(packet));
+      if (reviews.some((r) => r.sample === sample || r.sample === legacySample)) continue;
 
+      const catalog = await optionalCatalog(
+        out,
+        captured.meta.snapshot,
+        fromSurvey ? origin : undefined,
+      );
       const reservation = reviewEvent.parse({
         kind: "semantic_review",
         audit: kind,
@@ -617,7 +680,7 @@ async function plan(root: string, history: string, out: string) {
         evidence_run: fromSurvey ? surveyRun : process.env.EVIDENCE_RUN,
         ...(fromSurvey && { evidence_origin: "catalog_survey" }),
         at: new Date(now).toISOString(),
-        evidence: sourceHash,
+        evidence: reviewEvidence(captured.meta.hashes, catalog),
         sample,
         reserved_usd: reserved,
         state: "reserved",
@@ -630,6 +693,7 @@ async function plan(root: string, history: string, out: string) {
         input,
         ids: samples.map((r) => r.id),
         price_evidence: prices?.hash,
+        catalog_evidence: catalog,
       });
       await save(join(out, "reservation.json"), reservation);
       return;
@@ -638,6 +702,12 @@ async function plan(root: string, history: string, out: string) {
   }
 }
 const maxOutput = 1500;
+function matchesSnapshot(a: z.infer<typeof snapshotSchema>, b: z.infer<typeof snapshotSchema>) {
+  return a.generatedAt === b.generatedAt && a.coreCatalogVersion === b.coreCatalogVersion;
+}
+export function reviewRates(rates: ReturnType<typeof publishedRates>) {
+  return rates.some((r) => r.status === "different_deployment") ? undefined : rates;
+}
 export function reviewRequest(model: string, input: string) {
   return {
     model,
@@ -704,13 +774,64 @@ async function ask(packet: Packet, out: string) {
   await save(join(out, "suggestions.json"), judgement.parse(JSON.parse(text)));
 }
 
+// A reviewer can name a path relative to a sample or from the packet root. Never
+// let a path on one row nominate a fact about another row.
+export function reviewPaths<T extends Nomination>(f: T, ids: readonly string[]) {
+  function relative(path: string) {
+    const flat = path.replace(/\[(\d+)\]/g, ".$1");
+    const index = /^samples\.(\d+)\./.exec(flat);
+    if (!index) return flat;
+    if (ids[Number(index[1])] === f.model_id) return flat.slice(index[0].length);
+  }
+  const source = relative(f.source),
+    target = relative(f.target)?.replace(/^published\.0\./, "");
+  if (!source || !target || !ids.includes(f.model_id)) return;
+  return { ...f, source, target };
+}
+
+// A nomination can select an owned field, never supply its meaning or expected
+// value. Use the same controls and independent document checks as the survey.
+export function catalogProof(
+  kind: CatalogReview,
+  f: Nomination,
+  guide: string,
+  subjects: Models,
+  docs: Witness[],
+  snapshot: z.infer<typeof snapshotSchema>,
+) {
+  const binding = proposalBinding(f.source, f.target);
+  if (!binding) return;
+  const direct = bindingChecks(kind, guide, [binding], subjects);
+  if (!direct.complete) return;
+  const { target } = fieldBinding.parse(JSON.parse(binding));
+  const member = f.target.split(".")[2];
+  const checks = direct.checks.filter(
+    (c) => c.id === f.model_id && (!member || c.path.endsWith("/" + member)),
+  );
+  if (!checks.length) return;
+  if (docs.length) {
+    const claims = corroborate(kind, guide, docs);
+    if (claims.uncertain.some((c) => c.id === f.model_id && c.target === target)) return;
+    const paired = crossChecks(kind, claims, [pairedCatalog], subjects, snapshot);
+    const exact = paired.filter((c) =>
+      checks.some(
+        (check) =>
+          c.path === check.path.replace(/^\/declarations\//, "/corroborated/") && c.ok === check.ok,
+      ),
+    );
+    if (exact.length === checks.length) return { binding: pairedCatalog, checks: exact };
+  }
+  if (learnDeclarations(kind, guide, subjects).some((d) => d.binding === binding))
+    return { binding, checks };
+}
+
 // All promotion decisions are recomputed from the immutably bound deployment artifact.
 async function settle(packet: Packet, out: string) {
   const reservation = packet.reservation,
     kind = reservation.audit;
   const captured = await evidence(out, kind);
   if (
-    sha256(stableCompactJson(captured.meta.hashes)) !== reservation.evidence ||
+    reviewEvidence(captured.meta.hashes, packet.catalog_evidence) !== reservation.evidence ||
     sha256(packet.input) !== reservation.sample
   )
     throw Error("Unbound review evidence");
@@ -732,43 +853,32 @@ async function settle(packet: Packet, out: string) {
 
   if (result && usage && usage.spent_usd <= review.reserved_usd) {
     const findings = result.findings
-      .filter((f) => packet.ids.includes(f.model_id))
-      .map((f) => {
-        if (isCatalogReview(kind)) {
-          const binding = proposalBinding(f.source, f.target);
-          if (binding) {
-            const result = captured.check([binding]);
-            const member = f.target.replace(/^published\.0\./, "").split(".")[2];
-            const checks = result.complete
-              ? result.checks.filter(
-                  (c) =>
-                    "id" in c && c.id === f.model_id && (!member || c.path.endsWith("/" + member)),
-                )
-              : [];
-            if (checks.length)
-              return {
-                ...f,
-                binding,
-                decision: checks.some((c) => !c.ok) ? ("confirmed" as const) : ("refuted" as const),
-              };
-          }
-        }
-        if (!authorizedRule(kind, f.source, f.target))
-          return { ...f, decision: "needs_evidence" as const };
+      .map((raw) => reviewPaths(raw, packet.ids))
+      .filter((f) => f !== undefined)
+      .map((f): Finding => {
+        const proof = captured.proof(f);
+        if (proof)
+          return {
+            ...f,
+            binding: proof.binding,
+            decision: proof.checks.some((c) => !c.ok) ? "confirmed" : "refuted",
+          };
+        const source = f.source.replace(/^official\./, "");
+        if (!authorizedRule(kind, source, f.target)) return { ...f, decision: "needs_evidence" };
         const prefix = "/semantic/" + kind + "/" + f.model_id + "/" + f.target + "/";
         const checks = captured.check([f.target]).checks.filter((c) => c.path.startsWith(prefix));
         const decision = checks.some((c) => !c.ok)
-          ? ("confirmed" as const)
+          ? "confirmed"
           : checks.length
-            ? ("refuted" as const)
-            : ("needs_evidence" as const);
+            ? "refuted"
+            : "needs_evidence";
 
-        return { ...f, decision };
+        return { ...f, source, decision };
       });
     const withEvidence = [];
     for (const f of findings) {
       let document;
-      if (f.decision === "needs_evidence" && f.companion && packet.ids.includes(f.model_id)) {
+      if (f.decision === "needs_evidence" && f.companion) {
         try {
           document =
             (await readCompanion(kind, f)) ??
@@ -795,11 +905,10 @@ async function settle(packet: Packet, out: string) {
     }),
   );
 }
-type Finding = Review["findings"][number];
 function due(f: Finding, now: number) {
   return (
     f.decision === "needs_evidence" &&
-    (f.followup?.strategy !== 2 ||
+    (f.followup?.strategy !== followupStrategy ||
       f.research?.some((d) => differentOperation(f, d.url)) ||
       repeatedDocuments(f.research ?? [], f.document ? [f.document] : []).length > 0 ||
       ((f.research?.length ?? 0) < 2 && now - Date.parse(f.followup.at) >= 86400000))
@@ -818,56 +927,99 @@ export function pendingFollowup(reviews: Review[], now = Date.now()) {
     return (
       r.findings
         .filter((f) => due(f, now))
-        .map((f) => (f.followup?.strategy ? f.followup.at : ""))
+        .map((f) => f.followup?.at ?? "")
         .sort()[0] ?? ""
     );
   }
 }
-async function followup(review: Review, root: string) {
+export function followupAttempts(review: Review, run: string | undefined, now = Date.now()) {
+  const event = {
+    kind: "review_evidence",
+    run,
+    review: review.run,
+    sample: review.sample,
+    at: new Date(now).toISOString(),
+  };
+  return review.findings
+    .map((finding, index) => ({ finding, index }))
+    .filter(({ finding }) => due(finding, now))
+    .map(({ finding, index }) => ({
+      finding,
+      event: evidenceFollowup.parse({
+        ...event,
+        index,
+        refuted: false,
+        strategy: finding.followup?.strategy,
+      }),
+    }));
+}
+async function followup(review: Review, root: string, missing: boolean) {
+  const attempts = followupAttempts(review, process.env.GITHUB_RUN_ID);
+  if (missing) {
+    // Rotate unavailable packets without claiming the current checks ran.
+    await save(
+      join(root, "followup.json"),
+      attempts.map(({ event }) => event),
+    );
+    return;
+  }
   const packet = packetSchema.parse(await json(join(root, "packet.json")));
   const captured = await evidence(root, review.audit);
   if (
     packet.reservation.run !== review.run ||
     sha256(packet.input) !== review.sample ||
-    sha256(stableCompactJson(captured.meta.hashes)) !== review.evidence
+    reviewEvidence(captured.meta.hashes, packet.catalog_evidence) !== review.evidence
   )
     throw Error("Review evidence changed");
-  const at = new Date().toISOString();
   let priceData: ReturnType<typeof captureReviewPrices> | undefined;
   let contexts: ReturnType<typeof archivedContexts> | undefined;
   const indexes = new Map<string, Promise<string>>();
   const cards = new Map<string, ReturnType<typeof readModelCard>>();
   const events = [];
   const operations =
-    review.audit === "nvidia_inventory" &&
-    review.findings.some((f) => !f.document && due(f, Date.parse(at)))
+    review.audit === "nvidia_inventory" && attempts.some(({ finding }) => !finding.document)
       ? await captureOperations(
-          review.findings
-            .filter((f) => due(f, Date.parse(at)) && packet.ids.includes(f.model_id))
-            .map((f) => f.model_id),
+          attempts.map(({ finding }) => finding.model_id).filter((id) => packet.ids.includes(id)),
         ).catch(() => undefined)
       : undefined;
-  for (const [index, f] of review.findings.entries()) {
-    if (!due(f, Date.parse(at))) continue;
-    const row = captured.rows.find((r) => r.id === f.model_id);
-    const variants = captured.variants.get(f.model_id);
-    const base = {
-      kind: "review_evidence",
-      strategy: 2,
-      run: process.env.GITHUB_RUN_ID,
-      review: review.run,
-      sample: review.sample,
-      at,
-      index,
-    };
-    if (!row || !variants || !packet.ids.includes(f.model_id)) {
+  for (const { finding: raw, event } of attempts) {
+    const f = reviewPaths(raw, packet.ids);
+    const row = captured.rows.find((r) => r.id === raw.model_id);
+    const variants = captured.variants.get(raw.model_id);
+    const base = { ...event, strategy: followupStrategy };
+    if (!f || !row || !variants) {
       events.push(evidenceFollowup.parse({ ...base, refuted: false }));
       continue;
     }
     const spec = auditCase(review.audit);
-    const literal = contextClaim(f, row, variants[0]);
-    if (literal && variants.length === 1) {
-      contexts ??= archivedContexts(join(root, "followup-evidence"), captured.meta.snapshot);
+    const proof = captured.proof(f);
+    if (proof) {
+      const refuted = proof.checks.every((c) => c.ok);
+      events.push(
+        evidenceFollowup.parse({
+          ...base,
+          refuted,
+          binding: refuted ? undefined : proof.binding,
+          document: {
+            key: "verified-catalog-declaration",
+            url: spec.guide,
+            hash: captured.meta.hashes.guide,
+            excerpt: JSON.stringify(proof.checks).slice(0, 800),
+          },
+        }),
+      );
+      continue;
+    }
+    const literal =
+      variants.length === 1 &&
+      variants[0] &&
+      alternateClaim(f, row, variants[0], captured.guide, spec.source);
+    if (literal) {
+      contexts ??= archivedContexts(
+        join(root, "followup-evidence"),
+        captured.meta.snapshot,
+        packet.catalog_evidence,
+      );
       const archive = await contexts.catch((error: unknown) => {
         console.warn(
           "Full export unavailable:",
@@ -882,37 +1034,53 @@ async function followup(review: Review, root: string) {
             ...base,
             refuted: true,
             document: {
-              key: "public-model-card-context",
+              key: "public-model-evidence",
               url: "https://kmodels.void.app/catalog/index.json",
               hash: archive.hash,
-              excerpt,
+              excerpt: excerpt.slice(0, 800),
             },
           }),
         );
         continue;
       }
     }
-    const quote = /^(?:(?:published(?:\.0|\[0\])?|variant)\.)?(?:price|pricing|prices)$/.test(
-      f.target,
-    )
-      ? tokenQuote(captured.guide, f.model_id)
-      : undefined;
-    if (
-      quote?.some((q) => q.field === f.source.replace(/^(official|source)\./, "")) &&
-      reviewedPublicSource(spec.source).fields.includes("pricing")
-    ) {
+    const priceTarget =
+      /^public_request_token_rates\.(input_text|output_text|0|1)(?:\.status)?$/.exec(f.target)?.[1];
+    const quote =
+      priceTarget || /^(?:(?:published|variant)\.)?(?:price|pricing|prices)$/.test(f.target)
+        ? tokenQuote(captured.guide, f.model_id)
+        : undefined;
+    const meter = quote?.find(
+      (q, i) =>
+        q.field === f.source.replace(/^(official|source)\./, "") &&
+        (!priceTarget || priceTarget === q.meter || priceTarget === String(i)),
+    )?.meter;
+    if (quote && meter && reviewedPublicSource(spec.source).fields.includes("pricing")) {
       const archived = packet.price_evidence;
       priceData ??= archived
         ? sealedReviewPrices(spec.provider, join(root, review.audit, "public-pricing"), archived)
         : captureReviewPrices(review.audit, join(root, "followup-evidence"));
       const data = await priceData.catch(() => undefined);
-      if (data && data.hash !== f.document?.hash) {
-        const rates = publishedRates(
-          data.lookup,
-          spec.provider,
-          f.model_id,
-          captured.meta.snapshot,
+      if (data && (data.hash !== f.document?.hash || f.followup?.strategy !== followupStrategy)) {
+        const rates = reviewRates(
+          publishedRates(data.lookup, spec.provider, f.model_id, captured.meta.snapshot),
         );
+        if (!rates) {
+          events.push(evidenceFollowup.parse({ ...base, refuted: false }));
+          continue;
+        }
+        const mismatch =
+          isCatalogReview(review.audit) &&
+          crossChecks(
+            review.audit,
+            corroborate(review.audit, captured.guide, captured.docs),
+            [pairedPricing],
+            captured.subjects,
+            captured.meta.snapshot,
+            data.lookup,
+          ).some(
+            (c) => !c.ok && c.path === "/corroborated/" + f.model_id + "/" + meter + "/request",
+          );
         const evidence = {
           key: "public-request-token-rates",
           url: data.url,
@@ -925,18 +1093,26 @@ async function followup(review: Review, root: string) {
         events.push(
           evidenceFollowup.parse({
             ...base,
+            binding: mismatch ? pairedPricing : undefined,
             refuted:
-              /\b(?:no pric(?:e|ing)|absent|missing|not (?:present|exported|reported)|unreported pricing)\b/i.test(
+              !mismatch &&
+              /\b(?:no pric(?:e|ing)|absent|missing|not (?:present|exported|reported)|unreported pricing|different_deployment)\b/i.test(
                 f.observation,
-              ) && quoteMatches(quote, rates, spec.source),
+              ) &&
+              quoteMatches(quote, rates, spec.source),
             document: evidence,
           }),
         );
         continue;
       }
     }
+    const source = f.source.replace(/^official\./, "");
+    const recheckTier =
+      review.audit === "cerebras_inventory" &&
+      f.followup?.strategy !== followupStrategy &&
+      /^limits\.max_(context_length|completion_tokens)$/.test(source);
     if (
-      f.document ||
+      (f.document && !recheckTier) ||
       (review.audit !== "nvidia_inventory" && review.audit !== "cerebras_inventory")
     ) {
       const terms = researchTerms(f, row);
@@ -1011,9 +1187,9 @@ async function followup(review: Review, root: string) {
       card &&
       variants.length === 1 &&
       tierCounterexample(
-        f.source,
+        source,
         f.target,
-        getLimit(row.limits, f.source),
+        getLimit(row.limits, source),
         getLimit(variants[0]?.limits, f.target),
         card.summary,
       );
@@ -1048,11 +1224,13 @@ if (process.argv[1] === import.meta.filename) {
   if (mode === "survey" && history) console.log(JSON.stringify(await survey(root, history)));
   else if (mode === "attest" && history && output)
     console.log(JSON.stringify(await attest(root, history, output)));
-  else if (mode === "pending" || mode === "followup") {
+  else if (mode === "pending" || mode === "followup" || mode === "missing") {
     const ledger = incidentLedger.parse(await json(root));
-    const review = pendingFollowup(Object.values(ledger.reviews ?? {}));
+    const review = pendingFollowup(
+      Object.values(ledger.reviews ?? {}).filter((r) => !output || r.run === output),
+    );
     if (mode === "pending") console.log(review?.run ?? "");
-    else if (review && history) await followup(review, history);
+    else if (review && history) await followup(review, history, mode === "missing");
     else throw Error("No pending review evidence");
   } else if (mode === "window") {
     const ledger = incidentLedger.parse(await json(root)),

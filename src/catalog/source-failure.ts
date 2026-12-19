@@ -20,11 +20,41 @@ export const sourceRetryFailureSchema = z.object({
 });
 export type SourceRetryFailure = z.infer<typeof sourceRetryFailureSchema>;
 
+export const acquisitionIssueSchema = z.enum([
+  "pagination_limit",
+  "rate_limit",
+  "response_limit",
+  "transport",
+  "access",
+  "location",
+]);
+export type AcquisitionIssue = z.infer<typeof acquisitionIssueSchema>;
+
+export const acquisitionFailureSchema = z.object({
+  http_status: z.number().int().min(100).max(599).optional(),
+  response_byte_limit: z.number().int().positive().optional(),
+  acquisition_issue: acquisitionIssueSchema.optional(),
+  retry_failure: sourceRetryFailureSchema.optional(),
+});
+
+// Use the same classification for a root, an optional dependency and an older refresh
+// that only retained native status and retry evidence. Never infer status from prose.
+export function acquisitionIssue(
+  failure: z.infer<typeof acquisitionFailureSchema>,
+): AcquisitionIssue | undefined {
+  if (failure.response_byte_limit !== undefined) return "response_limit";
+  const status = failure.http_status;
+  if (status === 429) return "rate_limit";
+  if (status === 404 || status === 410) return "location";
+  if (status === 401 || status === 403) return "access";
+  if (status === 408 || (status !== undefined && status >= 500)) return "transport";
+  return failure.acquisition_issue ?? (failure.retry_failure ? "transport" : undefined);
+}
+
 const sourceFailureSchema = z.object({
   outcome: z.enum(["fetch_failed", "parse_failed"]),
   message: z.string().max(1024),
-  response_byte_limit: z.number().int().positive().optional(),
-  http_status: z.number().int().min(100).max(599).optional(),
+  ...acquisitionFailureSchema.shape,
   contract_findings: z
     .array(sourceContractEvidenceSchema)
     .min(1)
@@ -37,6 +67,7 @@ export interface SourceFailure extends SourceContractFindings {
   response_byte_limit?: number;
   http_status?: number;
   retry_failure?: SourceRetryFailure;
+  acquisition_issue?: AcquisitionIssue;
 }
 
 export const dependencyFailureSchema = sourceFailureSchema.extend({
@@ -85,16 +116,28 @@ export function summarizeDependencyFailures(failures: readonly DependencyFailure
 
 export class SourceFetchError extends Error {
   readonly status: number | undefined;
-  constructor(message: string, status?: number) {
+  readonly issue: AcquisitionIssue | undefined;
+  constructor(message: string, status?: number, issue?: AcquisitionIssue) {
     super(message);
     this.status = status;
+    this.issue = issue;
+  }
+}
+
+export class PaginationLimitError extends SourceFetchError {
+  constructor(label: string, pages: number, items: number, limit: "page" | "item" = "page") {
+    super(
+      `${label} exceeded ${limit} limit after ${pages} pages and ${items} items`,
+      undefined,
+      "pagination_limit",
+    );
   }
 }
 
 export class SourceRetryError extends SourceFetchError {
   readonly retryFailure: SourceRetryFailure;
   constructor(error: SourceFetchError, retryFailure: SourceRetryFailure) {
-    super(error.message, error.status);
+    super(error.message, error.status, error.issue);
     this.retryFailure = retryFailure;
   }
 }
@@ -107,6 +150,11 @@ export class ResponseByteLimitError extends SourceFetchError {
     );
     this.limit = limit;
   }
+}
+
+export function assertBundleBytes(body: string, limit: number, label: string): void {
+  const bytes = Buffer.byteLength(body);
+  if (bytes > limit) throw new ResponseByteLimitError(limit, label, bytes);
 }
 
 /**
@@ -141,18 +189,20 @@ export function sourceFailure(
   let status: number | undefined;
   let responseByteLimit: number | undefined;
   let retryFailure: SourceRetryFailure | undefined;
+  let issue: AcquisitionIssue | undefined;
   for (let depth = 0; depth < 8 && cause instanceof Error; depth += 1) {
     if (cause instanceof ResponseByteLimitError) responseByteLimit = cause.limit;
     if (cause instanceof SourceRetryError) retryFailure = cause.retryFailure;
-    if (cause instanceof SourceFetchError && cause.status !== undefined) {
+    if (cause instanceof SourceFetchError) {
+      issue ??= cause.issue;
       status = cause.status;
-      break;
+      if (status !== undefined) break;
     }
     cause = cause.cause;
   }
   return {
     outcome:
-      responseByteLimit !== undefined
+      responseByteLimit !== undefined || issue !== undefined || status !== undefined
         ? "fetch_failed"
         : evidence === undefined
           ? fallback
@@ -161,6 +211,7 @@ export function sourceFailure(
     ...(responseByteLimit === undefined ? {} : { response_byte_limit: responseByteLimit }),
     ...(status === undefined ? {} : { http_status: status }),
     ...(retryFailure === undefined ? {} : { retry_failure: retryFailure }),
+    ...(issue === undefined ? {} : { acquisition_issue: issue }),
     ...(evidence === undefined ? {} : { contract_findings: [evidence] }),
   };
 }

@@ -92,6 +92,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
+          UPSTREAM_RESULT: ${{ github.event.workflow_run.conclusion }}
           TRIGGER_RUN_ID: ${{ github.event.workflow_run.id }}
           TRIGGER_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           PROVIDER_FILTER: ${{ inputs.provider }}
@@ -164,6 +165,17 @@ jobs:
               find "$WORK/raw-evidence" -type f \( -name '*.json.gz' -o -name '*.json' \) -exec cp {} "$WORK/evidence/" \;
             fi
           fi
+          if [[ "$EVENT_NAME" == "workflow_run" && ! -f "$WORK/refresh-report.json" ]]; then
+            url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$TRIGGER_RUN_ID/attempts/$TRIGGER_RUN_ATTEMPT"
+            echo "Refresh [$TRIGGER_RUN_ID]($url) ended in $UPSTREAM_RESULT without a report. No model was authorized. The next refresh will retry collection." >> "$GITHUB_STEP_SUMMARY"
+            if [[ "$UPSTREAM_RESULT" == "success" ]]; then
+              echo "::error::Successful refresh did not publish its required report"
+              exit 1
+            fi
+            echo "::warning::Upstream refresh produced no report. See $url"
+            echo "unavailable=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           vp node scripts/catalog-snapshot.ts hydrate
           if [[ "$EVENT_NAME" == "workflow_dispatch" && ! -f "$WORK/refresh-report.json" ]]; then
             cp data/refresh-summary.json "$WORK/refresh-summary.json"
@@ -172,6 +184,7 @@ jobs:
 
       - name: Triage actionable provider drift
         id: check
+        if: steps.evidence.outputs.unavailable != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
@@ -268,7 +281,7 @@ jobs:
             ' "$PACKET/target.json"
           } >> "$GITHUB_STEP_SUMMARY"
           jq -r '.skipped_providers[]? | select(.reason == "acquisition_limit") |
-            "::warning title=Review catalog acquisition byte limit::" + (.detail | gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A"))' "$PACKET/target.json"
+            "::warning title=Review catalog acquisition limit::" + (.detail | gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A"))' "$PACKET/target.json"
           jq -r '
             [.incidents[] | select(.state != "verified")] as $pending |
             "### Outstanding incidents before this run",
@@ -282,6 +295,13 @@ jobs:
           echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
           echo "actionable=$([[ "$status" == "actionable" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "provider=$provider" >> "$GITHUB_OUTPUT"
+
+      - name: Report accepted data freshness and repair outcomes
+        if: steps.check.outcome == 'success'
+        continue-on-error: true
+        run: |
+          root="$RUNNER_TEMP/self-heal"
+          vp node scripts/self-heal/health.ts "$root/triage-input/incident-history.json" "$root/triage-packet/health.json" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Recover interrupted delivery or partial repair
         id: restore

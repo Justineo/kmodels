@@ -1,11 +1,14 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { gzipSync, gunzipSync } from "node:zlib";
-import { evidenceChunkBytes, maxReplayInputBytes } from "../acquisition-budget.ts";
+import {
+  evidenceChunkBytes,
+  maxAcquisitionInputs as maxInputs,
+  maxReplayInputBytes,
+} from "../acquisition-budget.ts";
 import { z } from "zod";
 import { sha256 } from "../io.ts";
 import type { SourceManifest } from "../manifests.ts";
 
-const maxInputs = 2_048;
 const replayableTransports = new Set<string>([
   "azure-portal-models",
   "azure-retail-prices",

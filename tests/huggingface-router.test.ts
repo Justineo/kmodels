@@ -263,6 +263,7 @@ it("keeps partial and unfamiliar prices local to the affected backend and signal
       source_id: source.id,
       trigger: "source_pricing_structure",
       reconciliation_reasons: { unsupported_pricing_cell_preserved: 3 },
+      repair_subjects_sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
     }),
   );
 });

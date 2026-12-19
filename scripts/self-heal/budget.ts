@@ -284,11 +284,16 @@ export function interruptedProposal(
   fingerprint: string | undefined,
   identity?: string,
 ): BudgetUsageEntry | undefined {
-  const latest = ledger?.entries.findLast(
-    (entry) =>
-      (identity !== undefined && entry.continuation_identity === identity) ||
-      (fingerprint !== undefined && entry.incident_fingerprint === fingerprint),
-  );
+  const latest = ledger?.entries.reduce<BudgetUsageEntry | undefined>((prior, entry) => {
+    const matches =
+      identity !== undefined && entry.continuation_identity !== undefined
+        ? entry.continuation_identity === identity
+        : fingerprint !== undefined && entry.incident_fingerprint === fingerprint;
+    // A rerun can append an older settlement after a successful delivery.
+    if (!matches || (prior && Date.parse(prior.recorded_at) > Date.parse(entry.recorded_at)))
+      return prior;
+    return entry;
+  }, undefined);
   return latest?.outcome === "verification_blocked" || latest?.outcome === "publish_failed"
     ? latest
     : undefined;

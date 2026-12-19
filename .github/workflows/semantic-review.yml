@@ -40,18 +40,37 @@ jobs:
           bash scripts/self-heal/incident-journal.sh read "$history"
           limit=1
           if [[ -z "$CALLER_REVISION" ]]; then limit=4; fi
-          for ((i=0; i<limit; i++)); do
-            prior=$(vp node scripts/self-heal/semantic-review.ts pending "$history")
+          selection="$RUNNER_TEMP/due-reviews.json"
+          cp "$history" "$selection"
+          for ((i=0, missed=0; i<limit && missed<3; )); do
+            prior=$(vp node scripts/self-heal/semantic-review.ts pending "$selection")
             if [[ -z "$prior" ]]; then break; fi
             followup="$RUNNER_TEMP/prior-review/$prior"
-            gh run download "$prior" -n "semantic-review-input-$prior-1" -D "$followup"
-            evidence_run=$(jq -er --arg id "$prior" '.reviews[$id].evidence_run' "$history")
-            revision=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$evidence_run" --jq '.head_sha')
+            # Exclude only from this pass. Planning and settlement always read the full journal.
+            jq --arg id "$prior" 'del(.reviews[$id])' "$selection" > "$selection.tmp"
+            mv "$selection.tmp" "$selection"
+            if ! gh run download "$prior" -n "semantic-review-input-$prior-1" -D "$followup"; then
+              echo "::warning::Review $prior is missing its evidence packet. Leaving its findings unresolved."
+              mkdir -p "$followup"
+              env -u GH_TOKEN vp node scripts/self-heal/semantic-review.ts missing "$history" "$followup" "$prior"
+              bash scripts/self-heal/incident-journal.sh update "$followup/followup.json"
+              missed=$((missed+1))
+              continue
+            fi
+            i=$((i+1))
             mkdir -p "$followup/followup-evidence"
-            gh api -H "Accept: application/vnd.github.raw+json" "repos/$GITHUB_REPOSITORY/contents/data/catalog-snapshot.json?ref=$revision" > "$followup/followup-evidence/catalog-snapshot.json"
-            env -u GH_TOKEN vp node scripts/self-heal/semantic-review.ts followup "$history" "$followup" >> "$GITHUB_STEP_SUMMARY"
+            if ! jq -e '.catalog_evidence != null' "$followup/packet.json" >/dev/null; then
+              evidence_run=$(jq -er --arg id "$prior" '.reviews[$id].evidence_run' "$history")
+              if revision=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$evidence_run" --jq '.head_sha') &&
+                 gh api -H "Accept: application/vnd.github.raw+json" "repos/$GITHUB_REPOSITORY/contents/data/catalog-snapshot.json?ref=$revision" > "$followup/followup-evidence/catalog-snapshot.json"; then
+                echo "Recovered the original snapshot pointer for review $prior." >> "$GITHUB_STEP_SUMMARY"
+              else
+                echo "::warning::Archived catalog unavailable for review $prior. Checking other evidence."
+              fi
+            fi
+            env -u GH_TOKEN vp node scripts/self-heal/semantic-review.ts followup "$history" "$followup" "$prior" >> "$GITHUB_STEP_SUMMARY"
             bash scripts/self-heal/incident-journal.sh update "$followup/followup.json"
-            if jq -e 'any(.[]; .verified_input != null)' "$followup/followup.json" >/dev/null; then
+            if jq -e 'any(.[]; .verified_input != null or .binding != null)' "$followup/followup.json" >/dev/null; then
               gh workflow run self-heal.yml --ref main
             fi
             if [[ -n "$CALLER_REVISION" ]] && jq -e 'any(.[]; .document != null or .research != null)' "$followup/followup.json" >/dev/null; then exit 0; fi

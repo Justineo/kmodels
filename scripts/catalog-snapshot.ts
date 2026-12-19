@@ -173,19 +173,35 @@ export async function snapshotFingerprint(directory: string): Promise<string> {
   return sha256(JSON.stringify([pointer, members]));
 }
 
-async function downloadSnapshot(pointer: Pointer): Promise<Buffer> {
+export async function downloadSnapshot(pointer: Pointer): Promise<Buffer> {
   const url = `https://github.com/${repository}/releases/download/${releaseTag}/${assetName(pointer)}`;
-  const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
-  if (!response.ok || !response.body)
-    throw new Error(`Catalog snapshot download failed with HTTP ${response.status}`);
-  const reader = response.body.getReader();
+  // Share one deadline across retries. Every attempt starts with an empty buffer.
+  const signal = AbortSignal.timeout(120_000);
+  for (let attempt = 0; ; attempt++) {
+    let retryable = false;
+    try {
+      const response = await fetch(url, { signal });
+      if (response.ok && response.body) return await readArchive(response.body, pointer.bytes);
+      retryable = [408, 500, 502, 503, 504].includes(response.status);
+      await response.body?.cancel();
+      throw new Error(`Catalog snapshot download failed with HTTP ${response.status}`);
+    } catch (error) {
+      if (attempt >= 2 || signal.aborted || (!retryable && !(error instanceof TypeError)))
+        throw error;
+      await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** attempt));
+    }
+  }
+}
+
+async function readArchive(stream: ReadableStream<Uint8Array>, limit: number): Promise<Buffer> {
+  const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > pointer.bytes) {
+    if (size > limit) {
       await reader.cancel();
       throw new Error("Catalog snapshot download exceeded its expected size");
     }

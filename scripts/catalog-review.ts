@@ -200,6 +200,7 @@ export const fieldBinding = z.object({
   target: z.union([
     z.enum([
       "limits.context_tokens",
+      "limits.max_input_tokens",
       "limits.max_output_tokens",
       "modalities.input",
       "modalities.output",
@@ -216,6 +217,7 @@ function meaning(field: string): FieldBinding["target"] | undefined {
   if (k === "structured outputs") return "capabilities.structured_output";
   if (/^(?:max(?:imum)? )?context (?:window \(tokens\)|length \(tokens\)|tokens)$/.test(k))
     return "limits.context_tokens";
+  if (/^(?:max|maximum) input tokens$/.test(k)) return "limits.max_input_tokens";
   if (/^(?:max|maximum) output tokens$/.test(k)) return "limits.max_output_tokens";
   if (/^(?:supported )?input modalities$/.test(k)) return "modalities.input";
   if (/^(?:supported )?output modalities$/.test(k)) return "modalities.output";

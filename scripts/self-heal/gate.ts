@@ -17,7 +17,10 @@ import { z } from "zod";
 import { sha256 } from "../../src/catalog/io.ts";
 import { sourceErrorMessage } from "../../src/catalog/source-failure.ts";
 import { repairEvidenceId, type CatalogRepairCandidate } from "../../src/catalog/catalog-repair.ts";
-import { repairableReconciliationReasons } from "../../src/catalog/pricing-reconciliation.ts";
+import {
+  repairableReconciliationReasons,
+  repairSubjectsDigestSchema,
+} from "../../src/catalog/pricing-reconciliation.ts";
 import { pricingObligationsSchema } from "../../src/catalog/pricing-audit.ts";
 import { moduleDependencies } from "../module-dependencies.ts";
 import { consumerFingerprint } from "../publication-audits.ts";
@@ -258,7 +261,7 @@ function manifestProperty(node: ts.Node, name: string): ts.Expression | undefine
     : undefined;
 }
 
-function maskManifestVersions(text: string, providerId: string): string | undefined {
+function providerManifestVersions(text: string, providerId: string) {
   const tree = ts.createSourceFile(MANIFEST_PATH, text, ts.ScriptTarget.ESNext, true);
   const declarations = tree.statements
     .filter(ts.isVariableStatement)
@@ -278,12 +281,33 @@ function maskManifestVersions(text: string, providerId: string): string | undefi
   if (owners.length !== 1 || owner === undefined) return undefined;
   const sources = manifestProperty(owner, "sources");
   if (sources === undefined || !ts.isArrayLiteralExpression(sources)) return undefined;
+  const versions = new Map<string, string>();
   for (const source of [...sources.elements].reverse()) {
     const version = manifestProperty(source, "extractorVersion");
-    if (version !== undefined && ts.isStringLiteral(version) && version.text.trim() !== "")
+    if (version !== undefined && ts.isStringLiteral(version) && version.text.trim() !== "") {
+      const id = manifestProperty(source, "id");
+      if (id && ts.isStringLiteral(id)) versions.set(id.text, version.text);
       text = text.slice(0, version.getStart(tree)) + '""' + text.slice(version.end);
+    }
   }
-  return text;
+  return { masked: text, versions };
+}
+
+export const extractorVersionFeedback = (source: string) =>
+  "Bump the existing extractorVersion in manifests.ts for " + source;
+
+// A successful before/after comparison proves a change in source interpretation.
+// Only versions the provider writer is allowed to edit can be required here.
+export function unchangedExtractorVersions(
+  before: string,
+  after: string,
+  provider: string,
+  replayed: readonly string[],
+) {
+  const previous = providerManifestVersions(before, provider)?.versions;
+  if (!previous) return [];
+  const current = before === after ? previous : providerManifestVersions(after, provider)?.versions;
+  return replayed.filter((id) => previous.has(id) && previous.get(id) === current?.get(id));
 }
 
 export function isProviderManifestVersionChange(
@@ -293,8 +317,11 @@ export function isProviderManifestVersionChange(
 ): boolean {
   if (before === undefined || after === undefined || providerId === undefined || before === after)
     return false;
-  const original = maskManifestVersions(before, providerId);
-  return original !== undefined && original === maskManifestVersions(after, providerId);
+  const original = providerManifestVersions(before, providerId);
+  return (
+    original !== undefined &&
+    original.masked === providerManifestVersions(after, providerId)?.masked
+  );
 }
 
 /** Extract exact repo-relative file paths touched by a unified git patch. */
@@ -511,6 +538,10 @@ const replaySummarySchema = z.object({
   reconciliation: z
     .object({
       reason_counts: z.record(z.string(), z.number().int().nonnegative()).optional(),
+      repair_subjects_sha256: repairSubjectsDigestSchema.optional(),
+      basis: z.enum(["source_item", "model_output"]).optional(),
+      observed_items: z.number().int().nonnegative().optional(),
+      disposition_counts: z.object({ normalized: z.number().int().nonnegative() }).optional(),
     })
     .nullable()
     .optional(),
@@ -524,8 +555,10 @@ function matchesPricingObligations(
 ) {
   return targets.every(
     (target) =>
-      !target.pricing_obligations ||
-      isDeepStrictEqual(summary.pricing_obligations, target.pricing_obligations),
+      (!target.pricing_obligations ||
+        isDeepStrictEqual(summary.pricing_obligations, target.pricing_obligations)) &&
+      (!target.repair_subjects_sha256 ||
+        summary.reconciliation?.repair_subjects_sha256 === target.repair_subjects_sha256),
   );
 }
 
@@ -1267,6 +1300,32 @@ export function evaluateBeforeAfterReplay(params: {
   const required = baselineSummary.pricing_obligations?.duration ?? [];
   if (!matchesPricingObligations(baselineSummary, matchingCandidates))
     return { ok: false, reason: "Baseline did not reproduce the exact pricing obligations" };
+  // A preserved price cell is already an observed charge. Dropping the cell
+  // or moving it to another unknown category cannot count as normalization.
+  const preserved = "unsupported_pricing_cell_preserved";
+  if (targetReasons.has(preserved) && matchingCandidates.some((c) => c.repair_subjects_sha256)) {
+    const before = baselineSummary.reconciliation;
+    const after = candidateSummary.reconciliation;
+    const resolved =
+      (before?.reason_counts?.[preserved] ?? 0) - (after?.reason_counts?.[preserved] ?? 0);
+    if (
+      resolved > 0 &&
+      (before?.basis !== "source_item" ||
+        after?.basis !== "source_item" ||
+        !before.observed_items ||
+        !after.observed_items ||
+        after.observed_items < before.observed_items ||
+        !before.disposition_counts ||
+        !after.disposition_counts ||
+        after.disposition_counts.normalized - before.disposition_counts.normalized < resolved)
+    ) {
+      return {
+        ok: false,
+        reason:
+          "Preserve the observed pricing cells and normalize the repaired charges on the same evidence",
+      };
+    }
+  }
   const covered = new Set(candidateSummary.normalized_durations);
   if (
     required.length &&
@@ -1752,6 +1811,27 @@ export function runSelfHealGate(options: {
 
   let validationUnavailable = false;
   let validationFeedback: string | undefined;
+  if (
+    violations.length === 0 &&
+    options.targetProvider &&
+    options.compareBaselineReplay &&
+    replayed_sources.length &&
+    changed_files.some((path) => path.startsWith("src/catalog/"))
+  ) {
+    const before = beforeFiles[MANIFEST_PATH] ?? gitOptionalShow(base, MANIFEST_PATH, cwd);
+    if (before) {
+      const missing = unchangedExtractorVersions(
+        before,
+        afterFiles[MANIFEST_PATH] ?? before,
+        options.targetProvider,
+        replayed_sources,
+      );
+      if (missing.length) {
+        validationFeedback = extractorVersionFeedback(missing.join(", "));
+        violations.push(validationFeedback);
+      }
+    }
+  }
   if (violations.length === 0 && options.skipValidation !== true) {
     const withBrowser = options.installCiPrerequisites ?? process.env.GITHUB_ACTIONS === "true";
     const args = [

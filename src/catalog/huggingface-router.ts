@@ -125,6 +125,7 @@ function routePrices(input: SourceParseInput, model: ParsedProviderModel, route:
     input.onPricingReconciliation?.({
       disposition: missing ? "unbound" : "unsupported",
       reason_code: missing ? "missing_router_amount" : "unsupported_pricing_cell_preserved",
+      ...(!missing && { repair_subject: [model.model_id, route.provider, field, reason] }),
       sample,
     });
   }
@@ -150,6 +151,7 @@ function routePrices(input: SourceParseInput, model: ParsedProviderModel, route:
     input.onPricingReconciliation?.({
       disposition: "ambiguous",
       reason_code: "public_price_claim_drift",
+      repair_subject: [model.model_id, route.provider, "is_free"],
       sample,
     });
   }

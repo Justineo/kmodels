@@ -5,12 +5,15 @@ import type { SelfHealTarget } from "./triage.ts";
 import type { incidentLedger } from "./incidents.ts";
 import type { z } from "zod";
 
+type Attempt = z.infer<typeof incidentLedger>["attempts"][string];
+
 export function supersededObservation(
   previous: z.infer<typeof incidentLedger>["incidents"][string],
   at: string,
 ): boolean {
   return (
     previous.at > at ||
+    (previous.last_failed_at !== undefined && previous.last_failed_at >= at) ||
     (previous.published_after !== undefined && previous.published_after >= at) ||
     (previous.recovery !== undefined && previous.recovery.at >= at) ||
     (previous.state === "verified" && previous.at === at)
@@ -25,11 +28,7 @@ export const feedbackDigest = (patch: string, feedback: string) =>
 // one independent reproduction per repair input, never one per refresh.
 export const reproductionDigest = (inputs: string) => sha256("reproduction/" + inputs);
 
-export function canReproduce(
-  last: z.infer<typeof incidentLedger>["attempts"][string],
-  observed: string,
-  windowHours: number,
-) {
+export function canReproduce(last: Attempt, observed: string, windowHours: number) {
   return (
     (last.outcome === "no_patch" || last.outcome === "generate_failed") &&
     !last.patch &&
@@ -101,14 +100,29 @@ export function continuationIdentity(
         triggers,
         reasons,
         diagnostics,
+        ...(candidate.repair_subjects_sha256
+          ? [{ repair_subjects_sha256: candidate.repair_subjects_sha256 }]
+          : []),
         ...(candidate.pricing_obligations
           ? [sha256(stableCompactJson(candidate.pricing_obligations))]
           : []),
-        message ?? null,
+        // Retry counters and page numbers identify observations, not separate outages.
+        candidate.acquisition_issue ?? message ?? null,
       ]);
     })
     .sort();
   return sha256(stableCompactJson([target.provider_id, target.source_id, obligations]));
+}
+
+export function activeAttempt(last: Attempt | undefined, observed: string | undefined) {
+  if (
+    last?.outcome === "auto_push" &&
+    last.resolved_snapshot_at &&
+    observed &&
+    Date.parse(observed) > Date.parse(last.resolved_snapshot_at)
+  )
+    return undefined;
+  return last;
 }
 
 // Unrelated repository changes cannot fund another attempt for the same extractor and defect.

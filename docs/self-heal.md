@@ -68,6 +68,15 @@ Only the matching source incident and quarantine findings repeating the same fai
 the same run receive this recovery receipt. It proves current availability and makes no
 claim about the cause of the historical failure.
 
+For a native pricing failure the repair identity includes the digest of the full set of
+[affected billing subjects](refresh-repair-audit.md#diagnostic-boundaries) when available.
+Changing a model, meter or charging condition can start new work. Reordering rows or changing
+an unrelated page cannot. A repeat observation while publication is pending keeps the patch
+binding and advances the minimum acceptable snapshot time. A matching deployment receipt
+ends that attempt. A later failure can then earn a new reservation on the same extractor
+after admission checks the selected run and its evidence. A previous patch cannot supply
+continuation feedback through a subsequent successful publication.
+
 The publisher timestamps its confirmed outcome. The journal uses
 that time to require a newer accepted snapshot, even when the refresh starts before the journal
 runs. A read-only deployment job captures official evidence and the relevant public
@@ -88,6 +97,14 @@ artifact. Only its ID and the discrepancy flag pass through workflow outputs.
   Dedicated semantic
   checks still own individual field and price correctness. Older reports cannot reopen
   or repurchase a published repair. A later recurrence is a new observation.
+- A root acquisition failure may have no complete response. Wait for a successful bounded
+  acquisition, accepted assembly, a positive parse and matching public exports. A successful
+  parent fetch cannot clear a failed companion. A queued or deferred pricing diagnostic may
+  also recover on changed source evidence under the normal pricing publication checks.
+- A provider assembly repair needs the original assembly digest, exact verified patch and
+  a subsequent accepted snapshot. Compare the provider's complete set of model UIDs to the
+  deployed partition. Where pricing applies, require the matching fresh price lookup with
+  all model references and a numeric rate. A message-only quarantine cannot receive this proof.
 - The NVIDIA, Cerebras and Vercel inventory checks enumerate the IDs in the provider's
   public model API and require each one to appear as an API ID in the fresh consumer export.
   A new ID is checked on its first observation. Absence from the current feed does not prove
@@ -119,6 +136,20 @@ inputs, changed discrepancies and inconclusive checks remain visible without aut
 a patch. Candidate replay must repair every failing path and preserve the passing paths.
 To close the incident, a later deployment must verify every previously failed path against
 fresh public consumer data.
+
+## Maintenance health
+
+The triage packet's `health.json` reflects the checked-out accepted snapshot and the incident
+journal before the current observation. It reports retained price ages from provider observation
+times, open and awaiting-proof incidents with their next actions, tracked recurrences and
+separate counts of confirmed, refuted and unresolved nominations. Repeated failures keep the
+earliest recorded time until recovery. The next regression starts a new interval.
+
+The repair counts use the journal's latest attempt per repair input. A published patch counts
+as recovered when its matching receipt supplies a dated fresh snapshot. The median measures
+first observation to independent verification for attempts with both clocks. Older receipts
+without these timestamps remain outside the timing sample. Missing history cannot establish
+an absence of past incidents. A partial refresh can leave old prices in an otherwise new catalog.
 
 ## Pricing review and repair
 
@@ -235,6 +266,24 @@ For NVIDIA, the exact hosted ID must own a unique retrieval registry row and a m
 
 Alongside learned mappings for token limits, modalities and capabilities, specialized checks cover native Cerebras capabilities and delivery modes, and explicit Vercel modalities with the embedding exception. Linked prose without an independently supported interpretation remains an open hypothesis. A new commercial dimension or a genuinely new type of evidence can still require a reviewed verifier change. An explicit card conflict or ambiguous API variant withholds the claim. A witnessed discrepancy activates a declarative check for all applicable IDs, including future models. An ordinary investigation recaptures the live facts, reproduces the failed paths on sealed producer inputs, and applies the existing repair and publication gates. The reviewer cannot supply executable rules or edit its verifier.
 
+The review packet keeps hashes with the sealed evidence and omits document digests from
+the comparison shown to the reviewer. Only a change to the visible comparison warrants
+another paid review. Omit price observations from a different deployment. When available,
+seal the full public catalog from the matching deployment for later review. This lets
+follow-up continue after snapshot release retention ends. Legacy packets can still use the
+archived release. A missing archive leaves dependent claims unresolved while independent
+checks continue. If the review packet itself is unavailable, record the attempt time and
+keep the previous verification strategy and decision. Try the least recently attempted
+eligible packet first so repeated download failures cannot block other investigations.
+
+Follow-up revisits older unresolved nominations under the current checks. Resolve the
+reviewer's sample paths against the named model, require an unambiguous variant, and apply
+the same declaration controls and independent corroboration used by the survey. A reproduced
+counterexample can refute a nomination. A verified discrepancy can enable the corresponding
+declarative check and trigger fresh investigation. Alternate representations of context,
+deployment instances or task evidence count only when the specific claim permits them and
+the full export supplies the matching facts. A model suggestion alone cannot authorize code.
+
 ## Discovery changes
 
 For an opted-in public index, collection can repair a same-origin directory move within the
@@ -302,7 +351,8 @@ their own scope. Normal code review, validation and scheduled catalog publicatio
      allowing legal reuse of earlier successful shards). A catch-up refresh triggered by
      `repository_dispatch` uses a separate concurrency group and skips self-heal triage,
      artifact uploads and paid generation. Cancelled refreshes also skip triage because they
-     can stop before assembling a report. Failed refreshes still require the report and evidence.
+     can stop before assembling a report. A failed refresh with a report is still triaged.
+     Without a report, record the upstream failure and skip generation and paid review.
      Manual dispatch reuses the latest successful main refresh archive. When the report is
      unavailable, it can capture one reviewed public source and pair it with published catalog
      context from `data/catalog.json`. It ranks incidents by severity and selects one verified
@@ -523,7 +573,10 @@ skips `generate`, `verify`, and `publish`.
 - **Direct publication (`auto_push`)**: Provider-owned code, tests, fixtures and documentation
   qualify when the code has zero cross-provider importers. The verifier and trusted publisher
   also accept edits to existing literal `extractorVersion` values in the target provider's
-  manifest. All other manifest bytes must match the verified base. Shared behavior and
+  manifest. A source repair that passes before/after replay must update the targeted literal
+  when it is directly editable. A missing version goes back as repair feedback. Factory-owned
+  versions outside that boundary need maintainer review. All other manifest bytes must match
+  the verified base. Shared behavior and
   cross-provider changes require maintainer review outside the automated run.
 - **Full-tree anti-weakening audit**: Handles >1 MiB fixtures (`128 MiB` buffer), audits tracked
   diffs and newly created untracked files, rejects lowered or deleted per-source
@@ -534,7 +587,10 @@ skips `generate`, `verify`, and `publish`.
   verifies file SHA-256 against the triage packet, replays `.json.gz` / `.json` captures on a
   clean `base_sha` worktree with symlinked `node_modules` vs the candidate checkout, rejects
   environment/dependency errors on baseline, and requires baseline failure reproduction or strict
-  reduction of repairable contract/reconciliation diagnostics.
+  reduction of repairable contract/reconciliation diagnostics. For scoped preserved price
+  cells, require the candidate to retain the observed source items and gain at least one
+  normalized item per resolved cell. Dropping or relabeling an unknown quote cannot satisfy
+  that comparison. Independent price checks still own the commercial meaning.
   An acquisition replay must consume all captured request inputs. A candidate that needs a new
   response, changes a request boundary, or skips a captured dependency cannot pass on that
   evidence. The gate reports unavailability and preserves the independent publish requirements.

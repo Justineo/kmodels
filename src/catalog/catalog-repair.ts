@@ -2,11 +2,18 @@ import { z } from "zod";
 import { pricingObligationsSchema } from "./pricing-audit.ts";
 import { azureRetailSourceId } from "./azure-retail-publication.ts";
 import { manifests, type SourceManifest } from "./manifests.ts";
-import { repairableReconciliationReasons } from "./pricing-reconciliation.ts";
+import {
+  repairableReconciliationReasons,
+  repairSubjectsDigestSchema,
+} from "./pricing-reconciliation.ts";
 import { assemblyFingerprint, providerReplayId } from "./transport/provider-replay.ts";
 import { contractFindings, isContractDrift, maxContractFindings } from "./source-contract.ts";
 import {
   acquisitionDependencyFindings,
+  acquisitionFailureSchema,
+  acquisitionIssue,
+  type AcquisitionIssue,
+  type DependencyFailure,
   dependencyFailureSchema,
   maxDependencyFailures,
 } from "./source-failure.ts";
@@ -45,8 +52,7 @@ const sourceAttemptSchema = z.object({
     .string()
     .regex(/^[0-9a-f]{64}$/u)
     .optional(),
-  http_status: z.number().int().min(100).max(599).optional(),
-  response_byte_limit: z.number().int().positive().optional(),
+  ...acquisitionFailureSchema.shape,
   dependency_failures: z.array(dependencyFailureSchema).max(maxDependencyFailures).optional(),
   dependency_failures_omitted: z.number().int().positive().optional(),
   message: z.string().optional(),
@@ -59,6 +65,7 @@ const sourceAttemptSchema = z.object({
   pricing_reconciliation: z
     .object({
       reason_counts: z.record(z.string(), z.number().int().nonnegative()).optional(),
+      repair_subjects_sha256: repairSubjectsDigestSchema.optional(),
       diagnostics: z
         .array(z.object({ reason_code: z.string(), sample: z.string().optional() }))
         .optional(),
@@ -107,6 +114,7 @@ const refreshSummarySchema = z.object({
 type SourceAttempt = z.infer<typeof sourceAttemptSchema>;
 
 export interface CatalogRepairCandidate {
+  acquisition_issue?: AcquisitionIssue;
   provider_id: string;
   scope: "source" | "provider";
   subject_id: string;
@@ -117,6 +125,7 @@ export interface CatalogRepairCandidate {
   trigger:
     | "source_parse_failure"
     | "source_location_change"
+    | "source_acquisition_failure"
     | "source_response_limit"
     | "source_contract_change"
     | "source_pricing_structure"
@@ -136,6 +145,7 @@ export interface CatalogRepairCandidate {
   message: string;
   diagnostics: z.infer<typeof diagnosticSchema>[];
   reconciliation_reasons?: Record<string, number>;
+  repair_subjects_sha256?: string;
   pricing_obligations?: z.infer<typeof pricingObligationsSchema>;
 }
 
@@ -241,14 +251,23 @@ export function catalogRepairCandidates(input: unknown): CatalogRepairCandidate[
   for (const provider of report.providers) {
     const attempt = provider.attempt;
     if (attempt === undefined) continue;
-    const stalePricingFailure = (
-      failure: Pick<SourceAttempt, "outcome" | "consecutive_failures" | "last_success_at">,
-    ): boolean =>
-      attempt.pricing?.outcome === "failed" &&
-      failure.outcome === "fetch_failed" &&
-      (failure.consecutive_failures ?? 0) >= 3 &&
-      failure.last_success_at !== undefined &&
-      Date.parse(report.generated_at) - Date.parse(failure.last_success_at) >= 86_400_000;
+    const publicationFailed =
+      attempt.outcome === "rejected" || attempt.pricing?.outcome === "failed";
+    function acquisitionTrigger(failure: SourceAttempt | DependencyFailure) {
+      if (responseLimitFailure(failure)) return;
+      if (repeatedMissingSource(failure)) return "source_location_change";
+      // A claim-local outage cannot explain a failed provider or pricing partition.
+      if ("impact" in failure && failure.impact !== "bundle") return;
+      const issue = acquisitionIssue(failure);
+      const persistent =
+        publicationFailed &&
+        failure.outcome === "fetch_failed" &&
+        (failure.consecutive_failures ?? 0) >= 3 &&
+        (!failure.last_success_at ||
+          Date.parse(report.generated_at) - Date.parse(failure.last_success_at) >= 86_400_000);
+      if (!persistent && issue !== "pagination_limit") return;
+      return issue === "location" ? "source_location_change" : "source_acquisition_failure";
+    }
     for (const sourceAttempt of attempt.sources) {
       const source = reviewedSource(sources, provider.provider_id, sourceAttempt.source_id);
       if (source === undefined) continue;
@@ -271,49 +290,52 @@ export function catalogRepairCandidates(input: unknown): CatalogRepairCandidate[
             )
             .join(", "),
         );
+        if (limited.length === 1 && limited[0]?.id === source.id)
+          value.acquisition_issue = "response_limit";
         candidates.set(`${value.provider_id}\0${value.subject_id}\0response_limit`, value);
       }
-      if (
-        source.access === "public" &&
-        sourceAttempt.outcome === "fetch_failed" &&
-        !responseLimitFailure(sourceAttempt) &&
-        (repeatedMissingSource(sourceAttempt) || stalePricingFailure(sourceAttempt))
-      ) {
+      const trigger =
+        source.access === "public" && sourceAttempt.outcome === "fetch_failed"
+          ? acquisitionTrigger(sourceAttempt)
+          : undefined;
+      if (trigger) {
         const value = sourceCandidate(
           provider.provider_id,
           source,
           sourceAttempt,
-          "source_location_change",
-          sourceAttempt.message ??
-            "The reviewed public source is repeatedly unavailable and may be retaining stale pricing; investigate acquisition and first-party successors before deciding whether code can repair it.",
+          trigger,
+          sourceAttempt.message ?? "The reviewed source could not be acquired.",
         );
+        const issue = acquisitionIssue(sourceAttempt);
+        if (issue) value.acquisition_issue = issue;
         candidates.set(`${value.provider_id}\0${value.subject_id}`, value);
         continue;
       }
       const structural = dependencies.filter(({ outcome }) => outcome === "parse_failed");
-      const relocated =
-        source.access === "public"
-          ? dependencies.filter(
-              (failure) =>
-                !responseLimitFailure(failure) &&
-                (repeatedMissingSource(failure) ||
-                  (failure.impact === "bundle" && stalePricingFailure(failure))),
-            )
-          : [];
+      const unavailable: DependencyFailure[] = [];
+      const additionalTriggers = new Set<CatalogRepairCandidate["trigger"]>();
+      if (source.access === "public") {
+        for (const failure of dependencies) {
+          const reason = acquisitionTrigger(failure);
+          if (!reason) continue;
+          unavailable.push(failure);
+          additionalTriggers.add(reason);
+        }
+      }
       const omittedDeps = sourceAttempt.dependency_failures_omitted ?? 0;
+      if (omittedDeps) additionalTriggers.add("source_contract_change");
       const dependencyParseFailures = structural.map(({ dependency_id, message }) => ({
         dependency_id,
         message,
       }));
       const dependencySuffix =
-        structural.length > 0 || relocated.length > 0 || omittedDeps > 0
-          ? `Dependency evidence requires investigation: ${[...structural, ...relocated].map(({ dependency_id, message }) => `${dependency_id}: ${message}`).join("; ")}${omittedDeps > 0 ? "; additional failures omitted" : ""}`
+        structural.length > 0 || unavailable.length > 0 || omittedDeps > 0
+          ? `Dependency evidence requires investigation: ${[...structural, ...unavailable].map(({ dependency_id, message }) => `${dependency_id}: ${message}`).join("; ")}${omittedDeps > 0 ? "; additional failures omitted" : ""}`
           : undefined;
       if (sourceAttempt.outcome === "parse_failed") {
         const mergedTriggers: CatalogRepairCandidate["trigger"][] = [
           "source_parse_failure",
-          ...(relocated.length > 0 ? (["source_location_change"] as const) : []),
-          ...(omittedDeps > 0 ? (["source_contract_change"] as const) : []),
+          ...additionalTriggers,
         ];
         const baseMessage =
           sourceAttempt.message ?? "The reviewed source no longer satisfies its parser contract.";
@@ -336,29 +358,25 @@ export function catalogRepairCandidates(input: unknown): CatalogRepairCandidate[
       }
       if (
         ["changed", "unchanged"].includes(sourceAttempt.outcome) &&
-        (structural.length > 0 || relocated.length > 0 || omittedDeps > 0)
+        dependencySuffix !== undefined
       ) {
         const acquisitionHash = sourceAttempt.acquisition_evidence_hash;
         const findings =
-          acquisitionHash !== undefined && relocated.length === 0 && omittedDeps === 0
+          acquisitionHash !== undefined && !additionalTriggers.size
             ? acquisitionDependencyFindings(structural)
             : undefined;
-        const dependencyTriggers: CatalogRepairCandidate["trigger"][] = [
-          ...(structural.length > 0
-            ? ([
-                findings === undefined ? "source_parse_failure" : "source_contract_change",
-              ] as const)
-            : []),
-          ...(relocated.length > 0 ? (["source_location_change"] as const) : []),
-          ...(omittedDeps > 0 ? (["source_contract_change"] as const) : []),
-        ];
+        const dependencyTriggers = [...additionalTriggers];
+        if (structural.length)
+          dependencyTriggers.unshift(
+            findings === undefined ? "source_parse_failure" : "source_contract_change",
+          );
         const base = sourceCandidate(
           provider.provider_id,
           source,
           sourceAttempt,
           dependencyTriggers[0] ?? "source_contract_change",
           findings === undefined
-            ? (dependencySuffix ?? "Dependency evidence requires investigation.")
+            ? dependencySuffix
             : `Captured acquisition diagnostics: ${structural.map(({ dependency_id, message }) => `${dependency_id}: ${message}`).join("; ")}`,
         );
         const value: CatalogRepairCandidate = {
@@ -401,6 +419,9 @@ export function catalogRepairCandidates(input: unknown): CatalogRepairCandidate[
             `Missing reviewed source contracts: ${missingContracts.map(([reason, count]) => `${reason}: ${count}`).join(", ")}.${details.length === 0 ? "" : ` ${details.join("; ")}`}`,
           ),
           reconciliation_reasons: missingReasonMap,
+          ...(reconciliation?.repair_subjects_sha256 && {
+            repair_subjects_sha256: reconciliation.repair_subjects_sha256,
+          }),
         };
         upsertCandidate(candidates, value, value.message, {
           reconciliation_reasons: (existing) => ({
@@ -532,6 +553,7 @@ function upsertCandidate(
     ...existing,
     triggers: mergeTriggers(existing, value.trigger),
     message: `${existing.message} ${mergedSuffix}`,
+    ...(value.repair_subjects_sha256 && { repair_subjects_sha256: value.repair_subjects_sha256 }),
     ...(extra?.reconciliation_reasons === undefined
       ? {}
       : { reconciliation_reasons: extra.reconciliation_reasons(existing) }),

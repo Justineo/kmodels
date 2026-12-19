@@ -5,6 +5,7 @@ import { gzipSync, gunzipSync } from "node:zlib";
 import { expect, it, vi } from "vite-plus/test";
 import { sha256 } from "../src/catalog/io.ts";
 import {
+  downloadSnapshot,
   expiredAssets,
   packSnapshot,
   restoreSnapshot,
@@ -14,6 +15,35 @@ import {
   restoreStagedSnapshot,
   publishStagedSnapshot,
 } from "../scripts/catalog-snapshot.ts";
+
+it("retries a transient snapshot outage against the same pointer, never a size violation", async () => {
+  const pointer = {
+    version: 1 as const,
+    captured_at: 1794010000,
+    sha256: "a".repeat(64),
+    bytes: 2,
+  };
+  const request = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(new Response(null, { status: 504 }))
+    .mockRejectedValueOnce(new TypeError("fetch failed"))
+    .mockResolvedValueOnce(new Response("ok"))
+    .mockResolvedValueOnce(new Response("too long"))
+    .mockResolvedValueOnce(new Response(null, { status: 404 }));
+  vi.useFakeTimers();
+  try {
+    const result = downloadSnapshot(pointer);
+    await vi.runAllTimersAsync();
+    expect((await result).toString()).toBe("ok");
+    expect(new Set(request.mock.calls.map(([url]) => url)).size).toBe(1);
+    await expect(downloadSnapshot(pointer)).rejects.toThrow("expected size");
+    await expect(downloadSnapshot(pointer)).rejects.toThrow("HTTP 404");
+    expect(request).toHaveBeenCalledTimes(5);
+  } finally {
+    request.mockRestore();
+    vi.useRealTimers();
+  }
+});
 
 const github = vi.hoisted(() => ({ exec: vi.fn() }));
 vi.mock("node:child_process", async (importOriginal) => ({

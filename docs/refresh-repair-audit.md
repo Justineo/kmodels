@@ -176,6 +176,15 @@ publication cannot close this mapping gap. Generic unknown
 meters without this source-owned diagnostic remain insufficient to establish a parser defect.
 The repair handoff carries the native reason and sample even when the same attempt also has a generic fetch message.
 
+For a repairable native price cell, identify the model or service, meter and applicable scope in
+`repair_subject`. Include a label when it defines what is billed. Keep quoted amounts, observation
+times, page digests and item counts out of this identity. Public reconciliation binds the complete
+set of distinct reason and subject pairs to a single digest before limiting display samples. The
+same digest must reproduce on the baseline and follows the incident through admission and patch
+reuse. It identifies the failed checks, not the correct price. A later successful publication
+retires earlier proposed edits for that obligation. Historical reports without subjects keep
+their previous identity and cannot supply a continuation for a newly scoped failure.
+
 Repair of a new pricing option must distinguish changed parameter values from new billing
 semantics and from a limitation of the shared representation. Reuse typed conditions and provider
 vocabulary when they express the source exactly. Verify the source amount, denomination, unit,
@@ -192,10 +201,13 @@ claim-local companions. The triage decision identifies the affected input and it
 discarded body cannot verify a parser repair. An increase beyond the reviewed bundle budget
 requires a new bounded acquisition design or evidence for a revised budget. Crossing a
 fixed public document's memory buffering threshold is handled by collection itself.
-Other public acquisition failures also enter investigation when pricing remains failed, the source
-or commercial bundle dependency has failed at least three consecutive times, and its last successful
-fetch was at least 24 hours ago. Admission establishes a persistent stale-price problem, not a
-presumption that every outage has a safe code fix.
+An exhausted pagination budget enters investigation immediately. Other public acquisition
+failures enter investigation when the catalog is rejected or pricing fails, the source or bundle
+dependency has failed three times in a row, and its last success is absent or at least a day old.
+Separate provider throttling, transport, access, size and pagination failures from relocation.
+Page numbers remain in the observations so changing offsets do not create new outages.
+The next scheduled capture tests recovery. Require a complete, accepted source and a fresh,
+verified public partition before clearing a root acquisition failure.
 A source move requires an independent first-party index or link and verified replacement content.
 Transient acquisition and authentication failures remain incomplete evidence, rather than parser
 repair instructions. Missing optional credentials remain normal configured scope.

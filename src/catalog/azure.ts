@@ -1,5 +1,6 @@
 import { load } from "cheerio";
 import { z } from "zod";
+import { maxPagedRows } from "./acquisition-budget.ts";
 import {
   armCostMeterId,
   azureArmSkuSchema,
@@ -197,7 +198,7 @@ const azureApiBundleSchema = z.object({
 });
 
 const azureRetailBundleSchema = z.object({
-  prices: z.array(z.unknown()).min(1).max(50_000),
+  prices: z.array(z.unknown()).min(1).max(maxPagedRows),
 });
 const publicRetailPriceSchema = retailPriceSchema.extend({
   currencyCode: z.literal("USD"),
@@ -2489,6 +2490,13 @@ export function parseAzureRetailPrices(input: Input): SourceParseResult {
       const diagnostic: PricingReconciliationItem = {
         disposition: "unsupported",
         reason_code: "retail_meter_or_unit_unsupported",
+        repair_subject: [
+          identity.id,
+          identity.version ?? "",
+          price.meterId,
+          price.armRegionName,
+          price.unitOfMeasure,
+        ],
         sample,
       };
       if (unsupportedSamples.has(sample)) remainingDiagnostics.push(diagnostic);
@@ -2815,6 +2823,7 @@ export function parseAzurePublicPricing(input: Input): SourceParseResult {
           input.onPricingReconciliation?.({
             disposition: "unsupported",
             reason_code: "pricing_context_scope_unresolved",
+            repair_subject: [page.name, tableLabel, rowLabel],
             sample: azurePublicSample(page.name, tableLabel, rowLabel),
           });
           continue;
@@ -2914,6 +2923,9 @@ export function parseAzurePublicPricing(input: Input): SourceParseResult {
                 reason_code: speech
                   ? "public_price_label_unsupported"
                   : "public_price_meter_or_unit_unsupported",
+                ...(speech && {
+                  repair_subject: [page.name, tableLabel, rowLabel, header, modality ?? ""],
+                }),
                 sample,
               });
               continue;

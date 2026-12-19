@@ -1128,6 +1128,31 @@ describe("Azure adapters", () => {
       );
     },
   );
+  it("keeps a valid final meter after the first fifty thousand public Retail rows", async () => {
+    const { prices } = z
+      .object({ prices: z.array(z.record(z.string(), z.unknown())) })
+      .parse(JSON.parse(await fixture("azure/retail-prices.json")));
+    const input = prices[0];
+    if (!input) throw new Error("Missing Retail input meter");
+    const excluded = { ...input, productName: "Managed Compute" };
+    const body = JSON.stringify({
+      prices: [...Array.from({ length: 50_000 }, () => excluded), input],
+    });
+    const { models } = parseSource({
+      provider: provider(manifest("azure")),
+      source: azureRetailSource(1, 1),
+      body,
+      observedAt,
+      catalogModels: [azurePricingModel("gpt-4.1", "2025-04-14")],
+    });
+    expect(models[0]?.price_facts).toEqual([
+      expect.objectContaining({
+        meter: "input_text",
+        price: "0.0022",
+        unit: "thousand_tokens",
+      }),
+    ]);
+  });
   it("extracts current public retail rates without Azure credentials", async () => {
     const value = manifest("azure");
     const source = azureRetailSource(3, 5);

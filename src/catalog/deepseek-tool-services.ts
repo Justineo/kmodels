@@ -213,6 +213,7 @@ export function deepseekToolServices(
           input.onPricingReconciliation?.({
             disposition: "raw",
             reason_code: "unsupported_pricing_cell_preserved",
+            repair_subject: [currency, service.key, unit],
             sample: `${currency}:${service.key}:${quote}`,
           });
         continue;

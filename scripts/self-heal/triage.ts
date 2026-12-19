@@ -14,6 +14,7 @@ import { sha256, stableCompactJson } from "../../src/catalog/io.ts";
 import { providerModelSchema } from "../../src/catalog/schema.ts";
 import {
   continuationIdentity,
+  activeAttempt,
   canReproduce,
   repairInputs,
   mayBeRedactedOrTruncatedMessage,
@@ -466,6 +467,10 @@ export interface SkippedProvider {
     | "recent_incomplete_repair"
     | "missing_evidence"
     | "acquisition_limit"
+    | "acquisition_failure"
+    | "rate_limit"
+    | "access"
+    | "transport"
     | "discovery_review";
   evidence_files?: BoundEvidenceFile[];
   candidates?: CatalogRepairCandidate[];
@@ -488,12 +493,48 @@ const triggerPriority: Readonly<Record<string, number>> = {
   source_contract_change: 2,
   pricing_validation: 3,
   source_location_change: 4,
+  source_acquisition_failure: 4,
   source_response_limit: 4,
   source_pricing_structure: 5,
 };
 
 function candidatePriority(candidate: CatalogRepairCandidate): number {
   return triggerPriority[candidate.trigger] ?? 10;
+}
+
+function acquisitionDeferral(
+  issue: CatalogRepairCandidate["acquisition_issue"],
+): Pick<SkippedProvider, "reason" | "detail"> {
+  switch (issue) {
+    case "pagination_limit":
+      return {
+        reason: "acquisition_limit",
+        detail:
+          "Pagination reached its safety bound. Check the continuation and complete capture before accepting the source.",
+      };
+    case "rate_limit":
+      return {
+        reason: issue,
+        detail: "Respect provider cooldown and retry on the next scheduled collection.",
+      };
+    case "access":
+      return {
+        reason: issue,
+        detail:
+          "Verify source access and permissions before retrying. Keep credentials out of repair inputs.",
+      };
+    case "transport":
+      return {
+        reason: issue,
+        detail:
+          "Check the next bounded network attempt and verify the deployed source after recovery.",
+      };
+    default:
+      return {
+        reason: "acquisition_failure",
+        detail: "Inspect the failed acquisition and require a complete fresh capture.",
+      };
+  }
 }
 
 function normalizeRefreshTelemetry(input: unknown): unknown {
@@ -667,6 +708,15 @@ export function selectSelfHealTarget(
       });
       continue;
     }
+    // A failed acquisition has no complete body to replay. Its next independent
+    // observation is the next bounded fetch, not a paid parser change.
+    const failure = targetCandidates.find((c) =>
+      (c.triggers ?? [c.trigger]).includes("source_acquisition_failure"),
+    );
+    if (failure) {
+      skipped.push({ ...scope, ...acquisitionDeferral(failure.acquisition_issue) });
+      continue;
+    }
     if (options.requireSourceEvidence === true || options.probePublicEvidence === true) {
       const readiness = inspectTargetReplayReadiness(targetCandidates, evidenceFiles);
       if (readiness.hasUnboundProviderCandidate || readiness.unsupportedTriggers.length > 0) {
@@ -733,7 +783,7 @@ export function selectSelfHealTarget(
             (options.budgetLimits ?? defaultBudgetLimits).windowHours,
           );
     const inputs = repairInputs(scope);
-    const last = options.history?.[inputs];
+    const last = activeAttempt(options.history?.[inputs], generated_at);
     const reservation = pendingReservation(
       options.budgetLedger,
       identity,
@@ -1031,6 +1081,9 @@ export function needsRefreshEvidence(report: unknown, provider?: string) {
   return catalogRepairCandidates(normalizeRefreshTelemetry(report)).some(
     (candidate) =>
       (!provider || candidate.provider_id === provider) &&
+      !["source_acquisition_failure", "source_location_change", "source_response_limit"].includes(
+        candidate.trigger,
+      ) &&
       repairEvidenceId(candidate) !== undefined,
   );
 }

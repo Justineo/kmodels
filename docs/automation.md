@@ -22,6 +22,11 @@ Status: implemented
 - Every hour the refresh freezes the current `main` revision and snapshot pointer, collects five
   provider shards, and assembles one candidate. Generated-data checks, the production build and
   browser pricing performance run against that exact candidate before publication.
+- Snapshot readers retry network interruptions and transient HTTP failures up to twice within
+  one 120-second deadline. They restart from the same immutable URL and enforce the original
+  byte limit and digest. An unsuccessful upstream run without a report links directly to that
+  attempt in the self-heal summary and cannot authorize a repair. A successful upstream run
+  missing its report violates the workflow contract.
 - Preserves failed provider partitions from the last accepted snapshot, records provider quarantine
   and structured refresh telemetry (`refresh-summary.json`, `quarantine.json`), and uploads
   captured public evidence shards as workflow artifacts.
@@ -77,6 +82,9 @@ Status: implemented
   the affected source and fresh public consumer before closing a repair.
 - The weekly `catalog-research.yml` workflow samples every registered provider without a model call. New independently learned checks are journaled and verified on deployment. Both evidence and coverage reports are retained for 30 days.
 - When triage selects no repair, [blind semantic review](self-heal.md#blind-semantic-review) can use the remaining discovery allowance, including when findings await evidence.
+- The triage artifact includes [maintenance health](self-heal.md#maintenance-health) for the
+  accepted snapshot and journal before this decision. Reporting failures remain visible and do
+  not prevent a repair from proceeding.
 - See [Autonomous self-healing contract](self-heal.md) for the exact security, budget, evidence,
   and delivery boundaries.
 - The former `gh-aw` / AWF dual-engine harness, Jev manual semantic-audit experiment, and daily

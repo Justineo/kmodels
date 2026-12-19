@@ -693,6 +693,17 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
             input.onPricingReconciliation?.({
               disposition: "raw",
               reason_code: limitation?.code ?? "unsupported_pricing_cell_preserved",
+              ...(!limitation && {
+                repair_subject: [
+                  scopeKey,
+                  row.model,
+                  price.type,
+                  price.priceName,
+                  price.priceUnit,
+                  price.timeBand ?? "standard",
+                  group.conditions,
+                ],
+              }),
               sample:
                 `${scopeKey}:${row.model}:${price.type}:${price.price} ${price.priceUnit}`.slice(
                   0,
@@ -775,13 +786,27 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
               },
             })),
         });
+        const fullyNormalized = normalized.length === tool.prices.length;
         input.onPricingReconciliation?.({
-          disposition: normalized.length === tool.prices.length ? "normalized" : "raw",
+          disposition: fullyNormalized ? "normalized" : "raw",
           reason_code: availabilityOnly
             ? "market_tool_availability_only"
-            : normalized.length === tool.prices.length
+            : fullyNormalized
               ? "market_tool_price"
               : "unsupported_pricing_cell_preserved",
+          ...(!availabilityOnly &&
+            !fullyNormalized && {
+              repair_subject: [
+                scopeKey,
+                row.model,
+                tool.supportedApi,
+                tool.type,
+                tool.name,
+                ...[
+                  ...new Set(tool.prices.map((p) => JSON.stringify([p.currency, p.priceUnit]))),
+                ].sort(),
+              ],
+            }),
           sample: `${scopeKey}:${row.model}:${tool.type}`.slice(0, 256),
         });
       }

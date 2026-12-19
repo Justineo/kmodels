@@ -8,10 +8,11 @@ trap 'rm -rf "$tmp"' EXIT
 # This branch contains only a JSON ledger. Never check it out or execute its contents.
 for delay in 0 1 2 4 8; do
   sleep "$delay"
-  remote=$(git ls-remote --refs origin "$ref")
+  # An unavailable remote must never initialize an empty ledger.
+  remote=$(git ls-remote --refs origin "$ref") || continue
   parent=()
   if [[ -n "$remote" ]]; then
-    git fetch -q --depth=1 origin "$ref"
+    git fetch -q --depth=1 origin "$ref" || continue
     commit=$(git rev-parse FETCH_HEAD)
     git show "$commit:incidents.json" > "$tmp/state"
     parent=(-p "$commit")
@@ -27,5 +28,5 @@ for delay in 0 1 2 4 8; do
   head=$(git -c user.name=github-actions -c user.email=41898282+github-actions\[bot\]@users.noreply.github.com commit-tree "$tree" "${parent[@]}" -m "Record catalog incident evidence")
   if git push origin "$head:$ref"; then exit 0; fi
 done
-echo "Could not save incident history after concurrent updates" >&2
+echo "Could not complete incident history $mode after retries" >&2
 exit 1

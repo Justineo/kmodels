@@ -40,6 +40,8 @@ import {
   extractSourceThresholds,
   findCrossProviderImporters,
   isProviderManifestVersionChange,
+  extractorVersionFeedback,
+  unchangedExtractorVersions,
   MANIFEST_PATH,
   preflightEvidenceReplay,
   runSelfHealGate,
@@ -1508,6 +1510,15 @@ describe("self-heal ownership, reverse-deps, replay semantics & large-diff handl
         `extractorVersion: "${source}-pending"`,
       );
     const repaired = replaceVersion(manifest, "dashscope-pricing");
+    expect(
+      unchangedExtractorVersions(manifest, manifest, "dashscope", ["dashscope-pricing"]),
+    ).toEqual(["dashscope-pricing"]);
+    expect(
+      unchangedExtractorVersions(manifest, repaired, "dashscope", ["dashscope-pricing"]),
+    ).toEqual([]);
+    expect(
+      unchangedExtractorVersions(manifest, repaired, "dashscope", ["dashscope-recommended"]),
+    ).toEqual(["dashscope-recommended"]);
     expect(classifyChangedPaths([MANIFEST_PATH], "dashscope").mode).toBe("auto_push");
     expect(isProviderManifestVersionChange(manifest, repaired, "dashscope")).toBe(true);
     expect(isProviderManifestVersionChange(manifest, repaired, "gemini")).toBe(false);
@@ -3500,6 +3511,48 @@ describe("self-heal zero-cost end-to-end 4-job pipeline", () => {
       expect(await readFile(join(packet, "continuation/continuation.json"), "utf8")).toContain(
         receipt.validation_feedback,
       );
+      const rejected = await readBudgetLedger(ledger);
+      const prior = rejected.entries[0];
+      if (!prior) throw Error("Missing rejected proposal");
+      const delivered = {
+        ...prior,
+        run_id: "121",
+        continuation_identity: continuationIdentity(target),
+        recorded_at: "2026-11-30T11:00:00Z",
+        outcome: "auto_push",
+      };
+      await writeFile(ledger, JSON.stringify({ version: 1, entries: [delivered, prior] }));
+      await restorePriorProposal(packet, ledger);
+      await expect(readFile(join(packet, "continuation/candidate.patch"))).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+      await writeFile(ledger, JSON.stringify(rejected));
+      const feedback = extractorVersionFeedback(target.source_id);
+      const versionReceipt = {
+        ...receipt,
+        violations: [feedback],
+        validation_feedback: feedback,
+      };
+      await archive(4, { "verification-receipt.json": JSON.stringify(versionReceipt) });
+      await writeFile(
+        triagePath,
+        JSON.stringify({
+          status: "actionable",
+          target: { ...target, required_feedback: feedbackDigest(binding.patch_sha256, feedback) },
+        }),
+      );
+      await restorePriorProposal(packet, ledger);
+      expect(await readFile(join(packet, "continuation/candidate.patch"), "utf8")).toBe(patch);
+      await archive(4, {
+        "verification-receipt.json": JSON.stringify({
+          ...versionReceipt,
+          violations: [extractorVersionFeedback("other-source")],
+        }),
+      });
+      await expect(restorePriorProposal(packet, ledger)).rejects.toThrow(
+        "exact verified continuation",
+      );
+      await writeFile(triagePath, targetJson);
       await archive(4, {
         "verification-receipt.json": JSON.stringify({
           ...receipt,

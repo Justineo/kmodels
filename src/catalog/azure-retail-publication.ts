@@ -85,7 +85,34 @@ function supportsPriorValidity(
       current.conditions.effective_from !== undefined)
   )
     return true;
-  if (previousLiteral === undefined || current.raw_validity?.includes(" – ") === true) return false;
+  if (previousLiteral === undefined) return false;
+  if (current.raw_validity?.includes(" – ")) {
+    // A newly supplied future end leaves today's exact meter in force. Keep the end raw.
+    // No assumption about the provider's inclusive/exclusive boundary is needed before it.
+    const start = previous.conditions.effective_from;
+    if (
+      start === undefined ||
+      previousLiteral !== start ||
+      current.conditions.effective_from !== start ||
+      !current.raw_validity.startsWith(`${start} – `) ||
+      previous.source_locator?.kind !== "meter" ||
+      current.source_locator?.kind !== "meter" ||
+      previous.price !== current.price ||
+      previous.raw_unit !== current.raw_unit
+    )
+      return false;
+    const from = parsePublishedBoundary(start);
+    const until = parsePublishedBoundary(
+      current.raw_validity.slice(start.length + " – ".length),
+      true,
+    );
+    return (
+      !!from &&
+      !!until &&
+      until.precision === "datetime" &&
+      publishedValidityStatus({ from, until }, observedAt) === "current"
+    );
+  }
   const before = parsePublishedBoundary(previousLiteral);
   const after = parsePublishedBoundary(current.conditions.effective_from);
   if (!before || !after) return false;

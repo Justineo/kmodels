@@ -1750,6 +1750,7 @@ function rowPrices(
       input.onPricingReconciliation?.({
         disposition: "unresolved",
         reason_code: "pricing_policy_unavailable",
+        repair_subject: [sample, currency, effectiveHeader],
         sample: `${sample}:${effectiveHeader}:${raw}`.slice(0, 256),
       });
     for (const segment of segments) {
@@ -2905,6 +2906,7 @@ export function parseDashscopePricing(input: ParseInput): SourceParseResult {
           input.onPricingReconciliation?.({
             disposition: "unsupported",
             reason_code: "public_price_label_unsupported",
+            repair_subject: [id, region ?? "", videoMode],
             sample: `${id}:${videoMode}`.slice(0, 256),
           });
         if (
@@ -2918,6 +2920,7 @@ export function parseDashscopePricing(input: ParseInput): SourceParseResult {
           input.onPricingReconciliation?.({
             disposition: "unsupported",
             reason_code: "pricing_billing_item_unsupported",
+            repair_subject: [id, region ?? "", billingItem],
             sample: `${id}:${billingItem}`.slice(0, 256),
           });
         const modelRates = discontinued ? [] : parsedRates;
@@ -3020,6 +3023,7 @@ export function parseDashscopePricing(input: ParseInput): SourceParseResult {
       input.onPricingReconciliation?.({
         disposition: "unresolved",
         reason_code: "public_price_claim_drift",
+        repair_subject: [model.model_id, meter, conditions],
         sample: `${model.model_id}: ${meter}: ${conditions.region}`,
       });
       return true;

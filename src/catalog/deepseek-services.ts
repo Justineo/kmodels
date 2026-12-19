@@ -136,6 +136,7 @@ function serviceQuotes(
       input.onPricingReconciliation?.({
         disposition: "unsupported",
         reason_code: "public_price_shape_unsupported",
+        repair_subject: [currency, row[0]?.text ?? "", row[1]?.text ?? ""],
         sample: row
           .map((cell) => cell.text)
           .join(" | ")
@@ -158,6 +159,7 @@ function serviceQuotes(
     input.onPricingReconciliation?.({
       disposition: known ? "normalized" : "raw",
       reason_code: known ? "provider_service_pricing_bound" : "unsupported_pricing_cell_preserved",
+      ...(!known && { repair_subject: [currency, service.api, unit] }),
       sample: currency + ":" + service.api + ":" + rawAmount,
     });
     return { api: service.api, currency, url, unit, expectedUnit, rawAmount, amount };

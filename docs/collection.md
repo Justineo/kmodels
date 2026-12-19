@@ -147,22 +147,30 @@ Status: implemented
 ## Fetching and raw data
 
 - Every response is size-limited, time-limited, fetched in full, and redirected only to reviewed hosts.
-- Invoke `curl` without a shell for HTTP transport. One shared retry policy handles transient HTTP
-  failures and reviewed cloud throttling responses, including rate-limit bodies returned with a
+- Invoke `curl` without a shell for HTTP transport. One shared retry policy handles network
+  failures, HTTP 408, 429 and 5xx and reviewed throttling responses, including bodies returned with a
   successful status. It makes at most three attempts and honors the full `Retry-After` delay in
   seconds or HTTP-date form, including delays longer than 30 seconds. The reviewed Azure Retail
   Prices seconds header `x-ms-ratelimit-retailPrices-retry-after` is also recognized; duplicate
   seconds values coalesced into a comma-separated header preserve the longest valid wait. HTTP-date
   parsing retains the date's comma. When both
-  headers apply, the longer delay wins. Missing, malformed, or expired delays use exponential
-  backoff with full jitter. Each request has a five-minute retry budget: if the required wait
+  headers apply, the longer delay wins. Without a usable delay or a known quota reset window,
+  use exponential backoff with full jitter. Each request has a five-minute retry budget. If a wait
   would exceed the remaining budget, the request fails without another attempt instead of
   shortening the cooldown. Transports do not add an independent retry loop.
+- Public cloud JSON page walks share a 30-minute deadline across pages, retry attempts and
+  quota waits. Only follow a validated continuation. A larger feed can grow inside the reviewed
+  request, byte and row budgets. Exhaustion fails the whole walk and preserves the last
+  accepted partition. The anonymous replay trace binds each JSON response to the request,
+  including a hash of any form fields. Replay cannot substitute a live request for a missing page.
 - Transport diagnostics retain a bounded curl exit code and reviewed failure category, including
   TLS-handshake timeouts, for both ordinary and cloud requests. Never publish the raw command,
   stderr, headers, URLs or credential-bearing error message. Local proxy routing is an operator
   setting, not a provider parser rule; diagnose it separately from an upstream HTTP failure.
-  A response byte-limit failure records the configured ceiling and ends the request immediately.
+  A response or bundle byte-limit failure records the configured ceiling. Root and dependency
+  failures use the same typed acquisition diagnostics for quota, transport, access, location,
+  pagination and size limits. A captured page prefix does not turn exhausted budgets into schema
+  findings. Retry evidence uses reviewed request identifiers and numeric waits.
 - A transport that interprets a catalog response owns that response's JSON, envelope and pagination
   contracts. Invalid successful-response JSON, schema violations and contradictory pagination are
   `parse_failed` findings even when discovered before provider parsing. Authentication-service

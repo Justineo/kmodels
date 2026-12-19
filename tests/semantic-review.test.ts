@@ -1,6 +1,17 @@
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { expect, it } from "vite-plus/test";
+import { sha256 } from "../src/catalog/io.ts";
 import { inputEvidence } from "../scripts/nvidia-retrieval-contract.ts";
-import { catalogContext, contextClaim } from "../scripts/self-heal/review-context.ts";
+import {
+  alternateClaim,
+  archivedContexts,
+  catalogContext,
+  contextClaim,
+  sealCatalog,
+} from "../scripts/self-heal/review-context.ts";
 import { modelConsumer } from "../scripts/audit-publication.ts";
 import {
   activeRules,
@@ -12,8 +23,12 @@ import {
 import {
   reviewSpend,
   reviewAllowance,
+  followupAttempts,
   pendingFollowup,
   reusableSurvey,
+  reviewInput,
+  reviewPaths,
+  reviewRates,
   reviewRequest,
 } from "../scripts/self-heal/semantic-review.ts";
 import { indexedModelCard, tierCounterexample } from "../scripts/self-heal/review-documents.ts";
@@ -44,6 +59,196 @@ const finding = {
   counterevidence: "Different model or scope",
   decision: "confirmed" as const,
 };
+it("rotates unavailable packets behind untouched reviews without promoting their claims", () => {
+  const now = Date.parse(at) + 86400000;
+  const reviews = ["1", "2", "3", "4"].map((run) => ({
+    ...reservation,
+    run,
+    state: "completed" as const,
+    findings: [
+      {
+        ...finding,
+        decision: "needs_evidence" as const,
+        ...(run === "3" && { followup: { run: "4", at, strategy: 3 as const } }),
+      },
+    ],
+  }));
+  const ledger = incidentLedger.parse({
+    incidents: {},
+    attempts: {},
+    reviews: Object.fromEntries(reviews.map((review) => [review.run, review])),
+  });
+  for (const review of reviews.slice(0, 3))
+    for (const { event } of followupAttempts(review, "5", now)) applyEvent(ledger, event);
+  const queue = Object.values(ledger.reviews ?? {});
+  expect(pendingFollowup(queue, now)?.run).toBe("4");
+  expect(pendingFollowup(queue.slice(0, 3), now)?.run).toBe("1");
+  expect(ledger.reviews?.["3"]?.findings[0]).toMatchObject({
+    decision: "needs_evidence",
+    followup: { run: "5", strategy: 3 },
+  });
+});
+it("retains the exact public survey export for follow-up after the release expires", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "blind-archive-"));
+  try {
+    const packet = join(dir, "packet");
+    const followup = join(packet, "followup-evidence");
+    await mkdir(followup, { recursive: true });
+    const catalog = JSON.stringify({
+      generated_at: at,
+      catalog_version: "same",
+      data: { models: [] },
+    });
+    const snapshot = { generatedAt: at, coreCatalogVersion: "same" };
+    await writeFile(join(dir, "catalog-index.json.gz"), gzipSync(catalog));
+    await expect(
+      sealCatalog(packet, { ...snapshot, coreCatalogVersion: "other" }, dir),
+    ).rejects.toThrow("deployment");
+    const digest = await sealCatalog(packet, snapshot, dir);
+    expect(digest).toBe(sha256(catalog));
+    expect((await archivedContexts(followup, snapshot, digest)).hash).toBe(digest);
+    await writeFile(join(packet, "catalog-index.json.gz"), gzipSync(catalog + " "));
+    await expect(archivedContexts(followup, snapshot, digest)).rejects.toThrow("Changed");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+it("ignores off-screen document revisions without suppressing changed source facts or excerpts", () => {
+  const sample = (hash: string, excerpt = "witness", fact = 42) => {
+    const url = "https://example.org/models/new";
+    return reviewInput({
+      provider: "example",
+      samples: [
+        {
+          official: { id: "new", hash: fact },
+          first_party_documents: [{ id: "new", source_document: url, source_sha256: hash }],
+        },
+      ],
+      links: [],
+      available: [],
+      documents: [{ key: "model", url, excerpt, hash }],
+    });
+  };
+  expect(sample("a")).toBe(sample("b"));
+  expect(sample("a")).not.toBe(sample("b", "new witness"));
+  expect(sample("a")).not.toBe(sample("b", "witness", 43));
+  expect(reviewRates([{ meter: "output_text", status: "different_deployment" }])).toBeUndefined();
+  expect(reviewRates([{ meter: "output_text", status: "unresolved" }])).toHaveLength(1);
+});
+it("binds packet-root and relative evidence paths to the named sample only", () => {
+  const paths = {
+    ...finding,
+    source: "samples[1].official.limit",
+    target: "samples.1.published[0].limits.max_input_tokens",
+  };
+  expect(reviewPaths(paths, ["other", "voice"])).toMatchObject({
+    source: "official.limit",
+    target: "limits.max_input_tokens",
+  });
+  expect(reviewPaths(paths, ["voice", "other"])).toBeUndefined();
+  expect(
+    reviewPaths({ ...paths, target: "samples.0.published.0.limits" }, ["other", "voice"]),
+  ).toBeUndefined();
+});
+it("requires a matching raw task, canonical task and exact live route on the same public variant", () => {
+  const id = "vendor/model",
+    source = "huggingface-hf-inference";
+  const proposed = {
+    ...finding,
+    model_id: id,
+    source: "inferenceProviderMapping.0.task",
+    target: "tasks",
+    counterevidence: "Documented taxonomy with raw task and live route",
+  };
+  const native = { provider: "hf-inference", task: "fill-mask", providerId: id, status: "live" };
+  const claim = (mapping = native) =>
+    alternateClaim(
+      proposed,
+      { id },
+      {},
+      JSON.stringify([{ id, inferenceProviderMapping: [mapping] }]),
+      source,
+    );
+  const proof = claim();
+  if (!proof) throw Error("Expected a route claim");
+  for (const change of [{ status: "staging" }, { providerId: "other" }])
+    expect(claim({ ...native, ...change })).toBeUndefined();
+  const route = {
+    provider: native.provider,
+    task: native.task,
+    source_ref: source,
+    provider_model_id: id,
+    status: "live",
+  };
+  const model = {
+    provider_id: "owner",
+    model_id: id,
+    uid: "exact",
+    id_kind: "api_id",
+    tasks: ["text_generation"],
+    task_evidence: [
+      {
+        task: "text_generation",
+        raw_value: native.task,
+        kind: "provider_task",
+        namespace: "test",
+        source_ref: source,
+      },
+    ],
+    routes: [route],
+  };
+  const match = (changes: Record<string, unknown>) =>
+    catalogContext(
+      { generated_at: at, catalog_version: "same", data: { models: [{ ...model, ...changes }] } },
+      { generatedAt: at, coreCatalogVersion: "same" },
+    )("owner", id, "exact", proof);
+  expect(match({})).toContain("fill-mask");
+  for (const change of [
+    { routes: [] },
+    { tasks: [] },
+    { task_evidence: [] },
+    { routes: [{ ...route, provider: "other" }] },
+    { id_kind: "alias" },
+  ])
+    expect(match(change)).toBeUndefined();
+});
+it("requires every declared instance in the exact deployed profile set", () => {
+  const field = "Supported Inference Instance Types";
+  const proof = alternateClaim(
+    {
+      ...finding,
+      source: "official." + field,
+      target: "availability",
+      counterevidence: "An exported deployment record",
+    },
+    { id: "voice", [field]: "ml.a, ml.b" },
+    {},
+    "",
+    "sagemaker-models",
+  );
+  if (!proof) throw Error("Expected instance types");
+  const match = (all: string[]) =>
+    catalogContext(
+      {
+        generated_at: at,
+        catalog_version: "same",
+        data: {
+          models: [
+            {
+              provider_id: "source",
+              model_id: "voice",
+              id_kind: "api_id",
+              uid: "uid",
+              deployment: { region: "local", profiles: all.map((i) => ({ instance_types: [i] })) },
+            },
+          ],
+        },
+      },
+      { generatedAt: at, coreCatalogVersion: "same" },
+    )("source", "voice", "uid", proof);
+  expect(match(["ml.a", "ml.b"])).toContain("ml.b");
+  expect(match(["ml.a", "ml.b-extra"])).toBeUndefined();
+});
 it("accepts the full scoped context literal only on the reviewed snapshot and unique API variant", () => {
   const value = "80k per request / 12k per item";
   const f = {

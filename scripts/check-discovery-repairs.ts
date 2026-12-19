@@ -14,11 +14,16 @@ import { unitPriceSchema } from "../src/catalog/pricing-schema.ts";
 import { readStoredPricingCompilation } from "../src/catalog/pricing-compilation.ts";
 import { publishedRetailScopes, publishedDurations } from "./self-heal/price-proof.ts";
 import { fetchStateSchema } from "../src/catalog/fetch.ts";
-import { sourceRefreshAttemptSchema } from "../src/catalog/refresh-attempt.ts";
+import {
+  sourceRefreshAttemptSchema,
+  type SourceRefreshAttempt,
+} from "../src/catalog/refresh-attempt.ts";
 import { contractFindings } from "../src/catalog/source-contract.ts";
 import { assetPackManifestSchema } from "../src/catalog/asset-pack.ts";
 import { sha256 } from "../src/catalog/io.ts";
+import { validatePriceData } from "../src/pricing/validation.ts";
 import {
+  assemblyTargets,
   catalogOnly,
   collectedRelocations,
   incidentLedger,
@@ -110,6 +115,45 @@ const catalogProof = z.object({
   ),
 });
 
+function publishedVariants(models: unknown, at: string, version: string) {
+  const exported = z
+    .object({
+      generated_at: z.literal(at),
+      catalog_version: z.literal(version),
+      models: z.array(z.object({ variants: z.array(z.object({ uid: z.string() })) })),
+    })
+    .parse(models);
+  return new Set(exported.models.flatMap((m) => m.variants.map((v) => v.uid)));
+}
+
+export function publishedAssembly(
+  provider: string,
+  catalog: z.infer<typeof catalogProof>,
+  models: unknown,
+  lookup: unknown,
+) {
+  const variants = publishedVariants(models, catalog.generated_at, catalog.catalog_version);
+  const expected = catalog.models.filter((m) => m.provider_id === provider);
+  if (
+    !expected.length ||
+    variants.size !== expected.length ||
+    !expected.every((m) => variants.has(m.uid))
+  )
+    return false;
+  if (catalogOnly(provider)) return lookup === undefined;
+  const { providers, snapshot } = validatePriceData(lookup);
+  const p = providers.find((part) => part.snapshot.provider_id === provider);
+  return (
+    snapshot.generatedAt === catalog.generated_at &&
+    snapshot.coreCatalogVersion === catalog.catalog_version &&
+    p?.snapshot.observed_at === catalog.generated_at &&
+    p.snapshot.publication === "fresh" &&
+    p.models.length === variants.size &&
+    p.models.every((m) => variants.has(m.model_ref)) &&
+    p.books.some((b) => b.offers.some((o) => o.terms.some((t) => t.kind === "rate")))
+  );
+}
+
 // Verify the source's actual output in the deployed partition. A clean parser on
 // an empty inventory or a price book owned by another source proves nothing.
 export function publishedSource(
@@ -169,14 +213,7 @@ export function publishedSource(
     !catalog.sources.some((s) => s.provider_id === provider && matches(s))
   )
     return false;
-  const exported = z
-    .object({
-      generated_at: z.literal(at),
-      catalog_version: z.literal(catalog_version),
-      models: z.array(z.object({ variants: z.array(z.object({ uid: z.string() })) })),
-    })
-    .parse(models);
-  const variants = new Set(exported.models.flatMap((m) => m.variants.map((v) => v.uid)));
+  const variants = publishedVariants(models, at, catalog_version);
   const owned = catalog.models.filter(
     (m) => m.provider_id === provider && m.source_refs.includes(source),
   );
@@ -193,6 +230,17 @@ export function blocksSourceRecovery(candidate: CatalogRepairCandidate, parseOnl
     !candidate.diagnostics.length ||
     // catalogRepairCandidates only copies explicit rejections onto individual diagnostics.
     candidate.diagnostics.some((d) => d.disposition === "reject")
+  );
+}
+
+function completeCapture(s: SourceRefreshAttempt, pricing: boolean) {
+  if (!s.parsed_models || !["changed", "unchanged"].includes(s.outcome)) return false;
+  if (s.dependency_failures?.length || s.dependency_failures_omitted || s.contract_findings_omitted)
+    return false;
+  if (pricing && (!s.pricing_reconciliation || !s.pricing_extraction?.normalized_facts))
+    return false;
+  return contractFindings(s).every(
+    (f) => f.disposition === "accept_with_signal" && f.diagnostic_count === f.diagnostics.length,
   );
 }
 
@@ -217,62 +265,55 @@ async function publication(
     const sources = p.attempt?.sources.filter((s) => s.discovery_repair) ?? [];
     const manifest = manifests.find((m) => m.provider.id === p.provider_id);
     const expectedPricing = catalogOnly(p.provider_id) ? "not_observed" : "accepted";
-    const recovered =
+    const fresh =
       ledger &&
       p.status === "fresh" &&
       p.publication === "accepted" &&
       p.attempt?.outcome === "accepted" &&
       p.pricing_publication === expectedPricing &&
-      p.attempt.pricing?.outcome === expectedPricing
-        ? recoveryTargets(ledger, p.provider_id).flatMap(
-            ({ item, source, original, repair, after, parseOnly }) => {
-              const s = p.attempt?.sources.find((s) => s.source_id === source);
-              const current = state.sources[source];
-              const pricing =
-                item.pricing_obligations || item.triggers.includes("source_pricing_structure");
-              return after < report.generated_at &&
-                s?.parsed_models &&
-                !unresolved.some(
-                  (c) => c.source_id === source && blocksSourceRecovery(c, parseOnly),
-                ) &&
-                !s.contract_findings_omitted &&
-                contractFindings(s).every(
-                  (f) =>
-                    f.disposition === "accept_with_signal" &&
-                    f.diagnostic_count === f.diagnostics.length,
-                ) &&
-                !s.dependency_failures?.length &&
-                !s.dependency_failures_omitted &&
-                (!pricing ||
-                  (s.pricing_reconciliation && s.pricing_extraction?.normalized_facts)) &&
-                ["changed", "unchanged"].includes(s.outcome) &&
-                current?.contentHash &&
-                (repair ||
-                  item.pricing_obligations ||
-                  s.extractor_changed ||
-                  !original.includes(current.contentHash)) &&
-                current.checkedAt === report.generated_at &&
-                current.lastSuccessAt === report.generated_at &&
-                current.consecutiveFailures === 0
-                ? [
-                    {
-                      kind: "source_recovery",
-                      id: item.id,
-                      observation: item.run,
-                      repair,
-                      source,
-                      provider: p.provider_id,
-                      source_hash: current.contentHash,
-                      catalog_version: report.catalog_version,
-                      at: report.generated_at,
-                      run: deploymentRun,
-                    },
-                  ]
-                : [];
-            },
-          )
+      p.attempt.pricing?.outcome === expectedPricing;
+    const assemblies =
+      fresh && !unresolved.some((c) => c.provider_id === p.provider_id && c.scope === "provider")
+        ? assemblyTargets(ledger, p.provider_id).filter((t) => t.after < report.generated_at)
         : [];
-    if (!sources.length && !recovered.length) continue;
+    const recovered = [];
+    const targets = fresh ? recoveryTargets(ledger, p.provider_id) : [];
+    for (const { item, source, original, repair, after, parseOnly } of targets) {
+      if (after >= report.generated_at) continue;
+      const s = p.attempt?.sources.find((s) => s.source_id === source);
+      const obligations = item.pricing_obligations;
+      const pricing = !!obligations || item.triggers.includes("source_pricing_structure");
+      if (!s || !completeCapture(s, pricing)) continue;
+      if (unresolved.some((c) => c.source_id === source && blocksSourceRecovery(c, parseOnly)))
+        continue;
+      const current = state.sources[source];
+      if (
+        !current?.contentHash ||
+        current.checkedAt !== report.generated_at ||
+        current.lastSuccessAt !== report.generated_at ||
+        current.consecutiveFailures !== 0
+      )
+        continue;
+      if (!repair && !obligations && !s.extractor_changed && original.includes(current.contentHash))
+        continue;
+      recovered.push({
+        obligations,
+        pricing,
+        receipt: {
+          kind: "source_recovery",
+          id: item.id,
+          observation: item.run,
+          repair,
+          source,
+          provider: p.provider_id,
+          source_hash: current.contentHash,
+          catalog_version: report.catalog_version,
+          at: report.generated_at,
+          run: deploymentRun,
+        },
+      });
+    }
+    if (!sources.length && !recovered.length && !assemblies.length) continue;
     if (
       p.publication !== "accepted" ||
       p.attempt?.outcome !== "accepted" ||
@@ -335,27 +376,48 @@ async function publication(
       } else if (sha256(await readFile(file)) !== asset.source_sha256)
         throw Error("Deployed bytes differ from accepted export: " + path);
     }
-    if (!capture && recovered.length) {
+    if (!capture && (recovered.length || assemblies.length)) {
       z.object({
         generated_at: z.literal(report.generated_at),
         catalog_version: z.literal(report.catalog_version),
         provider: z.object({ coverage: z.object({ status: z.literal("fresh") }) }),
       }).parse(await json(join(dir, "providers_" + p.provider_id + "_index.json")));
-      for (const e of recovered) {
-        const incident = ledger?.incidents[e.id];
-        const obligations = incident?.pricing_obligations;
-        catalog ??= catalogProof.parse(await json("data/catalog.json"));
+      catalog ??= catalogProof.parse(await json("data/catalog.json"));
+      const models = await json(join(dir, "providers_" + p.provider_id + "_models_index.json"));
+      const prices =
+        expectedPricing === "accepted"
+          ? await json(join(dir, "pricing_lookup_providers_" + p.provider_id + ".json"))
+          : undefined;
+      if (
+        assemblies.length &&
+        catalog.generated_at === report.generated_at &&
+        catalog.catalog_version === report.catalog_version &&
+        publishedAssembly(p.provider_id, catalog, models, prices)
+      ) {
+        for (const { item, repair } of assemblies)
+          recoveries.push({
+            kind: "assembly_recovery",
+            id: item.id,
+            provider: p.provider_id,
+            observation: item.run,
+            assembly_hash: item.assembly_hash,
+            repair,
+            assets: hashes,
+            run: deploymentRun,
+            catalog_version: report.catalog_version,
+            at: report.generated_at,
+            verified_at: new Date().toISOString(),
+          });
+      }
+      for (const { receipt: e, obligations, pricing: pricingIncident } of recovered) {
         const pricing =
-          !!obligations ||
-          incident?.triggers.includes("source_pricing_structure") === true ||
+          pricingIncident ||
           manifest.sources.some(
             (s) =>
               s.id === e.source && s.role === "overlay" && s.fields.some((f) => f === "pricing"),
           );
         if (pricing && expectedPricing !== "accepted") continue;
-        const lookup = pricing
-          ? await json(join(dir, "pricing_lookup_providers_" + p.provider_id + ".json"))
-          : undefined;
+        const lookup = pricing ? prices : undefined;
         if (obligations) {
           const compilation = await readStoredPricingCompilation("data/pricing-inputs.json.gz");
           const source = compilation?.providers
@@ -383,19 +445,11 @@ async function publication(
             }
           }
         }
-        if (
-          !publishedSource(
-            e,
-            pricing,
-            catalog,
-            await json(join(dir, "providers_" + p.provider_id + "_models_index.json")),
-            lookup,
-          )
-        ) {
+        if (!publishedSource(e, pricing, catalog, models, lookup)) {
           console.warn("Missing published source output for " + e.source);
           continue;
         }
-        recoveries.push({ ...e, assets: hashes });
+        recoveries.push({ ...e, assets: hashes, verified_at: new Date().toISOString() });
       }
     }
     if (!capture)

@@ -1,9 +1,14 @@
 import { expect, it } from "vite-plus/test";
 import { catalogRepairCandidates } from "../src/catalog/catalog-repair.ts";
-import { blocksSourceRecovery, publishedSource } from "../scripts/check-discovery-repairs.ts";
+import {
+  blocksSourceRecovery,
+  publishedSource,
+  publishedAssembly,
+} from "../scripts/check-discovery-repairs.ts";
 import { needsRefreshEvidence, selectSelfHealTarget } from "../scripts/self-heal/triage.ts";
 import {
   applyEvent,
+  assemblyTargets,
   incidentLedger,
   observations,
   collectedRelocations,
@@ -22,6 +27,7 @@ import {
 } from "../scripts/self-heal/budget.ts";
 import { audioModel } from "../src/catalog/regional-price-audit.ts";
 import { recoveryTargets } from "../scripts/self-heal/incidents.ts";
+import { maintenanceHealth } from "../scripts/self-heal/health.ts";
 
 const at = "2026-12-08T00:00:00.000Z",
   later = "2026-12-09T00:00:00.000Z",
@@ -314,13 +320,251 @@ it("requires the exact repair, rejects stale reports and reopens a fresh regress
   applyEvent(state, { ...receipt, at: later });
   applyEvent(state, { ...receipt, repair: { ...repair, patch: "c".repeat(64) } });
   expect(state.incidents[id]).toMatchObject({ state: "awaiting_publication", run: "5" });
-  applyEvent(state, receipt);
+  const delayed = "2026-12-09T12:00:00.000Z";
+  const retry = selectSelfHealTarget({ ...issue, generated_at: delayed }, [], {
+    ...options,
+    history: state.attempts,
+    incidents: state.incidents,
+  });
+  expect(retry.target).toBeUndefined();
+  applyEvent(state, observations(retry, delayed, "6", "5", 1));
+  applyEvent(state, { ...receipt, at: delayed });
+  expect(state.incidents[id]).toMatchObject({
+    state: "awaiting_publication",
+    run: "5",
+    last_failed_at: delayed,
+  });
+  applyEvent(state, { ...receipt, verified_at: latest });
   applyEvent(state, observations(result, later, "8", "4", 1));
   expect(state.incidents[id]).toMatchObject({ state: "verified", proof: "7" });
-  applyEvent(state, observations(result, "2026-12-11T00:00:00.000Z", "9", "8", 1));
+  const next = "2026-12-11T00:00:00.000Z";
+  const selection = selectSelfHealTarget({ ...issue, generated_at: next }, [], {
+    ...options,
+    history: state.attempts,
+    incidents: state.incidents,
+    requireSourceEvidence: true,
+    triggerRunId: "8",
+    triggerRunAttempt: 1,
+    evidenceFiles: options.evidenceFiles.map((e) => ({ ...e, source_id: "databricks-models" })),
+  });
+  expect(selection.target?.source_id).toBe("databricks-models");
+  applyEvent(state, observations(selection, next, "9", "8", 1));
   applyEvent(state, receipt);
-  expect(state.incidents[id]).toMatchObject({ state: "open", run: "9" });
+  expect(state.incidents[id]).toMatchObject({
+    state: "open",
+    run: "9",
+    recurrences: 1,
+    first_seen_at: next,
+  });
   expect(state.incidents[id]?.published_after).toBeUndefined();
+  const health = maintenanceHealth(
+    state,
+    {
+      generated_at: next,
+      core_catalog_version: hash,
+      data: {
+        provider_snapshots: [
+          {
+            provider_id: "azure",
+            observed_at: latest,
+            publication: "retained",
+            refresh_failure: { attempted_at: next, code: "source_unavailable" },
+          },
+          { provider_id: "databricks", observed_at: next, publication: "fresh" },
+        ],
+      },
+    },
+    Date.parse(next),
+  );
+  expect(health).toMatchObject({
+    recurrences: 1,
+    published: 1,
+    recovered: 1,
+    median_resolution_minutes: 2880,
+    retained_prices: [{ provider: "azure", age_minutes: 1440 }],
+  });
+  state.budget = emptyBudgetLedger();
+  const reserve = {
+    kind: "reserve_repair" as const,
+    inputs: repairInputs(result.target),
+    limits: parseBudgetLimitsFromEnv({}),
+    entry: buildSettledBudgetEntry({
+      run_id: "9",
+      recorded_at: next,
+      provider_id: "databricks",
+      continuation_identity: id,
+      outcome: "reserved",
+      usage: { usage_known: false, input_tokens: null, output_tokens: null, estimated_usd: null },
+    }),
+  };
+  expect(() => applyEvent(state, { ...reserve, entry: { ...reserve.entry, run_id: "6" } })).toThrow(
+    "unused verifier feedback",
+  );
+  applyEvent(state, reserve);
+  expect(() => applyEvent(state, reserve)).toThrow("already recorded");
+});
+
+it("keeps a rate limit on changing pages as one outage and requires a fresh deployment to clear it", () => {
+  const acquisition = (page: number, http_status: number, generated_at: string) => ({
+    generated_at,
+    providers: [
+      {
+        provider_id: "azure",
+        signals: [],
+        attempt: {
+          outcome: "accepted",
+          pricing: { outcome: "failed", failure_code: "source_unavailable" },
+          sources: [
+            {
+              source_id: "azure-retail-prices",
+              outcome: "fetch_failed",
+              http_status,
+              message: "HTTP " + http_status + " on page " + page,
+              consecutive_failures: 4,
+              last_success_at: at,
+            },
+          ],
+        },
+      },
+    ],
+  });
+  const ledger = incidentLedger.parse({ incidents: {}, attempts: {} });
+  const first = acquisition(4, 429, later);
+  expect(needsRefreshEvidence(first)).toBe(false);
+  const firstResult = selectSelfHealTarget(first, [], { requireSourceEvidence: true });
+  expect(firstResult.skipped_providers[0]?.reason).toEqual("rate_limit");
+  applyEvent(ledger, observations(firstResult, later, "4", "3", 1));
+  applyEvent(
+    ledger,
+    observations(
+      selectSelfHealTarget(acquisition(18, 429, latest), [], {
+        requireSourceEvidence: true,
+      }),
+      latest,
+      "6",
+      "5",
+      1,
+    ),
+  );
+  expect(Object.values(ledger.incidents)).toMatchObject([
+    { first_seen_at: later, at: latest, state: "open", acquisition_issue: "rate_limit" },
+  ]);
+  const [target] = recoveryTargets(ledger, "azure");
+  if (!target) throw Error("Missing acquisition recovery target");
+  const proof = {
+    kind: "source_recovery" as const,
+    run: "8",
+    id: target.item.id,
+    observation: "6",
+    source: target.source,
+    provider: "azure",
+    source_hash: hash,
+    catalog_version: hash,
+    assets: Array<string>(4).fill(hash),
+    at: latest,
+  };
+  applyEvent(ledger, proof);
+  expect(target.item.state).toBe("open");
+  applyEvent(ledger, { ...proof, at: "2026-12-11T00:00:00.000Z" });
+  expect(target.item.state).toBe("verified");
+  const outage = acquisition(4, 503, later);
+  expect(selectSelfHealTarget(outage, [], {}).skipped_providers[0]?.reason).toBe("transport");
+  const bounds = {
+    provider_id: "openai",
+    signals: [],
+    attempt: {
+      outcome: "rejected",
+      sources: [
+        {
+          source_id: "openai-models",
+          outcome: "fetch_failed",
+          acquisition_issue: "pagination_limit",
+        },
+      ],
+    },
+  };
+  const sibling = selectSelfHealTarget(
+    { ...report, providers: [bounds, ...report.providers] },
+    [],
+    { ...options, requireSourceEvidence: true },
+  );
+  expect(sibling.skipped_providers[0]?.reason).toBe("acquisition_limit");
+  expect(sibling.target?.source_id).toBe(source);
+});
+
+it("binds provider assembly recovery to the failed capture, published patch and complete partition", () => {
+  const provider = "nvidia";
+  const input = {
+    generated_at: at,
+    providers: [
+      {
+        provider_id: provider,
+        signals: [],
+        attempt: {
+          outcome: "rejected",
+          sources: [],
+          assembly_evidence_hash: hash,
+          validation_issue: { code: "model_count_drop", message: "A model was lost" },
+        },
+      },
+    ],
+  };
+  const result = selectSelfHealTarget(input, [], {
+    requireSourceEvidence: true,
+    evidenceFiles: [
+      {
+        source_id: "provider-nvidia",
+        source_hash: hash,
+        sha256: "c".repeat(64),
+        relative_path: "assembly.json.gz",
+      },
+    ],
+  });
+  if (!result.target) throw Error("Missing assembly target");
+  const ledger = incidentLedger.parse({ incidents: {}, attempts: {} });
+  const id = continuationIdentity(result.target);
+  applyEvent(ledger, observations(result, at, "5", "4", 1));
+  expect(assemblyTargets(ledger, provider)).toHaveLength(0);
+  const repair = { run: "5", patch: hash, revision: "b".repeat(40) };
+  applyEvent(ledger, {
+    kind: "attempt",
+    id,
+    at: later,
+    inputs: repairInputs(result.target),
+    outcome: "auto_push",
+    ...repair,
+  });
+  expect(assemblyTargets(ledger, provider)).toHaveLength(1);
+  const catalog = {
+    generated_at: latest,
+    catalog_version: hash,
+    sources: [],
+    models: ["a", "b"].map((uid) => ({ provider_id: provider, uid, source_refs: [] })),
+  };
+  const exported = (uids: string[]) => ({
+    generated_at: latest,
+    catalog_version: hash,
+    models: [{ variants: uids.map((uid) => ({ uid })) }],
+  });
+  expect(publishedAssembly(provider, catalog, exported(["a"]), undefined)).toBe(false);
+  expect(publishedAssembly(provider, catalog, exported(["b", "a"]), undefined)).toBe(true);
+  const event = {
+    kind: "assembly_recovery" as const,
+    provider,
+    id,
+    at: latest,
+    run: "6",
+    observation: "5",
+    assembly_hash: hash,
+    repair,
+    catalog_version: hash,
+    assets: [hash, hash],
+  };
+  applyEvent(ledger, { ...event, assembly_hash: "d".repeat(64) });
+  applyEvent(ledger, { ...event, repair: { ...repair, revision: "c".repeat(40) } });
+  expect(ledger.incidents[id]?.state).toBe("awaiting_publication");
+  applyEvent(ledger, event);
+  expect(ledger.incidents[id]).toMatchObject({ state: "verified", proof: "6" });
 });
 
 it("checks the repaired source in the actual consumer partition, including every owned variant", () => {

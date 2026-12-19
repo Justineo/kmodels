@@ -5,9 +5,9 @@ import { providerModelSchema } from "./schema.ts";
 import { providerValidationIssueSchema } from "./validation.ts";
 import { sourceContractEvidenceSchema, maxContractFindings } from "./source-contract.ts";
 import {
+  acquisitionFailureSchema,
   dependencyFailureSchema,
   maxDependencyFailures,
-  sourceRetryFailureSchema,
 } from "./source-failure.ts";
 import {
   sourcePricingExtractionSchema,
@@ -41,9 +41,7 @@ export const sourceRefreshAttemptSchema = z.object({
     .string()
     .regex(/^[0-9a-f]{16}$/u)
     .optional(),
-  http_status: z.number().int().min(100).max(599).optional(),
-  response_byte_limit: z.number().int().positive().optional(),
-  retry_failure: sourceRetryFailureSchema.optional(),
+  ...acquisitionFailureSchema.shape,
   dependency_failures: z.array(dependencyFailureSchema).max(maxDependencyFailures).optional(),
   dependency_failures_omitted: z.number().int().positive().optional(),
   consecutive_failures: z.number().int().positive().optional(),

@@ -104,7 +104,7 @@ function buildTaskPrompt(
     "Rules:",
     `1. Read the relevant sections of docs/self-heal.md and docs/providers/${target.provider_id}.md. Use targeted excerpts to keep model context small.`,
     "2. Inspect the bound official public evidence for the listed sources. Extract the relevant sections or fields before printing them.",
-    "3. Fix the demonstrated root cause in provider-owned files. Put regressions in provider-owned tests. In manifests.ts, only update existing extractorVersion strings for this provider.",
+    "3. Fix the demonstrated root cause in provider-owned files. Put regressions in provider-owned tests. In manifests.ts, bump the existing extractorVersion literal for each affected source. Change no other manifest bytes.",
     "4. Never weaken or remove minModels/minDocuments thresholds, skip tests, use `any`, or touch `src/catalog/transport/`, `.github/`, `scripts/self-heal/`, `packages/`, or `data/`.",
     "5. Missing source facts must stay unknown (never zero/free).",
     "For pricing findings, compare the original cell, amount, unit, model version and conditions. Check neighboring labels and contradictory evidence. Preserve each quote and prove the normalized result using the bound replay. If the mapping is ambiguous, explain the missing evidence and leave it unresolved.",
@@ -226,6 +226,18 @@ async function readAgentUsage(path: string): Promise<{
   } catch {
     return { known: false, input_tokens: null, output_tokens: null, estimated_usd: null };
   }
+}
+
+function improvesPartialReplay(
+  candidate: Record<string, number>,
+  retained: Record<string, number> | undefined,
+): boolean {
+  // A candidate that passed every replay outranks any partial improvement.
+  if (!retained) return false;
+  return (
+    Object.entries(retained).every(([key, delta]) => (candidate[key] ?? -1) >= delta) &&
+    Object.entries(candidate).some(([key, delta]) => delta > (retained[key] ?? 0))
+  );
 }
 
 export async function runGenerate(options: {
@@ -541,21 +553,21 @@ export async function runGenerate(options: {
       const verificationRequired = verdict.replay_unavailable === true;
       // A transient replay failure cannot establish that the latest edits improve on the
       // saved candidate. Send the already captured progress to the independent verifier.
-      if (verificationRequired && retainedReductions !== undefined) {
+      if (verificationRequired && producedProposal) {
         finalStatus = "partial_patch";
         finalError = verdict.violations.join("\n");
         break;
       }
       const partial = verdict.partial_replay;
+      // With validation disabled locally, this feedback is only returned after
+      // a complete replay missing the manifest version. Preserve the diff while
+      // retrying, including when the remaining allowance cannot fund another turn.
+      const replayedWithFeedback =
+        !!verdict.validation_feedback && verdict.replayed_sources.length > 0;
       const keepPartial =
-        partial !== undefined &&
-        (retainedReductions === undefined ||
-          (Object.entries(retainedReductions).every(
-            ([key, delta]) => (partial[key] ?? -1) >= delta,
-          ) &&
-            Object.entries(partial).some(
-              ([key, delta]) => delta > (retainedReductions?.[key] ?? 0),
-            )));
+        replayedWithFeedback ||
+        (partial !== undefined &&
+          (!producedProposal || improvesPartialReplay(partial, retainedReductions)));
       const patch =
         verdict.ok || verificationRequired || keepPartial
           ? captureCandidatePatch(cwd, baseSha, verdict.changed_files)
@@ -626,10 +638,7 @@ export async function runGenerate(options: {
         ? roundUsd(totalEstimatedUsd)
         : null;
     finalUsage = usageReportSchema.parse({
-      status:
-        producedProposal && retainedReductions && finalStatus === "no_patch"
-          ? "partial_patch"
-          : finalStatus,
+      status: producedProposal && finalStatus === "no_patch" ? "partial_patch" : finalStatus,
       ...(generateRunAttempt === undefined ? {} : { generate_run_attempt: generateRunAttempt }),
       usage_known:
         allUsageKnown &&

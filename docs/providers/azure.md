@@ -226,7 +226,11 @@ to UTC through the shared validity contract. Missing starts remain absent; inval
 strings keep the affected quote raw with its known scope and amount. Structurally invalid rows
 retain the existing row-local contract diagnostics. No end is inferred from another row, an
 omission or snapshot replacement. `effectiveEndDate` remains raw evidence until its boundary
-semantics are independently established.
+semantics are independently established. Adding a strictly future end timestamp to an
+already active quote preserves current coverage only when the same model, native meter,
+region, scope, literal start, unit, currency and amount still match. This check applies
+only before that timestamp. A previously observed end changing or disappearing, or a
+quote vanishing after the stated end, still requires investigation.
 
 Exact cache-write TTL columns qualify variants of `cache_write_text`. Preserve 300/3600-second
 conditions alongside region, deployment and context. No usage quantity is required for their unit
@@ -402,7 +406,7 @@ placeholders such as `Pending` before they can enter a numeric fact.
 
 - Retail Prices retries honor both `Retry-After` and
   `x-ms-ratelimit-retailPrices-retry-after`, taking the longer valid wait when both are present.
-  A successful page that reports zero remaining requests also delays its continuation, using
+  A page that reports zero remaining requests delays its retry or continuation, using
   the same headers or the observed one-minute window when a wait is unspecified. Only the public
   pricing source spends this quota. A throttled page is retried in place, including the reviewed
   `Too many requests` body returned with HTTP 200. A cooldown beyond the shared request budget
@@ -413,7 +417,10 @@ placeholders such as `Pending` before they can enter a numeric fact.
   Each page must report an item count consistent with its rows and an explicit next link or
   terminal null. Continuations preserve the reviewed API version, currency and consumption filter
   and advance by the number of returned rows. Missing or inconsistent pagination fails the source
-  with contract evidence.
+  with contract evidence. The per-response manifest limit applies to each page. The complete
+  bundle shares the decoded replay ceiling of 128 MiB, with at most 2,048 pages and a
+  minimum work charge of 1 KiB per row. The parser enforces the same row cap. A short page
+  or an exhausted budget never substitutes for the terminal marker.
 - A pricing `source_unavailable` outcome can also wrap a parser rejection after a successful
   fetch. Inspect the underlying warning and replay the Retail parser before diagnosing transport.
   The public feed includes model SKUs absent from the documented catalog and versionless rows

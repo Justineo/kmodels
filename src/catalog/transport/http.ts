@@ -13,6 +13,10 @@ import {
 const execute = promisify(execFile);
 export const sourceRetryBudgetMs = 5 * 60_000;
 
+export function retryableStatus(status: number): boolean {
+  return status === 408 || status === 429 || status >= 500;
+}
+
 export type TransportAuth =
   | { scheme: "bearer"; env: string }
   | { scheme: "header"; env: string; header: string }
@@ -34,8 +38,8 @@ export interface TransportSource {
 export class TransientFetchError extends SourceFetchError {
   retryAfter: number;
 
-  constructor(message: string, retryAfter = 0, status?: number) {
-    super(message, status);
+  constructor(message: string, retryAfter = 0, status?: number, issue?: "rate_limit") {
+    super(message, status, issue ?? (status === undefined ? "transport" : undefined));
     this.retryAfter = retryAfter;
   }
 }
@@ -43,8 +47,9 @@ export class TransientFetchError extends SourceFetchError {
 export async function retryTransient<T>(
   operation: (attempt: number) => Promise<T>,
   request?: string,
+  notAfter = Infinity,
 ): Promise<T> {
-  const deadline = Date.now() + sourceRetryBudgetMs;
+  const deadline = Math.min(Date.now() + sourceRetryBudgetMs, notAfter);
   for (let attempts = 1; ; attempts += 1) {
     try {
       return await operation(attempts);
@@ -54,8 +59,9 @@ export async function retryTransient<T>(
       let detail: Omit<SourceRetryFailure, "request" | "attempts"> = { reason: "attempt_limit" };
       if (attempts < 3) {
         const delay = error.retryAfter || Math.floor(Math.random() * (500 * 2 ** (attempts - 1)));
-        const remaining = deadline - Date.now();
-        if (delay <= remaining) {
+        const now = Date.now();
+        const remaining = deadline - now;
+        if (delay <= remaining && now + delay < notAfter) {
           await wait(delay);
           continue;
         }
@@ -71,6 +77,10 @@ export async function retryTransient<T>(
   }
 }
 
+export function retailQuotaExhausted(response: Response): boolean {
+  return response.headers.get("x-ms-ratelimit-remaining-retailprices-requests")?.trim() === "0";
+}
+
 export function retryDelay(response: Response): number {
   let delay = 0;
   for (const header of ["retry-after", "x-ms-ratelimit-retailprices-retry-after"]) {
@@ -83,7 +93,8 @@ export function retryDelay(response: Response): number {
       if (Number.isFinite(date)) delay = Math.max(delay, date - Date.now());
     }
   }
-  return delay;
+  // Retail Prices can report quota exhaustion without a reset delay on both 200 and 429.
+  return !delay && retailQuotaExhausted(response) ? 60_000 : delay;
 }
 
 export function checkedUrl(
@@ -239,61 +250,79 @@ export async function cloudJson(
   headers: readonly string[],
   options: {
     form?: readonly { name: string; value: string }[];
+    request?: string;
+    deadline?: number;
     authentication?: true;
     onSuccess?: (response: Response) => void;
   } = {},
 ): Promise<unknown> {
-  return retryTransient(async () => {
-    let response: Response;
-    try {
-      response = await runCurl(url, {
-        headers,
-        maxResponseBytes,
-        maxTimeSeconds: 60,
-        connectTimeoutSeconds: 10,
-        ...(options.form === undefined ? {} : { form: options.form }),
-      });
-    } catch (error) {
-      throw curlTransportFailure(error, label, maxResponseBytes);
-    }
-    const body = await response.text();
-    if (Buffer.byteLength(body) > maxResponseBytes)
-      throw new ResponseByteLimitError(maxResponseBytes);
-    if (response.status === 429 || response.status >= 500)
-      throw new TransientFetchError(
-        `${label} HTTP ${response.status}`,
-        retryDelay(response),
-        response.status,
-      );
-    if (!response.ok) {
-      let code: string | undefined;
+  return retryTransient(
+    async () => {
+      const remainingMs = (options.deadline ?? Infinity) - Date.now();
+      if (remainingMs <= 0)
+        throw new SourceFetchError(
+          `${label} exceeded pagination time budget at ${options.request}`,
+          undefined,
+          "pagination_limit",
+        );
+      let response: Response;
       try {
-        const parsed: unknown = JSON.parse(body);
-        if (parsed !== null && typeof parsed === "object") {
-          const error = Reflect.get(parsed, "error");
-          if (typeof error === "string" && /^[a-z][a-z0-9_]+$/.test(error)) code = error;
-        }
-      } catch {
-        // The status remains sufficient when the error body is not JSON.
+        response = await runCurl(url, {
+          headers,
+          maxResponseBytes,
+          maxTimeSeconds: Math.min(60, remainingMs / 1000),
+          connectTimeoutSeconds: 10,
+          ...(options.form === undefined ? {} : { form: options.form }),
+        });
+      } catch (error) {
+        throw curlTransportFailure(error, label, maxResponseBytes);
       }
-      throw new SourceFetchError(
-        `${label} HTTP ${response.status}${code === undefined ? "" : ` (${code})`}`,
-        response.status,
-      );
-    }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(body);
-    } catch {
-      if (/^Too many requests\b/i.test(body.trim()))
-        throw new TransientFetchError(`${label} was throttled`, retryDelay(response));
-      if (options.authentication === true)
-        throw new Error("Authentication service returned invalid JSON");
-      throw new SourceContractError(label, invalidJsonContractEvidence());
-    }
-    options.onSuccess?.(response);
-    return parsed;
-  });
+      const body = await response.text();
+      if (Buffer.byteLength(body) > maxResponseBytes)
+        throw new ResponseByteLimitError(maxResponseBytes);
+      if (retryableStatus(response.status))
+        throw new TransientFetchError(
+          `${label} HTTP ${response.status}`,
+          retryDelay(response),
+          response.status,
+        );
+      if (!response.ok) {
+        let code: string | undefined;
+        try {
+          const parsed: unknown = JSON.parse(body);
+          if (parsed !== null && typeof parsed === "object") {
+            const error = Reflect.get(parsed, "error");
+            if (typeof error === "string" && /^[a-z][a-z0-9_]+$/.test(error)) code = error;
+          }
+        } catch {
+          // The status remains sufficient when the error body is not JSON.
+        }
+        throw new SourceFetchError(
+          `${label} HTTP ${response.status}${code === undefined ? "" : ` (${code})`}`,
+          response.status,
+        );
+      }
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(body);
+      } catch {
+        if (/^Too many requests\b/i.test(body.trim()))
+          throw new TransientFetchError(
+            `${label} was throttled`,
+            retryDelay(response),
+            undefined,
+            "rate_limit",
+          );
+        if (options.authentication === true)
+          throw new Error("Authentication service returned invalid JSON");
+        throw new SourceContractError(label, invalidJsonContractEvidence());
+      }
+      options.onSuccess?.(response);
+      return parsed;
+    },
+    options.request,
+    options.deadline,
+  );
 }
 
 export async function readLimited(response: Response, limit: number): Promise<string> {
