@@ -7252,8 +7252,26 @@
       "evidence": "8a5459e5c36a199465e4c94a919dea4686ecbaa99cdb206e7da3efe555782602",
       "sample": "eca7d3693370b608959e9975943bd271f011960da55bebb72da49437bd8f6b32",
       "reserved_usd": 0.09686,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.010789,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "gpt-image-2.5-flare",
+          "source": "samples.0.official.Max request (characters)",
+          "target": "samples.0.published.0.limits",
+          "observation": "The official row gives a maximum request size of 4,000 characters. The unversioned export exposes the image-generation endpoint but has an empty limits object, and the dated variant also has an empty limits object. Catalog users cannot discover the character limit from either variant.",
+          "counterevidence": "An endpoint-level or inherited export field that exposes the same 4,000-character limit for this model would refute the omission. Documentation showing that the limit applies only to a different endpoint, version, or deployment would narrow or refute the finding. The supplied quotas excerpt does not independently confirm the model-specific limit.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "Qwen3-32B",
+          "source": "samples.2.official.Approach",
+          "target": "samples.2.published.0.capabilities.fine_tuning",
+          "observation": "The official row specifies managed supervised fine-tuning (SFT) and explicitly marks programmed training unsupported. The fine-tuning overview independently repeats that distinction for Qwen3-32B. The export retains only fine_tuning: true, so users can discover that fine-tuning exists but cannot tell which training approach is supported.",
+          "counterevidence": "A linked public training profile for this exact model that exposes managed SFT and excludes programmed training would refute the information loss. The pricing excerpt lists Global and Data Zone entries, but those entries do not identify the training approach or establish a billable rate.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
