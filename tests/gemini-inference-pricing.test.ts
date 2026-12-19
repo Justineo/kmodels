@@ -148,7 +148,7 @@ const context: Selector = {
 const paid = condition("account_eligibility", "paid_tier");
 const standard = condition("served_service_tier", "standard");
 
-it("derives dated text write rates only for corroborated paid online tiers", async () => {
+it("derives corroborated paid cache write rates when the caching display name omits the version", async () => {
   const reference = await readFile(
     new URL("./fixtures/gemini/pricing-current-programs.txt", import.meta.url),
     "utf8",
@@ -182,7 +182,7 @@ it("derives dated text write rates only for corroborated paid online tiers", asy
           intro +
           "## Implicit caching\n\n" +
           transition +
-          ".\n\n| Gemini 4 Argon (`gemini-4-argon`) | 4,096 | 95% (all tiers) | None |\n\n" +
+          ".\n\n| Gemini Argon (`gemini-4-argon`) | 4,096 | 95% (all tiers) | None |\n\n" +
           "## Upcoming Gemini 4 caching and pricing changes\n\n### What changes on January 12, 2027\n\n" +
           "* Paid cache writes: Tokens written to the cache are billed at 1.25x your service tier's base input rate. You can turn off cache writes on any request.\n\n### What stays the same\n\n" +
           (excludeBatch

@@ -1226,7 +1226,7 @@ function scheduledCacheWrites(
   const changes = studioSection(update ?? "", "What stays the same", 3);
   const counts = new Map<string, number>();
   for (const [, id] of (eligible ?? "").matchAll(
-    /^\| Gemini 4 [^|\n]+ \(\x60(gemini-4-[\w.-]+)\x60\) \|/gm,
+    /^\| [^|\n]+ \(\x60(gemini-4-[\w.-]+)\x60\) \|/gm,
   )) {
     if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
   }

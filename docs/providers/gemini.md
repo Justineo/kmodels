@@ -274,8 +274,9 @@ and cannot make independently known generation rates unknown.
 For AI Studio pricing, a plain tier heading immediately above an embedded table carries the
 same scope as its corresponding template tab. The pricing notice and the
 [caching guide](https://aistudio.google.com/docs/caching) must agree on the start date and
-multiplier for Gemini 4 writes. A unique implicit-cache row identifies the exact model
-independently of the read discount. Use the
+multiplier for Gemini 4 writes. A unique implicit-cache row identifies the model by its
+exact `gemini-4-*` ID, not its display name or read discount. A neighboring row without
+a version-qualified ID does not establish eligibility for the write surcharge. Use the
 paid tier's matching text input rate for written tokens only. Standard, Priority and Flex stay
 separate. Batch, reads, ordinary input and storage retain their own rules. Keep the published
 date precision and require an explicit observation time to resolve a future rate.
