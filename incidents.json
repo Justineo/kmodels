@@ -7333,8 +7333,26 @@
       "evidence": "05b94144866ee1a91a250c041d526ea62e13c337db4abcb06ec1535ef534b944",
       "sample": "2771d13404edc154b5b12913bceb66e8347e877badc6116342448738e47ec61b",
       "reserved_usd": 0.079305,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.008457,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "inkling-2-small",
+          "source": "official.Context (free / paid)",
+          "target": "published.0.limits.context_tokens",
+          "observation": "The provider lists \"64K / 256K\" for free and paid access, respectively. The global catalog exports only 262144 tokens, preserving the paid maximum but omitting the lower free-tier limit. Free-tier users could plan requests that exceed their available context window.",
+          "counterevidence": "The first-party models API also reports 262144 as the model maximum, and the model page notes that dedicated endpoint limits can differ. The finding would be refuted if the public field is explicitly defined as the maximum across tiers and the free-tier limit is surfaced separately, or if current first-party documentation establishes that 64K no longer applies.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "inkling-2-small",
+          "source": "first_party_documents.0.capabilities.reasoning",
+          "target": "published.0.capabilities.effort_control",
+          "observation": "The native row marks reasoning as supported and describes it as \"configurable reasoning\"; the linked first-party model page repeats that description. The export marks reasoning true but effort_control unknown, so clients cannot discover the advertised configurability through that capability field.",
+          "counterevidence": "Neither excerpt identifies a request parameter or supported effort levels. If configurability means only toggling reasoning, applies only to a different endpoint scope, or otherwise falls outside the catalog's effort_control definition, unknown is appropriate.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
