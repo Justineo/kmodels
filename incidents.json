@@ -67,13 +67,13 @@
         "64e4eeb94d609f6134ada108ffacf3bd62b55bd745d8e37fab3f02e9ebdd6bbc",
         "ce9ac1b7d3cf27afb0ac18aad025984e5b66f7740f37e60b65a626637f5494a6"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-19T06:03:30.928Z",
       "run": "50453228082",
       "refresh": "50452095750",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "67aae060f0f38101e75e02b010d8ed3e3fc4f6c2fa3e428b623e1f63d86ef7f4",
         "ce9ac1b7d3cf27afb0ac18aad025984e5b66f7740f37e60b65a626637f5494a6"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-19T06:03:30.928Z",
       "run": "50453228082",
       "refresh": "50452095750",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "53551f3360449de5fff9b47050a2d8f13ea4577eb7888149d0e1df0e0acd18d7",
         "ce9ac1b7d3cf27afb0ac18aad025984e5b66f7740f37e60b65a626637f5494a6"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-19T06:03:30.928Z",
       "run": "50453228082",
       "refresh": "50452095750",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -7204,7 +7204,20 @@
           "target": "published.0.catalog_overview",
           "observation": "Meta's pricing excerpt lists muse-spark-1.3 in Standard mode at $1.25 per 1M input tokens and $4.25 per 1M output tokens. The exported API ID is muse-spark-1.3 and its description identifies Standard mode, but both request-token meters are marked different_deployment and the overview shows neither rate. Users cannot see the documented Standard-mode prices for this variant.",
           "counterevidence": "A deployment mapping showing that this export serves a different endpoint or billing scope would refute the omission. The cheaper Contributor rates apply to the separately named muse-spark-1.3-contributor variant; the $0.15 Standard cached-input rate is a different meter.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "50453228082",
+            "at": "2026-12-19T06:16:49.735Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-108bb77bef90ce9a8a2d",
+              "url": "https://dev.meta.ai/docs/muse-glimmer",
+              "hash": "598091c131896e66e0c930df6167014e0942984ad735c73f9431e84db05eb31f",
+              "excerpt": " Muse Glimmer Muse Glimmer is Meta's open-weight multimodal model line for agentic and coding work on your own hardware. Each version is a 30-billion-parameter dense model that reads text and images, reasons before it answers, and ships with open weights. Versions Muse Glimmer comes in two versions. Both stay available to download: Muse Glimmer 1.5: the latest version, distilled from Muse Wonder. It adds video input, a 1,048,576-token context window, quantization-aware NVFP4 and INT4 checkpoints, and the Muse Spark Open chat format. Recommended for new work. Muse Glimmer 1.0: the first version, distilled from Muse Spark, with text and image input. Muse Glimmer 1.5Muse Glimmer 1.0Parameters30B, dense30B, denseInputText, images, and videoText and imagesOutputTextTextContext window1,048,576 t"
+            }
+          ]
         },
         {
           "model_id": "muse-spark-1.2",
@@ -7212,7 +7225,20 @@
           "target": "published.0.catalog_overview",
           "observation": "Meta's pricing excerpt lists muse-spark-1.2 in Standard mode at $1.25 per 1M input tokens and $4.25 per 1M output tokens. The exported API ID is muse-spark-1.2 and its description identifies Standard mode, but both request-token meters are marked different_deployment and the overview shows neither rate. Users cannot see the documented Standard-mode prices for this variant.",
           "counterevidence": "A deployment mapping showing that this export serves a different endpoint or billing scope would refute the omission. The cheaper Contributor rates apply to the separately named muse-spark-1.2-contributor variant; the $0.15 Standard cached-input rate is a different meter.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "50453228082",
+            "at": "2026-12-19T06:16:49.735Z",
+            "strategy": 2
+          },
+          "research": [
+            {
+              "key": "link-108bb77bef90ce9a8a2d",
+              "url": "https://dev.meta.ai/docs/muse-glimmer",
+              "hash": "598091c131896e66e0c930df6167014e0942984ad735c73f9431e84db05eb31f",
+              "excerpt": " Muse Glimmer Muse Glimmer is Meta's open-weight multimodal model line for agentic and coding work on your own hardware. Each version is a 30-billion-parameter dense model that reads text and images, reasons before it answers, and ships with open weights. Versions Muse Glimmer comes in two versions. Both stay available to download: Muse Glimmer 1.5: the latest version, distilled from Muse Wonder. It adds video input, a 1,048,576-token context window, quantization-aware NVFP4 and INT4 checkpoints, and the Muse Spark Open chat format. Recommended for new work. Muse Glimmer 1.0: the first version, distilled from Muse Spark, with text and image input. Muse Glimmer 1.5Muse Glimmer 1.0Parameters30B, dense30B, denseInputText, images, and videoText and imagesOutputTextTextContext window1,048,576 t"
+            }
+          ]
         }
       ]
     }
