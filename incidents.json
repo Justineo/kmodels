@@ -7859,8 +7859,18 @@
       "evidence": "7da63e06b3703eaf6b977cbcd5c4cfa376aaf2c8d6fa21c1b9a4eed92f640368",
       "sample": "420f1acefc355501fcd6a2f0e971f6b8f1932102745b1773c6c4c6b781515fdc",
       "reserved_usd": 0.08785,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.007639,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "accounts/fireworks/models/rune",
+          "source": "first_party_documents.0.source_excerpt.truncated_preview",
+          "target": "capabilities.prompt_cache",
+          "observation": "The first-party pricing document says, “Cached input is 20% of the input rate,” and gives the exact model ID for the System One request. The published variant exposes the System One endpoint but marks prompt_cache as \"unknown\", leaving users unable to tell from the capability field that cached input is supported for that service.",
+          "counterevidence": "Documentation showing that the cached-input rate does not apply to this exact Rune variant on System One would refute the finding. An explicit catalog schema rule that reserves prompt_cache for caller-controlled caching, together with evidence that System One caching is automatic only, would also explain the field value.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
