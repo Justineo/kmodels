@@ -67,13 +67,13 @@
         "58b5df29b78be4d4d8e856dc709ace16f9d09b3e7ddb3e33056e29d003582ccf",
         "78144d4ac54b7c9d53fbdf29c554d445a51e1e2de05cd36b70872055fea3c2d6"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-20T03:03:15.067Z",
       "run": "50574492129",
       "refresh": "50573467414",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "ee0b6fe539c54bc97a630bfd09b6bf20763f4ee7a246e715a92b3e3a8a03b385",
         "78144d4ac54b7c9d53fbdf29c554d445a51e1e2de05cd36b70872055fea3c2d6"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-20T03:03:15.067Z",
       "run": "50574492129",
       "refresh": "50573467414",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "97c054582b5e3fa384439b8582e59a80bc1b964223eabad75dfe870ac970ccec",
         "78144d4ac54b7c9d53fbdf29c554d445a51e1e2de05cd36b70872055fea3c2d6"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-20T03:03:15.067Z",
       "run": "50574492129",
       "refresh": "50573467414",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3537,9 +3537,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 50509655300. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 50509655300. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2026-12-20T03:03:15.067Z",
       "first_seen_at": "2026-12-19T12:02:56.733Z",
       "recurrences": 0,
-      "at": "2026-12-20T03:03:15.067Z",
       "run": "50574492129",
       "refresh": "50573467414",
       "refresh_attempt": 1,
@@ -7868,7 +7868,20 @@
           "target": "capabilities.prompt_cache",
           "observation": "The first-party pricing document says, “Cached input is 20% of the input rate,” and gives the exact model ID for the System One request. The published variant exposes the System One endpoint but marks prompt_cache as \"unknown\", leaving users unable to tell from the capability field that cached input is supported for that service.",
           "counterevidence": "Documentation showing that the cached-input rate does not apply to this exact Rune variant on System One would refute the finding. An explicit catalog schema rule that reserves prompt_cache for caller-controlled caching, together with evidence that System One caching is automatic only, would also explain the field value.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "50574492129",
+            "at": "2026-12-20T03:15:56.115Z",
+            "strategy": 3
+          },
+          "research": [
+            {
+              "key": "link-d0ee31030c30ea10ca6a",
+              "url": "https://docs.fireworks.ai/api-reference/create-batch-inference-job.md",
+              "hash": "a73882a0eaedc8835fb3248e708f4b3c7fc398751e2fcf289a72b2ae13ea8d75",
+              "excerpt": "oring further. # Create Batch Inference Job > Create a batch inference job that runs a model over an input dataset and writes results to an output dataset, with an optional system prompt. ## OpenAPI ````yaml post /v1/accounts/{account_id}/batchInferenceJobs openapi: 3.1.0 info: title: Gateway REST API version: 10.90.0 servers: - url: https://api.fireworks.ai security: - BearerAuth: [] tags: - name: AccountService - name: DeploymentService - name: EvalService - name: Gateway - name: ModelService - name: SignalService - name: TrainingService paths: /v1/accounts/{account_id}/batchInferenceJobs: post: tags: - Gateway summary: Create Batch Inference Job operationId: Gateway_CreateBatchInferenceJob parameters: - name: batchInferenceJobId description: ID of the batch inference job. in: query requ"
+            }
+          ]
         }
       ]
     }
