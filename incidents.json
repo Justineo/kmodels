@@ -7957,8 +7957,18 @@
       "evidence": "e9a8b068834d2dc490e77335749bb42bf187e4a9d975a17559577013303cd6ea",
       "sample": "8d16068e477dc71266ab69ead32af18204a75f90db8bcaca41010efc24f97565",
       "reserved_usd": 0.0737,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.005952,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "huggingface-eqa-distilbert-base-uncased",
+          "source": "official.Task",
+          "target": "tasks",
+          "observation": "The native row says \"Question Answering\", and the public description repeats \"ProblemType: Question Answering\", but the structured tasks list is empty. Users filtering by task may miss this model even though its name and description identify the task.",
+          "counterevidence": "A public schema rule excluding question answering from the tasks taxonomy, or evidence that task filters index an equivalent structured field for this exact variant, would refute the claimed omission or its filtering impact. The sample contains no independent first-party document establishing either.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
