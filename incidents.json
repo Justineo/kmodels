@@ -8013,8 +8013,26 @@
       "evidence": "83c6677691e69ea00080319f8583adf8e834c67e6ce7ba6f9cf9ff0f328b0571",
       "sample": "8c58788c23b4ac8374dcd18f2eb5b9be51abbd4010de898a09d82f75a4717714",
       "reserved_usd": 0.09963,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.011444,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "qwen4-max",
+          "source": "first_party_documents.1.source_excerpt.truncated_preview",
+          "target": "capabilities.batch",
+          "observation": "The Batch inference documentation explicitly lists `qwen4-max` under China (Beijing) supported models for both text generation and image and video understanding. The public variant includes Beijing but reports batch as `unknown`, so users filtering for documented batch support may miss it. The excerpt establishes Beijing support, not support across all exported regions.",
+          "counterevidence": "An exact-variant exclusion for Beijing, or an authoritative catalog representation that already exposes this variant's Beijing batch support and defines the unscoped flag as unknown for mixed regional coverage, would refute the export gap.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "qwen3.7-plus",
+          "source": "first_party_documents.1.source_excerpt.truncated_preview",
+          "target": "capabilities.batch",
+          "observation": "The Batch inference documentation lists `qwen3.7-plus` under supported text-generation models in both Singapore (International) and China (Beijing); it also lists the model for multimodal batch inference in Singapore. The public variant includes both regions but reports batch as `unknown`, obscuring documented support in those deployments.",
+          "counterevidence": "Documentation showing that those entries resolve to a different API variant, or an authoritative regional capability representation that already exposes this support and intentionally leaves the unscoped flag unknown, would refute the export gap. Capability equivalence to a dated snapshot does not by itself show that the undated ID is unsupported.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
