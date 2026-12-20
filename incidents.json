@@ -7895,8 +7895,18 @@
       "evidence": "09b2cb70d09e4492d4888d3d8d76f5f58fa52010feb929b04a335ea8a36a066e",
       "sample": "85964556e62eff75788e8e83a7e7a9ac0506e6a3e5c0da60c0e359921b51eb10",
       "reserved_usd": 0.08202,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.007174,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "Prism-ML/Ternary-Bonsai-27B",
+          "source": "official",
+          "target": "catalog_overview",
+          "observation": "The native serverless chat row lists both input and output pricing per 1M tokens as \"Free\". The exported variant has no catalog_overview, so users cannot distinguish an explicitly free rate from unreported pricing. Cached input is listed as \"-\" and is not part of this finding.",
+          "counterevidence": "An alternate public representation of the same variant that supplies the free input and output rates under matching serverless conditions would refute the omission. First-party evidence that \"Free\" is a nonbillable reference scenario or applies to a different scope would refute the rate interpretation. The supplied dedicated-endpoint and fine-tuning documents describe different billing scopes and meters, so they neither confirm nor contradict these serverless inference rates.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
