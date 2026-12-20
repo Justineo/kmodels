@@ -7785,8 +7785,34 @@
       "evidence": "a40656a82312fe7e4963f8536b821ccfe380d02be30b309f53224f05b752009d",
       "sample": "968180783ba38353bf595c7f97d9fe5ddee99c8699403874fef238cd4b92403e",
       "reserved_usd": 0.07006,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.008662,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "jev-1.13.0",
+          "source": "official.Context length",
+          "target": "limits",
+          "observation": "The official row specifies \"64k per-request / 32k per-question\". The export preserves the 64,000-token request limit but omits the separate 32k per-question limit. Users validating against the export alone may accept a question that exceeds its limit even when the request fits.",
+          "counterevidence": "An exported field or applicable endpoint constraint that communicates the 32k per-question limit, or first-party documentation clarifying that this limit does not apply to the exported API variant.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "jev-1.14.0",
+          "source": "official.Context length",
+          "target": "limits",
+          "observation": "The official row specifies \"64k per-request / 32k per-question\", but the export exposes only \"context_tokens\": 64000. The state documentation confirms that a request can contain multiple questions evaluated independently; it does not establish that the request limit replaces the question limit. Users cannot infer the per-question limit from the exported value.",
+          "counterevidence": "An exported field or applicable endpoint constraint that communicates the 32k per-question limit, or first-party documentation clarifying that this limit does not apply to the exported API variant.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "jev-1.14.0",
+          "source": "official.Question types",
+          "target": "tasks.Box",
+          "observation": "The official row lists \"Choice, Score, Noul, Box\", while the export lists only \"classification\" and a generic structured-output flag. The feeder-watch cookbook independently states that \"Box questions need Jev 1.14 or later\"; the 1.13 official row omits Box even though both variants have the same exported tasks and structured-output flag. Users cannot tell from the export which variant supports Box questions.",
+          "counterevidence": "A model-specific public capability or API schema that identifies Box support for 1.14 and distinguishes it from 1.13.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
