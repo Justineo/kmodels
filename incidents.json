@@ -67,13 +67,13 @@
         "7f6384540e3c64e54698ed2c9961ff0b17e4b473a3a2aa9e1d6ce17e9b2c3f45",
         "411f6aa282e658d11794d3a9e5275cb6dd237a3977213368b26f3f5a41c42564"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-21T23:05:29.184Z",
       "run": "50923649351",
       "refresh": "50920672267",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "4aad53516ac55d0415a42258aaebc2376b0044b508e0d233f88519f93a784742",
         "411f6aa282e658d11794d3a9e5275cb6dd237a3977213368b26f3f5a41c42564"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-21T23:05:29.184Z",
       "run": "50923649351",
       "refresh": "50920672267",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "09e8f49598f68e42c78b8577cc75b13a2cbe3aea7af5577b9bfca4ec46fdf88f",
         "411f6aa282e658d11794d3a9e5275cb6dd237a3977213368b26f3f5a41c42564"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-21T23:05:29.184Z",
       "run": "50923649351",
       "refresh": "50920672267",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3556,9 +3556,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 50509655300. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 50509655300. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2026-12-21T23:05:29.184Z",
       "first_seen_at": "2026-12-19T12:02:56.733Z",
       "recurrences": 0,
-      "at": "2026-12-21T23:05:29.184Z",
       "run": "50923649351",
       "refresh": "50920672267",
       "refresh_attempt": 1,
@@ -3934,9 +3934,9 @@
       "blocker": "acquisition_limit",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: source_response_limit(together-model-cards/models/deepseek-v4-1-flash-1017 (Response exceeded byte limit (1048576 bytes)), together-model-cards/models/deepseek-v4-1-flash-1214 (Response exceeded byte limit (1048576 bytes)))",
       "next": "Review the measured response size and recapture within the approved limit.",
+      "at": "2026-12-21T23:05:29.184Z",
       "first_seen_at": "2026-12-21T19:02:02.477Z",
       "recurrences": 0,
-      "at": "2026-12-21T23:05:29.184Z",
       "run": "50923649351",
       "refresh": "50920672267",
       "refresh_attempt": 1,
@@ -8928,7 +8928,20 @@
           "target": "catalog_overview.output",
           "observation": "The first-party Serverless pricing excerpt identifies the exact API ID and lists \"$0.042 / $0.0084 / $0.00\" for US capacity with no premium. The public overview displays the first two amounts as input and cached input per 1M tokens but omits output. If the third column is output per 1M tokens, the omission hides an explicit $0.00 rate and leaves users unable to distinguish zero cost from an unpublished rate.",
           "counterevidence": "The full table could show that the third amount is not an output-token rate per 1M tokens, or that it applies to a different serving scope or billing condition than the displayed input and cache offers. The excerpt omits the column headings, and the separate public request-token rate record marks output unresolved.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "50923649351",
+            "at": "2026-12-21T23:20:25.595Z",
+            "strategy": 3
+          },
+          "research": [
+            {
+              "key": "link-d3652fc751730b2ed12b",
+              "url": "https://fireworks.ai/models/deepseek-ai/deepseek-v4p1-flash-1017/",
+              "hash": "658a10aa426650f6586aba7ceab0ddc5f6732bba37b4ea47052abcdec54cc891",
+              "excerpt": "ek-V4.1-Flash, delivering substantial improvements across reasoning, coding, agentic tasks, and visual benchmarks. Alongside these gains, the model reduces task execution time and output length, enabling users to complete tasks faster and at lower cost and advancing the performance–cost Pareto frontier across multiple agent harnesses.DeepSeek V4.1 Flash 1017 API FeaturesFine-tuningDocsDeepSeek V4.1 Flash 1017 can be customized with your data to improve responses. Fireworks uses LoRA to efficiently train and deploy your personalized modelServerlessDocsDeepSeek V4.1 Flash 1017 is available via Fireworks' serverless API, where you pay per token. There are several ways to call the Fireworks API, including Fireworks' Python client, the REST API, or OpenAI's Python client.On-demand DeploymentDoc"
+            }
+          ]
         }
       ]
     }
