@@ -538,8 +538,11 @@ function renderedCatalogDrafts(body: string, signal: (path: string) => void) {
     deprecated: "deprecated",
     retired: "retired",
   };
+  let definitions = 0;
   const drafts = [...rows].flatMap(([slug, row]): Draft[] => {
     if (catalogIdentitySchema.parse(row).modelIds.length === 0) return [];
+    // Count API-bearing definitions before checking the facets used for publication.
+    definitions += 1;
     const parsed = catalogModelSchema.safeParse(row);
     if (!parsed.success) {
       signal(`/models/${slug}`);
@@ -600,7 +603,7 @@ function renderedCatalogDrafts(body: string, signal: (path: string) => void) {
       },
     ];
   });
-  return { drafts, definitions: rows.size };
+  return { drafts, definitions };
 }
 
 function markdownDraft(sourceSlug: string, body: string): Draft | undefined {

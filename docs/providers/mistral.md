@@ -29,14 +29,16 @@ are discarded as out of scope rather than preserved as raw or unknown pricing.
 
 - The official [Models page](https://docs.mistral.ai/models) supplies the catalog through the
   serialized props of its model cards and retirement table. Extract the framed JSON statically.
-  Require exact card path agreement and a bounded inventory. A reference to a repeated card needs
-  a full observed row for that path. The first `modelIds` entry is canonical, with later entries
-  establishing API aliases. An empty list excludes weights-only records. These props supply
+  Require exact card path agreement. A reference to a repeated card needs a full observed row
+  for that path. Apply the inventory bounds to unique definitions with API IDs, including retired
+  definitions, before checking their other facets. Weights-only rows have an explicit empty
+  `modelIds` list and do not count toward either bound. The first `modelIds` entry is canonical,
+  with later entries establishing API aliases. These props supply
   lifecycle, modalities, features, context and fallback USD prices. Reviewed feature-to-route
   mappings follow the public API surfaces. Replacements resolve by exact slug to an independently
   observed callable model. The Markdown index now carries section headings without model links,
   and individual Markdown card paths can redirect to HTML. Historical Markdown and repository
-  bundles remain replayable.
+  bundles retain their indexed-document count checks.
 - Every indexed definition document must be present exactly once. A malformed definition is
   isolated and signaled without hiding recognized siblings. The first API name is canonical, later
   API names are aliases. An explicitly empty API-name list excludes a weights-only definition before

@@ -56,7 +56,7 @@ async function bundle() {
   };
 }
 
-it("collects the public HTML inventory and retirement table from their rendered model props", () => {
+it("bounds the public HTML inventory by API-bearing definitions, including retired models", () => {
   const current = { ...catalogSource, url: "https://docs.mistral.ai/models" };
   const active = {
     slug: "mistral-large-4-0",
@@ -89,10 +89,16 @@ it("collects the public HTML inventory and retirement table from their rendered 
     retiredAt: "2025-07-01T00:00:00.000Z",
     replacedBy: active,
   };
+  const earlier = {
+    ...retired,
+    slug: "codestral-23-12",
+    name: "Codestral 23.12",
+    modelIds: ["codestral-2312"],
+  };
   const weights = { slug: "ministral-3", modelIds: [] };
   const parse = (
     href: string,
-    historical: unknown[] = [retired],
+    historical: unknown[] = [retired, earlier],
     reference = "/models/mistral-large-4-0",
   ) => {
     const record = JSON.stringify([
@@ -117,21 +123,29 @@ it("collects the public HTML inventory and retirement table from their rendered 
     });
   };
   const { models } = parse("/models/mistral-large-4-0");
-  expect(models.map(({ model_id }) => model_id)).toEqual(["codestral-2405", "mistral-large-4"]);
-  expect(models[0]).toMatchObject({
+  expect(models.map(({ model_id }) => model_id)).toEqual([
+    "codestral-2312",
+    "codestral-2405",
+    "mistral-large-4",
+  ]);
+  expect(models.find(({ model_id }) => model_id === "codestral-2405")).toMatchObject({
     status: "retired",
     retired_at: "2025-07-01",
     replacement_model_ids: ["mistral-large-4"],
     pricing_state: "not_applicable",
   });
-  expect(models[1]).toMatchObject({
+  expect(models.find(({ model_id }) => model_id === "mistral-large-4")).toMatchObject({
     aliases: ["mistral-large-latest"],
     limits: { context_tokens: 1000000 },
     release_date: "2026-10-05",
     price_facts: [expect.objectContaining({ meter: "input_text", price: "0.7" })],
   });
   expect(() => parse("/models/unrelated")).toThrow("href and model slug disagree");
-  expect(() => parse("/models/mistral-large-4-0", [])).toThrow("count_outside_bounds");
+  expect(() => parse("/models/mistral-large-4-0", [retired])).toThrow("count_outside_bounds");
+  const malformedHosted = { slug: "unreviewed", modelIds: ["unreviewed"] };
+  expect(() => parse("/models/mistral-large-4-0", [retired, earlier, malformedHosted])).toThrow(
+    "count_outside_bounds",
+  );
   expect(() => parse("/models/mistral-large-4-0", [retired], "/models/unlisted")).toThrow(
     "referenced an unobserved model",
   );
