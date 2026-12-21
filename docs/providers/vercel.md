@@ -113,6 +113,8 @@ The model list is the exhaustive inventory and primary model-level price source.
 tagged `websocket-speech` declares streaming delivery; `websocket-realtime` and
 `websocket-transcription` declare realtime delivery. The original tag is retained as evidence.
 Speech type or audio output alone does not establish streaming.
+The list's `audited_zdr` and `strict_audited_zdr` are unconsumed privacy metadata, not aliases
+for `zdr` or evidence of a public model capability.
 
 The documented per-model endpoint API enriches exact route identity and route-specific rates.
 A public model page is fetched when the model-list price object is empty, contains only an
@@ -251,6 +253,16 @@ The denominator is read from the cell itself, so a priced
 sibling keeps its own published unit. When the page describes one route and its Input cell is empty,
 an exact summary quote per hour of audio supplies the same hourly input rate. An unrecognized denominator still rejects the page rather than
 silently dropping the model.
+The catalog and endpoint `transcription_option_pricing` rows retain their exact USD-per-second
+quotes, option, rate kind and recorded/streaming mode, with endpoint quotes scoped to their route.
+The speech-to-text guide corroborates Deepgram's model and mode scopes for Vercel provider keys.
+It bills add-ons once per rounded request or session, even for multichannel streaming, while
+the base rate bills each channel. Nova-3's multilingual rate replaces the base when higher;
+it is not an add-on. The guide's minute amounts do not convert exactly to the API amounts.
+The current duration binding does not establish the required option selectors, replacement or
+billable quantity, so these charges remain raw and the full tariff is incomplete. Independent
+base quotes remain intact. An option alone supplies no base quote (Flux General English), and
+recorded diarization described as included does not establish a separate zero rate.
 Speech models may also publish `speech_output_cost_per_second`, which bills generated audio rather
 than supplied input. Both the catalog entry and its endpoint may carry it; the amount becomes an
 `output_audio` quote with the `second` unit that binds to generated audio seconds per job. It stays

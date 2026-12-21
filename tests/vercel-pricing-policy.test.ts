@@ -6,6 +6,7 @@ import { assembleParsedProviderPricing } from "../src/catalog/pricing-adapter.ts
 import { vercelCommercialFacts } from "../src/catalog/vercel-commercial-source.ts";
 import { modelPricingView } from "../src/catalog/pricing-presentation.ts";
 import type { PricingReconciliationItem } from "../src/catalog/pricing-reconciliation.ts";
+import type { SourceContractEvidence } from "../src/catalog/source-contract.ts";
 import { normalizeVercelModelPage, normalizeVercelPricingScript } from "../src/catalog/fetch.ts";
 import { vercelPageSearchPrices } from "../src/catalog/vercel-pricing-contracts.ts";
 import { evaluateApplicability } from "../src/catalog/pricing-applicability.ts";
@@ -56,12 +57,14 @@ function parse(
   pricing: Record<string, unknown>,
   endpoints: readonly unknown[] = [],
   responseId = model.id,
-  metadata: Record<string, unknown> = {},
+  metadata: Partial<typeof model> & Record<string, unknown> = {},
   registry?: string,
   page?: Record<string, unknown>,
   capabilities?: unknown,
 ) {
   const diagnostics: PricingReconciliationItem[] = [];
+  const findings: SourceContractEvidence[] = [];
+  const item = { ...model, ...metadata, pricing };
   const result = parseSource({
     provider,
     source,
@@ -69,7 +72,7 @@ function parse(
     body: JSON.stringify({
       index: {
         url: source.url,
-        body: JSON.stringify({ object: "list", data: [{ ...model, ...metadata, pricing }] }),
+        body: JSON.stringify({ object: "list", data: [item] }),
       },
       documents: [
         ...(page === undefined
@@ -87,11 +90,11 @@ function parse(
           ? []
           : [
               {
-                url: source.url + "/" + model.id + "/endpoints",
+                url: source.url + "/" + item.id + "/endpoints",
                 body: JSON.stringify({
                   data: {
                     id: responseId,
-                    name: model.name,
+                    name: item.name,
                     created: 1,
                     released: 1,
                     description: "",
@@ -105,9 +108,164 @@ function parse(
       ],
     }),
     onPricingReconciliation: (item) => diagnostics.push(item),
+    onContractFinding: (finding) => findings.push(finding),
   });
-  return { result, diagnostics };
+  return {
+    result,
+    diagnostics,
+    payloadDiagnosticPaths: findings
+      .flatMap(({ diagnostics }) => diagnostics.map(({ path }) => path))
+      .filter((path) => !path.startsWith("/documents/")),
+  };
 }
+
+describe("Deepgram transcription option prices", () => {
+  const keyterm = {
+    cost_per_second: "0.00002167",
+    option: "keyterm",
+    rate_kind: "add_on",
+    streaming: true,
+  };
+  const base = "0.0000716666";
+  function transcript(
+    slug: string,
+    catalogOptions: unknown,
+    routeOptions: unknown,
+    amount?: string,
+  ) {
+    const id = `deepgram/${slug}`;
+    const basePrice =
+      amount === undefined ? {} : { transcription_duration_cost_per_second: amount };
+    const route = endpoint("deepgram", "0");
+    return parse(
+      { ...basePrice, transcription_option_pricing: catalogOptions },
+      [
+        {
+          ...route,
+          name: `deepgram | ${id}`,
+          pricing: {
+            ...route.pricing,
+            completion: "0",
+            ...basePrice,
+            transcription_option_pricing: routeOptions,
+          },
+        },
+      ],
+      id,
+      {
+        id,
+        owned_by: "deepgram",
+        type: "transcription",
+        modalities: { input: ["audio"], output: ["text"] },
+        zdr: "none",
+        audited_zdr: "some",
+        strict_audited_zdr: "all",
+      },
+    );
+  }
+
+  it.each([
+    {
+      slug: "nova-3",
+      amount: base,
+      rows: [
+        keyterm,
+        {
+          cost_per_second: "0.00008667",
+          option: "multilingual",
+          rate_kind: "base_rate",
+          streaming: false,
+        },
+        {
+          cost_per_second: "0.00009667",
+          option: "multilingual",
+          rate_kind: "base_rate",
+          streaming: true,
+        },
+      ],
+    },
+    {
+      slug: "nova-3-medical",
+      amount: base,
+      rows: [{ ...keyterm, streaming: false }],
+    },
+    { slug: "flux-general-en", amount: undefined, rows: [keyterm] },
+  ])(
+    "preserves the quoted option terms for $slug without inventing rates",
+    ({ slug, amount, rows }) => {
+      const { result, payloadDiagnosticPaths, diagnostics } = transcript(slug, rows, rows, amount);
+      const observed = result.models[0];
+      expect(payloadDiagnosticPaths).toEqual([]);
+      expect(observed).toMatchObject({
+        pricing_state: amount === undefined ? "unknown" : "numeric",
+      });
+      expect(
+        observed?.price_facts.map(({ meter, price, unit }) => ({ meter, price, unit })),
+      ).toEqual(
+        amount === undefined
+          ? []
+          : [
+              { meter: "input_audio", price: amount, unit: "second" },
+              { meter: "input_audio", price: amount, unit: "second" },
+            ],
+      );
+      const expected = ["catalog", "endpoint"].flatMap((scope) =>
+        rows.map((row) => ({
+          term_key: `${scope}_transcription_option`,
+          source_ref: source.id,
+          impact: "base_price",
+          reason: "unknown_applicability",
+          conditions: scope === "catalog" ? {} : { route_provider: "deepgram" },
+          raw: {
+            label: row.option,
+            amount: row.cost_per_second,
+            denomination: "USD",
+            unit: "second",
+            fragment: JSON.stringify(row),
+          },
+        })),
+      );
+      expect(observed?.raw_price_facts).toEqual(expected);
+      expect(
+        diagnostics.filter(
+          ({ reason_code }) => reason_code === "transcription_option_quote_preserved",
+        ),
+      ).toHaveLength(expected.length);
+      const partition = assembleParsedProviderPricing(
+        "vercel",
+        observedAt,
+        [{ source, ...result }],
+        result.models,
+      );
+      const terms = partition?.books
+        .find(({ book_key }) => book_key === `model:vercel/deepgram/${slug}`)
+        ?.offers.flatMap(({ terms }) => terms);
+      const observations = terms?.flatMap((term) =>
+        term.kind === "raw"
+          ? term.variants.flatMap(({ observations }) => observations.map(({ raw }) => raw))
+          : [],
+      );
+      expect(observations).toHaveLength(expected.length);
+      expect(observations).toEqual(expect.arrayContaining(expected.map(({ raw }) => raw)));
+    },
+  );
+
+  it("signals unreviewed option rows and keeps known siblings, base rates and routes", () => {
+    const { result, payloadDiagnosticPaths } = transcript(
+      "nova-3",
+      [keyterm, { ...keyterm, charge_per_channel: true }],
+      "unexpected",
+      base,
+    );
+    expect(payloadDiagnosticPaths).toEqual([
+      "/pricing/transcription_option_pricing/1",
+      "/endpoints/pricing/transcription_option_pricing",
+    ]);
+    expect(result.models[0]?.price_facts).toHaveLength(2);
+    expect(result.models[0]?.routes).toHaveLength(1);
+    expect(result.models[0]?.raw_price_facts).toHaveLength(1);
+  });
+});
 
 it("retains native pixel bands and only joins complete video input pairs", () => {
   const image = parse(

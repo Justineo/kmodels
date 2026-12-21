@@ -133,6 +133,13 @@ const videoTokenPricingSchema = z
       : [{ no_video_input: value.no_video_input, with_video_input: value.with_video_input }],
   );
 
+const transcriptionOptionSchema = z.strictObject({
+  cost_per_second: decimal,
+  option: z.string().min(1),
+  rate_kind: z.enum(["add_on", "base_rate"]),
+  streaming: z.boolean(),
+});
+
 const pricingSchema = tokenPriceSchema
   .extend({
     audio_input_token_cost: decimal.optional(),
@@ -147,6 +154,7 @@ const pricingSchema = tokenPriceSchema
     speech_input_character_cost: decimal.optional(),
     speech_output_cost_per_second: decimal.optional(),
     transcription_duration_cost_per_second: decimal.optional(),
+    transcription_option_pricing: z.unknown().optional(),
     realtime_client_message_cost: decimal.optional(),
     realtime_session_duration_cost_per_second: decimal.optional(),
     web_search: decimal.optional(),
@@ -216,6 +224,8 @@ const itemSchema = z.object({
   interleaved: z.unknown().optional(),
   no_training: z.unknown().optional(),
   zdr: z.unknown().optional(),
+  audited_zdr: z.unknown().optional(),
+  strict_audited_zdr: z.unknown().optional(),
   knowledge: z
     .string()
     .regex(/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/)
@@ -272,6 +282,7 @@ const endpointPricingSchema = endpointTokenPriceSchema
     speech_input_character_cost: decimal.optional(),
     speech_output_cost_per_second: decimal.optional(),
     transcription_duration_cost_per_second: decimal.optional(),
+    transcription_option_pricing: z.unknown().optional(),
     realtime_client_message_cost: decimal.optional(),
     realtime_session_duration_cost_per_second: decimal.optional(),
     peak_pricing: z.unknown().optional(),
@@ -1060,6 +1071,56 @@ function catalogRawPrices(item: Item, sourceId: string): SourceRawPricingFact[] 
   ];
 }
 
+function transcriptionOptionPrices(
+  value: unknown,
+  modelId: string,
+  input: Input,
+  routeProvider?: string,
+): SourceRawPricingFact[] {
+  if (value === undefined) return [];
+  const scope = routeProvider === undefined ? "catalog" : "endpoint";
+  const path = `${scope === "endpoint" ? "/endpoints" : ""}/pricing/transcription_option_pricing`;
+  const list = z.array(z.unknown()).safeParse(value);
+  if (!list.success) {
+    input.onContractFinding?.(contractExtensionEvidence([path]));
+    return [];
+  }
+  const facts: SourceRawPricingFact[] = [];
+  const unreviewed: string[] = [];
+  for (const [index, row] of list.data.entries()) {
+    const parsed = transcriptionOptionSchema.safeParse(row);
+    if (!parsed.success) {
+      unreviewed.push(`${path}/${index}`);
+      continue;
+    }
+    const { option, cost_per_second } = parsed.data;
+    // Option charges can change the total, but are not executable duration rates.
+    facts.push(
+      rawPricingFact(
+        input.source.id,
+        `${scope}_transcription_option`,
+        "base_price",
+        "unknown_applicability",
+        {
+          label: option,
+          amount: cost_per_second,
+          denomination: "USD",
+          unit: "second",
+          fragment: JSON.stringify(parsed.data),
+        },
+        routeProvider === undefined ? {} : { route_provider: routeProvider },
+      ),
+    );
+    input.onPricingReconciliation?.({
+      disposition: "raw",
+      reason_code: "transcription_option_quote_preserved",
+      sample: modelId,
+    });
+  }
+  if (unreviewed.length > 0) input.onContractFinding?.(contractExtensionEvidence(unreviewed));
+  return facts;
+}
+
 function endpointXSearchPrices(
   item: Item,
   endpoint: Endpoint,
@@ -1771,6 +1832,15 @@ function model(
       ...catalogRawFacts,
       ...routeRateGroups.flatMap(({ raw }) => raw),
       ...pagePricing.raw,
+      ...transcriptionOptionPrices(item.pricing.transcription_option_pricing, item.id, input),
+      ...endpointValues.flatMap(({ pricing, provider_name }) =>
+        transcriptionOptionPrices(
+          pricing.transcription_option_pricing,
+          item.id,
+          input,
+          provider_name,
+        ),
+      ),
     ],
   };
 }
