@@ -109,53 +109,58 @@ async function currentBatchDocuments() {
   };
 }
 
-it("binds the Batch guide's conditional ceilings only to cards with the linked beta row", async () => {
-  const bundle = await anthropicCardsBundle();
-  const { card, guide } = await currentBatchDocuments();
-  const example = {
-    url: opus46Url.replace("opus-4-6", "opus-5-5"),
-    body: card.body
-      .replace("title: Claude Opus 4.6", "title: Claude Opus 5.5")
-      .replaceAll("opus-4-6", "opus-5-5")
-      .replace(/^\| \[Max output \(Batch API, beta\)\].*\n/m, ""),
-  };
-  bundle.documents = [
-    ...bundle.documents.filter(({ url }) => url !== batchUrl),
-    card,
-    example,
-    guide,
-  ];
-  const { models } = parse(bundle);
-  const opus = models.find(({ model_id }) => model_id === "claude-opus-4-6");
-  expect(opus?.limits.max_output_tokens).toBe(128000);
-  const beta = opus?.limit_details?.find(({ claim }) => claim === "batch_output_beta");
-  expect(beta?.statements).toMatchObject(
-    (
-      [
-        [300000, true],
-        [128000, false],
-      ] as const
-    ).map(([tokens, present]) => ({
-      quantity: "output_tokens",
-      kind: "maximum",
-      tokens,
-      measurement: "per_response",
-      applicability: {
-        endpoint: "v1/messages/batches",
-        beta_header: { name: "anthropic-beta", value: betaHeader, present },
-      },
-    })),
-  );
-  expect(beta?.evidence).toMatchObject([
-    { document_url: opus46Url, excerpt: expect.stringContaining("300K tokens") },
-    { document_url: batchUrl, excerpt: expect.stringContaining("cap from 128,000 to 300,000.") },
-  ]);
-  // Being in both the common caption and the guide's example is not a substitute for the row.
-  const exampleModel = models.find(({ model_id }) => model_id === "claude-opus-5-5");
-  expect(exampleModel?.limit_details?.map(({ claim }) => claim)).toEqual(["card_limits"]);
-});
+it.each(["thinking#output-limits", "thinking/reference/configuration#output-limit"])(
+  "binds the Batch guide's conditional ceilings only to cards with the linked beta row (%s)",
+  async (outputLimitsReference) => {
+    const bundle = await anthropicCardsBundle();
+    const { card, guide } = await currentBatchDocuments();
+    guide.body = guide.body.replace("thinking#output-limits", outputLimitsReference);
+    const example = {
+      url: opus46Url.replace("opus-4-6", "opus-5-5"),
+      body: card.body
+        .replace("title: Claude Opus 4.6", "title: Claude Opus 5.5")
+        .replaceAll("opus-4-6", "opus-5-5")
+        .replace(/^\| \[Max output \(Batch API, beta\)\].*\n/m, ""),
+    };
+    bundle.documents = [
+      ...bundle.documents.filter(({ url }) => url !== batchUrl),
+      card,
+      example,
+      guide,
+    ];
+    const { models } = parse(bundle);
+    const opus = models.find(({ model_id }) => model_id === "claude-opus-4-6");
+    expect(opus?.limits.max_output_tokens).toBe(128000);
+    const beta = opus?.limit_details?.find(({ claim }) => claim === "batch_output_beta");
+    expect(beta?.statements).toMatchObject(
+      (
+        [
+          [300000, true],
+          [128000, false],
+        ] as const
+      ).map(([tokens, present]) => ({
+        quantity: "output_tokens",
+        kind: "maximum",
+        tokens,
+        measurement: "per_response",
+        applicability: {
+          endpoint: "v1/messages/batches",
+          beta_header: { name: "anthropic-beta", value: betaHeader, present },
+        },
+      })),
+    );
+    expect(beta?.evidence).toMatchObject([
+      { document_url: opus46Url, excerpt: expect.stringContaining("300K tokens") },
+      { document_url: batchUrl, excerpt: expect.stringContaining("cap from 128,000 to 300,000.") },
+    ]);
+    expect(beta?.evidence[1]?.excerpt).toContain(`/build-with-claude/${outputLimitsReference}`);
+    // Being in both the common caption and the guide's example is not a substitute for the row.
+    const exampleModel = models.find(({ model_id }) => model_id === "claude-opus-5-5");
+    expect(exampleModel?.limit_details?.map(({ claim }) => claim)).toEqual(["card_limits"]);
+  },
+);
 
-it.each(["cap", "header", "scope", "declaration"])(
+it.each(["cap", "header", "scope", "link", "declaration"])(
   "withholds the Batch claim but keeps the sync limit when %s evidence disagrees",
   async (conflict) => {
     const bundle = await anthropicCardsBundle();
@@ -164,6 +169,8 @@ it.each(["cap", "header", "scope", "declaration"])(
     if (conflict === "header") card.body = card.body.replace(betaHeader, "other-header");
     if (conflict === "scope")
       guide.body = guide.body.replace("only on the Message Batches API", "on both APIs");
+    if (conflict === "link")
+      guide.body = guide.body.replace("thinking#output-limits", "thinking/reference/configuration");
     if (conflict === "declaration") guide.body = guide.body.replace("Send the", "Never Send the");
     bundle.documents = [...bundle.documents.filter(({ url }) => url !== batchUrl), card, guide];
     const opus = parse(bundle).models.find(({ model_id }) => model_id === "claude-opus-4-6");

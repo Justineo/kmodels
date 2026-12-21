@@ -134,10 +134,12 @@ The same source owns optional `limit_details` in independent `card_limits` and
 `batch_output_beta` groups. The card's own ordinary output row requires the explicit synchronous
 Messages caption. The direct Claude API Batch guide owns the extended and standard Batch caps,
 exact beta header and Batch-only scope. When the guide names supported models, each name must
-resolve uniquely through an owned card title and its agreed Claude API ID. When it delegates model
-eligibility to the thinking guide's output limits table, which the card bundle does not fetch,
-the model's own linked `Max output (Batch API, beta)` row must establish eligibility and agree
-with the Batch guide. A guide example or shared card caption is not enough. Any beta declaration
+resolve uniquely through an owned card title and its agreed Claude API ID. The output limits
+table moved from the thinking guide's `thinking#output-limits` to
+`thinking/reference/configuration#output-limit`; both links express the same delegation, not
+model eligibility. The card bundle does not fetch that table, so the model's own linked
+`Max output (Batch API, beta)` row must establish eligibility and agree with the Batch guide.
+A guide example or shared card caption is not enough. Any beta declaration
 in the card caption must also agree. A contradiction withholds only the beta observation,
 preserving the independently known synchronous bound.
 The two documented Batch maxima carry the native Batch path and complementary structured

@@ -58,7 +58,7 @@ function batchOutputContract(body: string) {
   const names = legacy[0]?.[3]?.split(/,\s+(?:or\s+)?|\s+or\s+/);
   const scope = section.match(
     current.length > 0
-      ? /^ {0,3}Extended output works only on the Message Batches API\. Use a model that has a batches ceiling in the \[output limits table\]\(https:\/\/platform\.claude\.com\/docs\/en\/build-with-claude\/thinking#output-limits\)\.$/gm
+      ? /^ {0,3}Extended output works only on the Message Batches API\. Use a model that has a batches ceiling in the \[output limits table\]\(https:\/\/platform\.claude\.com\/docs\/en\/build-with-claude\/thinking(?:#output-limits|\/reference\/configuration#output-limit)\)\.$/gm
       : /^ {0,3}Extended output is available on the Message Batches API only, not the synchronous Messages API\.(?: It is available on the Claude API and Claude Platform on AWS\.)?$/gm,
   );
   if (
