@@ -140,8 +140,11 @@ table moved from the thinking guide's `thinking#output-limits` to
 model eligibility. The card bundle does not fetch that table, so the model's own linked
 `Max output (Batch API, beta)` row must establish eligibility and agree with the Batch guide.
 A guide example or shared card caption is not enough. Any beta declaration
-in the card caption must also agree. A contradiction withholds only the beta observation,
-preserving the independently known synchronous bound.
+in the card caption must also agree. The Batch guide's delegation can explicitly name models
+that fail above the standard ceiling even with the header. Preserve that qualification in the
+source excerpt and do not attach the beta group to those card titles, even if a card claims
+eligibility. A contradiction withholds only the beta observation, preserving the independently
+known synchronous bound.
 The two documented Batch maxima carry the native Batch path and complementary structured
 `anthropic-beta` conditions. The inspector can annotate Maximum output with the differing cap
 and link to the source for request setup. Missing or malformed companions are not withdrawal

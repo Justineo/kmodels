@@ -56,11 +56,15 @@ function batchOutputContract(body: string) {
   const tokens = limitTokenCount(legacy[0]?.[2] ?? current[0]?.[3] ?? "");
   const standard = limitTokenCount(legacy[0]?.[4] ?? current[0]?.[2] ?? "");
   const names = legacy[0]?.[3]?.split(/,\s+(?:or\s+)?|\s+or\s+/);
-  const scope = section.match(
-    current.length > 0
-      ? /^ {0,3}Extended output works only on the Message Batches API\. Use a model that has a batches ceiling in the \[output limits table\]\(https:\/\/platform\.claude\.com\/docs\/en\/build-with-claude\/thinking(?:#output-limits|\/reference\/configuration#output-limit)\)\.$/gm
-      : /^ {0,3}Extended output is available on the Message Batches API only, not the synchronous Messages API\.(?: It is available on the Claude API and Claude Platform on AWS\.)?$/gm,
-  );
+  const scopes = [
+    ...section.matchAll(
+      current.length > 0
+        ? /^ {0,3}Extended output works only on the Message Batches API\. Use a model that has a batches ceiling in the \[output limits table\]\(https:\/\/platform\.claude\.com\/docs\/en\/build-with-claude\/thinking(?:#output-limits|\/reference\/configuration#output-limit)\)\.(?: On (Claude [A-Za-z]+ \d+(?:\.\d+)? and Claude [A-Za-z]+ \d+(?:\.\d+)?), a request for more than ([\d,]+) output tokens fails, even with the header\. You might not see the error until the batch ends\.)?$/gm
+        : /^ {0,3}Extended output is available on the Message Batches API only, not the synchronous Messages API\.(?: It is available on the Claude API and Claude Platform on AWS\.)?$/gm,
+    ),
+  ];
+  const scope = scopes[0];
+  const excludedNames = scope?.[1]?.split(" and ") ?? [];
   if (
     legacy.length + current.length !== 1 ||
     !declaration ||
@@ -71,10 +75,21 @@ function batchOutputContract(body: string) {
     tokens <= standard ||
     (names !== undefined &&
       (names.some((name) => !name.trim()) || new Set(names).size !== names.length)) ||
-    scope?.length !== 1
+    scopes.length !== 1 ||
+    !scope ||
+    (excludedNames.length > 0 &&
+      (new Set(excludedNames).size !== excludedNames.length ||
+        limitTokenCount(scope[2] ?? "") !== standard))
   )
     return;
-  return { header, tokens, standard, names, excerpt: `${declaration[0]}\n${scope[0]}` };
+  return {
+    header,
+    tokens,
+    standard,
+    names,
+    excludedNames,
+    excerpt: `${declaration[0]}\n${scope[0]}`,
+  };
 }
 
 export function applyAnthropicLimitDetails(
@@ -134,7 +149,7 @@ export function applyAnthropicLimitDetails(
     limitDetailFinding(input, "batch_output_beta");
     return;
   }
-  const { header, tokens, standard, names, excerpt } = contract;
+  const { header, tokens, standard, names, excludedNames, excerpt } = contract;
   // The current guide refers readers to a separate limits table. Without that table,
   // require the exact model card's explicit row rather than treating the example as a list.
   const candidates =
@@ -177,7 +192,11 @@ export function applyAnthropicLimitDetails(
           continue;
         }
       }
-      if (betaRows.length > 1 || betaRows.some((row) => limitTokenCount(row) !== tokens)) {
+      if (
+        excludedNames.includes(name) ||
+        betaRows.length > 1 ||
+        betaRows.some((row) => limitTokenCount(row) !== tokens)
+      ) {
         limitDetailFinding(input, "batch_output_beta/conflict");
         continue;
       }

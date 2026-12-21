@@ -160,7 +160,50 @@ it.each(["thinking#output-limits", "thinking/reference/configuration#output-limi
   },
 );
 
-it.each(["cap", "header", "scope", "link", "declaration"])(
+const batchException =
+  "On Claude Opus 5.6 and Claude Sonnet 5.6, a request for more than 128,000 output tokens fails, even with the header. You might not see the error until the batch ends.";
+const currentLimitsLink = "thinking/reference/configuration#output-limit";
+
+it.each([false, true])(
+  "honors the guide's Batch exclusions (excluded card has a conflicting beta row: %s)",
+  async (conflictingRow) => {
+    const bundle = await anthropicCardsBundle();
+    const { card, guide } = await currentBatchDocuments();
+    guide.body = guide.body.replace(
+      "thinking#output-limits).",
+      `${currentLimitsLink}). ${batchException}`,
+    );
+    const excluded = {
+      url: opus46Url.replace("opus-4-6", "opus-5-6"),
+      body: card.body
+        .replace("title: Claude Opus 4.6", "title: Claude Opus 5.6")
+        .replaceAll("opus-4-6", "opus-5-6"),
+    };
+    excluded.body = conflictingRow
+      ? excluded.body.replace("and Claude Sonnet 4.6 support", "and Claude Opus 5.6 support")
+      : excluded.body.replace(/^\| \[Max output \(Batch API, beta\)\].*\n/m, "");
+    bundle.documents = [
+      ...bundle.documents.filter(({ url }) => url !== batchUrl),
+      card,
+      excluded,
+      guide,
+    ];
+    const { models } = parse(bundle);
+    const beta = models
+      .find(({ model_id }) => model_id === "claude-opus-4-6")
+      ?.limit_details?.find(({ claim }) => claim === "batch_output_beta");
+    expect(beta?.statements).toMatchObject([
+      { kind: "maximum", tokens: 300000 },
+      { kind: "maximum", tokens: 128000 },
+    ]);
+    expect(beta?.evidence[1]?.excerpt).toContain(batchException);
+    const opus56 = models.find(({ model_id }) => model_id === "claude-opus-5-6");
+    expect(opus56?.limits.max_output_tokens).toBe(128000);
+    expect(opus56?.limit_details?.map(({ claim }) => claim)).toEqual(["card_limits"]);
+  },
+);
+
+it.each(["cap", "header", "scope", "link", "declaration", "exception"])(
   "withholds the Batch claim but keeps the sync limit when %s evidence disagrees",
   async (conflict) => {
     const bundle = await anthropicCardsBundle();
@@ -172,6 +215,11 @@ it.each(["cap", "header", "scope", "link", "declaration"])(
     if (conflict === "link")
       guide.body = guide.body.replace("thinking#output-limits", "thinking/reference/configuration");
     if (conflict === "declaration") guide.body = guide.body.replace("Send the", "Never Send the");
+    if (conflict === "exception")
+      guide.body = guide.body.replace(
+        "thinking#output-limits).",
+        `${currentLimitsLink}). ${batchException.replace("128,000", "200,000")}`,
+      );
     bundle.documents = [...bundle.documents.filter(({ url }) => url !== batchUrl), card, guide];
     const opus = parse(bundle).models.find(({ model_id }) => model_id === "claude-opus-4-6");
     expect(opus?.limits.max_output_tokens).toBe(128000);
