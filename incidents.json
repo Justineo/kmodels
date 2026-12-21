@@ -8655,8 +8655,18 @@
       "evidence": "1e327cb254df0718753c600e9fb744170714cb3e1c1bfb66a368a493632aafeb",
       "sample": "57c2525c32a6dcdd35bc3546a18faff9ce475fa0784a11ed50790850cdd82265",
       "reserved_usd": 0.093955,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.009027,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "accounts/fireworks/models/rune",
+          "source": "first_party_documents.0.source_excerpt.truncated_preview",
+          "target": "catalog_overview.output",
+          "observation": "The first-party Serverless pricing excerpt identifies the exact API ID and lists \"$0.042 / $0.0084 / $0.00\" for US capacity with no premium. The public overview displays the first two amounts as input and cached input per 1M tokens but omits output. If the third column is output per 1M tokens, the omission hides an explicit $0.00 rate and leaves users unable to distinguish zero cost from an unpublished rate.",
+          "counterevidence": "The full table could show that the third amount is not an output-token rate per 1M tokens, or that it applies to a different serving scope or billing condition than the displayed input and cache offers. The excerpt omits the column headings, and the separate public request-token rate record marks output unresolved.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
