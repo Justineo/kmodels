@@ -8185,8 +8185,26 @@
       "evidence": "d83640e48200bcb5a3f7657258dc7cfb16cecab470b1d1f6f47e0648a36380c3",
       "sample": "02c9f15bf3369c05f665cdb072122296d5f9152a602c117f1eb215ec843cb30b",
       "reserved_usd": 0.09626,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.010457,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "particle/particle-1",
+          "source": "pricing.input",
+          "target": "catalog_overview.public_request_token_rates.input_text.status",
+          "observation": "The native input rate is 0.00000007 per token, and Vercel’s public model table independently lists $0.07 per million input tokens for this exact API ID. The sampled catalog marks input_text as unresolved, leaving users without a supported standard input price for cost estimates.",
+          "counterevidence": "The finding would be refuted if catalog_overview already displays the equivalent rate for this meter, or if the model-table rate is shown to apply only to a different region, service tier, or billing condition than the catalog meter. The native US rate matches the top-level rate, but that does not establish availability outside the US.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "particle/particle-1",
+          "source": "pricing.output",
+          "target": "catalog_overview.public_request_token_rates.output_text.status",
+          "observation": "The native output rate is 0.0000005 per token, and Vercel’s public model table independently lists $0.50 per million output tokens for this exact API ID. The sampled catalog marks output_text as unresolved, leaving users without a supported standard output price for cost estimates.",
+          "counterevidence": "The finding would be refuted if catalog_overview already displays the equivalent rate for this meter, or if the model-table rate is shown to be a reference scenario or a conditional rate rather than the billable output rate for the catalog meter.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
