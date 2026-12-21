@@ -2843,6 +2843,69 @@ describe("OpenAI adapters", () => {
     expect(models[0]?.tasks).toContain("speech_to_speech");
     expect(findings).toEqual([]);
   });
+
+  it.each([
+    {
+      modelId: "gpt-5.4",
+      fixtureName: "catalog",
+      omitted: ["v1/assistants", "v1/videos"],
+      diagnostics: [],
+    },
+    {
+      modelId: "gpt-6.2-astra",
+      fixtureName: "compact-catalog",
+      omitted: ["v1/assistants", "v1/videos"],
+      diagnostics: [],
+    },
+    {
+      modelId: "gpt-6.2-astra",
+      fixtureName: "compact-catalog",
+      omitted: ["v1/assistants"],
+      diagnostics: ["/models/endpoints/v1/assistants/missing"],
+    },
+    {
+      modelId: "gpt-6.2-astra",
+      fixtureName: "compact-catalog",
+      omitted: ["v1/assistants", "v1/videos", "v1/realtime"],
+      diagnostics: ["/models/endpoints/v1/realtime/missing"],
+    },
+  ])("checks $modelId endpoint omissions: $omitted", async (testCase) => {
+    const value = manifest("openai");
+    const source = value.sources.find(({ id }) => id === "openai-models");
+    if (source === undefined) throw new Error("Missing OpenAI catalog source");
+    const bundle = linkedBundle(await fixture(`openai/${testCase.fixtureName}.json`));
+    for (const doc of bundle.documents) {
+      if (testCase.fixtureName === "catalog") {
+        doc.body = doc.body.replace(
+          "| Realtime |",
+          "| Live | `v1/live/sessions` | Not supported |\n| Realtime |",
+        );
+      }
+      if (doc.url.endsWith(`/${testCase.modelId}.md`)) {
+        doc.body = doc.body
+          .split("\n")
+          .filter((line) => !testCase.omitted.some((route) => line.includes(`| \`${route}\` |`)))
+          .join("\n");
+      }
+    }
+    const findings: SourceContractEvidence[] = [];
+    const { models } = parseSource({
+      provider: provider(value),
+      source,
+      body: JSON.stringify(bundle),
+      observedAt,
+      onContractFinding: (finding) => findings.push(finding),
+    });
+    expect(models.find(({ model_id }) => model_id === testCase.modelId)?.api_endpoints).toEqual([
+      { name: "Chat Completions", path: "v1/chat/completions" },
+      { name: "Responses", path: "v1/responses" },
+      { name: "Batch", path: "v1/batch" },
+    ]);
+    expect(findings.flatMap(({ diagnostics }) => diagnostics.map(({ path }) => path))).toEqual(
+      testCase.diagnostics,
+    );
+  });
+
   it.each([
     ["Supported", "Not supported", "Supported"],
     ["Not supported", "Supported", "Not supported"],

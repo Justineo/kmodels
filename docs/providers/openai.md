@@ -143,6 +143,10 @@ is inferred from an API path, and no snapshot or alias borrows a price by name s
   deprecated entries, and duplicate or malformed cards for any entry, still signal drift.
 - Display name, description, snapshots, routed aliases, modalities, limits, endpoint support,
   capabilities, and tool support are parsed independently where possible.
+- Standard and compact endpoint tables may omit both Assistants and Videos, as observed on
+  the GPT-4.1 and GPT-6.2 Astra cards. Omission leaves support unknown. A table that lists
+  just one of these routes still signals the other missing row, and explicit rows retain
+  normal name, route, and support checks.
 - A model card can admit its explicitly declared default snapshot when the exact ID also occurs in
   its snapshot list. The entry's `Shut down` and `Deprecated` labels apply to that exact ID. An
   unqualified entry establishes Active when its owning card is current and active. Conflicting

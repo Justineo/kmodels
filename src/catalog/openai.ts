@@ -200,10 +200,13 @@ function openAiEndpointEvidence(
       tasks.push(...definition.tasks);
     }
   }
+  const omitsAssistantsAndVideos =
+    !groupedSupport.has("v1/assistants") && !groupedSupport.has("v1/videos");
   for (const path of openAiEndpointDefinitions.keys()) {
     if (cardLayout === "live" && path !== "v1/live/sessions") continue;
     if (cardLayout === "responses-only" && path !== "v1/responses") continue;
     if (cardLayout === "compact" && compactCardOmissibleEndpoints.has(path)) continue;
+    if (omitsAssistantsAndVideos && (path === "v1/assistants" || path === "v1/videos")) continue;
     if (!groupedSupport.has(path)) findings.push(`/models/endpoints/${path}/missing`);
   }
   if (findings.length > 0) onFinding?.(contractExtensionEvidence(findings));
