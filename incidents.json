@@ -67,13 +67,13 @@
         "e1bce8694a2108bd5e656679b7de3a2f0d3c197fad5497e8cf2d8d6d0f6a91bb",
         "a72254e47fa75dcd029fea7aa0a7b58f5b90872eecb991e37e213b127a660c79"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-21T04:03:15.702Z",
       "run": "50726785179",
       "refresh": "50725252166",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "3cb0c4281fdcf761555ad87df0d2e760d35bdd517d52379146f0fddd8b74745d",
         "a72254e47fa75dcd029fea7aa0a7b58f5b90872eecb991e37e213b127a660c79"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-21T04:03:15.702Z",
       "run": "50726785179",
       "refresh": "50725252166",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "fd7211ec5fa01a44d539d63c1f375fdd496c72f2bd1bf2f24c9f13a2b7e7fcef",
         "a72254e47fa75dcd029fea7aa0a7b58f5b90872eecb991e37e213b127a660c79"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-21T04:03:15.702Z",
       "run": "50726785179",
       "refresh": "50725252166",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3537,9 +3537,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 50509655300. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 50509655300. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2026-12-21T04:03:15.702Z",
       "first_seen_at": "2026-12-19T12:02:56.733Z",
       "recurrences": 0,
-      "at": "2026-12-21T04:03:15.702Z",
       "run": "50726785179",
       "refresh": "50725252166",
       "refresh_attempt": 1,
@@ -8194,7 +8194,12 @@
           "target": "catalog_overview.public_request_token_rates.input_text.status",
           "observation": "The native input rate is 0.00000007 per token, and Vercel’s public model table independently lists $0.07 per million input tokens for this exact API ID. The sampled catalog marks input_text as unresolved, leaving users without a supported standard input price for cost estimates.",
           "counterevidence": "The finding would be refuted if catalog_overview already displays the equivalent rate for this meter, or if the model-table rate is shown to apply only to a different region, service tier, or billing condition than the catalog meter. The native US rate matches the top-level rate, but that does not establish availability outside the US.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "50726785179",
+            "at": "2026-12-21T04:17:38.307Z",
+            "strategy": 3
+          }
         },
         {
           "model_id": "particle/particle-1",
@@ -8202,7 +8207,20 @@
           "target": "catalog_overview.public_request_token_rates.output_text.status",
           "observation": "The native output rate is 0.0000005 per token, and Vercel’s public model table independently lists $0.50 per million output tokens for this exact API ID. The sampled catalog marks output_text as unresolved, leaving users without a supported standard output price for cost estimates.",
           "counterevidence": "The finding would be refuted if catalog_overview already displays the equivalent rate for this meter, or if the model-table rate is shown to be a reference scenario or a conditional rate rather than the billable output rate for the catalog meter.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "50726785179",
+            "at": "2026-12-21T04:17:38.307Z",
+            "strategy": 3
+          },
+          "research": [
+            {
+              "key": "link-0cb65de4ff4cf8ce6034",
+              "url": "https://vercel.com/docs/ai-sdk.md",
+              "hash": "acbd3234516fa3f67594427a62b97aa440e8843a14fc8ce261d94b79c1d3b7be",
+              "excerpt": "--- title: AI SDK description: Build TypeScript agents and AI applications with a unified API for models, tools, structured output, and streaming. url: \"https://vercel.com/docs/ai-sdk\" last_updated: 2026-12-16 related: - /docs/mcp/build - /docs/mcp/agents/ai-sdk - /docs/ai-gateway/sdks-and-apis/ai-sdk-python - /docs/chat-sdk - /docs/chat-sdk/quickstart install_vercel_plugin: npx plugins add vercel/vercel-plugin search_with_vercel_cli: npx vercel@latest docs search \"<query>\" search_kb_with_vercel_cli: npx vercel@latest kb search \"<query>\" --- # AI SDK ## Build AI agents Build TypeScript agents and AI applications with one API for models, tools, structured output, and streaming across Next.js, Vue, Svelte, Node.js, and other frameworks. #### Build an agent ```typescript filename=\"agent.ts\" i"
+            }
+          ]
         }
       ]
     }
