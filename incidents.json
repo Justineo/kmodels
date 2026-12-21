@@ -67,13 +67,13 @@
         "4489db2efa0d5c268e9eca0113394488f2b3617ac1383633fdf49b6ea45d6162",
         "4c89b6490f7708b8b87a933978f1ea7225e64bfac5d56ddcbac0c24036815b60"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-21T19:02:02.477Z",
       "run": "50878412602",
       "refresh": "50875683074",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "60570a9a6abdb4478b1581fda08bcd8ab280815ce558aff850a6411031aa69fd",
         "4c89b6490f7708b8b87a933978f1ea7225e64bfac5d56ddcbac0c24036815b60"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-21T19:02:02.477Z",
       "run": "50878412602",
       "refresh": "50875683074",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "5ab68735457698dd11aecda2d9e4115ce8f1b9be642c31cd0d2bf07014b152a8",
         "4c89b6490f7708b8b87a933978f1ea7225e64bfac5d56ddcbac0c24036815b60"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-21T19:02:02.477Z",
       "run": "50878412602",
       "refresh": "50875683074",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3554,9 +3554,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 50509655300. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 50509655300. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2026-12-21T19:02:02.477Z",
       "first_seen_at": "2026-12-19T12:02:56.733Z",
       "recurrences": 0,
-      "at": "2026-12-21T19:02:02.477Z",
       "run": "50878412602",
       "refresh": "50875683074",
       "refresh_attempt": 1,
@@ -3936,9 +3936,9 @@
       "blocker": "acquisition_limit",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: source_response_limit(together-model-cards/models/deepseek-v4-1-flash-1017 (Response exceeded byte limit (1048576 bytes)), together-model-cards/models/deepseek-v4-1-flash-1214 (Response exceeded byte limit (1048576 bytes)))",
       "next": "Review the measured response size and recapture within the approved limit.",
+      "at": "2026-12-21T19:02:02.477Z",
       "first_seen_at": "2026-12-21T19:02:02.477Z",
       "recurrences": 0,
-      "at": "2026-12-21T19:02:02.477Z",
       "run": "50878412602",
       "refresh": "50875683074",
       "refresh_attempt": 1,
@@ -8620,7 +8620,20 @@
           "target": "modalities.output",
           "observation": "The official row lists “Boxes and masks,” but the public variant exports an empty output modalities list. The segmentation task and description indicate what the model does without identifying the result types, so consumers relying on the modality list cannot discover that this model returns boxes and masks.",
           "counterevidence": "A catalog schema that intentionally excludes boxes and masks from output modalities, together with an equivalent machine-readable representation on this exact API variant, would refute the loss. The pricing excerpt describes billing per image or frame, not the response format.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "50878412602",
+            "at": "2026-12-21T19:17:46.634Z",
+            "strategy": 3
+          },
+          "research": [
+            {
+              "key": "link-ac3bc927581c3ee48942",
+              "url": "https://dev.meta.ai/docs/cookbook/alert-fatigue-copilot.md",
+              "hash": "826907be9b4830ad3eaa6313a1787b60759f294a35cbb98e04ba3adcec4de802",
+              "excerpt": "ents to itself. The core rule of the loop: each turn the model reads context, reasons, emits strict JSON, writes state files, and decides whether the task is done. `validate_alert_output.py` is the oracle for whether that JSON matches the schema. *Screenshots and captured output throughout are from an actual run; because the model is non-deterministic, your results may differ.* ## When does the CLI use alert triage? - Completing triage takes more than one turn — the model probes, then chats, then self-assesses. - It has to read structured data, extract patterns, and then decide what to propose. - An objective JSON schema defines \"done\" for each step, so the harness can tell when a turn succeeded. ## The alert triage contract ``` ┌────────────────────────────────────────────────────────┐ │ "
+            }
+          ]
         },
         {
           "model_id": "muse-image-1.0",
@@ -8628,7 +8641,20 @@
           "target": "tasks.image_editing",
           "observation": "The exact API variant lists “Image editing” at /v1/images/edits, but its task list contains only image_generation. Users filtering by task could miss the model even though its endpoint list advertises editing. The official text-and-image input is consistent with editing, but does not independently establish it.",
           "counterevidence": "The image-edits API reference could show that this exact model ID is not accepted on the endpoint, or the catalog task taxonomy could explicitly include editing under image_generation. The pricing excerpt does not resolve either question.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "50878412602",
+            "at": "2026-12-21T19:17:46.634Z",
+            "strategy": 3
+          },
+          "research": [
+            {
+              "key": "link-f9aa7d8e93215e06d656",
+              "url": "https://dev.meta.ai/docs/image-generation",
+              "hash": "48a7982c609bf38a920886777aeb5f2473a0c3f574214c70bdfe1c7b1c336ca5",
+              "excerpt": "as video. ModelModel IDWhat it makesEndpointsGuideMuse Image 2muse-image-2.0Images from text and up to 10 input images/v1/images/generations, /v1/images/editsMuse ImageMuse Image 1muse-image-1.0Images, with built-in web search and conversational editing/v1/images/generations, /v1/images/edits, /v1/responsesMuse Image 1Muse Video 2muse-video-2.0Video with audio from text, reference images, video and audio/v1/videosMuse Video Images Generate: describe an image and get it back in one response, as base64. Edit: send an image and say what to change. The rest stays as it was. Combine: send up to 10 images to Muse Image 2 and say how they fit together, such as the character from one in the setting of another. Lettering and layouts: posters, diagrams and infographics with words rendered in the ima"
+            }
+          ]
         }
       ]
     }
