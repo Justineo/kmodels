@@ -8581,8 +8581,26 @@
       "evidence": "cb5158875e1ecd7824e26c2bdc6f8e1629836213cfdafc20b64b1a9e7e51153a",
       "sample": "9eda9a9a347daa64261b621cce6cc8b2b2062c6021b27eb7965a6fed0658f340",
       "reserved_usd": 0.098665,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.010592,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "sam-3.1",
+          "source": "official.Output",
+          "target": "modalities.output",
+          "observation": "The official row lists “Boxes and masks,” but the public variant exports an empty output modalities list. The segmentation task and description indicate what the model does without identifying the result types, so consumers relying on the modality list cannot discover that this model returns boxes and masks.",
+          "counterevidence": "A catalog schema that intentionally excludes boxes and masks from output modalities, together with an equivalent machine-readable representation on this exact API variant, would refute the loss. The pricing excerpt describes billing per image or frame, not the response format.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "muse-image-1.0",
+          "source": "published.0.api_endpoints.1",
+          "target": "tasks.image_editing",
+          "observation": "The exact API variant lists “Image editing” at /v1/images/edits, but its task list contains only image_generation. Users filtering by task could miss the model even though its endpoint list advertises editing. The official text-and-image input is consistent with editing, but does not independently establish it.",
+          "counterevidence": "The image-edits API reference could show that this exact model ID is not accepted on the endpoint, or the catalog task taxonomy could explicitly include editing under image_generation. The pricing excerpt does not resolve either question.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
