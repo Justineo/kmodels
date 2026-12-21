@@ -63,18 +63,17 @@
         "index_relocation"
       ],
       "evidence": [
-        "6163f5e5fe2ff488fa7aba22e23cb2838bf657290808feacfe4010b9b4180570",
-        "40a9547e3687b176167d73531d22848eea6a65e93803a23ed7f3af45fa1cd0e3",
-        "4609c4d6dc31726087b48254bfd2f41dadb8cd6f6fde79fb26f56a0455076a8d"
+        "9937e798cd5769abfa83a4fb81c1463b02aa320cfd039f92e0e5d7de6665602b",
+        "481e0f9b650434d7592811ce704f9c758e4fc4061cf84034d330584b9f868d21",
+        "79566e266a54239cb1d1a981abdaa81f66cde0a80861546b5c804498f4c3f622"
       ],
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
-      "at": "2026-12-21T13:02:45.006Z",
-      "run": "50808591952",
-      "refresh": "50806464522",
-      "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "50808591952"
+      "at": "2026-12-21T14:02:43.136Z",
+      "run": "50821106003",
+      "refresh": "50817311504",
+      "state": "awaiting_publication",
+      "blocker": "published_consumer_unverified",
+      "next": "Verify the recovered catalog and public exports."
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -84,18 +83,17 @@
         "index_relocation"
       ],
       "evidence": [
-        "3b52afad722f6cf3bb533a22a059081bce9cd5edec7a8b8c3e267c17893ca5e3",
-        "cfc903ee0f9b734925e2a9ed6c0ec757a4c83232be704d0bb813decc14e48b50",
-        "4609c4d6dc31726087b48254bfd2f41dadb8cd6f6fde79fb26f56a0455076a8d"
+        "9f216392b2bf781325e1ca192dce949a13e923b88ad8c993ddc6c2257554cb14",
+        "1239bd44b742c59f68519e1e70a49d4965ecfd1bdc91dc8a026465ee246f5d7b",
+        "79566e266a54239cb1d1a981abdaa81f66cde0a80861546b5c804498f4c3f622"
       ],
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
-      "at": "2026-12-21T13:02:45.006Z",
-      "run": "50808591952",
-      "refresh": "50806464522",
-      "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "50808591952"
+      "at": "2026-12-21T14:02:43.136Z",
+      "run": "50821106003",
+      "refresh": "50817311504",
+      "state": "awaiting_publication",
+      "blocker": "published_consumer_unverified",
+      "next": "Verify the recovered catalog and public exports."
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -105,18 +103,17 @@
         "index_relocation"
       ],
       "evidence": [
-        "841daa35034d137f85e4620da19b7ad10b130b6730bed64863eabee99c32db77",
-        "3ce5ab7abc30afaa4e0572840d8739f7a22f013d3c219239afffff70219b0217",
-        "4609c4d6dc31726087b48254bfd2f41dadb8cd6f6fde79fb26f56a0455076a8d"
+        "21729591ddf2d4f38e2b8ba739c37859a2f1ce459b9719b89b6dcb15121a8156",
+        "1948ba88403fba3456a8674413d6aa20936a2ab5b3c9fc1b0e033f1d1aabea9a",
+        "79566e266a54239cb1d1a981abdaa81f66cde0a80861546b5c804498f4c3f622"
       ],
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
-      "at": "2026-12-21T13:02:45.006Z",
-      "run": "50808591952",
-      "refresh": "50806464522",
-      "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "50808591952"
+      "at": "2026-12-21T14:02:43.136Z",
+      "run": "50821106003",
+      "refresh": "50817311504",
+      "state": "awaiting_publication",
+      "blocker": "published_consumer_unverified",
+      "next": "Verify the recovered catalog and public exports."
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -268,32 +265,16 @@
         }
       ],
       "evidence": [],
-      "blocker": "none",
+      "blocker": "missing_evidence",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation), provider_validation(provider_quarantined)",
-      "next": "The current source and its published exports recovered. Reopen on recurrence.",
-      "at": "2026-12-10T14:03:55.296Z",
-      "run": "48565622383",
-      "refresh": "48563267227",
+      "next": "Capture the missing reviewed input or provider context and replay it offline.",
+      "first_seen_at": "2026-12-21T14:02:43.136Z",
+      "recurrences": 1,
+      "at": "2026-12-21T14:02:43.136Z",
+      "run": "50821106003",
+      "refresh": "50817311504",
       "refresh_attempt": 1,
-      "state": "verified",
-      "proof": "48592941054",
-      "recovery": {
-        "kind": "source_recovery",
-        "id": "952368438112b55ba0740ebeeffde700990e5f587ec29f07faa1fd281d01cc5b",
-        "observation": "48565622383",
-        "run": "48592941054",
-        "at": "2026-12-10T16:04:00.788Z",
-        "source": "mistral-models",
-        "provider": "mistral",
-        "catalog_version": "64f132a85ebbef3664e3b34b95795e7e17a3c94a3a32561abf698c20b24094e4",
-        "source_hash": "5c001b2ed8acb19ac3b69bbfb5f0cff79a25ac33ddca8a6391ea9b3d23c4c1fb",
-        "assets": [
-          "6b189d6b7d6606a7a0f91f10dcbf62596609a4de6190b839d08ef19721bacccf",
-          "7c43e4ff0a14cbc1606062f1f1441d2b19c90844186255d7ed10427508c8546e",
-          "362f2af21e80297f41f6a9c4a7738ecb6409e863f6b10fde914fd521ed1fabe1",
-          "265d8009a7a1933eab77a4ccd5156a01ea3036bb59bcbc7c63544ede466ad06d"
-        ]
-      }
+      "state": "open"
     },
     "09a10093853788d2203d2aa076f98f118a33f0247e8e723f095a265750fe7149": {
       "id": "09a10093853788d2203d2aa076f98f118a33f0247e8e723f095a265750fe7149",
@@ -312,35 +293,19 @@
         }
       ],
       "evidence": [
-        "949e32d90f06abcdc90e8cb183f992aec200d8f5a0bf23c33392541ba1a76c93",
-        "27c4274239ea8e45cd59b1593eb73c01478891c9ab4aab7ab3fe6d8cffebb9dc"
+        "9108b2fc2f21df27f405346e8bb81b42f14dc4cbd0521614b35cf34bcc58a802",
+        "d5302d6adf1e4f325f580ba7f5d01520341482ee82a88d5e558c135f1866b8cf"
       ],
-      "blocker": "none",
+      "blocker": "selected",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "The current source and its published exports recovered. Reopen on recurrence.",
-      "at": "2026-12-10T14:03:55.296Z",
-      "run": "48565622383",
-      "refresh": "48563267227",
+      "next": "Run offline repair and verify the published consumer.",
+      "first_seen_at": "2026-12-21T14:02:43.136Z",
+      "recurrences": 1,
+      "at": "2026-12-21T14:02:43.136Z",
+      "run": "50821106003",
+      "refresh": "50817311504",
       "refresh_attempt": 1,
-      "state": "verified",
-      "proof": "48592941054",
-      "recovery": {
-        "kind": "source_recovery",
-        "id": "09a10093853788d2203d2aa076f98f118a33f0247e8e723f095a265750fe7149",
-        "observation": "48565622383",
-        "run": "48592941054",
-        "at": "2026-12-10T16:04:00.788Z",
-        "source": "mistral-models",
-        "provider": "mistral",
-        "catalog_version": "64f132a85ebbef3664e3b34b95795e7e17a3c94a3a32561abf698c20b24094e4",
-        "source_hash": "5c001b2ed8acb19ac3b69bbfb5f0cff79a25ac33ddca8a6391ea9b3d23c4c1fb",
-        "assets": [
-          "6b189d6b7d6606a7a0f91f10dcbf62596609a4de6190b839d08ef19721bacccf",
-          "7c43e4ff0a14cbc1606062f1f1441d2b19c90844186255d7ed10427508c8546e",
-          "362f2af21e80297f41f6a9c4a7738ecb6409e863f6b10fde914fd521ed1fabe1",
-          "265d8009a7a1933eab77a4ccd5156a01ea3036bb59bcbc7c63544ede466ad06d"
-        ]
-      }
+      "state": "open"
     },
     "dbf814a27fa611b4ba5cce333bfabb5efa3e6bf2dede1ed5d2d22d1fc624c1e9": {
       "id": "dbf814a27fa611b4ba5cce333bfabb5efa3e6bf2dede1ed5d2d22d1fc624c1e9",
@@ -3534,17 +3499,17 @@
         }
       ],
       "evidence": [
-        "fe4e920415fb560722ee1ae8252da00a5da72b2cb88f9d36ef425ac315e71430",
-        "87a3252dc591e6a44e479d011c72d53ba68553593edbf1e31753406d2682e0d7"
+        "f1eee91067eb84a91c0b28fbb74cdbf431c701c08ca6689bf29b2597e46626ec",
+        "171cfa67e5a9dfbdab7a4d8aca7766ed5e5ee09ee7d54551c6a10e45bd58ab91"
       ],
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 50509655300. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 50509655300. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
-      "at": "2026-12-21T13:02:45.006Z",
       "first_seen_at": "2026-12-19T12:02:56.733Z",
       "recurrences": 0,
-      "run": "50808607418",
-      "refresh": "50806464522",
+      "at": "2026-12-21T14:02:43.136Z",
+      "run": "50821106003",
+      "refresh": "50817311504",
       "refresh_attempt": 1,
       "state": "open"
     },
