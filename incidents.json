@@ -67,13 +67,13 @@
         "afab37399ebb6b63ae291a9ca55a5cffc7a9f1f4f660adf911e5df1d07fc1b32",
         "3de3bd3124fc3f19c87b4e85754a33ed40cb75a4a56b31a3aa8a25aef36fee04"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-21T20:02:37.387Z",
       "run": "50889313413",
       "refresh": "50886968141",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "50889313413"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
@@ -88,13 +88,13 @@
         "5ac287a0c9447dd284b7a8655b3008e95ea87ccc5627062a38942351bff198c9",
         "3de3bd3124fc3f19c87b4e85754a33ed40cb75a4a56b31a3aa8a25aef36fee04"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-21T20:02:37.387Z",
       "run": "50889313413",
       "refresh": "50886968141",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "50889313413"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
@@ -109,13 +109,13 @@
         "5e65d05c7fdfc0edf8cfecb0e8afcbc4f6599a8d74fe0993b7b73f6f23353a60",
         "3de3bd3124fc3f19c87b4e85754a33ed40cb75a4a56b31a3aa8a25aef36fee04"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-21T20:02:37.387Z",
       "run": "50889313413",
       "refresh": "50886968141",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "50889313413"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
@@ -143,7 +143,6 @@
           ]
         }
       ],
-      "audited_snapshot_at": "2026-12-21T20:02:37.387Z",
       "evidence": [
         "78d1659e4168a81aca63ac9703b3c0fbdcffc67560d0e6da7b3df194cc3afde7",
         "2d89c5c881eba661e58a548b3cb280b93031bbc6183e78ce81b98d2cd4b543c1",
@@ -152,11 +151,12 @@
       "blocker": "mismatch",
       "next": "Recapture official evidence and replay the published consumer check.",
       "audit": "vercel_inventory",
+      "at": "2026-12-21T20:19:47.992Z",
       "first_seen_at": "2026-12-21T20:19:47.992Z",
       "recurrences": 2,
-      "at": "2026-12-21T20:19:47.992Z",
       "run": "50889313413",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-21T20:02:37.387Z"
     },
     "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906": {
       "id": "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906",
@@ -3706,16 +3706,17 @@
         "aebec6b03ffb62219752f100f155ad95780bd3d4756eb6c2dda8ca1642434d93",
         "ae3a50fe3a1e5e953888e88d62aa1abdc2af1c843f0d54df66e3ec100136f9cb"
       ],
-      "blocker": "selected",
+      "blocker": "published_consumer_unverified",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "Run offline repair and verify the published consumer.",
+      "next": "Verify this obligation against fresh published data and its consumer.",
       "at": "2026-12-21T20:02:37.387Z",
       "first_seen_at": "2026-12-21T20:02:37.387Z",
       "recurrences": 1,
       "run": "50889330722",
       "refresh": "50886968141",
       "refresh_attempt": 1,
-      "state": "open"
+      "state": "awaiting_publication",
+      "published_after": "2026-12-21T20:28:44.272Z"
     },
     "2ac352df60173dba4e32c821ca03e79b26511badd89825323a84f9ab69be2b0b": {
       "id": "2ac352df60173dba4e32c821ca03e79b26511badd89825323a84f9ab69be2b0b",
@@ -3934,19 +3935,6 @@
   "budget": {
     "version": 1,
     "entries": [
-      {
-        "run_id": "47909584944",
-        "run_attempt": 1,
-        "provider_id": "dashscope",
-        "incident_fingerprint": "c5fa61516e8ace7d7e1612c583f0168f452635e5bfad2c964790cde3e7236486",
-        "recorded_at": "2026-12-07T20:28:11.854Z",
-        "usage_known": true,
-        "input_tokens": 2027274,
-        "output_tokens": 11908,
-        "estimated_usd": 0.624962,
-        "observed_usd": 0.624962,
-        "outcome": "auto_push"
-      },
       {
         "run_id": "48000662999",
         "run_attempt": 1,
@@ -4799,11 +4787,12 @@
         "continuation_identity": "14dc3bee15d1de383677e8d74d6e145bb591058105dfa62f740a1054cdff7056",
         "incident_fingerprint": "79d746781429364a427eaa958122bfacb39699ce880e97ca1b8e2c81acb17886",
         "recorded_at": "2026-12-21T20:16:49.841Z",
-        "usage_known": false,
-        "input_tokens": null,
-        "output_tokens": null,
-        "estimated_usd": 2,
-        "outcome": "reserved"
+        "usage_known": true,
+        "input_tokens": 867578,
+        "output_tokens": 9555,
+        "estimated_usd": 0.438387,
+        "observed_usd": 0.438387,
+        "outcome": "auto_push"
       }
     ]
   },
@@ -9139,6 +9128,17 @@
       "used": [],
       "resolved_snapshot_at": "2026-12-21T17:31:22.386Z",
       "resolution_minutes": 45
+    },
+    "04c9ea15719bbae0dc9c786c8eff48806f50f989fc6568c30fa1be6eee386d14": {
+      "kind": "attempt",
+      "at": "2026-12-21T20:28:44.272Z",
+      "run": "50889330722",
+      "id": "14dc3bee15d1de383677e8d74d6e145bb591058105dfa62f740a1054cdff7056",
+      "inputs": "04c9ea15719bbae0dc9c786c8eff48806f50f989fc6568c30fa1be6eee386d14",
+      "outcome": "auto_push",
+      "patch": "36a7a41a4c3a826e17fd40229d68b04547c36c15e970cd23920c25ebad6d0cf7",
+      "revision": "433ff064a8129de4eec43b141ee586dc971e4e94",
+      "used": []
     }
   },
   "audits": {
