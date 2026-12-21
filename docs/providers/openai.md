@@ -166,6 +166,9 @@ is inferred from an API path, and no snapshot or alias borrows a price by name s
   announcement that names the release as the newest model in its series can also appear under
   Update. The named series, official family card, full snapshot ID and dated heading must agree.
   A family reference, feature launch or snapshot spelling alone supplies no date.
+  Under `## Full changelog`, level-three headings name months and level-four headings name days.
+  Only that section supplies dated entries; `What's new` highlights are not release evidence.
+  Legacy unwrapped changelogs use level-two months and level-three days.
   Month/day headings must establish a real calendar date. An unreadable heading clears the
   previous date so later entries cannot inherit it. An irregular deprecation row is signaled and
   skipped locally. A readable `at earliest` shutdown bound is a reviewed source form rather than

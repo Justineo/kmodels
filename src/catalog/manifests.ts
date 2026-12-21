@@ -918,7 +918,7 @@ export const manifests = [
         format: "markdown",
         stability: "semi_structured",
         extractor: { kind: "openai-changelog" },
-        extractorVersion: "openai-changelog-v5",
+        extractorVersion: "openai-changelog-v6",
         fields: ["release_date", "capability_details"],
         allowedHosts: ["developers.openai.com", "openai.com", "community.openai.com"],
         maxResponseBytes: mebibytes(8),

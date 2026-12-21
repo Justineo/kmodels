@@ -2662,17 +2662,20 @@ export function parseOpenAiChangelog(input: ParseInput): ProviderModel[] {
       }
     }
   }
+  const fullChangelog = ownedMarkdownSection(body, 2, "Full changelog");
+  const monthPrefix = fullChangelog === undefined ? "## " : "### ";
+  const dayPrefix = `#${monthPrefix}`;
   let year: string | undefined;
   let month: number | undefined;
   let date: string | undefined;
   let featureLead = false;
-  for (const rawLine of markdownProse(body).split(/\r?\n/)) {
+  for (const rawLine of markdownProse(fullChangelog ?? body).split(/\r?\n/)) {
     const line = normalizedText(rawLine);
     if (!line) continue;
     const followsFeature = featureLead;
     featureLead = /^Feature(?: ·|$)/.test(line);
-    const monthHeading = line.match(/^## ([A-Z][a-z]+), (\d{4})$/);
-    if (line.startsWith("## ")) {
+    if (line.startsWith(monthPrefix)) {
+      const monthHeading = line.slice(monthPrefix.length).match(/^([A-Z][a-z]+), (\d{4})$/);
       month = monthHeading?.[1] === undefined ? undefined : openAiMonths.get(monthHeading[1]);
       year = monthHeading?.[2];
       date = undefined;
@@ -2680,8 +2683,10 @@ export function parseOpenAiChangelog(input: ParseInput): ProviderModel[] {
         input.onContractFinding?.(contractExtensionEvidence(["/changelog/month"]));
       continue;
     }
-    const dayHeading = line.match(/^### ([A-Z][a-z]{2}) ([1-9]|[12]\d|3[01])$/);
-    if (line.startsWith("### ")) {
+    if (line.startsWith(dayPrefix)) {
+      const dayHeading = line
+        .slice(dayPrefix.length)
+        .match(/^([A-Z][a-z]{2}) ([1-9]|[12]\d|3[01])$/);
       const headingMonth =
         dayHeading?.[1] === undefined ? undefined : openAiAbbreviatedMonths.get(dayHeading[1]);
       const candidate =

@@ -1018,6 +1018,54 @@ describe("OpenAI adapters", () => {
       { model_id: "gpt-image-2", release_date: "2026-04-21" },
     ]);
   });
+  it("reads nested dates only from the full OpenAI changelog", () => {
+    const value = manifest("openai");
+    const source = value.sources.find(({ id }) => id === "openai-changelog");
+    if (!source) throw new Error("Missing OpenAI changelog");
+    const parse = (day: string) => {
+      const findings: SourceContractEvidence[] = [];
+      const { models } = parseSource({
+        provider: provider(value),
+        source,
+        observedAt,
+        catalogModels: ["gpt-live-1.2", "gpt-6.3-astra"].map((id) => openAiModel(id, [])),
+        body: [
+          "# Changelog",
+          "## What's new",
+          "### Share live video in a voice session",
+          "### December, 2026",
+          "#### Dec 1",
+          "Feature · Model: gpt-live-1.2",
+          "## Full changelog",
+          "### December, 2026",
+          "#### Dec 18",
+          "Feature · Model: gpt-live-1.2 · API: v1/live/sessions",
+          day,
+          "Feature · Model: gpt-6.3-astra · API: v1/responses · API: v1/chat/completions",
+          "## Related updates",
+          "### December, 2026",
+          "#### Dec 2",
+          "Feature · Model: gpt-live-1.2",
+        ].join("\n\n"),
+        onContractFinding: (finding) => findings.push(finding),
+      });
+      return {
+        dates: models.map(({ model_id, release_date }) => [model_id, release_date]),
+        diagnostics: findings.flatMap(({ diagnostics }) => diagnostics.map(({ path }) => path)),
+      };
+    };
+    expect(parse("#### Dec 11")).toEqual({
+      dates: [
+        ["gpt-6.3-astra", "2026-12-11"],
+        ["gpt-live-1.2", "2026-12-18"],
+      ],
+      diagnostics: [],
+    });
+    expect(parse("#### Nov 11")).toEqual({
+      dates: [["gpt-live-1.2", "2026-12-18"]],
+      diagnostics: ["/changelog/day"],
+    });
+  });
   it("dates the complete explicit family launch list under its own Feature entry", () => {
     const value = manifest("openai");
     const source = value.sources.find(({ id }) => id === "openai-changelog");
