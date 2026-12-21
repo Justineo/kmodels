@@ -8325,8 +8325,18 @@
       "evidence": "130f1da3f9032024cfa46bedab9b72a25b9b62db5869a8ea6b9020735ed3d67b",
       "sample": "d8e8060068733a2f0723c4c110a4fd6738d0852a01dbc3b408fcd8b6f9b410ab",
       "reserved_usd": 0.097575,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.010024,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "grok-4.7",
+          "source": "first_party_documents.0.source_excerpt.truncated_preview",
+          "target": "capabilities.effort_control",
+          "observation": "The model document lists four supported reasoning efforts (`low`, `medium`, `high`, `xhigh`) and names `high` as the default. The export preserves only `effort_control: true`, so users can discover that the control exists but not which values it accepts or what happens when they omit it. The official overview independently describes reasoning as configurable, but does not enumerate the values.",
+          "counterevidence": "A public field or endpoint parameter schema for this exact model variant that exposes all four values and the `high` default would show that the details are preserved elsewhere.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
