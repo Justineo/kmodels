@@ -67,13 +67,13 @@
         "b67dc4b451ea06c67b4b149b2c1847eca25ecbfa4cda2d5bbf2186ce334d530c",
         "49ba0c98ff205940db9b808a7aa1bbb4ce3bd69df7034af15bbe60526c347081"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-21T01:07:26.235Z",
       "run": "50707362401",
       "refresh": "50705282457",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "0d301022e8549bc6c64e6d06523fc0ed55bc9b26bb2af6399aa7fc1ebf2ac882",
         "49ba0c98ff205940db9b808a7aa1bbb4ce3bd69df7034af15bbe60526c347081"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-21T01:07:26.235Z",
       "run": "50707362401",
       "refresh": "50705282457",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "6d49b7424082a3d54b4f976cfeee625cb85bdecdd55cc737c3e43781ae487ef9",
         "49ba0c98ff205940db9b808a7aa1bbb4ce3bd69df7034af15bbe60526c347081"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-21T01:07:26.235Z",
       "run": "50707362401",
       "refresh": "50705282457",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3537,9 +3537,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 50509655300. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 50509655300. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2026-12-21T01:07:26.235Z",
       "first_seen_at": "2026-12-19T12:02:56.733Z",
       "recurrences": 0,
-      "at": "2026-12-21T01:07:26.235Z",
       "run": "50707362401",
       "refresh": "50705282457",
       "refresh_attempt": 1,
@@ -3624,9 +3624,9 @@
       "blocker": "queued",
       "detail": "Reconsider this source after the selected repair.",
       "next": "Reconsider this source after the selected repair.",
+      "at": "2026-12-21T01:07:26.235Z",
       "first_seen_at": "2026-12-21T01:07:26.235Z",
       "recurrences": 0,
-      "at": "2026-12-21T01:07:26.235Z",
       "run": "50707362401",
       "refresh": "50705282457",
       "refresh_attempt": 1,
@@ -3656,9 +3656,9 @@
       "blocker": "selected",
       "detail": "Run offline repair and verify the published consumer.",
       "next": "Run offline repair and verify the published consumer.",
+      "at": "2026-12-21T01:07:26.235Z",
       "first_seen_at": "2026-12-21T01:07:26.235Z",
       "recurrences": 0,
-      "at": "2026-12-21T01:07:26.235Z",
       "run": "50707362401",
       "refresh": "50705282457",
       "refresh_attempt": 1,
@@ -3668,32 +3668,6 @@
   "budget": {
     "version": 1,
     "entries": [
-      {
-        "run_id": "47665745705",
-        "run_attempt": 1,
-        "provider_id": "amazon-bedrock",
-        "incident_fingerprint": "550aec005eb479642c9458b535f53c2e9d5b20d83f1c72a764a65d464bda598b",
-        "recorded_at": "2026-12-06T15:30:58.084Z",
-        "usage_known": true,
-        "input_tokens": 2172743,
-        "output_tokens": 16096,
-        "estimated_usd": 0.694003,
-        "observed_usd": 0.694003,
-        "outcome": "auto_push"
-      },
-      {
-        "run_id": "47684209550",
-        "run_attempt": 1,
-        "provider_id": "openai",
-        "incident_fingerprint": "257e8f032885a3f14bac44ba614a816893096b10d4566080059dfa7119896848",
-        "recorded_at": "2026-12-06T18:32:34.856Z",
-        "usage_known": true,
-        "input_tokens": 1396089,
-        "output_tokens": 13959,
-        "estimated_usd": 0.618423,
-        "observed_usd": 0.618423,
-        "outcome": "draft_pr"
-      },
       {
         "run_id": "47758452429",
         "run_attempt": 1,
@@ -4559,6 +4533,19 @@
         "estimated_usd": 1.18591,
         "observed_usd": 1.18591,
         "outcome": "rejected"
+      },
+      {
+        "run_id": "50707362401",
+        "run_attempt": 1,
+        "provider_id": "anthropic",
+        "continuation_identity": "14dc3bee15d1de383677e8d74d6e145bb591058105dfa62f740a1054cdff7056",
+        "incident_fingerprint": "2136beb4a605568554455c84d211dbe2a2b2b09aa8bd532b4de3ed85e6355f33",
+        "recorded_at": "2026-12-21T01:26:50.503Z",
+        "usage_known": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "estimated_usd": 2,
+        "outcome": "reserved"
       }
     ]
   },
