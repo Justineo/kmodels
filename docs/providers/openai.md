@@ -158,6 +158,10 @@ is inferred from an API path, and no snapshot or alias borrows a price by name s
   its sole owning ID. It supplies no alias or snapshot. That exact layout requires the Live
   endpoint row but permits other routes to be omitted. Omitted support remains unknown, and
   explicit rows still follow the normal route and support checks.
+- The GPT-6.2 Cyber Markdown card uses the exact single-ID `Model IDs` form and lists only
+  Responses. That layout requires the Responses row but permits other routes to be omitted.
+  Omission leaves support unknown, and explicit rows still follow the normal route and support
+  checks. Other compact cards keep their existing required rows.
 - Changelog `Feature` entries provide the earliest exact release date for catalog identities; later
   updates do not move that date and unknown changelog identities cannot create catalog rows.
   A family launch can identify its members in the opening release sentence. Each listed literal

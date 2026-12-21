@@ -137,7 +137,7 @@ function markdownSection(body: string, heading: string): string | undefined {
 function openAiEndpointEvidence(
   body: string,
   fallback: ModelTask[],
-  cardLayout: "full" | "compact" | "live",
+  cardLayout: "full" | "compact" | "live" | "responses-only",
   onFinding: ParseInput["onContractFinding"],
 ): OpenAiEndpointEvidence {
   const content = markdownSection(body, "Endpoints");
@@ -202,6 +202,7 @@ function openAiEndpointEvidence(
   }
   for (const path of openAiEndpointDefinitions.keys()) {
     if (cardLayout === "live" && path !== "v1/live/sessions") continue;
+    if (cardLayout === "responses-only" && path !== "v1/responses") continue;
     if (cardLayout === "compact" && compactCardOmissibleEndpoints.has(path)) continue;
     if (!groupedSupport.has(path)) findings.push(`/models/endpoints/${path}/missing`);
   }
@@ -2192,9 +2193,11 @@ function openAiMarkdownModel(
   const cardLayout =
     id === "gpt-live-1.2" && modelIds === `Use \`${id}\` in your API requests.\n\n- \`${id}\``
       ? "live"
-      : modelIds === `- \`${id}\``
-        ? "compact"
-        : "full";
+      : modelIds !== `- \`${id}\``
+        ? "full"
+        : id === "gpt-6.2-cyber"
+          ? "responses-only"
+          : "compact";
   const endpointEvidence = openAiEndpointEvidence(
     body,
     classifiedOperations,

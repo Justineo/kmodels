@@ -2709,6 +2709,53 @@ describe("OpenAI adapters", () => {
 
   it.each([
     {
+      name: "reviewed Responses-only card",
+      responsesRow: "| Responses | `v1/responses` | Supported |",
+      responses: true,
+      diagnostics: [],
+    },
+    {
+      name: "missing Responses row",
+      responsesRow: "",
+      responses: false,
+      diagnostics: ["/models/endpoints/v1/responses/missing"],
+    },
+    {
+      name: "unreadable explicit Responses support",
+      responsesRow: "| Responses | `v1/responses` | Limited |",
+      responses: false,
+      diagnostics: ["/models/endpoints/v1/responses/support"],
+    },
+  ])("keeps compact card evidence local with $name", async (testCase) => {
+    const value = manifest("openai");
+    const source = value.sources.find(({ id }) => id === "openai-models");
+    if (source === undefined) throw new Error("Missing OpenAI catalog source");
+    const captured = await fixture("openai/responses-compact-catalog.json");
+    const findings: SourceContractEvidence[] = [];
+    const { models } = parseSource({
+      provider: provider(value),
+      source,
+      body: captured.replace("| Responses | `v1/responses` | Supported |", testCase.responsesRow),
+      observedAt,
+      onContractFinding: (finding) => findings.push(finding),
+    });
+
+    expect(models).toHaveLength(1);
+    expect(models[0]).toMatchObject({
+      model_id: "gpt-6.2-cyber",
+      aliases: [],
+      tasks: ["text_generation"],
+      api_endpoints: testCase.responses ? [{ name: "Responses", path: "v1/responses" }] : [],
+      capabilities: { batch: "unknown", fine_tuning: "unknown" },
+      pricing_state: "unknown",
+    });
+    expect(findings.flatMap(({ diagnostics }) => diagnostics.map(({ path }) => path))).toEqual(
+      testCase.diagnostics,
+    );
+  });
+
+  it.each([
+    {
       rows: ["| Batch | `v1/batches` | Supported |"],
       batch: true,
       diagnostics: [],
