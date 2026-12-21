@@ -3973,16 +3973,17 @@
         "5a3ee085a80f9ce2d8c9c66676e042f02e662b16f763462e100f332b1e6caf79",
         "9a12d30d337520ffff4e64dfae1b90df65f7e87ac6185a437a6b5dff031bbc77"
       ],
-      "blocker": "selected",
+      "blocker": "published_consumer_unverified",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "Run offline repair and verify the published consumer.",
+      "next": "Verify this obligation against fresh published data and its consumer.",
       "at": "2026-12-21T22:02:38.755Z",
       "first_seen_at": "2026-12-21T21:02:21.441Z",
       "recurrences": 0,
       "run": "50912987201",
       "refresh": "50909710754",
       "refresh_attempt": 1,
-      "state": "open"
+      "state": "awaiting_publication",
+      "published_after": "2026-12-21T22:51:38.314Z"
     },
     "aefc8133831fe2b523446ed381acf5c649acdbc42573e1a29afe117b9165f8de": {
       "id": "aefc8133831fe2b523446ed381acf5c649acdbc42573e1a29afe117b9165f8de",
@@ -5008,11 +5009,12 @@
         "continuation_identity": "b8ce9c675909abd8f02ff9711aed1210d6d9de243d1bfe0bb8f7c554c9c529ee",
         "incident_fingerprint": "0a59577fd771826b96407704a0347a4e4333d7c87fa4c2cd913088bc38f2716f",
         "recorded_at": "2026-12-21T22:30:02.484Z",
-        "usage_known": false,
-        "input_tokens": null,
-        "output_tokens": null,
-        "estimated_usd": 2,
-        "outcome": "reserved"
+        "usage_known": true,
+        "input_tokens": 2406317,
+        "output_tokens": 26387,
+        "estimated_usd": 1.191119,
+        "observed_usd": 1.191119,
+        "outcome": "auto_push"
       }
     ]
   },
@@ -9406,6 +9408,17 @@
       "outcome": "auto_push",
       "patch": "dca65414abeb3dd6131722019f580235bad64069335b7f7907a641618af3ff93",
       "revision": "ab5f628981891582ff22afceb6cc29580f4a911e",
+      "used": []
+    },
+    "48328d2973c6a71eb14cd2fc614887a3060db04f2010e64f0f9508ff8ec9c0ce": {
+      "kind": "attempt",
+      "at": "2026-12-21T22:51:38.314Z",
+      "run": "50912987201",
+      "id": "b8ce9c675909abd8f02ff9711aed1210d6d9de243d1bfe0bb8f7c554c9c529ee",
+      "inputs": "48328d2973c6a71eb14cd2fc614887a3060db04f2010e64f0f9508ff8ec9c0ce",
+      "outcome": "auto_push",
+      "patch": "4b2fa51bc46440b1cd3d85edadc0b239e15088e167bb564d508645b8a8ff9004",
+      "revision": "caa29eb89cca3a3cb402c588471c627e612a0686",
       "used": []
     }
   },
