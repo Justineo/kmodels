@@ -67,13 +67,13 @@
         "1d056eeb5c0b323dadbcabdea1dcf6c57d228dd5b67bc9c25809b653a2b27fd9",
         "c5b9eeb3809a6f41d57141d125f72c5441fa61900df0babc0c9a60a6e42a3ff5"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-21T22:02:38.755Z",
       "run": "50911786383",
       "refresh": "50909710754",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "50911786383"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
@@ -88,13 +88,13 @@
         "b278f591a7a9274e6befd9193ef1b1343ff0aeee4670010f9203eb9db6b64c2f",
         "c5b9eeb3809a6f41d57141d125f72c5441fa61900df0babc0c9a60a6e42a3ff5"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-21T22:02:38.755Z",
       "run": "50911786383",
       "refresh": "50909710754",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "50911786383"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
@@ -109,13 +109,13 @@
         "2c4bc04c525e1aa99b0f60ae2ea3381ad0eec8f8378b10960f04a85d5fdde57e",
         "c5b9eeb3809a6f41d57141d125f72c5441fa61900df0babc0c9a60a6e42a3ff5"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-21T22:02:38.755Z",
       "run": "50911786383",
       "refresh": "50909710754",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "50911786383"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
@@ -136,7 +136,6 @@
           ]
         }
       ],
-      "audited_snapshot_at": "2026-12-21T22:02:38.755Z",
       "evidence": [
         "62b3cdc702ceb18c6c3dc4e54e9b26b3fa63ff04301340fec27b49915afa25b8",
         "7bb72cab008ac3e71db4b04392020fe9649e080a9c5fd23833d0fc25ba856b42",
@@ -145,11 +144,12 @@
       "blocker": "mismatch",
       "next": "Recapture official evidence and replay the published consumer check.",
       "audit": "vercel_inventory",
+      "at": "2026-12-21T22:18:13.694Z",
       "first_seen_at": "2026-12-21T22:18:13.694Z",
       "recurrences": 3,
-      "at": "2026-12-21T22:18:13.694Z",
       "run": "50911786383",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-21T22:02:38.755Z"
     },
     "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906": {
       "id": "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906",
@@ -4098,16 +4098,17 @@
         "4927a6bc182c731a57ca0a0dd9bbe0483288ada3855f3254e50294c00378d68c",
         "ded1a9a300a903a0a7156089ef3523766c52e0389770d3f1d511a825fd21841d"
       ],
-      "blocker": "selected",
+      "blocker": "published_consumer_unverified",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "Run offline repair and verify the published consumer.",
+      "next": "Verify this obligation against fresh published data and its consumer.",
       "at": "2026-12-21T22:02:38.755Z",
       "first_seen_at": "2026-12-21T22:02:38.755Z",
       "recurrences": 0,
       "run": "50911800900",
       "refresh": "50909710754",
       "refresh_attempt": 1,
-      "state": "open"
+      "state": "awaiting_publication",
+      "published_after": "2026-12-21T22:27:24.008Z"
     }
   },
   "budget": {
@@ -4993,11 +4994,12 @@
         "continuation_identity": "50b4e57db716d2d635a8ac10447bcbeb25235b83e02f1581c5f4663886af5f47",
         "incident_fingerprint": "d73ad66e35f6b54a5c773dc3ef62c561c79874d7553c3dcbb686b9344f9630cd",
         "recorded_at": "2026-12-21T22:14:48.582Z",
-        "usage_known": false,
-        "input_tokens": null,
-        "output_tokens": null,
-        "estimated_usd": 2,
-        "outcome": "reserved"
+        "usage_known": true,
+        "input_tokens": 604847,
+        "output_tokens": 6829,
+        "estimated_usd": 0.222519,
+        "observed_usd": 0.222519,
+        "outcome": "auto_push"
       }
     ]
   },
@@ -9381,6 +9383,17 @@
       "used": [],
       "resolved_snapshot_at": "2026-12-21T21:33:30.628Z",
       "resolution_minutes": 51
+    },
+    "7a75e7bde9f8b4c28d84afd53398b87c211bdcee6e8f261c6b53e2f907d545bd": {
+      "kind": "attempt",
+      "at": "2026-12-21T22:27:24.008Z",
+      "run": "50911800900",
+      "id": "50b4e57db716d2d635a8ac10447bcbeb25235b83e02f1581c5f4663886af5f47",
+      "inputs": "7a75e7bde9f8b4c28d84afd53398b87c211bdcee6e8f261c6b53e2f907d545bd",
+      "outcome": "auto_push",
+      "patch": "dca65414abeb3dd6131722019f580235bad64069335b7f7907a641618af3ff93",
+      "revision": "ab5f628981891582ff22afceb6cc29580f4a911e",
+      "used": []
     }
   },
   "audits": {
