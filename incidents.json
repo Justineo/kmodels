@@ -136,7 +136,6 @@
           ]
         }
       ],
-      "audited_snapshot_at": "2026-12-21T22:02:38.755Z",
       "evidence": [
         "62b3cdc702ceb18c6c3dc4e54e9b26b3fa63ff04301340fec27b49915afa25b8",
         "7bb72cab008ac3e71db4b04392020fe9649e080a9c5fd23833d0fc25ba856b42",
@@ -145,11 +144,12 @@
       "blocker": "mismatch",
       "next": "Recapture official evidence and replay the published consumer check.",
       "audit": "vercel_inventory",
+      "at": "2026-12-21T22:28:45.119Z",
       "first_seen_at": "2026-12-21T22:18:13.694Z",
       "recurrences": 3,
-      "at": "2026-12-21T22:28:45.119Z",
       "run": "50912987201",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-21T22:02:38.755Z"
     },
     "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906": {
       "id": "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906",
@@ -3558,9 +3558,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 50509655300. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 50509655300. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2026-12-21T22:02:38.755Z",
       "first_seen_at": "2026-12-19T12:02:56.733Z",
       "recurrences": 0,
-      "at": "2026-12-21T22:02:38.755Z",
       "run": "50912987201",
       "refresh": "50909710754",
       "refresh_attempt": 1,
@@ -3940,9 +3940,9 @@
       "blocker": "acquisition_limit",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: source_response_limit(together-model-cards/models/deepseek-v4-1-flash-1017 (Response exceeded byte limit (1048576 bytes)), together-model-cards/models/deepseek-v4-1-flash-1214 (Response exceeded byte limit (1048576 bytes)))",
       "next": "Review the measured response size and recapture within the approved limit.",
+      "at": "2026-12-21T22:02:38.755Z",
       "first_seen_at": "2026-12-21T19:02:02.477Z",
       "recurrences": 0,
-      "at": "2026-12-21T22:02:38.755Z",
       "run": "50912987201",
       "refresh": "50909710754",
       "refresh_attempt": 1,
@@ -3976,9 +3976,9 @@
       "blocker": "selected",
       "detail": "Run offline repair and verify the published consumer.",
       "next": "Run offline repair and verify the published consumer.",
+      "at": "2026-12-21T22:02:38.755Z",
       "first_seen_at": "2026-12-21T21:02:21.441Z",
       "recurrences": 0,
-      "at": "2026-12-21T22:02:38.755Z",
       "run": "50912987201",
       "refresh": "50909710754",
       "refresh_attempt": 1,
@@ -5000,6 +5000,19 @@
         "estimated_usd": 0.222519,
         "observed_usd": 0.222519,
         "outcome": "auto_push"
+      },
+      {
+        "run_id": "50912987201",
+        "run_attempt": 1,
+        "provider_id": "vercel",
+        "continuation_identity": "b8ce9c675909abd8f02ff9711aed1210d6d9de243d1bfe0bb8f7c554c9c529ee",
+        "incident_fingerprint": "0a59577fd771826b96407704a0347a4e4333d7c87fa4c2cd913088bc38f2716f",
+        "recorded_at": "2026-12-21T22:30:02.484Z",
+        "usage_known": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "estimated_usd": 2,
+        "outcome": "reserved"
       }
     ]
   },
