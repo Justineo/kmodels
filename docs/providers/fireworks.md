@@ -31,9 +31,11 @@ and validate each mode's owner.
 `usageIdentifier` supplies the literal request ID; an empty value means the card's model ID.
 `serviceTier` supplies the request flag. Do not infer router IDs from suffixes or admit
 unrendered aliases. Preserve independently documented IDs and tariffs when a console mode
-is omitted. An exact typed Flight login redirect for the requested profile can replace an
-absent widget. The profile then contributes no anonymous prices or aliases. A missing profile,
-an absent widget without the redirect, or invalid widget data rejects the fresh partition.
+is omitted. An exact typed Flight login redirect or the server-rendered Fireworks Not Found
+view with the requested profile's canonical URL can replace an absent widget. A generic
+Not Found boundary serialized in Flight does not qualify. Neither state withdraws the
+library card's admission or supplies console prices or aliases. A missing profile, an
+unrecognized widgetless response, or invalid widget data rejects the fresh partition.
 
 The [List Models API schema](https://docs.fireworks.ai/api-reference/list-models) documents
 that `ServerlessMode.skuInfos` is populated live from billing by `ListServerlessModels`,

@@ -1,3 +1,4 @@
+import { load } from "cheerio";
 import { z } from "zod";
 import { nextFlightRecords } from "./next-flight.ts";
 import { modelIdSchema } from "./identity.ts";
@@ -41,6 +42,21 @@ const widgetSchema = z.tuple([
 ]);
 const errorSchema = z.object({ digest: z.string() });
 
+function isConsoleNotFound(body: string, url: string): boolean {
+  const $ = load(body);
+  const canonical = $('link[rel="canonical"]');
+  const heading = $("h1");
+  const detail = heading.next('p[data-sentry-source-file="NotFoundContent.tsx"]');
+  return (
+    canonical.length === 1 &&
+    canonical.attr("href") === url &&
+    heading.length === 1 &&
+    heading.is('section > div > h1[data-sentry-source-file="NotFoundContent.tsx"]') &&
+    heading.text() === "Not Found" &&
+    detail.text() === "The expected resource has either moved or no longer exists."
+  );
+}
+
 export function fireworksConsoleModes(body: string, id: string) {
   const widgets: z.infer<typeof widgetSchema>[] = [];
   let visited = 0;
@@ -61,8 +77,11 @@ export function fireworksConsoleModes(body: string, id: string) {
   }
   const { records, errors } = nextFlightRecords(body, "Fireworks");
   for (const record of records) visit(record, 0);
-  if (widgets.length === 0 && errors.length > 0) {
-    const profilePath = new URL(fireworksConsoleUrl(id)).pathname;
+  if (widgets.length === 0) {
+    const url = fireworksConsoleUrl(id);
+    // The generic Not Found boundary can appear in Flight even on a priced profile.
+    if (errors.length === 0 && isConsoleNotFound(body, url)) return [];
+    const profilePath = new URL(url).pathname;
     const digest = `NEXT_REDIRECT;replace;/login?redirectURI=${encodeURIComponent(profilePath)};307;`;
     if (
       errors.some((error) => {

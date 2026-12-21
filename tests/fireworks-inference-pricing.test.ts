@@ -410,6 +410,43 @@ it("recovers documented rates when the console requires login and retains quotes
   ]);
 });
 
+it("keeps documented rates when the exact console profile serves Not Found", async () => {
+  const { url } = consoleProfile(chatId);
+  const canonical = `<link rel="canonical" href="${url}">`;
+  const notFound = [
+    "<title>Example - Fireworks AI</title>",
+    '<div hidden id="S:4"><section><div>',
+    '<h1 data-sentry-source-file="NotFoundContent.tsx">Not Found</h1>',
+    '<p data-sentry-source-file="NotFoundContent.tsx">The expected resource has either moved or no longer exists.</p>',
+    "</div></section></div>",
+    canonical,
+  ].join("");
+  const withProfile = (body: string) => ({
+    ...fireworksBundle,
+    documents: fireworksBundle.documents.map((doc) => (doc.url === url ? { ...doc, body } : doc)),
+  });
+  const baseline = lookup(await collect());
+  const candidate = await collect(undefined, withProfile(notFound));
+  expect(candidate.pricing.data.provider_snapshots[0]?.publication).toBe("fresh");
+  const query = lookup(candidate);
+  for (const model_id of [chatId, flexRouterId, `${chatId}-spot`]) {
+    const request = { provider_id: "fireworks", model_id };
+    const { candidates } = query(request);
+    expect(candidates.length).toBeGreaterThan(0);
+    expect(candidates).toEqual(baseline(request).candidates);
+  }
+
+  for (const body of [
+    notFound.replace(url, consoleProfile(embeddingId).url),
+    canonical + consoleFlightFrame(`7:${JSON.stringify(notFound)}\n`),
+    notFound + consoleFlightFrame('7:E{"digest":"unexpected"}\n'),
+  ]) {
+    await expect(collect(undefined, withProfile(body))).rejects.toThrow(
+      "lost its unique price widget",
+    );
+  }
+});
+
 it("bills a retrieval card with a single per-token unit as its input rate", async () => {
   const candidate = await collect();
   const query = lookup(candidate);
