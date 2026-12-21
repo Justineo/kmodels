@@ -8375,8 +8375,18 @@
       "evidence": "38db4eb055f60211bc58f84d1fbd496190990460eb0e445d56f7b67cb5deecfd",
       "sample": "271f5cf3f9e5e66b00302f070bd7e88785c360c27a375bce49dec51b39080483",
       "reserved_usd": 0.07793,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.006884,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "microsoft/BiomedNLP-BiomedBERT-large-uncased-abstract",
+          "source": "inferenceProviderMapping.0.task",
+          "target": "tasks",
+          "observation": "The source excerpt shows a live hf-inference mapping whose providerId exactly matches the model ID and whose task is \"fill-mask\". The public variant lists only \"text_generation\". Although both produce text, masked-token prediction is not open-ended generation; users may select the wrong model or miss it when looking for fill-mask support.",
+          "counterevidence": "A documented catalog rule that uses \"text_generation\" as an umbrella for fill-mask and exposes the specific operation elsewhere on the same variant would refute the omission. First-party evidence that the live mapping belongs to a different API variant would refute the scope match. No companion documents were supplied.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
