@@ -2898,6 +2898,78 @@ describe("Anthropic adapters", () => {
       ]),
     );
   });
+  it.each([
+    ["featureMetadata", true],
+    ["unrelatedMetadata", false],
+  ])("binds thinking only from its owned model list (%s)", async (metadata, bound) => {
+    const overview = (await fixture("anthropic/overview.md")).replace(
+      /^\| \*\*(?:Extended|Adaptive) thinking.*\n/gm,
+      "",
+    );
+    const findings: SourceContractEvidence[] = [];
+    const models = await anthropicCatalog({
+      overview,
+      overrides: {
+        "/docs/en/build-with-claude/thinking.md": `---
+${metadata}:
+  status: stable
+  supportedModels:
+    - claude-opus-4-7
+---
+
+| API | Status | Models |
+| --- | --- | --- |
+| Messages API | Available | All models |
+`,
+        "/docs/en/build-with-claude/thinking-troubleshooting.md": "# Troubleshooting thinking",
+      },
+      onContractFinding: (finding) => findings.push(finding),
+    });
+    const reasoning = (id: string) =>
+      models.find(({ model_id }) => model_id === id)?.capabilities.reasoning;
+    expect(reasoning("claude-opus-4-7")).toBe(bound ? true : "unknown");
+    expect(reasoning("claude-opus-4-8")).toBe("unknown");
+    expect(contractPaths(findings).includes("/anthropic/capability_contract_drift/thinking")).toBe(
+      !bound,
+    );
+  });
+  it.each([
+    ["redeemed transfer", "cache_creation_input_tokens", "cache_read_input_tokens", "", true],
+    ["reversed transfer", "cache_read_input_tokens", "cache_creation_input_tokens", "", false],
+    ["fenced transfer", "cache_creation_input_tokens", "cache_read_input_tokens", "```", false],
+  ])(
+    "checks fallback retry usage without changing prices (%s)",
+    async (_, from, to, fence, bound) => {
+      const findings: SourceContractEvidence[] = [];
+      const result = await anthropicSource({
+        overrides: {
+          "/docs/en/build-with-claude/fallback-credit.md": `# Fallback credit
+
+## Basic usage
+
+Retry within 5 minutes with the \`fallback_credit_token\`.
+
+## Check that the credit applied
+
+${fence}
+Read \`usage.fallback_credit\` on the retry. When it’s \`redeemed\`, the credited tokens have moved from \`${from}\` to \`${to}\`.
+${fence}
+
+## Serve the retry when the token fails
+
+To get the answer at the normal price instead, use best-effort mode.
+`,
+        },
+        onContractFinding: (finding) => findings.push(finding),
+      });
+      expect(
+        contractPaths(findings).includes(
+          "/anthropic/accounting_contract_drift/Fallback retry usage outcome",
+        ),
+      ).toBe(!bound);
+      expect(result).toEqual(await anthropicSource());
+    },
+  );
   it("lets scoped inventory fill gaps without overriding global facts", () => {
     const value = manifest("anthropic");
     const catalogSource = value.sources[0];

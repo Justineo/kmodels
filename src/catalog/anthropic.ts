@@ -730,6 +730,15 @@ function listedModels(
     contractFinding(input, "capability_contract_drift", capability);
     return;
   }
+  return bindListedModels(ids, models, capability, input);
+}
+
+function bindListedModels(
+  ids: readonly string[],
+  models: Map<string, ProviderModel>,
+  capability: string,
+  input: Input,
+): ProviderModel[] {
   return ids.flatMap((id) => {
     const item = commercialModel(models, id);
     if (item !== undefined) return [item];
@@ -862,6 +871,7 @@ function capabilities(
     for (const item of supported) item.capabilities.fine_tuning = false;
   else drift("fine tuning");
 
+  const thinkingIds = listedModelIds(bodies.thinking);
   const thinkingLine = bodies.thinking
     .split(/\r?\n/)
     .find((line) => line.includes("thinking cannot be turned off on these models"));
@@ -869,13 +879,16 @@ function capabilities(
     (table) => table.headers.join("|") === "Model|Thinking types|Default|Rejected with 400",
   );
   const thinkingModels =
-    thinkingLine === undefined
+    (thinkingIds === undefined
+      ? undefined
+      : bindListedModels(thinkingIds, models, "thinking", input)) ??
+    (thinkingLine === undefined
       ? (thinkingTable?.rows.flatMap((values) =>
           /^(?:Adaptive|Extended)\b/.test(values[1] ?? "")
             ? mentioned(values[0] ?? "", models)
             : [],
         ) ?? [])
-      : mentioned(thinkingLine, models);
+      : mentioned(thinkingLine, models));
   if (thinkingModels.length === 0) drift("thinking");
   else for (const item of thinkingModels) if (callable(item)) item.capabilities.reasoning = true;
 
@@ -1955,11 +1968,16 @@ function commercialPricing(
     bodies.advisor.includes("usage.iterations");
   reportUsage(advisorBilling, "Advisor sub-inference model usage");
 
+  const fallback = ownedProse(bodies.fallbackCredit);
+  const retryOutcome = sectionProse(bodies.fallbackCredit, 2, "Check that the credit applied");
   const fallbackContract =
-    bodies.fallbackCredit.includes("fallback_credit_token") &&
-    bodies.fallbackCredit.includes("five-minute window") &&
-    bodies.fallbackCredit.includes("cache_creation_input_tokens") &&
-    bodies.fallbackCredit.includes("cache_read_input_tokens");
+    fallback.includes("`fallback_credit_token`") &&
+    (/^Read `usage\.fallback_credit` on the retry\. When it['’]s `redeemed`, the credited tokens have moved from `cache_creation_input_tokens` to `cache_read_input_tokens`\.$/m.test(
+      retryOutcome,
+    ) ||
+      /^When a credit applies, `cache_creation_input_tokens` is lower and `cache_read_input_tokens` is higher by the same amount\.$/m.test(
+        fallback,
+      ));
   reportUsage(fallbackContract, "Fallback retry usage outcome");
 
   return { commercial_facts: facts, pricing_inputs: pricingInputs, vocabulary };

@@ -202,8 +202,10 @@ leaves the scoped mode unspecified. Its existing prompt-cache summary and pricin
   statements. A missing or changed statement leaves that fact unknown; it does not turn absence
   into `false`.
 - The model overview's explicit statement that all current models support tool use owns the
-  current `tool_call` capability. The optional thinking troubleshooting table supplies exact
-  per-model adaptive/extended thinking support when the overview guide no longer lists model IDs.
+  current `tool_call` capability. The thinking guide's exact supported IDs positively establish
+  reasoning for callable models; its broad API availability row does not. An omitted ID does not
+  negate other evidence. Older captures can establish support with the reviewed always-on prose
+  or the model-specific adaptive/extended thinking troubleshooting table.
 - Feature guides may put exact compatible IDs in the bounded YAML
   `featureMetadata.supportedModels` list. Read that field structurally, retaining the reviewed
   legacy inline list. Neither surrounding frontmatter nor a display name establishes compatibility.
@@ -434,8 +436,11 @@ Advisor, compaction, and server fallback do not need parallel service books:
 
 - Advisor is a separate model inference billed at the selected advisor model's ordinary rates.
 - Compaction is an additional sampling iteration billed at the same selected model rates.
-- A credited fallback retry already changes returned cache-write and cache-read usage; no separate
-  credit allowance should be added.
+- On a redeemed fallback retry, the fallback guide says credited tokens move from
+  `cache_creation_input_tokens` to `cache_read_input_tokens`. Verify that direction in the
+  retry-outcome section (or the reviewed older usage statement), not from the expiry wording or
+  a response example alone. An unredeemed best-effort retry uses normal rates. The guide does
+  not establish a model tariff, separate credit allowance, or cache-write TTL.
 
 When `usage.iterations` is absent, price the response model from top-level usage. When it is present,
 price each typed iteration using that iteration's exact model and do not add the top-level token
