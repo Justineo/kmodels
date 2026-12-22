@@ -9140,8 +9140,18 @@
       "evidence": "9b6227e017c8c633a31da00572bf2f775c74f2062c1ffbaf48499ff037a27dae",
       "sample": "0363b6a2796051396a5059479eba887f00651a9e6d5459cfd44a0222780a54f6",
       "reserved_usd": 0.08609,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.007372,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "qwen-3.8-27b",
+          "source": "official.limits",
+          "target": "limits",
+          "observation": "The native row reports a 65,536-token context and a 32,768-token completion limit. The public variant for the same API ID reports a 131,072-token context and a 40,960-token output limit. The published values may lead users to submit requests that exceed the limits enforced by the API.",
+          "counterevidence": "First-party documentation for this exact API ID showing that the published limits apply to the exported scope and that the lower native limits apply only to a different endpoint, deployment, tier, or older revision would explain the discrepancy.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
