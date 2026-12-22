@@ -67,13 +67,13 @@
         "83dc52c7b5efa6cdfb4db12b0ce8376549271fe86e120d0efa42e72cd8ed84c9",
         "15e6845e7a8b3f481fbf8ca19b8292d205f93d64ed49c41c9d54a0b983943a56"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-22T23:02:42.810Z",
       "run": "51195323955",
       "refresh": "51192962270",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "20f616d61ba9832b95fdbeba93aca0ae625f44b0ec6d5097a37e57d8248f725e",
         "15e6845e7a8b3f481fbf8ca19b8292d205f93d64ed49c41c9d54a0b983943a56"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-22T23:02:42.810Z",
       "run": "51195323955",
       "refresh": "51192962270",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "37e7e59bce3325c6099a924889e3e0df8f867f823e6c1b773fc2d53f2651c9f3",
         "15e6845e7a8b3f481fbf8ca19b8292d205f93d64ed49c41c9d54a0b983943a56"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-22T23:02:42.810Z",
       "run": "51195323955",
       "refresh": "51192962270",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3933,9 +3933,9 @@
       "blocker": "acquisition_limit",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: source_response_limit(together-model-cards/models/deepseek-v4-1-flash-1017 (Response exceeded byte limit (1048576 bytes)), together-model-cards/models/deepseek-v4-1-flash-1214 (Response exceeded byte limit (1048576 bytes)))",
       "next": "Review the measured response size and recapture within the approved limit.",
+      "at": "2026-12-22T23:02:42.810Z",
       "first_seen_at": "2026-12-21T19:02:02.477Z",
       "recurrences": 0,
-      "at": "2026-12-22T23:02:42.810Z",
       "run": "51195323955",
       "refresh": "51192962270",
       "refresh_attempt": 1,
@@ -4322,9 +4322,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 51120118814. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 51120118814. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2026-12-22T23:02:42.810Z",
       "first_seen_at": "2026-12-22T16:02:51.726Z",
       "recurrences": 0,
-      "at": "2026-12-22T23:02:42.810Z",
       "run": "51195323955",
       "refresh": "51192962270",
       "refresh_attempt": 1,
@@ -8540,11 +8540,17 @@
               "url": "https://docs.typesafe.ai/primitives/box.md",
               "hash": "e7485ff6f3cc408b3a41f441de046d2cae0f446f380d070adbb4f5ddc9c2df18",
               "excerpt": "ading-images). A request can mix Box questions with the other types, and every question is evaluated against the same state. ## Response structure ```json theme={null} { \"model\": \"jev-1.14.0\", \"answers\": { \"mug\": { \"type\": \"box\", \"box\": { \"top\": 0.25, \"bottom\": 0.82, \"left\": 0.44, \"right\": 0.84 }, \"confidence\": 0.92 } }, \"usage\": {\"input_tokens\": 290, \"output_tokens\": 21} } ``` Each Box answer has these values: * `type`: The type of System One question. * `box`: The four edges, `top`, `bottom`, `left`, and `right`, each from 0 to 1. `left` is less than `right`, and `top` is less than `bottom`. * `confidence`: A number from 0 to 1. Higher means the model is more sure of its answer. See [Using confidence](#using-confidence). ## Reading a Box To draw the box or crop to it, multiply each edge "
+            },
+            {
+              "key": "link-122ec7f70f9237055f85",
+              "url": "https://docs.typesafe.ai/cookbooks/feeder_watch.md",
+              "hash": "cad1c06e0d6ead1d8dd60ae992b9ea0b95eb13eee26742fb76c5cb834e5a5338",
+              "excerpt": "I key; to run live, set `DOWNLOAD_CACHE = False` and delete that file. To change a request, set `TYPESAFE_API_KEY`; in Colab, add it in the Secrets panel. Numbers below came from `jev-1.14.0` on 2026-10-15. ```python expandable theme={null} import io import json import os import statistics import urllib.request import zipfile from concurrent.futures import ThreadPoolExecutor from pathlib import Path from time import perf_counter import matplotlib.pyplot as plt from IPython.display import display from PIL import Image as PILImage from PIL import ImageDraw, ImageFont from cooksafe import JsonCache from typesafe_sdk import Box, Choice, Image, Noul, SystemOneResponse, TypeSafeClient # Box questions need Jev 1.14 or later. TYPESAFE_MODEL = \"jev-1.14.0\" # the page's model; \"jev-latest\" runs the "
             }
           ],
           "followup": {
-            "run": "50564109952",
-            "at": "2026-12-20T01:19:48.993Z",
+            "run": "51195323955",
+            "at": "2026-12-22T23:17:15.400Z",
             "strategy": 3
           }
         }
