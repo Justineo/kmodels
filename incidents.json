@@ -8955,8 +8955,26 @@
       "evidence": "8a5459e5c36a199465e4c94a919dea4686ecbaa99cdb206e7da3efe555782602",
       "sample": "301394c1eb8664baec533c6483e5732eb43d00193fcdc2d21df02a8ef6ac4189",
       "reserved_usd": 0.09569,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.010492,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "gpt-image-2.5-flare",
+          "source": "official.Max request (characters)",
+          "target": "limits",
+          "observation": "The native row states \"Max request (characters)\": \"4,000\". The unversioned public variant exposes the image generation endpoint but has an empty limits object, and the dated variant also has an empty limits object. Catalog users cannot determine the documented character ceiling from either variant.",
+          "counterevidence": "An applicable first-party limit table showing that 4,000 characters applies only to a different operation or deployment scope, or an exported field carrying the same ceiling for this endpoint, would refute the omission. The supplied quotas excerpt discusses subscription-level quota tracking and does not independently confirm this request limit.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "Qwen3-32B",
+          "source": "official.Deployment options",
+          "target": "availability",
+          "observation": "The native row states \"Serverless: ✅^1^Managed compute: ❌\" for fine-tuning, and the first-party fine-tuning overview repeats that distinction for Qwen3-32B. The public variant exposes only fine_tuning: true, with no availability detail qualifying the deployment options. Users can see that fine-tuning is supported but cannot tell that the documented path is serverless, subject to the footnote, rather than managed compute.",
+          "counterevidence": "A companion export that exposes these same fine-tuning-specific deployment options for the exact model would refute the catalog-level omission. General inference availability would not: the source describes fine-tuning deployment, not all deployments.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
