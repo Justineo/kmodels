@@ -135,7 +135,6 @@
           ]
         }
       ],
-      "audited_snapshot_at": "2026-12-22T21:02:36.197Z",
       "evidence": [
         "94ddb65b72039187802b926f1a7fac7c366157dcd507459ceb4b66307284cce6",
         "71e1e01a1287a8048e9b000f26a44b21b2ba11c1195cd0858e0a55f5e2b54dfc",
@@ -144,11 +143,12 @@
       "blocker": "mismatch",
       "next": "Recapture official evidence and replay the published consumer check.",
       "audit": "vercel_inventory",
+      "at": "2026-12-22T21:20:04.601Z",
       "first_seen_at": "2026-12-22T21:18:23.534Z",
       "recurrences": 4,
-      "at": "2026-12-22T21:20:04.601Z",
       "run": "51172581233",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-22T21:02:36.197Z"
     },
     "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906": {
       "id": "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906",
@@ -3935,9 +3935,9 @@
       "blocker": "acquisition_limit",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: source_response_limit(together-model-cards/models/deepseek-v4-1-flash-1017 (Response exceeded byte limit (1048576 bytes)), together-model-cards/models/deepseek-v4-1-flash-1214 (Response exceeded byte limit (1048576 bytes)))",
       "next": "Review the measured response size and recapture within the approved limit.",
+      "at": "2026-12-22T21:02:36.197Z",
       "first_seen_at": "2026-12-21T19:02:02.477Z",
       "recurrences": 0,
-      "at": "2026-12-22T21:02:36.197Z",
       "run": "51172581233",
       "refresh": "51168960182",
       "refresh_attempt": 1,
@@ -4324,9 +4324,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 51120118814. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 51120118814. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2026-12-22T21:02:36.197Z",
       "first_seen_at": "2026-12-22T16:02:51.726Z",
       "recurrences": 0,
-      "at": "2026-12-22T21:02:36.197Z",
       "run": "51172581233",
       "refresh": "51168960182",
       "refresh_attempt": 1,
@@ -8443,8 +8443,8 @@
           "counterevidence": "Catalog documentation defining this combination of legacy status, current backend name, and replacement ID as an already-rerouted callable ID would refute the display discrepancy. First-party evidence that the original experimental backend still serves this ID would refute the retirement interpretation.",
           "decision": "needs_evidence",
           "followup": {
-            "run": "50552496247",
-            "at": "2026-12-19T23:16:31.962Z",
+            "run": "51172581233",
+            "at": "2026-12-22T21:22:04.606Z",
             "strategy": 3
           }
         }
