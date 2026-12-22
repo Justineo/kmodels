@@ -9173,8 +9173,18 @@
       "evidence": "dc44bec0f0cb0dbedda232ea7857f5017c4420f6f224ab199066253e8c6ac395",
       "sample": "fb4c120a7385242a4b3291c4c4968269c2477ce33fa9f0bfd3c40275b025faa9",
       "reserved_usd": 0.09626,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.009137,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "particle/particle-1",
+          "source": "official.pricing",
+          "target": "catalog_overview.public_request_token_rates",
+          "observation": "The native row lists input at \"0.00000007\" and output at \"0.0000005\" per token. Vercel’s first-party model table independently lists $0.07/1M input tokens and $0.50/1M output tokens, exactly matching those rates after unit conversion. The public sample marks both input_text and output_text as unresolved, so users cannot see the published standard text-token rates. This comparison excludes cache reads and image inputs; the native US regional entries repeat the standard input and output values.",
+          "counterevidence": "An exact catalog_overview response displaying both rates in an equivalent denomination would refute the omission. First-party evidence that the table reports estimates, a different deployment or service tier, or different meters would refute the rate comparison.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
