@@ -187,6 +187,34 @@ async function standardOnlyFixture() {
   return { apply, observedAt: capture.observed_at };
 }
 
+async function museVideoFixture() {
+  const capture = modelPricingSections
+    .extend({ observed_at: z.iso.datetime(), rate_limit_row: z.string() })
+    .parse(
+      JSON.parse(
+        await readFile(new URL("./fixtures/meta/muse-video-2.json", import.meta.url), "utf8"),
+      ),
+    );
+  const standard = await standardOnlyFixture();
+  const apply = async (
+    bundle: LinkedBundle,
+    changePricing = (html: string) => html,
+    rateLimitRow = capture.rate_limit_row,
+  ) => {
+    await standard.apply(bundle);
+    const pricing = bundle.documents.find(({ url }) => url.endsWith("/pricing-rate-limits"));
+    if (!pricing) throw new Error("Missing Meta pricing fixture");
+    const models = load(bundle.index.body);
+    models("main").append(capture.models);
+    bundle.index.body = models.html();
+    const rates = load(pricing.body);
+    rates("#rate-limits").nextUntil("h2,h3").find("tbody").append(rateLimitRow);
+    rates("main").append(changePricing(capture.pricing));
+    pricing.body = rates.html();
+  };
+  return { apply, observedAt: capture.observed_at };
+}
+
 async function collect(
   change?: (bundle: LinkedBundle) => void | Promise<void>,
   previous?: CatalogPairCandidate,
@@ -894,6 +922,109 @@ it.each([
   expect(() =>
     parseSource({ provider, source, body: JSON.stringify(bundle), observedAt: at }),
   ).toThrow(error);
+});
+
+it("publishes the two separately billed Muse Video 2 durations from the exact Standard tariff", async () => {
+  const capture = await museVideoFixture();
+  const candidate = await collect(capture.apply, undefined, capture.observedAt);
+  const model_id = "muse-video-2.0";
+  expect(candidate.catalog.models.find((model) => model.model_id === model_id)).toMatchObject({
+    status: "active",
+    tasks: ["video_generation"],
+    modalities: { input: ["text", "image", "video", "audio"], output: ["video", "audio"] },
+  });
+  const result = lookup(candidate)({ provider_id: "meta", model_id });
+  expect(result).toMatchObject({ status: "matched", missing_conditions: [] });
+  expect(result.candidates).toHaveLength(1);
+  const canonicalOffer = candidate.pricing.data.books
+    .flatMap(({ offers }) => offers)
+    .find(({ id }) => id === result.candidates[0]?.offer.id);
+  const price = {
+    value: { numerator: "2", denominator: "25" },
+    denomination: { kind: "fiat", currency: "USD" },
+    per: { factors: [{ unit: { namespace: "kmodels", value: "second" }, power: 1 }] },
+  };
+  const quotes = [
+    {
+      meter: "input_video",
+      unit: "Input video (reference_videos or previous_video); per second",
+      signal: { namespace: "provider", provider_id: "meta", value: "input_video_seconds" },
+    },
+    {
+      meter: "video_generation",
+      unit: "Generated video; per second (audio track and reference images included)",
+      signal: { namespace: "kmodels", value: "generated_seconds" },
+    },
+  ];
+  expect(result.candidates[0]?.offer.terms).toMatchObject(
+    quotes.map(({ meter }) => ({ kind: "rate", meter: { value: meter }, variants: [{ price }] })),
+  );
+  expect(canonicalOffer?.terms).toMatchObject(
+    quotes.map(({ meter, unit, signal }) => ({
+      kind: "rate",
+      meter: { value: meter },
+      variants: [
+        {
+          applicability: { any_of: [{ all_of: [] }] },
+          observations: [
+            {
+              raw: { amount: "$0.08 per second", denomination: "USD", unit },
+              locator: {
+                kind: "fragment",
+                value: "https://dev.meta.ai/docs/pricing-rate-limits#muse-video-pricing",
+              },
+            },
+          ],
+          charge_binding: { signal, aggregation: "job" },
+        },
+      ],
+    })),
+  );
+  for (const { meter } of quotes) {
+    expect(bindings(model_id, meter, candidate)[0]?.quantity_methods).toBeUndefined();
+  }
+});
+
+it("does not infer a missing Muse Video input rate from the generated-video quote", async () => {
+  const capture = await museVideoFixture();
+  const candidate = await collect((bundle) =>
+    capture.apply(bundle, (html) =>
+      html.replace("<tr><td>Input video</td><td>$0.08 per second</td></tr>", ""),
+    ),
+  );
+  expect(prices("muse-video-2.0", "input_video", candidate)).toEqual([]);
+  expect(prices("muse-video-2.0", "video_generation", candidate)).toEqual([
+    { numerator: "2", denominator: "25" },
+  ]);
+});
+
+it.each([
+  ["Model: muse-video-2.0.", "Model: muse-video-3.0.", /tariff scope changed/],
+  ["$0.08 per second", "$0.08 per minute", /tariff row changed/],
+])("rejects a contradictory Muse Video tariff change from %s to %s", async (from, to, error) => {
+  const bundle = await fixture();
+  const provider = baseline.catalog.providers[0];
+  if (!provider) throw new Error("Missing Meta provider");
+  const capture = await museVideoFixture();
+  await capture.apply(bundle, (html) => html.replace(from, to));
+  expect(() =>
+    parseSource({ provider, source, body: JSON.stringify(bundle), observedAt: capture.observedAt }),
+  ).toThrow(error);
+});
+
+it("still rejects an unreviewed hosted ID in the rate-limits table", async () => {
+  const bundle = await fixture();
+  const provider = baseline.catalog.providers[0];
+  if (!provider) throw new Error("Missing Meta provider");
+  const capture = await museVideoFixture();
+  await capture.apply(
+    bundle,
+    undefined,
+    "<tr><td>muse-video-3.0</td><td>20</td><td>None</td><td></td></tr>",
+  );
+  expect(() =>
+    parseSource({ provider, source, body: JSON.stringify(bundle), observedAt: capture.observedAt }),
+  ).toThrow("Unreviewed Meta hosted model");
 });
 
 it("preserves media units and binds billable quantities, including the frame minimum", () => {

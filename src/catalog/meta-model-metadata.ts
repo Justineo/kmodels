@@ -31,7 +31,11 @@ function fields($: CheerioAPI, scope: Selection): ReadonlyMap<string, Selection>
 function modalities(value: string): Modality[] {
   const result: Modality[] = [];
   for (const modality of ["text", "image", "video", "audio", "pdf"] as const)
-    if (new RegExp(`\\b${modality}s?\\b`, "i").test(value)) result.push(modality);
+    if (
+      new RegExp(`\\b${modality}s?\\b`, "i").test(value) ||
+      (modality === "audio" && /\bvoice clips?\b/i.test(value))
+    )
+      result.push(modality);
   return result;
 }
 
@@ -50,6 +54,7 @@ export function applyMetaModelMetadata(bundle: LinkedBundle, models: ParsedProvi
     ["muse-spark", "text_generation"],
     ["muse-ember", "text_generation"],
     ["muse-image", "image_generation"],
+    ["muse-video", "video_generation"],
     ["muse-voice-transcribe", "transcription"],
     ["sam-3", "segmentation"],
   ] satisfies [string, ModelTask][]) {

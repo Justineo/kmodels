@@ -45,11 +45,12 @@ const tokenMeters = new Map<
   ],
 ]);
 
-function section($: CheerioAPI, id: string): CheerioAPI {
+function optionalSection($: CheerioAPI, id: string): CheerioAPI | undefined {
   const main = $("main,[role='main']");
   if (main.length !== 1) throw new Error("Meta page main region changed");
   const heading = main.find(`h2#${id},h3#${id}`);
-  if (heading.length !== 1) throw new Error(`Missing Meta section ${id}`);
+  if (heading.length === 0) return;
+  if (heading.length !== 1) throw new Error(`Duplicate Meta section ${id}`);
   return load(
     heading
       .nextUntil("h2,h3")
@@ -57,6 +58,12 @@ function section($: CheerioAPI, id: string): CheerioAPI {
       .map((node) => $.html(node))
       .join("\n"),
   );
+}
+
+function section($: CheerioAPI, id: string): CheerioAPI {
+  const result = optionalSection($, id);
+  if (result === undefined) throw new Error(`Missing Meta section ${id}`);
+  return result;
 }
 
 function table($: CheerioAPI, headers: string[]): string[][] {
@@ -174,6 +181,7 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
     signal: UsageSignal,
     rawUnit: string,
     conditions: SourcePriceFact["conditions"] = {},
+    aggregation: NonNullable<SourcePriceFact["charge_binding"]>["aggregation"] = "request",
   ): SourcePriceFact {
     const locator = { kind: "fragment" as const, value: `${pricingUrl}#${sectionId}` };
     return {
@@ -188,7 +196,7 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
       raw_unit: rawUnit,
       charge_binding: {
         signal,
-        aggregation: "request",
+        aggregation,
         observations: [
           {
             source_ref: input.source.id,
@@ -498,6 +506,73 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
     ];
   }
 
+  const videoVocabulary: NonNullable<SourceParseResult["vocabulary"]> = [];
+  const video = optionalSection(catalog, "muse-video");
+  const videoPricing = optionalSection(pricing, "muse-video-pricing");
+  if (video !== undefined || videoPricing !== undefined) {
+    const id = "muse-video-2.0";
+    const identities = video === undefined ? [] : table(video, ["Model ID", "Input", "Output"]);
+    if (identities.length !== 1 || identities[0]?.[0] !== id)
+      throw new Error("Unreviewed Meta Muse Video identity");
+    const item = model(id, "Muse Video 2");
+    availabilityLocators.set(id, `${modelsUrl}#muse-video`);
+    if (videoPricing !== undefined) {
+      if (!standardOnly || videoPricing("p").first().text() !== `Model: ${id}.`)
+        throw new Error("Meta Muse Video tariff scope changed");
+      requireText(
+        videoPricing,
+        "billed per second of video generated: the request's duration, which the job reports as seconds.",
+      );
+      requireText(videoPricing, "The audio track and reference images are included.");
+      requireText(
+        videoPricing,
+        "A request that sends input video, whether a clip to edit (reference_videos) or one to continue (previous_video), is also billed for each second of it.",
+      );
+      const seen = new Set<string>();
+      for (const [label, cell] of table(videoPricing, ["Usage", "Price"])) {
+        const amount = cell?.match(/^(\$\d+(?:\.\d+)?) per second$/)?.[1];
+        if (
+          (label !== "Generated video" && label !== "Input video") ||
+          seen.has(label) ||
+          cell === undefined ||
+          amount === undefined
+        )
+          throw new Error("Meta Muse Video tariff row changed");
+        seen.add(label);
+        const generated = label === "Generated video";
+        item.price_facts.push({
+          ...rate(
+            generated ? "video_generation" : "input_video",
+            usd(amount),
+            "second",
+            "muse-video-pricing",
+            generated
+              ? { namespace: "kmodels", value: "generated_seconds" }
+              : {
+                  namespace: "provider",
+                  provider_id: input.provider.id,
+                  value: "input_video_seconds",
+                },
+            generated
+              ? "Generated video; per second (audio track and reference images included)"
+              : "Input video (reference_videos or previous_video); per second",
+            {},
+            "job",
+          ),
+          raw_price: cell,
+        });
+      }
+      if (seen.has("Input video"))
+        videoVocabulary.push({
+          kind: "usage_signal",
+          key: "input_video_seconds",
+          resolution_phase: "request",
+          definition: "Billable duration of input video sent to edit or continue a Muse Video clip",
+          unit: { factors: [{ unit: { namespace: "kmodels", value: "second" }, power: 1 }] },
+        });
+    }
+  }
+
   const voice = section(pricing, "muse-voice-transcribe-pricing");
   requireText(voice, "rounded down to whole seconds");
   requireText(voice, "Streaming and non-streaming transcription are priced the same");
@@ -605,6 +680,7 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
     models,
     pricing_inputs: pricingInputs,
     vocabulary: [
+      ...videoVocabulary,
       {
         kind: "usage_signal",
         key: "billed_video_frames",

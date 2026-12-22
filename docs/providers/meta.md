@@ -8,9 +8,9 @@ Status: current
 
 Keep exact callable Model API identities. The hosted API now runs only in Standard mode;
 Contributor mode on Muse Code subscriptions is outside this catalog. Each admitted subject
-retains its public usage relationship. Image/frame/audio quantities and streaming/file behavior
-qualify terms. Text web search remains independent of included image-model search. Partner
-deployments remain excluded.
+retains its public usage relationship. Image, frame, audio and video quantities and streaming/file
+behavior qualify terms. Text web search remains independent of included image-model search.
+Partner deployments remain excluded.
 
 The source authorities and evidence limits below remain authoritative. Adapter keys such as
 `sync`, `batch`, `usage`, and operation/model-specific labels describe extraction contexts;
@@ -69,7 +69,11 @@ duplicated landmark rejects the source for review.
   The model description exposes this minimum in the website; the unit price alone is insufficient.
 - Text-model web search is an independent service rate per 1,000 queries. It is not attached to
   an arbitrary model row and is not part of Muse Image 1's separately included search.
-- Muse Video has a separate tariff section and is not yet covered by this collector.
+- Muse Video pricing binds only to `muse-video-2.0` when the Models overview and Standard-only
+  tariff declaration agree. The generated-video quote is USD $0.08 per second of requested
+  duration, which the job reports. Audio tracks and reference images are included. The separate
+  input-video quote is USD $0.08 per second of video sent to edit (`reference_videos`) or continue
+  (`previous_video`). An omitted quote stays unknown even when the other quote has the same rate.
 
 The parser emits exact-ID associations to the existing canonical model usage offers. Rates come
 from the current tables or an explicit free-pricing notice; no rate is inferred from a related
@@ -127,6 +131,9 @@ Missing, duplicate or malformed companions withhold only their dependent mapping
   can be verified, extraction reports a partial pricing input contract. Partial image events and
   token-usage fields do not add image or token charges. Conversational Responses image counting
   remains caller-owned because its output array mixes item types.
+- Muse Video's overview establishes asynchronous jobs, and its tariff establishes separate
+  generated and input video durations. The reviewed pages do not establish wire counters,
+  quantity methods or rounding for either duration; those quantities remain caller-supplied.
 - Voice transcription retains caller-supplied whole audio seconds. The native duration fields
   report milliseconds, including cumulative streaming progress; dividing by 1,000 alone would
   violate the published round-down rule. No such locator is advertised as billable seconds.
