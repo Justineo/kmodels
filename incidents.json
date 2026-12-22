@@ -67,13 +67,13 @@
         "71f0f6af32eee35c830484d53e1357d9595e15034db3dbc70dc9514cd3b98a05",
         "f56f3bacdc8c1a62c44d126e12b5dcd608c4145fd76afd0f7061877286cfc845"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-22T17:02:21.766Z",
       "run": "51120092420",
       "refresh": "51117263820",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "51120092420"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
@@ -88,13 +88,13 @@
         "97e61c9d52fbbfa0e0560c683dbf4d23d5434cb9044ff010ad03fdd61f252351",
         "f56f3bacdc8c1a62c44d126e12b5dcd608c4145fd76afd0f7061877286cfc845"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-22T17:02:21.766Z",
       "run": "51120092420",
       "refresh": "51117263820",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "51120092420"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
@@ -109,13 +109,13 @@
         "4a20f7801e23d6c9be27fb7d6678f1a829bf1191ac50ccfc397d9e5fa1e9d277",
         "f56f3bacdc8c1a62c44d126e12b5dcd608c4145fd76afd0f7061877286cfc845"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-22T17:02:21.766Z",
       "run": "51120092420",
       "refresh": "51117263820",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "51120092420"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
@@ -4323,9 +4323,9 @@
         "5d48ac83f4c04d3d3b705d291213240fd4ea96e5b9e5d44d21475b00a0a3dc9f",
         "7d8a1807d24e67c3c03ed9355989387c5040dfa39d6c8446e21a0980ff4f9bd7"
       ],
-      "blocker": "selected",
+      "blocker": "rejected",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "Run offline repair and verify the published consumer.",
+      "next": "Inspect the recorded outcome before attempting the same repair.",
       "at": "2026-12-22T17:02:21.766Z",
       "first_seen_at": "2026-12-22T16:02:51.726Z",
       "recurrences": 0,
@@ -5145,11 +5145,12 @@
         "continuation_identity": "31702cfc8dd5585bcdab7ae49b1ba4df308269b1351e253e37564041e5a6ceb9",
         "incident_fingerprint": "9bf13b207d16598114de9ccc190052154aa555cf876c16af2a33e2f52a0ea611",
         "recorded_at": "2026-12-22T17:15:55.346Z",
-        "usage_known": false,
-        "input_tokens": null,
-        "output_tokens": null,
-        "estimated_usd": 2,
-        "outcome": "reserved"
+        "usage_known": true,
+        "input_tokens": 3458554,
+        "output_tokens": 22447,
+        "estimated_usd": 1.131618,
+        "observed_usd": 1.131618,
+        "outcome": "rejected"
       }
     ]
   },
@@ -9755,14 +9756,17 @@
     },
     "61e7d507774a2e78b6cc892fbd8eac518c2096dbe4ade0ef7063279111781ce5": {
       "kind": "attempt",
-      "at": "2026-12-22T16:32:27.992Z",
-      "run": "51106545497",
+      "at": "2026-12-22T17:34:04.739Z",
+      "run": "51120118814",
       "id": "31702cfc8dd5585bcdab7ae49b1ba4df308269b1351e253e37564041e5a6ceb9",
       "inputs": "61e7d507774a2e78b6cc892fbd8eac518c2096dbe4ade0ef7063279111781ce5",
       "outcome": "rejected",
       "patch": "1da6a624e776b2a0552ec80df9b88675001e97d4e7cb76632b17a299a06ede0b",
       "feedback": "2ff1147fdd821fa060b700369eb534ea10ce9892f706ab4894944c17804a588f",
-      "used": []
+      "consumed": "2ff1147fdd821fa060b700369eb534ea10ce9892f706ab4894944c17804a588f",
+      "used": [
+        "2ff1147fdd821fa060b700369eb534ea10ce9892f706ab4894944c17804a588f"
+      ]
     }
   },
   "audits": {
