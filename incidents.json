@@ -67,13 +67,13 @@
         "d42f2c1531fb1b538322c03b2af53351b9c1db80bca5cb8c1de0ec50fe381f45",
         "87dd06a872b1cfef8fad772b9f5a52bff91c29c0a9f2b833a7e56811dfad34c6"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-22T07:02:39.048Z",
       "run": "50998067494",
       "refresh": "50996024540",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "3d957ae9d74346a9c862fc883df71c94d4ff3f9bfc5500189593e190c46d5ef8",
         "87dd06a872b1cfef8fad772b9f5a52bff91c29c0a9f2b833a7e56811dfad34c6"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-22T07:02:39.048Z",
       "run": "50998067494",
       "refresh": "50996024540",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "babc34818eedf2347390f6b7c1298d891ed507821ce4090bd163a33861e26206",
         "87dd06a872b1cfef8fad772b9f5a52bff91c29c0a9f2b833a7e56811dfad34c6"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-22T07:02:39.048Z",
       "run": "50998067494",
       "refresh": "50996024540",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3556,9 +3556,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 50509655300. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 50509655300. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2026-12-22T07:02:39.048Z",
       "first_seen_at": "2026-12-19T12:02:56.733Z",
       "recurrences": 0,
-      "at": "2026-12-22T07:02:39.048Z",
       "run": "50998067494",
       "refresh": "50996024540",
       "refresh_attempt": 1,
@@ -3938,9 +3938,9 @@
       "blocker": "acquisition_limit",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: source_response_limit(together-model-cards/models/deepseek-v4-1-flash-1017 (Response exceeded byte limit (1048576 bytes)), together-model-cards/models/deepseek-v4-1-flash-1214 (Response exceeded byte limit (1048576 bytes)))",
       "next": "Review the measured response size and recapture within the approved limit.",
+      "at": "2026-12-22T07:02:39.048Z",
       "first_seen_at": "2026-12-21T19:02:02.477Z",
       "recurrences": 0,
-      "at": "2026-12-22T07:02:39.048Z",
       "run": "50998067494",
       "refresh": "50996024540",
       "refresh_attempt": 1,
@@ -9186,7 +9186,20 @@
           "target": "catalog_overview.public_request_token_rates",
           "observation": "The native row lists input at \"0.00000007\" and output at \"0.0000005\" per token. Vercel’s first-party model table independently lists $0.07/1M input tokens and $0.50/1M output tokens, exactly matching those rates after unit conversion. The public sample marks both input_text and output_text as unresolved, so users cannot see the published standard text-token rates. This comparison excludes cache reads and image inputs; the native US regional entries repeat the standard input and output values.",
           "counterevidence": "An exact catalog_overview response displaying both rates in an equivalent denomination would refute the omission. First-party evidence that the table reports estimates, a different deployment or service tier, or different meters would refute the rate comparison.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "50998067494",
+            "at": "2026-12-22T07:16:18.173Z",
+            "strategy": 3
+          },
+          "research": [
+            {
+              "key": "link-512a0b39b50a337403b1",
+              "url": "https://vercel.com/pricing.md",
+              "hash": "dd0d82b00baae05bf7657c1a263fa4ba72a5516e35b579d0552493f4250c9701",
+              "excerpt": "Included | Included | | Rewrites | Included | Included | Included | | Redirects | Included | Included | Included | | Middleware Support | Included | Included | Included | ### [CDN Requests](https://vercel.com/docs/pricing/networking#cdn-requests) Optimized network requests for globally fast and secure content access. | Hobby | Pro | Enterprise | | --- | --- | --- | | 1M / month included | Included in Flat Rate CDN | Custom | ### [Fast Data Transfer](https://vercel.com/docs/pricing/networking#fast-data-transfer) Data transfer between Vercel's Delivery Network and the end user. | Hobby | Pro | Enterprise | | --- | --- | --- | | 100 GB / month included | Included in Flat Rate CDN | Custom | ## Vercel Firewall Customizable security to protect your applications. ### Web Application Firewall Gra"
+            }
+          ]
         }
       ]
     }
