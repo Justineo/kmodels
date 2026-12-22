@@ -67,13 +67,13 @@
         "71f0f6af32eee35c830484d53e1357d9595e15034db3dbc70dc9514cd3b98a05",
         "f56f3bacdc8c1a62c44d126e12b5dcd608c4145fd76afd0f7061877286cfc845"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-22T17:02:21.766Z",
       "run": "51120118814",
       "refresh": "51117263820",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "97e61c9d52fbbfa0e0560c683dbf4d23d5434cb9044ff010ad03fdd61f252351",
         "f56f3bacdc8c1a62c44d126e12b5dcd608c4145fd76afd0f7061877286cfc845"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-22T17:02:21.766Z",
       "run": "51120118814",
       "refresh": "51117263820",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "4a20f7801e23d6c9be27fb7d6678f1a829bf1191ac50ccfc397d9e5fa1e9d277",
         "f56f3bacdc8c1a62c44d126e12b5dcd608c4145fd76afd0f7061877286cfc845"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-22T17:02:21.766Z",
       "run": "51120118814",
       "refresh": "51117263820",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3934,9 +3934,9 @@
       "blocker": "acquisition_limit",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: source_response_limit(together-model-cards/models/deepseek-v4-1-flash-1017 (Response exceeded byte limit (1048576 bytes)), together-model-cards/models/deepseek-v4-1-flash-1214 (Response exceeded byte limit (1048576 bytes)))",
       "next": "Review the measured response size and recapture within the approved limit.",
+      "at": "2026-12-22T17:02:21.766Z",
       "first_seen_at": "2026-12-21T19:02:02.477Z",
       "recurrences": 0,
-      "at": "2026-12-22T17:02:21.766Z",
       "run": "51120118814",
       "refresh": "51117263820",
       "refresh_attempt": 1,
@@ -4323,9 +4323,9 @@
       "blocker": "selected",
       "detail": "Run offline repair and verify the published consumer.",
       "next": "Run offline repair and verify the published consumer.",
+      "at": "2026-12-22T17:02:21.766Z",
       "first_seen_at": "2026-12-22T16:02:51.726Z",
       "recurrences": 0,
-      "at": "2026-12-22T17:02:21.766Z",
       "run": "51120118814",
       "refresh": "51117263820",
       "refresh_attempt": 1,
@@ -5134,6 +5134,19 @@
         "estimated_usd": 1.228484,
         "observed_usd": 1.228484,
         "outcome": "rejected"
+      },
+      {
+        "run_id": "51120118814",
+        "run_attempt": 1,
+        "provider_id": "dashscope",
+        "continuation_identity": "31702cfc8dd5585bcdab7ae49b1ba4df308269b1351e253e37564041e5a6ceb9",
+        "incident_fingerprint": "9bf13b207d16598114de9ccc190052154aa555cf876c16af2a33e2f52a0ea611",
+        "recorded_at": "2026-12-22T17:15:55.346Z",
+        "usage_known": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "estimated_usd": 2,
+        "outcome": "reserved"
       }
     ]
   },
