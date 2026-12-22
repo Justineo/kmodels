@@ -2668,14 +2668,15 @@ export function parseOpenAiChangelog(input: ParseInput): ProviderModel[] {
       }
     }
   }
-  const fullChangelog = ownedMarkdownSection(body, 2, "Full changelog");
-  const monthPrefix = fullChangelog === undefined ? "## " : "### ";
+  const datedSection =
+    ownedMarkdownSection(body, 2, "Full changelog") ?? ownedMarkdownSection(body, 2, "Changelog");
+  const monthPrefix = datedSection === undefined ? "## " : "### ";
   const dayPrefix = `#${monthPrefix}`;
   let year: string | undefined;
   let month: number | undefined;
   let date: string | undefined;
   let featureLead = false;
-  for (const rawLine of markdownProse(fullChangelog ?? body).split(/\r?\n/)) {
+  for (const rawLine of markdownProse(datedSection ?? body).split(/\r?\n/)) {
     const line = normalizedText(rawLine);
     if (!line) continue;
     const followsFeature = featureLead;

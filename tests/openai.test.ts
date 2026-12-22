@@ -1018,7 +1018,7 @@ describe("OpenAI adapters", () => {
       { model_id: "gpt-image-2", release_date: "2026-04-21" },
     ]);
   });
-  it("reads nested dates only from the full OpenAI changelog", () => {
+  it.each(["Full changelog", "Changelog"])("reads nested dates only from ## %s", (section) => {
     const value = manifest("openai");
     const source = value.sources.find(({ id }) => id === "openai-changelog");
     if (!source) throw new Error("Missing OpenAI changelog");
@@ -1036,7 +1036,7 @@ describe("OpenAI adapters", () => {
           "### December, 2026",
           "#### Dec 1",
           "Feature · Model: gpt-live-1.2",
-          "## Full changelog",
+          `## ${section}`,
           "### December, 2026",
           "#### Dec 18",
           "Feature · Model: gpt-live-1.2 · API: v1/live/sessions",
