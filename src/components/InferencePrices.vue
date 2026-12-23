@@ -14,6 +14,7 @@ import PricingControls from "./PricingControls.vue";
 import PricingSelectionPrompt from "./PricingSelectionPrompt.vue";
 import { canonicalJson, uniqueCanonicalValues } from "../catalog/canonical-value.ts";
 import {
+  createPricingQuery,
   fixedPricingSelection,
   pricingSelection,
   retainPricingInputs,
@@ -111,22 +112,18 @@ const selectedGroup = computed(() => {
 const idOptions = computed(() =>
   compatibleIds.value.map((model_id) => ({ value: model_id, label: model_id })),
 );
+const match = createPricingQuery(matchInferencePrices);
 const unselectedMatch = computed(() => {
   const matching = selectedPrice.value?.matching;
-  return matching === undefined ? undefined : matchInferencePrices(matching, [], evaluatedAt.value);
+  return matching === undefined
+    ? undefined
+    : match(matching, [], evaluatedAt.value, undefined, undefined, []);
 });
 const baseCommercialMatch = computed(() => {
   const matching = selectedPrice.value?.matching;
   return matching === undefined
     ? undefined
-    : matchInferencePrices(
-        matching,
-        [],
-        evaluatedAt.value,
-        undefined,
-        undefined,
-        commercialChoices.value,
-      );
+    : match(matching, [], evaluatedAt.value, undefined, undefined, commercialChoices.value);
 });
 const unfilteredConditionOptions = computed(() => {
   const price = selectedPrice.value;
@@ -158,7 +155,7 @@ const commercialMatch = computed(() => {
   const matching = selectedPrice.value?.matching;
   if (matching === undefined || fixedNativeSelections.value.length === 0)
     return baseCommercialMatch.value;
-  return matchInferencePrices(
+  return match(
     matching,
     fixedNativeSelections.value,
     evaluatedAt.value,
@@ -212,7 +209,7 @@ const offerOptions = computed(() => {
 function matchConditions(selections: readonly PricingSelection[]) {
   const matching = selectedPrice.value?.matching;
   if (matching === undefined) return;
-  return matchInferencePrices(
+  return match(
     matching,
     selections,
     evaluatedAt.value,
@@ -478,9 +475,7 @@ function selectCommercial(choices: CommercialChoice[]): void {
     choices,
     (next) =>
       matching === undefined ||
-      !excludesPrices(
-        matchInferencePrices(matching, [], evaluatedAt.value, undefined, undefined, next),
-      ),
+      !excludesPrices(match(matching, [], evaluatedAt.value, undefined, undefined, next)),
   );
   if (selectedOffer.value && excludesPrices(initialMatch.value)) selectedOffer.value = "";
   inputs.value = retainPricingInputs(

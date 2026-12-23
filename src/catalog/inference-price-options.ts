@@ -154,7 +154,7 @@ function indexCurrentChoices(
     const scopes = Array.from(inferenceCandidateScopes(offer, candidate)).flatMap((price) =>
       branches.flatMap(({ scope }) => intersectCommercialScope(price, scope) ?? []),
     );
-    const matches = indexOfferChoices(scopes, candidate, dimensions);
+    const matches = indexOfferChoices(scopes, candidate.selectors, dimensions);
     if (matches === undefined) return;
     indexes.push(matches);
   }
@@ -185,13 +185,13 @@ export function* inferenceCandidateScopes(
   }
 }
 
-function indexOfferChoices(
+export function indexOfferChoices(
   scopes: Iterable<PriceApplicability>,
-  candidate: InferenceMatchCandidate,
+  selectors: readonly PricingSelection[],
   dimensions: ReadonlySet<string>,
 ): ((selection: PricingSelection) => boolean) | undefined {
   const fixed = new Map(
-    candidate.selectors.map((selection) => [canonicalJsonKey(selection.dimension), selection]),
+    selectors.map((selection) => [canonicalJsonKey(selection.dimension), selection]),
   );
   const domains = new Map<string, ChoiceDomain>();
   let clauses = 0;

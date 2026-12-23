@@ -1,10 +1,12 @@
-import { canonicalJson, uniqueCanonicalValues } from "./canonical-value.ts";
+import { canonicalJson, canonicalJsonKey, uniqueCanonicalValues } from "./canonical-value.ts";
+import { indexOfferChoices } from "./inference-price-options.ts";
 import type { CommercialChoice, PriceApplicability } from "./pricing-schema.ts";
 import { evaluateApplicability, type PricingSelection } from "./pricing-applicability.ts";
 import type { WebsitePricingOffer } from "./website-schema.ts";
 import {
   intersectCommercialScope,
   commercialBranchesCoverScopes,
+  declaredCommercialChoices,
   resolveCommercialChoices,
   type AvailableCommercialChoice,
 } from "../pricing/commercial-matching.ts";
@@ -41,11 +43,7 @@ export function queryWebsiteCommercialOffer(
   const representsPrice = ({ state }: WebsitePricingOffer["states"][number]) =>
     state !== "numeric" || offer.rates.length === 0;
   const pricingRows = [...offer.rates, ...offer.states.filter(representsPrice)];
-  const available: AvailableCommercialChoice[] = uniqueCanonicalValues(
-    (subject.selection ?? []).flatMap(({ dimension, alternatives }) =>
-      alternatives.map(({ value }) => ({ dimension, value })),
-    ),
-  )
+  const available: AvailableCommercialChoice[] = declaredCommercialChoices(subject.selection)
     .filter((choice) => {
       const probe = resolve([
         ...choices.filter(({ dimension }) => dimension !== choice.dimension),
@@ -102,7 +100,17 @@ export function queryWebsiteCommercialOffer(
         applicability: possible_scope ?? unconditionalApplicability,
       })),
     ),
-  ];
+  ].map(({ applicability }) => applicability);
+  // These scopes already include the selected branches. Keep the native controls
+  // editable by testing each option independently of the current native selection.
+  const accepts =
+    indexOfferChoices(
+      priceScopes,
+      [],
+      new Set(offer.selectors.map(({ dimension }) => canonicalJsonKey(dimension))),
+    ) ??
+    ((selection: PricingSelection) =>
+      priceScopes.some((scope) => evaluateApplicability(scope, [selection]).state !== "false"));
   return {
     available_choices: available,
     fixed_choices: fixedCommercialChoices(available, [offer.id]).filter((choice) => {
@@ -130,12 +138,7 @@ export function queryWebsiteCommercialOffer(
       ...offer,
       selectors: offer.selectors.map((selector) => {
         if (!("values" in selector)) return selector;
-        return filterPricingSelectorValues(selector, (selection) =>
-          priceScopes.some(
-            ({ applicability }) =>
-              evaluateApplicability(applicability, [selection]).state !== "false",
-          ),
-        );
+        return filterPricingSelectorValues(selector, accepts);
       }),
       rates,
       states,

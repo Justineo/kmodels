@@ -228,8 +228,10 @@ same evidence. Direct main pushes and manual dispatches cannot race ahead of CI'
 
 Deterministic unit guards complement wall-clock limits: regional scope preparation has a linear
 clause-work bound and warm reuse assertion, and full matcher queries at 24 and 48 regions allow
-at most eight tariff-row validation passes. These protect both batching and native-row reuse
-independently of runner speed. Browser checks cover the reactive/rendering work those guards omit.
+at most eight tariff-row validation passes. At both sizes the offer selector must recover the
+exact correlated Region domain without a separate tariff scan per Region. Repeated inspector
+queries must distinguish time, offer, selections and replacement price graphs. Browser checks
+cover the reactive/rendering work those guards omit.
 Selector validation groups predicates by dimension and serializes each caller-supplied numeric
 unit once per call, using canonical keys for immutable published units. A 128-scope work guard
 prevents repeated unit serialization; negative controls preserve late kind/unit conflicts,

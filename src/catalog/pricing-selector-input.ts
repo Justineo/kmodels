@@ -1,10 +1,33 @@
 import { isPricingDecimal } from "./pricing-constants.ts";
-import { canonicalJsonKey } from "./canonical-value.ts";
+import { canonicalJson, canonicalJsonKey } from "./canonical-value.ts";
 import { isWholeNumberDimension } from "./pricing-dimension-kind.ts";
 import { evaluateApplicability, type PricingSelection } from "./pricing-applicability.ts";
 import type { WebsitePricingSelector } from "./website-schema.ts";
 import type { AvailableCommercialChoice } from "../pricing/commercial-matching.ts";
 import type { CommercialChoice } from "./pricing-schema.ts";
+
+// Retention probes, controls and rendered prices can ask the same question during
+// one edit. Keep only a component's recent answers for its immutable price graph.
+export function createPricingQuery<Subject extends object, Inputs extends unknown[], Result>(
+  query: (subject: Subject, ...inputs: Inputs) => Result,
+) {
+  let current: Subject | undefined;
+  const recent: { key: string; result: Result }[] = [];
+  return (subject: Subject, ...inputs: Inputs) => {
+    if (subject !== current) {
+      current = subject;
+      recent.length = 0;
+    }
+    const key = canonicalJson(inputs.map((value) => value ?? null));
+    const hit = recent.find((entry) => entry.key === key);
+    if (hit) return hit.result;
+    const result = query(subject, ...inputs);
+    // Unfiltered, commercial, native and fully bound selections.
+    if (recent.length === 4) recent.shift();
+    recent.push({ key, result });
+    return result;
+  };
+}
 
 /** Keep every alternative of a relevant dimension editable, including inferred selections. */
 export function commercialControlChoices(

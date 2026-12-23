@@ -39,6 +39,7 @@ import ChargeDriverFacts from "./ChargeDriverFacts.vue";
 import UiIcon from "./UiIcon.vue";
 import PricingControls from "./PricingControls.vue";
 import {
+  createPricingQuery,
   fixedPricingSelection,
   fixedPricingSelections,
   pricingSelection,
@@ -126,8 +127,9 @@ function queryCommercial(choices: CommercialChoice[], values = inputs.value) {
     ),
   );
 }
+const queryOffer = createPricingQuery(queryWebsiteCommercialOffer);
 function querySelections(choices: CommercialChoice[], selected: readonly PricingSelection[]) {
-  return queryWebsiteCommercialOffer(
+  return queryOffer(
     unfilteredOffer.value,
     uniqueCanonicalValues([
       ...boundSelections.value,
@@ -150,10 +152,11 @@ function querySelections(choices: CommercialChoice[], selected: readonly Pricing
   );
 }
 const commercialContext = computed(() => queryCommercial(commercialChoices.value));
+const allCommercialChoices = computed(() => queryCommercial([], {}).available_choices);
 const commercialOptions = computed(() => {
   const fixed = automaticNativeSelections(commercialChoices.value, boundSelections.value);
   return commercialControlChoices(
-    queryCommercial([], {}).available_choices,
+    allCommercialChoices.value,
     queryCommercial(commercialChoices.value, {}).available_choices,
     commercialChoices.value,
   ).filter(

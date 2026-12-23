@@ -248,6 +248,11 @@ other conditions unchanged. Never replace a cleared condition with an arbitrary 
 Fields outside the remaining commercial context can still disappear. Native option
 domains use the intersection of price evidence and the selected commercial scope, so a selectable
 Region cannot lead to an empty match just because a sibling cache tariff omits Speed.
+Both inspectors index these intersected scopes once per query. If a clause has repeated
+predicates on the same dimension, use the full predicate check for each option. During edits,
+each inspector reuses up to four recent results for its current immutable price graph. The
+complete ordered inputs, including the evaluation time, selected offer and native and commercial
+values, distinguish queries. Replacing the graph discards the previous results.
 Fixed scope uses descriptive text without form-control borders or dropdown arrows. Multiple scoped
 rate qualifier values remain explicit choices and share one Usage conditions fieldset and grid with native
 selectors such as context and endpoint. Canonical mapping does not create a separate UI category.
