@@ -9250,8 +9250,18 @@
       "evidence": "8a22e46f2334ef922d5d16f1fe9eace9959af8341a4caccd081557fea7fab3e5",
       "sample": "af0ebdb27dd3b927ea13f1ede13e5038e52f5a9eb50887e7676f5322b78db7ce",
       "reserved_usd": 0.09077,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.008109,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "qwen-3.8-27b",
+          "source": "official.limits",
+          "target": "limits",
+          "observation": "The native row lists a 65,536-token context and a 32,768-token completion limit. The global public variant lists only 131,072 context tokens and 40,960 output tokens. The first-party model document labels the lower pair as Free Trial limits and the higher pair as limits for paid tiers and trial customers. The higher values are valid for their documented scope, but the export does not state that scope or preserve the Free Trial limits, so Free Trial users may submit requests that exceed their limits.",
+          "counterevidence": "A documented export contract defining these fields as the maximum across tiers, or a public Free Trial variant exposing both lower limits, would refute the omission.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
