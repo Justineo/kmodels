@@ -9310,8 +9310,18 @@
       "evidence": "8ea69b969121dd5f2f8ee995dcc5211b366c2f480df0d46a0a8a9c0281e452a3",
       "sample": "24a9200e78fc9a925c76e85f5924ea0d94c7262f37cf5eb9aa495565b861c52a",
       "reserved_usd": 0.06424,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.004192,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "perplexity-ai/pplx-decider-v1.3",
+          "source": "official.supported_endpoints",
+          "target": "api_endpoints",
+          "observation": "The native row lists \"/v1/decisions\" and \"/v1/systemone\" as supported endpoints for this exact model ID. The public variant has no api_endpoints field, so users cannot discover either route from that variant. The listed paths do not by themselves establish access or entitlement.",
+          "counterevidence": "An equivalent endpoint listing available to catalog users for this exact variant, or first-party documentation showing that these routes are internal or outside the global_catalog scope, would refute the finding.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
