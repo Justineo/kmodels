@@ -17,7 +17,9 @@ import {
   activeRules,
   authorizedRule,
   nativeFacts,
+  publicRows,
   semanticChecks,
+  suggestion,
   reviewEvent,
 } from "../scripts/semantic-contract.ts";
 import {
@@ -59,6 +61,18 @@ const finding = {
   counterevidence: "Different model or scope",
   decision: "confirmed" as const,
 };
+it("preserves managed Vertex versions in a mixed export without widening nominations", () => {
+  const id = "claude-opus-4@20250514";
+  const index = (provider_id: string, version: string) => ({
+    provider_id,
+    models: ["gemini-2.5-pro", version].map((model_id) => ({ model_id, variants: [] })),
+  });
+  expect(publicRows.parse(index("vertex", id)).models).toEqual(index("vertex", id).models);
+  expect(publicRows.safeParse(index("anthropic", id)).success).toBe(false);
+  for (const invalid of ["claude-opus-4@latest", "claude-opus-4@2025051", "other@20250514"])
+    expect(publicRows.safeParse(index("vertex", invalid)).success).toBe(false);
+  expect(suggestion.safeParse({ ...finding, model_id: id }).success).toBe(false);
+});
 it("rotates unavailable packets behind untouched reviews without promoting their claims", () => {
   const now = Date.parse(at) + 86400000;
   const reviews = ["1", "2", "3", "4"].map((run) => ({

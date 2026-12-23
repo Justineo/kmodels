@@ -60,6 +60,7 @@ import {
   publicRows,
   reviewEvent,
   reviewKinds,
+  suggestion,
   type Review,
   type ReviewKind,
 } from "../semantic-contract.ts";
@@ -646,7 +647,7 @@ async function plan(root: string, history: string, out: string) {
       .flatMap((r) => r.findings)
       .filter((f) => f.decision === "needs_evidence");
     const ordered = prioritizeReviewRows(
-      captured.rows,
+      captured.rows.filter((row) => suggestion.shape.model_id.safeParse(row.id).success),
       auditCase(kind).provider,
       sameSnapshot ? local.pricing_review : [],
       captured.gaps,

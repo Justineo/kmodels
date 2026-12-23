@@ -1,6 +1,7 @@
 import { catalogKinds, isCatalogReview } from "./review-registry.ts";
 import { z } from "zod";
 import { modelIdSchema } from "../src/catalog/identity.ts";
+import { managedClaudeId } from "../src/catalog/vertex-inference-pricing.ts";
 import { modelCapabilitiesSchema } from "../src/catalog/model-capability-details.ts";
 import { deliveryModeSchema, modalitySchema } from "../src/catalog/schema.ts";
 
@@ -148,9 +149,13 @@ export const nativeRows = z.object({
   next: z.null().optional(),
   has_more: z.literal(false).optional(),
 });
-export const publicRows = z.object({
-  models: z.array(z.object({ model_id: modelIdSchema, variants: z.array(record) })),
+const publicModel = z.object({ model_id: modelIdSchema, variants: z.array(record) });
+const vertexModel = publicModel.extend({
+  model_id: modelIdSchema.or(z.string().max(256).regex(managedClaudeId)),
 });
+export const publicRows = z
+  .object({ models: z.array(publicModel) })
+  .or(z.object({ provider_id: z.literal("vertex"), models: z.array(vertexModel) }));
 export function nativeFacts(kind: string, rule: string, row: Record<string, unknown>): string[] {
   const [group, name] = rule.split(".");
   if (

@@ -415,6 +415,7 @@ it("binds discovery cards to a real index link and matches a complete API ID", (
   expect(() => read([{ ...card, body: "changed" }])).toThrow();
 });
 it("keeps exact IDs separate from neighbouring buttons and rejects a shorter ID", () => {
+  expect(sampleDocument("Use `claude-opus-4@20250514`", ["claude-opus-4"])).toEqual([]);
   const html =
     "<main><span>Model path:</span><code>vendor/model-large</code><button>Copy</button></main>";
   expect(sampleDocument(html, ["vendor/model", "vendor/model-large"]).map((r) => r.id)).toEqual([

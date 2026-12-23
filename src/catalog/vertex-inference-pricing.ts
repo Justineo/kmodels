@@ -8,6 +8,7 @@ export const vertexClaudeIdSource =
   "https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed";
 export const vertexClaudeBatchSource =
   "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/claude/batch";
+export const managedClaudeId = /^claude-[a-z0-9-]+(?:@[0-9]{8})?$/;
 
 export function managedClaudeRows(input: SourceParseInput, bundle: LinkedBundle) {
   const claudeDocs = bundle.documents.filter(({ url }) => url === vertexClaudeIdSource);
@@ -40,7 +41,7 @@ export function managedClaudeRows(input: SourceParseInput, bundle: LinkedBundle)
       table.length === 1 &&
       ids.length > 0 &&
       new Set(ids).size === ids.length &&
-      ids.every((id) => /^claude-[a-z0-9-]+(?:@[0-9]{8})?$/.test(id))
+      ids.every((id) => managedClaudeId.test(id))
     ) {
       return rows;
     }

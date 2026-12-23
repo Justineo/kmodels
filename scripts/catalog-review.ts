@@ -196,7 +196,7 @@ export function sampleDocument(
   const text = prose.replace(/\s+/g, " ");
   // A shorter model ID embedded in another API ID is not a mention.
   function mention(id: string) {
-    const part = /[a-zA-Z0-9_./:-]/;
+    const part = /[a-zA-Z0-9_./:@-]/;
     for (let at = text.indexOf(id); at >= 0; at = text.indexOf(id, at + id.length)) {
       if (!part.test(text[at - 1] ?? "") && !part.test(text[at + id.length] ?? "")) return at;
     }
