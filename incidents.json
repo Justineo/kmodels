@@ -14250,16 +14250,17 @@
         "46db92108e58b35afd8b90dcc7cdd420845782d290dbb76f9e0d71d429f000aa",
         "001a274b9b06a32787426fab0791d48ba2ad3c288234981968ec80eff6e6e816"
       ],
-      "blocker": "selected",
+      "blocker": "published_consumer_unverified",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "Run offline repair and verify the published consumer.",
+      "next": "Verify this obligation against fresh published data and its consumer.",
       "at": "2026-12-23T19:01:59.870Z",
       "first_seen_at": "2026-12-23T19:01:59.870Z",
       "recurrences": 0,
       "run": "51415832816",
       "refresh": "51413596324",
       "refresh_attempt": 1,
-      "state": "open"
+      "state": "awaiting_publication",
+      "published_after": "2026-12-23T19:31:30.792Z"
     }
   },
   "budget": {
@@ -15119,11 +15120,12 @@
         "continuation_identity": "299c1cc178d6bf000e3fb43cdb5d1b5e9e19b907259fb368b607cad262d56240",
         "incident_fingerprint": "b0a67a1fa808d99d35c510e3934b11a17d69c45b3ed10b89786dcc20d9de36d8",
         "recorded_at": "2026-12-23T19:14:05.674Z",
-        "usage_known": false,
-        "input_tokens": null,
-        "output_tokens": null,
-        "estimated_usd": 2,
-        "outcome": "reserved"
+        "usage_known": true,
+        "input_tokens": 1152090,
+        "output_tokens": 12988,
+        "estimated_usd": 0.52416,
+        "observed_usd": 0.52416,
+        "outcome": "auto_push"
       }
     ]
   },
@@ -19939,6 +19941,17 @@
       "used": [
         "50f5a5f93ba3a842c21a34f1fdd2f42f9fb6353d8d07ff8e8045fb3ea97853b8"
       ]
+    },
+    "41a6a885fa593d881bc2719aca83e83f1d83bf084c26489966870dffe88876bc": {
+      "kind": "attempt",
+      "at": "2026-12-23T19:31:30.792Z",
+      "run": "51415832816",
+      "id": "299c1cc178d6bf000e3fb43cdb5d1b5e9e19b907259fb368b607cad262d56240",
+      "inputs": "41a6a885fa593d881bc2719aca83e83f1d83bf084c26489966870dffe88876bc",
+      "outcome": "auto_push",
+      "patch": "f73d3196482c7c1a28587409c6dce250657851cb35960fb5d497e4550836085f",
+      "revision": "4b230e88c03bff87cf4e21e902465316c056fd26",
+      "used": []
     }
   },
   "audits": {
