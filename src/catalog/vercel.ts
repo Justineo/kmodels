@@ -356,6 +356,22 @@ const endpointDocumentSchema = z
   })
   .strip();
 
+const autoMemberEndpointDocumentSchema = z.object({
+  data: z
+    .object({
+      id: z.literal("vercel/auto"),
+      kind: z.literal("router"),
+      released: z.undefined().optional(),
+      models: z.array(modelIdSchema).min(1),
+      endpoints: z.array(z.object({ name: z.string(), provider_name: z.string().min(1) })).min(1),
+    })
+    .refine(({ id, models, endpoints }) =>
+      endpoints.every(({ name, provider_name: providerName }) =>
+        models.some((memberId) => memberId !== id && name === `${providerName} | ${memberId}`),
+      ),
+    ),
+});
+
 const modelPageRateDocumentSchema = z
   .object({
     title: z.string().min(1),
@@ -1996,6 +2012,12 @@ export function parseVercelCatalog(input: Input): SourceParseResult {
       if (item === undefined || endpoints.has(id)) continue;
       const endpointValue: unknown = JSON.parse(document.body);
       reportEndpointPricingExtensions(endpointValue, input);
+      // Auto's member routes are not tariffs or release evidence for the router itself.
+      if (
+        isVercelAutoRouter(item) &&
+        autoMemberEndpointDocumentSchema.safeParse(endpointValue).success
+      )
+        continue;
       const parsedDocument = endpointDocumentSchema.safeParse(endpointValue);
       if (!parsedDocument.success) {
         input.onContractFinding?.(

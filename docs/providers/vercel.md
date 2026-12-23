@@ -115,6 +115,13 @@ supported specifications. An omitted router price makes no model-list price clai
 identify possible targets, not prices for the router. The router's `created` timestamp does not
 establish a release date. The ordinary model and list guards still apply.
 
+Auto's endpoint response is a separate router shape: it also has no release timestamp, and
+its route names identify listed members rather than Auto itself. Recognize this shape only
+when both the index and the endpoint document identify the exact Auto router and every route
+names a listed member other than Auto. These duplicate member quotes remain owned by the
+members' own endpoint documents; they do not supply a price or release date for Auto. Ordinary
+endpoint validation remains unchanged.
+
 A `speech` row tagged `websocket-speech` declares streaming delivery; `websocket-realtime` and
 `websocket-transcription` declare realtime delivery. The original tag is retained as evidence.
 Speech type or audio output alone does not establish streaming.
