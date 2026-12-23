@@ -3828,7 +3828,7 @@ export const manifests = [
         format: "html",
         stability: "semi_structured",
         extractor: { kind: "meta-model-api", minModels: 1, maxModels: 30 },
-        extractorVersion: "meta-model-api-v11",
+        extractorVersion: "meta-model-api-v12",
         pricingEvidence: firstPartyPricing("price_book", "exact_id"),
         fields: [
           "model_id",
@@ -3861,6 +3861,14 @@ export const manifests = [
             ["muse-ember", "https://dev.meta.ai/docs/muse-ember", 2, "html", true, true],
             ["sam-guide", "https://dev.meta.ai/docs/sam/overview.md", 1, undefined, true, true],
             ["voice-guide", "https://dev.meta.ai/docs/speech-to-text.md", 1, undefined, true, true],
+            [
+              "realtime-model",
+              "https://dev.meta.ai/docs/muse-realtime-voice.md",
+              1,
+              "markdown",
+              true,
+              true,
+            ],
             [
               "images-api",
               "https://dev.meta.ai/docs/api-reference/images/create-image.md",

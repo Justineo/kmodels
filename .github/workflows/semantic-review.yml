@@ -88,7 +88,15 @@ jobs:
           fi
           vp node scripts/catalog-snapshot.ts hydrate
           env -u GH_TOKEN vp node scripts/self-heal/semantic-review.ts plan "$root" "$history" "$out"
-          if [[ -f "$out/reservation.json" ]]; then
+          if [[ -f "$out/discovery.json" ]]; then
+            cp "$root/deployment.json" "$out/"
+            echo "discovered=true" >> "$GITHUB_OUTPUT"
+            node="$(vp node -p process.execPath)"
+            sudo unshare --net -- sudo -u "$(id -un)" -- env GITHUB_RUN_ID="$GITHUB_RUN_ID" EVIDENCE_RUN="$EVIDENCE_RUN" "$node" scripts/self-heal/semantic-review.ts attest-one "$root" "$out" "$history" > "$out/report.json"
+            jq -e '.[0].event' "$out/report.json" > "$out/event.json"
+            bash scripts/self-heal/incident-journal.sh update "$out/event.json"
+            echo "Confirmed catalog gap. The next triage will independently reproduce the new checks." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ -f "$out/reservation.json" ]]; then
             bash scripts/self-heal/incident-journal.sh update "$out/reservation.json"
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
@@ -102,6 +110,12 @@ jobs:
             ${{ runner.temp }}/prior-review/*/followup-evidence
             ${{ runner.temp }}/prior-review/*/followup.json
           if-no-files-found: ignore
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && steps.plan.outputs.discovered == 'true'
+        with:
+          name: catalog-discovery-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/review-packet
           retention-days: 30
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         id: packet

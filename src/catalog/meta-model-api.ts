@@ -5,9 +5,14 @@ import { decimalsEqual, scaleDecimal } from "./pricing.ts";
 import type { ParsedProviderModel, SourcePriceFact } from "./pricing-source.ts";
 import type { SourceParseInput, SourceParseResult } from "./source-parse.ts";
 import type { UsageSignal } from "./pricing-schema.ts";
+import type { AtomicProviderPricing } from "./pricing-assembly.ts";
 import { assertItemCount } from "./source-contract.ts";
 import { applyMetaModelMetadata } from "./meta-model-metadata.ts";
-import { bindMetaRates, extractMetaPricingInputs } from "./meta-accounting.ts";
+import {
+  bindMetaRates,
+  extractMetaPricingInputs,
+  metaRealtimeProtocol,
+} from "./meta-accounting.ts";
 
 const modelsUrl = "https://dev.meta.ai/docs/models";
 const pricingUrl = "https://dev.meta.ai/docs/pricing-rate-limits";
@@ -506,7 +511,7 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
     ];
   }
 
-  const videoVocabulary: NonNullable<SourceParseResult["vocabulary"]> = [];
+  const mediaVocabulary: NonNullable<SourceParseResult["vocabulary"]> = [];
   const video = optionalSection(catalog, "muse-video");
   const videoPricing = optionalSection(pricing, "muse-video-pricing");
   if (video !== undefined || videoPricing !== undefined) {
@@ -563,13 +568,65 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
         });
       }
       if (seen.has("Input video"))
-        videoVocabulary.push({
+        mediaVocabulary.push({
           kind: "usage_signal",
           key: "input_video_seconds",
           resolution_phase: "request",
           definition: "Billable duration of input video sent to edit or continue a Muse Video clip",
           unit: { factors: [{ unit: { namespace: "kmodels", value: "second" }, power: 1 }] },
         });
+    }
+  }
+
+  const realtime = optionalSection(catalog, "muse-realtime-voice");
+  const tariff = optionalSection(pricing, "muse-realtime-voice-pricing");
+  if (realtime || tariff) {
+    const rows = realtime ? table(realtime, ["Model ID", "Input", "Output"]) : [];
+    const id = rows[0]?.[0];
+    if (rows.length !== 1 || !id) throw new Error("Unreviewed Meta realtime voice identity");
+    const item = model(id, "Muse Realtime Voice");
+    availabilityLocators.set(id, modelsUrl + "#muse-realtime-voice");
+    const protocol = metaRealtimeProtocol(bundle, id);
+    if (protocol?.includes("wss://api.meta.ai/v1/voice/realtime")) {
+      item.api_endpoints = [{ name: "Realtime voice", path: "/v1/voice/realtime" }];
+      item.capabilities.streaming = true;
+    }
+    if (tariff && protocol) {
+      const quotes = table(tariff, ["Usage", "Price"]);
+      const [label, cell] = quotes[0] ?? [];
+      const amount = cell?.match(/^(\$\d+(?:\.\d+)?) per minute$/)?.[1];
+      if (!standardOnly || quotes.length !== 1 || label !== "Session time" || !amount || !cell)
+        throw new Error("Meta realtime session tariff changed");
+      requireText(
+        tariff,
+        "Muse Realtime Voice is billed by session time: the wall-clock time a session is connected, from the handshake until the socket closes, metered per second. The time when nobody is speaking counts too.",
+      );
+      requireText(
+        tariff,
+        "the Muse model's calls are billed separately: tokens at the chosen model's token prices, and each web_search query at the web search rate.",
+      );
+      item.description =
+        "Connected time includes silence and is metered per second. Delegated model calls and web search are billed separately.";
+      item.price_facts.push({
+        ...rate(
+          "session_runtime",
+          usd(amount),
+          "minute",
+          "muse-realtime-voice-pricing",
+          { namespace: "provider", provider_id: input.provider.id, value: "connected_seconds" },
+          "Connected session time including silence, metered per second",
+          {},
+          "session",
+        ),
+        raw_price: cell,
+      });
+      mediaVocabulary.push({
+        kind: "usage_signal",
+        key: "connected_seconds",
+        resolution_phase: "outcome",
+        definition: "Billable WebSocket seconds from handshake to close, including silence",
+        unit: { factors: [{ unit: { namespace: "kmodels", value: "second" }, power: 1 }] },
+      });
     }
   }
 
@@ -680,7 +737,7 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
     models,
     pricing_inputs: pricingInputs,
     vocabulary: [
-      ...videoVocabulary,
+      ...mediaVocabulary,
       {
         kind: "usage_signal",
         key: "billed_video_frames",
@@ -728,7 +785,9 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
       .map((item) => ({
         model_id: item.model_id,
         model_ref: item.uid,
-        offer_key: "usage",
+        offer_key: item.price_facts.some((r) => r.meter === "session_runtime")
+          ? "realtime"
+          : "usage",
         source_ref: input.source.id,
         fixed_selectors: [],
         evidence: [
@@ -748,10 +807,21 @@ export function parseMetaModelApi(input: SourceParseInput): SourceParseResult {
   };
 }
 
+export function applyMetaCommercialTopology(input: AtomicProviderPricing) {
+  for (const book of input.books) {
+    if (book.scope.kind !== "models") continue;
+    for (const offer of book.offers)
+      if (offer.terms.some((t) => t.kind === "rate" && t.meter.value === "session_runtime"))
+        offer.offer_key = "realtime";
+  }
+  return input;
+}
+
 // Commercial selection describes owned tariffs, independently of model capabilities.
 export const meta_model_apiSelectionPolicy = {
   offers: {
     usage: ["request"],
+    realtime: ["realtime"],
   },
   values: {},
 } satisfies import("./commercial-selection.ts").CommercialSelectionPolicy;

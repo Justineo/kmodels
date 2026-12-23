@@ -1,8 +1,11 @@
 import { z } from "zod";
+import { load } from "cheerio";
 import { markdownProse, markdownSection } from "../src/catalog/markdown.ts";
 import { scaleDecimal } from "../src/catalog/pricing.ts";
 import { reviewedPublicSource } from "../src/catalog/public-evidence.ts";
 import {
+  apiVariants,
+  declaresModel,
   documentRows,
   uniqueGlobalRows,
   nativeBindings,
@@ -13,8 +16,13 @@ import {
 } from "./catalog-review.ts";
 import { type Witness, pairedCatalog, pairedPricing } from "./independent-evidence.ts";
 import { catalogCase, type CatalogReview } from "./review-registry.ts";
-import { publishedRates, rowQuote, type priceLookup } from "./self-heal/review-pricing.ts";
-import { matchesTokenAmount } from "./token-rate.ts";
+import {
+  publishedRate,
+  publishedRates,
+  rowQuote,
+  type priceLookup,
+} from "./self-heal/review-pricing.ts";
+import { matchesUnitAmount } from "./token-rate.ts";
 
 type Target = FieldBinding["target"] | "model_id" | "input_text" | "output_text";
 type Claim = { id: string; target: Target; value: string; urls: string[]; sources: string[] };
@@ -41,6 +49,57 @@ function cardPrices(body: string) {
   const input = decimal.safeParse(match?.[1]).data,
     output = decimal.safeParse(match?.[2]).data;
   if (id && input && output) return { id, input, output };
+}
+
+// The tariff names the product, not the request ID. The handshake reference
+// owns the exact ID and independently quotes the linked connected-time tariff.
+function connectedSession(catalog: Claim[], witnesses: Witness[]) {
+  const protocol = witnesses.find(
+    (d) => d.url === "https://dev.meta.ai/docs/muse-realtime-voice.md",
+  );
+  const prices = witnesses.find((d) => d.url === "https://dev.meta.ai/docs/pricing-rate-limits");
+  if (!protocol || !prices) return;
+  const identities = catalog.filter(
+    (c) => c.target === "model_id" && c.urls.includes(protocol.url),
+  );
+  const identity = identities[0];
+  const section = markdownSection(markdownProse(protocol.body), 2, "Pricing");
+  const anchor = "muse-realtime-voice-pricing";
+  if (
+    !identity ||
+    identities.length !== 1 ||
+    !section?.includes("(" + prices.url + "#" + anchor + ")")
+  )
+    return;
+  const quote = section.match(
+    /from the handshake until the socket closes, including the time when nobody is speaking\. Session time costs \$([\d.]+) per minute, metered per second\./,
+  );
+  const amount = decimal.safeParse(quote?.[1]).data;
+  const $ = load(prices.body);
+  const heading = $("main h3#" + anchor);
+  const tariff = heading.nextUntil("h2,h3");
+  const cells = tariff
+    .find("table tr")
+    .children("th,td")
+    .toArray()
+    .map((n) => $(n).text().trim());
+  if (
+    !amount ||
+    heading.length !== 1 ||
+    heading.text() !== "Muse Realtime Voice" ||
+    !tariff
+      .text()
+      .includes(
+        "from the handshake until the socket closes, metered per second. The time when nobody is speaking counts too.",
+      ) ||
+    cells.length !== 4 ||
+    cells[0] !== "Usage" ||
+    cells[1] !== "Price" ||
+    cells[2] !== "Session time" ||
+    cells[3] !== "$" + amount + " per minute"
+  )
+    return;
+  return { id: identity.id, amount, source: prices.source, urls: [protocol.url, prices.url] };
 }
 
 export function corroborate(kind: CatalogReview, guide: string, witnesses: Witness[]) {
@@ -80,11 +139,7 @@ export function corroborate(kind: CatalogReview, guide: string, witnesses: Witne
       owner.pricingEvidence?.authority === "first_party" &&
       owner.pricingEvidence.binding === "exact_id";
     for (const row of uniqueGlobalRows(parsed.rows)) {
-      if (
-        owner.fields.includes("model_id") &&
-        (row.fields.object === "model" ||
-          Object.keys(row.fields).some((k) => /^(?:api )?model (?:id|string)$/i.test(k)))
-      ) {
+      if (owner.fields.includes("model_id") && declaresModel(row)) {
         if (url === spec.guide) ids.add(row.id);
         add(row.id, "model_id", row.id);
       }
@@ -142,7 +197,22 @@ export function corroborate(kind: CatalogReview, guide: string, witnesses: Witne
         sources: input.sources,
       });
   }
-  return { catalog, pricing, ratios, uncertain };
+  const session = kind === "catalog_meta" ? connectedSession(catalog, witnesses) : undefined;
+  return { catalog, pricing, ratios, uncertain, identities: [...ids], session };
+}
+
+// Keep one-source omissions visible even when there are plenty of healthy samples.
+// Only an independently corroborated identity can become a deployment check.
+export function identityGaps(claims: ReturnType<typeof corroborate>, models: Models) {
+  const published = apiVariants(models);
+  const confirmed = new Set(claims.catalog.filter((c) => c.target === "model_id").map((c) => c.id));
+  return claims.identities.flatMap((id) => {
+    const variants = published.get(id) ?? [];
+    if (variants.length === 1 && variants[0]?.status === "active") return [];
+    return [
+      { id, status: !variants.length && confirmed.has(id) ? "corroborated" : "needs_evidence" },
+    ];
+  });
 }
 
 export function crossChecks(
@@ -155,9 +225,7 @@ export function crossChecks(
 ) {
   const checks = [];
   const provider = catalogCase(kind).provider;
-  const active = new Map(
-    models.map((m) => [m.model_id, m.variants.filter((v) => v.id_kind === "api_id")]),
-  );
+  const active = apiVariants(models);
   if (rules.includes(pairedCatalog))
     for (const { id, target, value } of claims.catalog) {
       const vs = active.get(id) ?? [];
@@ -178,6 +246,21 @@ export function crossChecks(
       }
     }
   if (!lookup || !rules.includes(pairedPricing)) return checks;
+  if (claims.session) {
+    const { id, amount, source } = claims.session;
+    const rate = publishedRate(lookup, provider, id, snapshot, "session_runtime");
+    const variants = active.get(id) ?? [];
+    if (
+      (!variants.length || (variants.length === 1 && variants[0]?.status === "active")) &&
+      (rate.status === "missing" || (rate.status === "matched" && rate.sources.includes(source)))
+    )
+      checks.push({
+        id,
+        rule: pairedPricing,
+        path: "/corroborated/" + id + "/session_runtime/realtime",
+        ok: rate.status === "matched" && matchesUnitAmount(rate.value, amount, 60n),
+      });
+  }
   const rates = new Map<string, ReturnType<typeof publishedRates>>();
   for (const claim of [...claims.pricing, ...claims.ratios]) {
     const { id, sources } = claim,
@@ -192,7 +275,7 @@ export function crossChecks(
     if ("target" in claim) {
       const actual = amount(claim.target);
       if (!actual) continue;
-      ok = matchesTokenAmount(actual, claim.value, 1000000n);
+      ok = matchesUnitAmount(actual, claim.value, 1000000n);
     } else {
       const a = amount("input_text"),
         b = amount("output_text");

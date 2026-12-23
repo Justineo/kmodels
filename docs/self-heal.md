@@ -233,6 +233,21 @@ matching historical examples. For a globally owned, exact catalog ID, compare mo
 literal limits, modalities and capabilities by meaning, including native fields defined by a
 publisher dictionary. Duplicate identities and scoped claims are ineligible.
 
+Build the candidate inventory from explicit first-party model declarations before joining the
+provider's public API variants. Keep exact case and punctuation. A partner deployment, alias or
+healthy neighboring row cannot satisfy that join. The report retains missing IDs supported by
+only one document and ambiguous lifecycle matches as `needs_evidence`. They can guide a bounded
+review but cannot authorize a repair. An independently confirmed omission enters the existing
+catalog check. On-demand acquisition replays new checks offline before any review reservation.
+An already active check needs no second nomination. Only a fresh consumer mismatch reproduced
+on the provider capture can proceed to repair.
+
+For connected sessions the Meta configuration table must repeat the overview ID. Its pricing
+section and the linked tariff must agree on the amount, billing interval and inclusion of
+silence. Check the fresh provider lookup for the exact realtime session meter and USD per second.
+Identity and price have separate paths. Restoring an ID cannot close a missing rate. Unrecognized
+units, stale partitions and changed companion evidence cannot verify a repair.
+
 For ordinary text pricing, require independent agreement by direction and an explicit USD tariff
 before testing an absolute amount. A model feed's numeric prompt/completion pair can corroborate
 the scale of a separate per-million table or card. When the numbers agree but the currency is
@@ -248,7 +263,7 @@ obligation. The report separates documents, IDs mentioned, matched checks and un
 
 ### Blind nominations and field mappings
 
-A healthy triage rotates blind comparisons across the provider registry. Each comparison pairs an official public source with API variants from an accepted main deployment. The baseline must match both the deployed catalog version and the refresh timestamp. Structured rows take priority over mentions. If neither the index nor its supporting documents match exported IDs, discovery follows up to two model links on its registered origin and seals their contents for replay. Each resulting suggestion retains the exact card URL and digest. Card excerpts alone cannot activate a publication rule. A mention can prompt investigation but cannot prove an identity or a discrepancy. The reviewer sees bounded samples and can nominate up to three hypotheses with counterevidence. It has no repository access.
+A healthy triage rotates blind comparisons across the provider registry. Each comparison pairs an official public source with API variants from an accepted main deployment. The baseline must match both the deployed catalog version and the refresh timestamp. Structured rows take priority over mentions. If the index declares no eligible IDs and neither the index nor its supporting documents match exported IDs, discovery follows up to two model links on its registered origin and seals their contents for replay. Each resulting suggestion retains the exact card URL and digest. Card excerpts alone cannot activate a publication rule. A mention can prompt investigation but cannot prove an identity or a discrepancy. The reviewer sees bounded samples and can nominate up to three hypotheses with counterevidence. It has no repository access.
 
 The weekly **Survey public catalog declarations** workflow captures all registered providers with three concurrent workers and no model calls. Its report distinguishes captured, unavailable, sampleable and independently checked evidence. A second job replays the captures offline. It can learn declarative field mappings from model inventories, documentation tables and their data dictionaries. The source must own the field globally, the value must be unqualified and each subject must have a unique API variant. Single-document learning requires two matching model IDs and a counterfactual in which removing the selected exported field fails the check. The ledger retains the first evidence run for each mapping. New mappings trigger a deployment audit against fresh official and public data. A reproduced discrepancy enters the normal repair workflow. A survey with inaccessible providers or no paired sample for a registered provider reports incomplete coverage even if independently verified mappings from other providers were retained.
 

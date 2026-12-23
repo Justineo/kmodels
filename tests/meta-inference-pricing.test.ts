@@ -24,6 +24,15 @@ import { websiteDetailChunkSchema } from "../src/catalog/website-schema.ts";
 import { queryWebsiteInferencePrice } from "../src/catalog/inference-price-presentation.ts";
 import { restoreWebsiteInferenceDetail } from "./website-inference-detail.ts";
 import type { Catalog } from "../src/catalog/schema.ts";
+import { catalogExportAssets } from "../src/catalog/endpoints.ts";
+import { modelConsumer, confirmProducerGuide } from "../scripts/audit-publication.ts";
+import { corroborate, identityGaps } from "../scripts/corroboration.ts";
+import {
+  discoverWitnesses,
+  pairedCatalog,
+  pairedPricing,
+} from "../scripts/independent-evidence.ts";
+import { publicRows } from "../scripts/semantic-contract.ts";
 
 vi.mock("../src/catalog/fetch.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/catalog/fetch.ts")>()),
@@ -922,6 +931,132 @@ it.each([
   expect(() =>
     parseSource({ provider, source, body: JSON.stringify(bundle), observedAt: at }),
   ).toThrow(error);
+});
+
+it("replays the green Meta omission and checks the WebSocket identity and clock independently", async () => {
+  const previous = await museVideoFixture();
+  const capture = modelPricingSections
+    .extend({ protocol: z.string() })
+    .parse(
+      JSON.parse(
+        await readFile(new URL("./fixtures/meta/realtime-voice.json", import.meta.url), "utf8"),
+      ),
+    );
+  const id = "muse-realtime-voice-1.0";
+  const kind = "catalog_meta";
+  const at = "2026-12-22T12:03:06.241Z";
+  const prior = await collect(previous.apply, undefined, at);
+  async function apply(
+    bundle: LinkedBundle,
+    pricing = capture.pricing,
+    protocol = capture.protocol,
+  ) {
+    await previous.apply(bundle);
+    const rates = bundle.documents.find((d) => d.url.endsWith("/pricing-rate-limits"));
+    if (!rates) throw Error("Missing tariff");
+    bundle.index.body = bundle.index.body.replace("</main>", capture.models + "</main>");
+    rates.body = rates.body.replace("</main>", pricing + "</main>");
+    if (protocol)
+      bundle.documents.push({
+        url: "https://dev.meta.ai/docs/muse-realtime-voice.md",
+        body: protocol,
+      });
+  }
+  const bundle = await fixture();
+  await apply(bundle);
+  const guide = bundle.index.body;
+  const witnesses = await discoverWitnesses(
+    kind,
+    guide,
+    async (s) => bundle.documents.find((d) => d.url === s.url)?.body ?? "",
+  );
+  const evidence = JSON.stringify({ guide, witnesses });
+  const rules = [pairedCatalog, pairedPricing];
+  const claims = corroborate(kind, guide, witnesses);
+  expect(claims.session).toMatchObject({ id, amount: "0.02" });
+  confirmProducerGuide(kind, source, JSON.stringify(bundle), evidence, rules);
+  expect(() =>
+    confirmProducerGuide(
+      kind,
+      source,
+      JSON.stringify(bundle).replaceAll("$0.02 per minute", "$0.20 per minute"),
+      evidence,
+      rules,
+    ),
+  ).toThrow(/changed/);
+  function check(candidate: CatalogPairCandidate) {
+    const assets = catalogExportAssets(candidate.catalog);
+    const asset = (path: string): unknown =>
+      JSON.parse(assets.find((a) => a.fileName === "providers/meta/" + path)?.source ?? "null");
+    const index = asset("models/index.json");
+    const models = publicRows.parse(index).models;
+    const actual = modelConsumer(
+      kind,
+      evidence,
+      index,
+      asset("index.json"),
+      at,
+      candidate.catalog.catalog_version,
+      rules,
+      lookup(candidate),
+    );
+    expect(actual.complete).toBe(true);
+    return { models, failed: actual.checks.filter((c) => !c.ok).map((c) => c.path) };
+  }
+  const before = check(prior);
+  const identity = "/corroborated/" + id + "/model_id/" + id;
+  const clock = "/corroborated/" + id + "/session_runtime/realtime";
+  expect(before.failed).toEqual([identity, clock]);
+  expect(identityGaps(claims, before.models)).toContainEqual({ id, status: "corroborated" });
+  expect(
+    identityGaps(claims, [
+      ...before.models,
+      { model_id: "meta/" + id, variants: [{ id_kind: "api_id", status: "active" }] },
+      { model_id: id, variants: [{ id_kind: "alias", status: "active" }] },
+    ]),
+  ).toContainEqual({ id, status: "corroborated" });
+  expect(identityGaps(corroborate(kind, guide, []), before.models)).toContainEqual({
+    id,
+    status: "needs_evidence",
+  });
+  const unpriced = await collect((bundle) => apply(bundle, ""), undefined, at);
+  expect(check(unpriced).failed).toEqual([clock]);
+  const noProtocol = await collect((bundle) => apply(bundle, capture.pricing, ""), undefined, at);
+  expect(check(noProtocol).failed).toEqual([clock]);
+  const wrong = await collect(
+    (bundle) => apply(bundle, capture.pricing.replace("$0.02", "$0.20")),
+    undefined,
+    at,
+  );
+  expect(check(wrong).failed).toEqual([clock]);
+  const candidate = await collect(apply, undefined, at);
+  const after = check(candidate);
+  expect(after.failed).toEqual([]);
+  expect(identityGaps(claims, after.models)).toEqual([]);
+  expect(candidate.catalog.models.find((m) => m.model_id === id)).toMatchObject({
+    tasks: ["speech_to_speech"],
+    modalities: { input: ["audio"], output: ["text", "audio"] },
+    api_endpoints: [{ path: "/v1/voice/realtime" }],
+    delivery_modes: ["streaming", "realtime"],
+  });
+  expect(prices(id, "session_runtime", candidate)).toEqual([
+    { numerator: "1", denominator: "3000" },
+  ]);
+  expect(bindings(id, "session_runtime", candidate)).toMatchObject([
+    {
+      aggregation: "session",
+      signal: { namespace: "provider", provider_id: "meta", value: "connected_seconds" },
+    },
+  ]);
+  expect(prices(id, "input_audio", candidate)).toEqual([]);
+  expect(prices("muse-voice-transcribe-1.0", "session_runtime", candidate)).toEqual([]);
+  expect(
+    lookup(candidate)({ provider_id: "meta", model_id: id, execution_mode: "request" }).status,
+  ).not.toBe("matched");
+  expect(lookup(candidate)({ provider_id: "meta", model_id: "meta/" + id }).status).toBe("unknown");
+  await expect(
+    collect((bundle) => apply(bundle, capture.pricing.replace("Session time", "Audio processed"))),
+  ).rejects.toThrow(/session tariff/);
 });
 
 it("publishes the two separately billed Muse Video 2 durations from the exact Standard tariff", async () => {

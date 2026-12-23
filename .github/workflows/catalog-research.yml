@@ -23,7 +23,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-catalog-toolchain
-      - run: vp node scripts/catalog-snapshot.ts hydrate
       - name: Collect registered official sources and the corresponding deployed exports
         id: capture
         env:
@@ -33,7 +32,9 @@ jobs:
           mkdir -p "$root"
           id=$(bash scripts/self-heal/deployed-evidence.sh "$RUNNER_TEMP/deployed")
           mkdir "$root/baseline"
-          cp "$RUNNER_TEMP/deployed/deployment.json" "$root/baseline/"
+          cp "$RUNNER_TEMP/deployed/"{deployment,catalog-snapshot}.json "$root/baseline/"
+          cp "$root/baseline/catalog-snapshot.json" data/
+          env -u GH_TOKEN vp node scripts/catalog-snapshot.ts hydrate
           shopt -s nullglob
           for file in "$RUNNER_TEMP"/deployed/*/result.json; do
             sub=$(basename "$(dirname "$file")")
@@ -59,7 +60,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: ./.github/actions/setup-catalog-toolchain
-      - run: vp node scripts/catalog-snapshot.ts hydrate
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           artifact-ids: ${{ needs.sample.outputs.evidence }}
@@ -71,14 +71,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           root="$RUNNER_TEMP/survey"
+          cp "$root/baseline/catalog-snapshot.json" data/
+          env -u GH_TOKEN vp node scripts/catalog-snapshot.ts hydrate
           history="$RUNNER_TEMP/history.json"
           bash scripts/self-heal/incident-journal.sh read "$history"
           node="$(vp node -p process.execPath)"
           sudo unshare --net -- sudo -u "$(id -un)" -- env GITHUB_RUN_ID="$GITHUB_RUN_ID" EVIDENCE_RUN="$EVIDENCE_RUN" "$node" scripts/self-heal/semantic-review.ts attest "$root/baseline" "$root" "$history" > "$RUNNER_TEMP/report.json"
-          jq -r '(["Provider","Status","Reason","Sampleable","Cards","Declarations","Other documents","IDs mentioned","Corroborated checks","Uncertain","Mismatches"],
+          jq -r '(["Provider","Status","Reason","Sampleable","Cards","Declarations","Other documents","IDs mentioned","Corroborated checks","Uncertain","Mismatches","Identity gaps"],
             (.[] | [.kind,.status,(.reason // ""),(.sampleable // 0),(.linked_documents // 0),(.declarations|length),
              (.independent_documents|length),(.supported_ids // 0),(.corroboration.checks|length),
-             (.corroboration.uncertain|length),([.corroboration.checks[]? | select(.ok == false)]|length)])) | @tsv' "$RUNNER_TEMP/report.json" >> "$GITHUB_STEP_SUMMARY"
+             (.corroboration.uncertain|length),([.corroboration.checks[]? | select(.ok == false)]|length),(.identity_gaps|length)])) | @tsv' "$RUNNER_TEMP/report.json" >> "$GITHUB_STEP_SUMMARY"
           jq '[.[].event|select(. != null)]' "$RUNNER_TEMP/report.json" > "$RUNNER_TEMP/events.json"
           if jq -e 'length > 0' "$RUNNER_TEMP/events.json" >/dev/null; then
             bash scripts/self-heal/incident-journal.sh update "$RUNNER_TEMP/events.json"

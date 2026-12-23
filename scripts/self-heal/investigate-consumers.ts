@@ -12,6 +12,7 @@ import { auditKind, auditCase, reproducedAudit, type AuditKind } from "../public
 import { captureProviderInputs } from "../review-provider-discovery.ts";
 import { assembleProviderEvidence } from "../replay-catalog-evidence.ts";
 import { incidentLedger, publicationEvent, ledgerRules } from "./incidents.ts";
+import { deployedSnapshot } from "./semantic-review.ts";
 
 export function pendingConsumerAudits(ledger: z.infer<typeof incidentLedger>, provider?: string) {
   return auditKind.options.filter(
@@ -47,11 +48,17 @@ async function investigate(history: string, root: string, evidence: string, outp
   for (const kind of pendingConsumerAudits(ledger, process.env.PROVIDER_FILTER)) {
     const dir = join(root, kind);
     try {
+      const snapshot = await deployedSnapshot(root, "data/catalog-snapshot.json");
       const rules = ledgerRules(ledger, kind);
       await capture(dir, kind, rules);
       offline("verify", dir, kind, rules);
       const result: unknown = JSON.parse(await readFile(join(dir, "result.json"), "utf8"));
       const event = publicationEvent(result, process.env.GITHUB_RUN_ID);
+      if (
+        event.generated_at !== snapshot.generatedAt ||
+        event.catalog_version !== snapshot.coreCatalogVersion
+      )
+        throw Error("Consumer investigation differs from the accepted deployment");
       events.push(event);
       if (event.status !== "mismatch") {
         outcomes.push({ kind, status: event.status });
@@ -108,7 +115,11 @@ async function investigate(history: string, root: string, evidence: string, outp
 
 if (process.argv[1] === import.meta.filename) {
   const [mode, dir, raw, ev, out] = process.argv.slice(2);
-  if (mode === "investigate" && dir && raw && ev && out) await investigate(dir, raw, ev, out);
+  if (mode === "pending" && dir) {
+    const ledger = incidentLedger.parse(JSON.parse(await readFile(dir, "utf8")));
+    console.log(pendingConsumerAudits(ledger, process.env.PROVIDER_FILTER).join("\n"));
+  } else if (mode === "investigate" && dir && raw && ev && out)
+    await investigate(dir, raw, ev, out);
   else if (dir && raw) {
     const kind = auditKind.parse(raw);
     if (mode === "verify")

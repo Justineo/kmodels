@@ -1,7 +1,8 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { usdPerToken, matchesTokenAmount } from "./token-rate.ts";
+import { usdPerUnit, matchesUnitAmount } from "./token-rate.ts";
+import { priceLookup } from "./self-heal/review-pricing.ts";
 import { load as loadHtml } from "cheerio";
 import {
   auditKind,
@@ -171,7 +172,7 @@ function checkedRate(
     rates.length === 1 &&
     rates.every(({ price, applicability, evidence }) => {
       return (
-        matchesTokenAmount(usdPerToken(price), amount, units) &&
+        matchesUnitAmount(usdPerUnit(price, "token"), amount, units) &&
         evidence.some((e) => e.source_ref === source) &&
         applicability.any_of.length > 0 &&
         applicability.any_of.every(
@@ -256,10 +257,18 @@ export function confirmProducerGuide(
       const sample = readCrossCheck(kind, guide);
       guide = sample.guide;
       const expected = corroborate(kind, guide, sample.witnesses);
+      const witnesses = sample.witnesses.map((doc) => {
+        if (!bundle || !source.linkedDocuments?.documents?.some((d) => d.url === doc.url))
+          return doc;
+        const matches = bundle.documents.filter((d) => d.url === doc.url);
+        const body = matches[0]?.body;
+        if (!body || matches.length !== 1) throw Error("Missing independent producer companion");
+        return { ...doc, body, hash: sha256(body) };
+      });
       const captured = corroborate(
         kind,
         producer.body,
-        verifyWitnesses(kind, producer.body, sample.witnesses),
+        verifyWitnesses(kind, producer.body, witnesses),
       );
       if (!isDeepStrictEqual(expected, captured))
         throw Error("Independent declarations changed before replay");
@@ -367,6 +376,7 @@ export function modelConsumer(
     return {
       complete:
         fresh &&
+        new Set(index.models.map((m) => m.model_id)).size === index.models.length &&
         result.complete &&
         index.models.length > 0 &&
         rules.filter(pairedRule).every((rule) => paired.some((c) => c.rule === rule)),
@@ -533,10 +543,7 @@ export async function verify(dir: string, kind: AuditKind, rules: readonly strin
       pinned.pricing_data_version !== published.pricing_data_version
     )
       throw new Error("Site and checked-out snapshot differ");
-    const lookup = createInferencePriceLookup(JSON.parse(await load("prices")), {
-      ...published,
-      rules: published.rules.filter((r) => r.provider_id === provider),
-    });
+    const lookup = priceLookup(provider, await load("prices"), published);
     const fresh =
       current?.pricing_publication === "accepted" &&
       attempt?.pricing?.outcome === "accepted" &&

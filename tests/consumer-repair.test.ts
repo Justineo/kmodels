@@ -4,6 +4,7 @@ import { reviewedPublicSource } from "../src/catalog/public-evidence.ts";
 import { incidentLedger, applyEvent, observations } from "../scripts/self-heal/incidents.ts";
 import { pendingConsumerAudits } from "../scripts/self-heal/investigate-consumers.ts";
 import { selectSelfHealTarget } from "../scripts/self-heal/triage.ts";
+import { continuationIdentity, repairInputs } from "../scripts/self-heal/incident-identity.ts";
 import { evaluateBeforeAfterReplay } from "../scripts/self-heal/gate.ts";
 import { auditCase } from "../scripts/publication-audits.ts";
 
@@ -85,12 +86,13 @@ const rates = [
   ["cerebras_token_rates", "prompt", "completion"],
   ["anthropic_token_rates", "request/input_text", "batch/input_text"],
   ["catalog_together", "capabilities.tool_call/true", "model_id/m"],
+  ["catalog_meta", "model_id/m", "session_runtime/realtime"],
 ] as const;
 it.each(rates)("checks %s through recovery", (kind, field, other) => {
   const { provider, source } = auditCase(kind);
   const at = "2026-12-09T00:00:00.000Z",
     later = "2026-12-10T00:00:00.000Z";
-  const prefix = kind === "catalog_together" ? "/corroborated/m/" : "/public_token_rates/m/";
+  const prefix = kind.startsWith("catalog_") ? "/corroborated/m/" : "/public_token_rates/m/";
   const failed = prefix + field,
     sibling = prefix + other,
     paths = [failed, sibling];
@@ -143,6 +145,26 @@ it.each(rates)("checks %s through recovery", (kind, field, other) => {
   const target = selection.target;
   if (!target) throw Error("Did not select an investigated incident");
   expect(target.candidates.map((c) => c.trigger)).toEqual(["published_consumer_audit"]);
+  const inputs = repairInputs(target);
+  const recaptured = "e".repeat(64);
+  expect(
+    selectSelfHealTarget(report, [], {
+      ...opts,
+      reproducedAudits: [{ kind, source_hash: recaptured, failed: [failed] }],
+      evidenceFiles: [{ ...evidence, source_hash: recaptured }],
+      history: {
+        [inputs]: {
+          kind: "attempt",
+          id: continuationIdentity(target),
+          inputs,
+          run: "124",
+          at,
+          outcome: "rejected",
+          used: [],
+        },
+      },
+    }).skipped_providers,
+  ).toMatchObject([{ reason: "recent_incomplete_repair" }]);
   const replay = (checked: string[], bad: string[]) => ({
     status: 0,
     stderr: "",

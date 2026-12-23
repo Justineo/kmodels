@@ -33,7 +33,8 @@ function modalities(value: string): Modality[] {
   for (const modality of ["text", "image", "video", "audio", "pdf"] as const)
     if (
       new RegExp(`\\b${modality}s?\\b`, "i").test(value) ||
-      (modality === "audio" && /\bvoice clips?\b/i.test(value))
+      (modality === "audio" && /\bvoice clips?\b/i.test(value)) ||
+      (modality === "text" && value === "Audio, with a transcript")
     )
       result.push(modality);
   return result;
@@ -55,6 +56,7 @@ export function applyMetaModelMetadata(bundle: LinkedBundle, models: ParsedProvi
     ["muse-ember", "text_generation"],
     ["muse-image", "image_generation"],
     ["muse-video", "video_generation"],
+    ["muse-realtime-voice", "speech_to_speech"],
     ["muse-voice-transcribe", "transcription"],
     ["sam-3", "segmentation"],
   ] satisfies [string, ModelTask][]) {

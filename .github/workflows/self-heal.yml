@@ -210,6 +210,14 @@ jobs:
           window="$(vp node scripts/self-heal/semantic-review.ts window "$WORK/incident-history.json")"
           export SELF_HEAL_MAX_WINDOW_USD="$window"
           echo "window=$window" >> "$GITHUB_OUTPUT"
+          pending=$(env -u GH_TOKEN vp node scripts/self-heal/investigate-consumers.ts pending "$WORK/incident-history.json")
+          if [[ -n "$pending" ]]; then
+            if bash scripts/self-heal/deployed-evidence.sh "$WORK/deployment" --receipt-only; then
+              mv "$WORK/deployment" "$WORK/consumer-audits"
+            else
+              echo "::warning::No verified deployment receipt. Deferring consumer investigations."
+            fi
+          fi
           env -u GH_TOKEN vp node scripts/self-heal/investigate-consumers.ts investigate "$WORK/incident-history.json" "$WORK/consumer-audits" "$WORK/evidence" "$PACKET/investigations.json"
           jq -r '.outcomes[] | [.kind,.status,(.reason // "")] | @tsv' "$PACKET/investigations.json" >> "$GITHUB_STEP_SUMMARY"
           args=(--data-dir "$WORK" --evidence-dir "$WORK/evidence" --budget-ledger "$RUNNER_TEMP/self-heal/budget-ledger.json" --incident-history "$WORK/incident-history.json" --investigations "$PACKET/investigations.json" --incident-report "$PACKET/incidents.json")

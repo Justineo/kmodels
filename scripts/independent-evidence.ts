@@ -100,7 +100,13 @@ export function verifyWitnesses(kind: CatalogReview, guide: string, input: unkno
   const accepted: Witness[] = [];
   const original = { url: catalogCase(kind).guide, hash: sha256(guide) };
   for (const doc of documents.parse(input)) {
-    if (allowed.get(doc.url)?.id !== doc.source || sha256(doc.body) !== doc.hash)
+    const source = allowed.get(doc.url);
+    if (
+      !source ||
+      source.id !== doc.source ||
+      Buffer.byteLength(doc.body) > source.maxResponseBytes ||
+      sha256(doc.body) !== doc.hash
+    )
       throw Error("Unbound first-party evidence");
     if (!repeatedDocuments([doc], [original, ...accepted]).length) accepted.push(doc);
   }

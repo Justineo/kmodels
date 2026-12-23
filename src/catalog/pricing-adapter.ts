@@ -52,6 +52,7 @@ import { applyDeepseekCommercialTopology } from "./deepseek-commercial.ts";
 import { applyGeminiCommercialTopology } from "./gemini-commercial.ts";
 import { applyHuggingFaceCommercialTopology } from "./huggingface-commercial.ts";
 import { applyKimiCommercialTopology } from "./kimi-commercial.ts";
+import { applyMetaCommercialTopology } from "./meta-model-api.ts";
 import { applyMistralCommercialTopology } from "./mistral-commercial.ts";
 import { applyOpenAiCommercialTopology } from "./openai-commercial.ts";
 import { applyOllamaCommercialTopology } from "./ollama-commercial.ts";
@@ -313,6 +314,8 @@ function applyCommercialTopology(
       return applyHuggingFaceCommercialTopology(input, pricingInputs);
     case "kimi":
       return applyKimiCommercialTopology(input, publishedModels, pricingInputs);
+    case "meta":
+      return applyMetaCommercialTopology(input);
     case "mistral":
       return applyMistralCommercialTopology(input, publishedModels, pricingInputs);
     case "ollama":

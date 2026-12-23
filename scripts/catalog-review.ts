@@ -1,6 +1,6 @@
 import { load } from "cheerio";
 import { z } from "zod";
-import { modelIdSchema } from "../src/catalog/identity.ts";
+import { isCredentialLikeIdentifier, modelIdSchema } from "../src/catalog/identity.ts";
 import { markdownProse, markdownTableRows } from "../src/catalog/markdown.ts";
 import { reviewedPublicSource } from "../src/catalog/public-evidence.ts";
 import { sha256, stableCompactJson } from "../src/catalog/io.ts";
@@ -28,8 +28,23 @@ const identityKeys = new Set([
 const scoped =
   /\b(?:examples?|hypothetical|preview only|regions?|regional|tiers?|tiered|scope|condition(?:al)?s?|historical|legacy|beta header|fine.tun|batch only|deprecated models|archived|per.question)\b/i;
 type Row = { id: string; fields: Record<string, unknown>; context: string };
+export function declaresModel({ fields }: Row) {
+  return (
+    fields.object === "model" ||
+    Object.keys(fields).some((k) => /^(?:api )?model (?:id|string)$/.test(key(k)))
+  );
+}
 export function isScoped(row: Row) {
-  return scoped.test(row.context) || Object.keys(row.fields).some((k) => scoped.test(key(k)));
+  return (
+    scoped.test(row.context) ||
+    /\b(?:deprecated|retired|downloadable|open.weights?|subscription.only)\b/i.test(row.context) ||
+    Object.entries(row.fields).some(
+      ([k, v]) =>
+        scoped.test(key(k)) ||
+        (/^(?:deprecated|retired)$/i.test(k) && v !== false && v !== "false") ||
+        (/^(?:status|availability)$/i.test(k) && !/^(?:active|available|live)$/i.test(String(v))),
+    )
+  );
 }
 export function uniqueGlobalRows(rows: readonly Row[]) {
   const counts = new Map<string, number>();
@@ -45,11 +60,19 @@ export function documentRows(body: string) {
     const id = modelIdSchema.safeParse(
       typeof raw === "string" ? raw.replace(/^`([^`]+)`$/, "$1") : raw,
     ).data;
-    if (id) rows.push({ id, fields, context });
+    if (id && !isCredentialLikeIdentifier(id)) rows.push({ id, fields, context });
   }
   const definitions = new Map<string, Set<string>>();
   function tableRecords(records: Record<string, unknown>[], context: string) {
     if (!records.length) return;
+    // A request schema can declare a single literal model argument. Code samples
+    // and free-form descriptions of the argument are not declarations.
+    const parameters = records.filter((r) => r.Field === "`model`");
+    const description = parameters.length === 1 && parameters[0]?.["What it sets"];
+    if (typeof description === "string") {
+      const literal = /^The model ID, `([^`]+)`\.$/.exec(description);
+      if (literal) add({ "Model ID": literal[1] }, context);
+    }
     for (const rec of records) {
       add(rec, context);
       // A first-party data dictionary can define an unfamiliar native field without changing the verifier.
@@ -278,6 +301,9 @@ export function ownedFacts(
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 export type Models = readonly { model_id: string; variants: readonly Record<string, unknown>[] }[];
+export function apiVariants(models: Models) {
+  return new Map(models.map((m) => [m.model_id, m.variants.filter((v) => v.id_kind === "api_id")]));
+}
 export function matchesDeclaration(
   variant: Record<string, unknown>,
   target: FieldBinding["target"],

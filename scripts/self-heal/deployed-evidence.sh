@@ -12,12 +12,13 @@ while read -r id revision; do
      | ltrimstr($prefix) | select(test("^[1-9][0-9]*$")) | tonumber] | max // empty' <<< "$artifacts")
   [[ -n "$attempt" ]] || continue
   gh run download "$id" -n "catalog-deployment-$id-attempt-$attempt" -D "$root"
-  digest=$(gh api -H "Accept: application/vnd.github.raw+json" "$api/contents/data/catalog-snapshot.json?ref=$revision" | shasum -a 256 | cut -d' ' -f1)
+  gh api -H "Accept: application/vnd.github.raw+json" "$api/contents/data/catalog-snapshot.json?ref=$revision" > "$root/catalog-snapshot.json"
+  digest=$(shasum -a 256 "$root/catalog-snapshot.json" | cut -d' ' -f1)
   jq -e --arg id "$id" --argjson attempt "$attempt" --arg sha "$revision" --arg digest "$digest" '
     .run_id == $id and .run_attempt == $attempt and .revision == $sha and .snapshot_sha256 == $digest
   ' "$root/deployment.json" >/dev/null
   audits="publication-audits-$id-$attempt"
-  if jq -e --arg name "$audits" 'any(.artifacts[]; .name == $name and .expired == false)' <<< "$artifacts" >/dev/null; then
+  if [[ ${2:-} != --receipt-only ]] && jq -e --arg name "$audits" 'any(.artifacts[]; .name == $name and .expired == false)' <<< "$artifacts" >/dev/null; then
     gh run download "$id" -n "$audits" -D "$root"
   fi
   echo "$id"

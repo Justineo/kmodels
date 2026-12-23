@@ -64,6 +64,13 @@ duplicated landmark rejects the source for review.
   response token counts as informational; those details are not inherited by Muse Image 2.
 - Muse Voice Transcribe is priced per hour of processed audio, rounded down to whole seconds.
   Streaming and file transcription have the same price. Zero data retention has no premium.
+- Muse Realtime Voice is a separate speech-to-speech model. The hosted overview's single
+  Model ID row owns identity even when the rate-limit inventory omits it. The optional
+  [WebSocket protocol](https://dev.meta.ai/docs/muse-realtime-voice.md) must name that ID
+  in the session configuration before the linked session tariff can apply. An absent or
+  ambiguous handshake withholds the price. The Standard session table quotes USD $0.02 per
+  connected minute, metered per second from handshake to close including silence. Delegated
+  model calls and search are separate charges.
 - SAM 3.1 has separate per-image and per-video-frame rates. Video quantities are already-billed
   frames, including the 50-frame request minimum, rather than the raw clip's frame count.
   The model description exposes this minimum in the website; the unit price alone is insufficient.
@@ -137,6 +144,9 @@ Missing, duplicate or malformed companions withhold only their dependent mapping
 - Voice transcription retains caller-supplied whole audio seconds. The native duration fields
   report milliseconds, including cumulative streaming progress; dividing by 1,000 alone would
   violate the published round-down rule. No such locator is advertised as billable seconds.
+- Realtime voice uses the realtime execution offer and the session-scoped `session_runtime`
+  meter. Callers supply `connected_seconds` for the socket, including silent time. Processed
+  audio duration and transcript token counts cannot supply the connection clock.
 - Text web search remains per billed query. A tool invocation or the number of search results
   cannot substitute for a complete billable-query count.
 

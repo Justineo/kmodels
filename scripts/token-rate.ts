@@ -1,6 +1,6 @@
 import type { ResolvedPriceRate } from "../src/pricing/schema.ts";
 type Price = ResolvedPriceRate["price"];
-export function usdPerToken(price: Price) {
+export function usdPerUnit(price: Price, unit: "token" | "second") {
   const [factor] = price.per.factors;
   if (
     price.denomination.kind === "fiat" &&
@@ -8,11 +8,11 @@ export function usdPerToken(price: Price) {
     price.per.factors.length === 1 &&
     factor?.power === 1 &&
     factor.unit.namespace === "kmodels" &&
-    factor.unit.value === "token"
+    factor.unit.value === unit
   )
     return price.value;
 }
-export function matchesTokenAmount(
+export function matchesUnitAmount(
   actual: Price["value"] | undefined,
   amount: string,
   units: bigint,

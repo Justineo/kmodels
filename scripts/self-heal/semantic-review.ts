@@ -32,6 +32,7 @@ import { auditCase } from "../publication-audits.ts";
 import { captureOperations, inputEvidence } from "../nvidia-retrieval-contract.ts";
 import { catalogKinds, isCatalogReview, type CatalogReview } from "../review-registry.ts";
 import {
+  apiVariants,
   sampleDocument,
   proposalBinding,
   learnDeclarations,
@@ -47,7 +48,7 @@ import {
   witnessSamples,
   type Witness,
 } from "../independent-evidence.ts";
-import { corroborate, crossChecks } from "../corroboration.ts";
+import { corroborate, crossChecks, identityGaps } from "../corroboration.ts";
 import { mapConcurrent } from "../../src/catalog/concurrency.ts";
 import { capture, verify, modelConsumer } from "../audit-publication.ts";
 import {
@@ -130,30 +131,65 @@ async function evidence(root: string, kind: ReviewKind) {
   if (!checked.complete || checked.checks.some((c) => !c.ok))
     throw Error("Blind review requires a healthy, fresh consumer baseline");
   const subjects = publicRows.parse(models).models;
-  const variants = new Map(
-    subjects.map((r) => [r.model_id, r.variants.filter((v) => v.id_kind === "api_id")]),
-  );
+  const variants = apiVariants(subjects);
   if (subjects.length !== variants.size) throw Error("Duplicate public review model");
+  const docs =
+    isCatalogReview(kind) && meta.hashes.witnesses
+      ? verifyWitnesses(kind, guide, JSON.parse(await body("witnesses")))
+      : [];
+  const claims = isCatalogReview(kind) ? corroborate(kind, guide, docs) : undefined;
+  const gaps = claims ? identityGaps(claims, subjects) : [];
+  const sealedPrices = () =>
+    meta.hashes.tariffs
+      ? sealedReviewPrices(
+          auditCase(kind).provider,
+          join(dir, "public-pricing"),
+          meta.hashes.tariffs,
+        )
+      : undefined;
+  const checks = (prices?: Awaited<ReturnType<typeof sealedReviewPrices>>) =>
+    isCatalogReview(kind) && claims
+      ? crossChecks(
+          kind,
+          claims,
+          [pairedCatalog, pairedPricing],
+          subjects,
+          meta.snapshot,
+          prices?.lookup,
+        )
+      : [];
+  const ids = [...new Set([...variants.keys(), ...gaps.map((g) => g.id)])];
   const { rows, cards } = isCatalogReview(kind)
-    ? await reviewRows(dir, kind, guide, [...variants.keys()])
+    ? await reviewRows(dir, kind, guide, ids)
     : {
         rows: nativeRows
           .parse(JSON.parse(guide))
           .data.toSorted((a, b) => sha256(a.id).localeCompare(sha256(b.id))),
         cards: [],
       };
-  const docs =
-    isCatalogReview(kind) && meta.hashes.witnesses
-      ? verifyWitnesses(kind, guide, JSON.parse(await body("witnesses")))
-      : [];
-  const support = witnessSamples(docs, [...variants.keys()]);
+  const support = witnessSamples(docs, ids);
   const sampled = new Set(rows.map((r) => r.id));
   for (const id of support.keys()) {
     if (!sampled.has(id)) rows.push({ id, identity_match: "supplementary document only" });
   }
   const proof = (f: Nomination) =>
     isCatalogReview(kind) ? catalogProof(kind, f, guide, subjects, docs, meta.snapshot) : undefined;
-  return { meta, check, proof, rows, variants, guide, cards, docs, support, subjects };
+  return {
+    meta,
+    check,
+    proof,
+    rows,
+    variants,
+    guide,
+    cards,
+    docs,
+    support,
+    subjects,
+    claims,
+    gaps,
+    checks,
+    sealedPrices,
+  };
 }
 
 export function reviewSpend(reviews: Review[], limits: BudgetLimits, now = Date.now()) {
@@ -281,11 +317,7 @@ async function researchSample(
   const dir = join(root, kind);
   await capture(dir, kind);
   const result = await verify(dir, kind);
-  if (
-    result.status !== "verified" ||
-    result.snapshot.generatedAt !== expected.generatedAt ||
-    result.snapshot.coreCatalogVersion !== expected.coreCatalogVersion
-  )
+  if (result.status !== "verified" || !matchesSnapshot(result.snapshot, expected))
     throw Error("Public sample does not match the accepted deployment");
   const guide = await readFile(join(dir, "guide"), "utf8"),
     ids = publicRows.parse(await json(join(dir, "models"))).models.map((m) => m.model_id);
@@ -295,6 +327,7 @@ async function researchSample(
   const claims = corroborate(kind, guide, witnesses);
   const prices =
     claims.pricing.length ||
+    claims.session ||
     claims.ratios.length ||
     (reviewedPublicSource(auditCase(kind).source).fields.includes("pricing") &&
       /\bpric(?:e|ing)\b/i.test(guide))
@@ -304,7 +337,11 @@ async function researchSample(
     ...result,
     hashes: { ...result.hashes, witnesses: sha256(raw), tariffs: prices?.hash },
   });
-  if (!sampleDocument(guide, ids).length && !witnessSamples(witnesses, ids).size) {
+  if (
+    !claims.identities.length &&
+    !sampleDocument(guide, ids).length &&
+    !witnessSamples(witnesses, ids).size
+  ) {
     const cards = await captureResearchCards(
       reviewedPublicSource(auditCase(kind).source),
       guide,
@@ -313,10 +350,12 @@ async function researchSample(
     await save(join(dir, "research-cards.json"), cards);
   }
 }
-export async function deployedSnapshot(root: string) {
+export async function deployedSnapshot(root: string, pointer?: string) {
   const receipt = z
-    .object({ snapshot: snapshotSchema.optional() })
+    .object({ snapshot: snapshotSchema.optional(), snapshot_sha256: digest.optional() })
     .parse(await json(join(root, "deployment.json")));
+  if (pointer && receipt.snapshot_sha256 !== sha256(await readFile(pointer, "utf8")))
+    throw Error("Deployment receipt does not match the catalog pointer");
   if (receipt.snapshot) return receipt.snapshot;
   // Receipts from before snapshot identity was recorded need a verified inventory.
   for (const kind of reviewKinds.filter((k) => !isCatalogReview(k))) {
@@ -328,7 +367,7 @@ export async function deployedSnapshot(root: string) {
   throw Error("No verified baseline in the deployment artifact");
 }
 async function survey(root: string, out: string) {
-  const snapshot = await deployedSnapshot(root);
+  const snapshot = await deployedSnapshot(root, "data/catalog-snapshot.json");
   await optionalCatalog(out, snapshot);
   return mapConcurrent(catalogKinds, 3, async (kind) => {
     try {
@@ -344,9 +383,13 @@ async function survey(root: string, out: string) {
   });
 }
 // Recompute from immutable captured bytes, the checked-out refresh and the accepted deployment.
-async function attest(root: string, out: string, history: string) {
-  const snapshot = await deployedSnapshot(root);
+async function attest(root: string, out: string, history: string, single = false) {
+  const snapshot = await deployedSnapshot(root, "data/catalog-snapshot.json");
   const ledger = incidentLedger.parse(await json(history));
+  if (single) {
+    const kind = z.enum(catalogKinds).parse(await json(join(out, "discovery.json")));
+    return [await attestSample(kind)];
+  }
   const coverage = z
     .array(
       z.object({
@@ -363,49 +406,46 @@ async function attest(root: string, out: string, history: string) {
     throw Error("Incomplete provider registry");
   return mapConcurrent(coverage, 3, async (row) => {
     if (row.status === "unavailable") return row;
-    const kind = row.kind,
-      dir = join(out, kind);
+    return attestSample(row.kind);
+  });
+  async function attestSample(kind: CatalogReview) {
+    const dir = join(out, kind);
     const receipt = await verify(dir, kind);
     if (
       receipt.status !== "verified" ||
       !receipt.snapshot ||
-      receipt.snapshot.generatedAt !== snapshot.generatedAt ||
-      receipt.snapshot.coreCatalogVersion !== snapshot.coreCatalogVersion
+      !matchesSnapshot(receipt.snapshot, snapshot)
     )
       throw Error("Survey deployment changed");
-    const guide = await readFile(join(dir, "guide"), "utf8"),
-      models = publicRows.parse(await json(join(dir, "models"))).models;
-    const declarations = learnDeclarations(kind, guide, models);
     const sampled = await evidence(out, kind);
-    const claims = corroborate(kind, guide, sampled.docs);
+    if (
+      !matchesSnapshot(sampled.meta.snapshot, snapshot) ||
+      (["guide", "models", "provider"] as const).some(
+        (key) => sampled.meta.hashes[key] !== receipt.hashes[key],
+      )
+    )
+      throw Error("Survey evidence belongs to another deployment");
+    const { guide, subjects: models } = sampled;
+    const declarations = learnDeclarations(kind, guide, models);
+    const claims = sampled.claims;
+    if (!claims) throw Error("Missing catalog declarations");
     const hashes = sampled.meta.hashes;
-    const prices = hashes.tariffs
-      ? await sealedReviewPrices(
-          auditCase(kind).provider,
-          join(dir, "public-pricing"),
-          hashes.tariffs,
-        )
-      : undefined;
-    const checks = crossChecks(
-      kind,
-      claims,
-      [pairedCatalog, pairedPricing],
-      models,
-      snapshot,
-      prices?.lookup,
-    );
+    const checks = sampled.checks(await sampled.sealedPrices());
     const active = ledgerRules(ledger, kind);
     const learned = new Set(checks.map((c) => c.rule));
     const bindings = [...learned, ...declarations.map((d) => d.binding)]
       .filter((b) => !active.includes(b))
       .slice(0, 64);
     return {
-      ...row,
+      kind,
+      status: "sampled",
       models: models.length,
       sampleable: sampled.rows.length,
       linked_documents: sampled.cards.length,
       independent_documents: sampled.docs.map(({ url, hash }) => ({ url, hash })),
       supported_ids: sampled.support.size,
+      identity_gaps: sampled.gaps,
+      snapshot,
       corroboration: { ...claims, checks },
       source_sha256: receipt.hashes.guide,
       declarations,
@@ -421,7 +461,7 @@ async function attest(root: string, out: string, history: string) {
           }
         : undefined,
     };
-  });
+  }
 }
 export function reusableSurvey(
   meta: { kind: ReviewKind; observed_at: string },
@@ -444,8 +484,10 @@ export function prioritizeReviewRows<T extends { id: string }>(
   rows: readonly T[],
   provider: string,
   hints: z.infer<typeof pricingReviewSchema>,
+  missing: readonly { id: string }[] = [],
 ) {
   const rank = new Map<string, number>();
+  for (const { id } of missing) rank.set(id, 5);
   for (const hint of hints) {
     if (hint.provider !== provider) continue;
     for (const id of [hint.model_id, ...(hint.inference_ids ?? [])])
@@ -516,6 +558,7 @@ async function plan(root: string, history: string, out: string) {
   const matchesLocal = (s: typeof snapshot) =>
     local.generated_at === s.generatedAt && local.catalog_version === s.coreCatalogVersion;
   const live = matchesLocal(snapshot);
+  if (live) await deployedSnapshot(root, "data/catalog-snapshot.json");
   const changed = new Set(
     local.pricing_review.filter((h) => reviewPriority(h) > 1).map((h) => h.provider),
   );
@@ -580,9 +623,23 @@ async function plan(root: string, history: string, out: string) {
       if (!meta || meta.kind !== kind || !matchesSnapshot(meta.snapshot, snapshot)) continue;
     }
     const captured = await evidence(origin, kind);
-    const { support } = captured;
+    const { support, claims } = captured;
+    // Reuse the sealed sample for deterministic mismatches before funding a nomination.
+    let priceData =
+      claims && (claims.session || claims.pricing.length || claims.ratios.length)
+        ? captured.sealedPrices()
+        : undefined;
+    const failures = captured.checks(await priceData).filter((c) => !c.ok);
+    if (failures.length) {
+      const active = ledgerRules(ledger, kind);
+      if (!fromSurvey && failures.some((c) => !active.includes(c.rule))) {
+        await save(join(out, "discovery.json"), kind);
+        return;
+      }
+      if (!fromSurvey) await rm(join(out, kind), { recursive: true, force: true });
+      continue;
+    }
     const sameSnapshot = live && matchesLocal(captured.meta.snapshot);
-    let priceData: ReturnType<typeof captureReviewPrices> | undefined;
     const priorFindings = reviews
       .filter((r) => r.audit === kind)
       .sort((a, b) => a.at.localeCompare(b.at))
@@ -592,6 +649,7 @@ async function plan(root: string, history: string, out: string) {
       captured.rows,
       auditCase(kind).provider,
       sameSnapshot ? local.pricing_review : [],
+      captured.gaps,
     );
     for (let start = 0; start < ordered.length;) {
       const rows = ordered.slice(start, start + 4);
@@ -601,13 +659,8 @@ async function plan(root: string, history: string, out: string) {
         (captured.meta.hashes.tariffs || matchesSnapshot(captured.meta.snapshot, snapshot)) &&
         rows.some((r) => Object.keys(r).some((k) => /pric(?:e|ing)/i.test(k)) || support.has(r.id))
       )
-        priceData = captured.meta.hashes.tariffs
-          ? sealedReviewPrices(
-              auditCase(kind).provider,
-              join(origin, kind, "public-pricing"),
-              captured.meta.hashes.tariffs,
-            )
-          : captureReviewPrices(kind, join(out, kind, "public-pricing"));
+        priceData =
+          captured.sealedPrices() ?? captureReviewPrices(kind, join(out, kind, "public-pricing"));
       const prices = await priceData?.catch(() => undefined);
       const samples = rows.map((row) => ({
         id: row.id,
@@ -622,9 +675,8 @@ async function plan(root: string, history: string, out: string) {
             publishedRates(prices.lookup, auditCase(kind).provider, row.id, captured.meta.snapshot),
           ),
         }),
-        published: captured.variants
-          .get(row.id)
-          ?.slice(0, 2)
+        published: (captured.variants.get(row.id) ?? [])
+          .slice(0, 2)
           .map((v) => (sameSnapshot ? reviewVariant(v, overview) : preview(v))),
       }));
       const docs = new Map<string, NonNullable<Review["findings"][number]["document"]>>();
@@ -1222,8 +1274,8 @@ if (process.argv[1] === import.meta.filename) {
   const [mode, root, history, output] = process.argv.slice(2);
   if (!root) throw Error("Missing review input");
   if (mode === "survey" && history) console.log(JSON.stringify(await survey(root, history)));
-  else if (mode === "attest" && history && output)
-    console.log(JSON.stringify(await attest(root, history, output)));
+  else if ((mode === "attest" || mode === "attest-one") && history && output)
+    console.log(JSON.stringify(await attest(root, history, output, mode === "attest-one")));
   else if (mode === "pending" || mode === "followup" || mode === "missing") {
     const ledger = incidentLedger.parse(await json(root));
     const review = pendingFollowup(

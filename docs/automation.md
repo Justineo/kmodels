@@ -60,8 +60,11 @@ Status: implemented
   and the generated timestamp and core catalog version of that snapshot.
 - Survey and semantic review select the newest receipted main deployment among the last
   30 runs. They check the run, attempt, revision and pointer digest. Older receipts need
-  a verified inventory from the same attempt. Each sample must still verify against its
-  own public data. An unavailable post-deployment audit leaves other checks eligible.
+  a verified inventory from the same attempt. Both survey jobs hydrate the pointer from
+  that deployment, even when main has advanced. Each sample must verify against its own
+  public data. Triage fetches a receipt only for pending consumer investigations and defers
+  them if its digest, generation time or core version differs from the investigation baseline.
+  An unavailable post-deployment audit leaves other checks eligible.
 - The former orphan-branch maintenance ledger (`record-deployment` job / `scripts/repair/maintenance.ts`)
   is retired; deployment identity lives in the uploaded GitHub Actions receipt artifacts.
 

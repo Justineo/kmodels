@@ -39,6 +39,25 @@ function document(bundle: LinkedBundle, path: string): string | undefined {
   return matches.length === 1 ? matches[0]?.body : undefined;
 }
 
+export function metaRealtimeProtocol(bundle: LinkedBundle, id: string) {
+  const body = document(bundle, "muse-realtime-voice");
+  if (!body) return;
+  const handshake = markdownSection(body, 2, "Configure the session");
+  if (!handshake) return;
+  try {
+    const parameters = markdownTableRows(handshake, ["Field", "What it sets"]).filter(
+      (row) => row.get("Field") === "`model`",
+    );
+    if (
+      parameters.length === 1 &&
+      parameters[0]?.get("What it sets") === "The model ID, `" + id + "`."
+    )
+      return body;
+  } catch {
+    return;
+  }
+}
+
 export function metaApiEndpoints(bundle: LinkedBundle): ReadonlyMap<string, string> {
   return new Map(
     endpoints.flatMap(([name, operation, path]) => {
