@@ -67,13 +67,13 @@
         "75a60539bd9f37ac0e204baf7d7c7e718b8d69ddf55a58727c5b7e91a47ddb04",
         "7b993b4827858a37f1d00e079d579401e80e43373fd574f5c1b8819af80117e8"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-23T00:05:24.543Z",
       "run": "51206731616",
       "refresh": "51204304453",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "d7de6cf44226d9e63e40e34d8a4e4a8a3080b8fd17175e69355e28ef69bf825c",
         "7b993b4827858a37f1d00e079d579401e80e43373fd574f5c1b8819af80117e8"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-23T00:05:24.543Z",
       "run": "51206731616",
       "refresh": "51204304453",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "798e53eedcb411fbeb2ea36ab2745cf57fb0a80e0399b8155e8bb8efa25aa934",
         "7b993b4827858a37f1d00e079d579401e80e43373fd574f5c1b8819af80117e8"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-23T00:05:24.543Z",
       "run": "51206731616",
       "refresh": "51204304453",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -3933,9 +3933,9 @@
       "blocker": "acquisition_limit",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: source_response_limit(together-model-cards/models/deepseek-v4-1-flash-1017 (Response exceeded byte limit (1048576 bytes)), together-model-cards/models/deepseek-v4-1-flash-1214 (Response exceeded byte limit (1048576 bytes)))",
       "next": "Review the measured response size and recapture within the approved limit.",
+      "at": "2026-12-23T00:05:24.543Z",
       "first_seen_at": "2026-12-21T19:02:02.477Z",
       "recurrences": 0,
-      "at": "2026-12-23T00:05:24.543Z",
       "run": "51206731616",
       "refresh": "51204304453",
       "refresh_attempt": 1,
@@ -4322,9 +4322,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 51120118814. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 51120118814. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2026-12-23T00:05:24.543Z",
       "first_seen_at": "2026-12-22T16:02:51.726Z",
       "recurrences": 0,
-      "at": "2026-12-23T00:05:24.543Z",
       "run": "51206731616",
       "refresh": "51204304453",
       "refresh_attempt": 1,
@@ -8582,11 +8582,17 @@
               "url": "https://docs.fireworks.ai/api-reference/create-batch-inference-job.md",
               "hash": "a73882a0eaedc8835fb3248e708f4b3c7fc398751e2fcf289a72b2ae13ea8d75",
               "excerpt": "oring further. # Create Batch Inference Job > Create a batch inference job that runs a model over an input dataset and writes results to an output dataset, with an optional system prompt. ## OpenAPI ````yaml post /v1/accounts/{account_id}/batchInferenceJobs openapi: 3.1.0 info: title: Gateway REST API version: 10.90.0 servers: - url: https://api.fireworks.ai security: - BearerAuth: [] tags: - name: AccountService - name: DeploymentService - name: EvalService - name: Gateway - name: ModelService - name: SignalService - name: TrainingService paths: /v1/accounts/{account_id}/batchInferenceJobs: post: tags: - Gateway summary: Create Batch Inference Job operationId: Gateway_CreateBatchInferenceJob parameters: - name: batchInferenceJobId description: ID of the batch inference job. in: query requ"
+            },
+            {
+              "key": "link-f15a4ee30e9034d3a313",
+              "url": "https://docs.fireworks.ai/api-reference/creates-an-embedding-vector-representing-the-input-text.md",
+              "hash": "0d522d7bb7cae168638b8eb1fb942d3c9841bf1ef7e3868992626d38333aa876",
+              "excerpt": "l available pages before exploring further. # Create embeddings > Generate embedding vectors for input text with a Fireworks embedding model, with options for output dimensions, a prompt template, and normalization. ## OpenAPI ````yaml post /embeddings openapi: 3.0.0 info: title: Fireworks REST API description: REST API for performing inference on Fireworks large language models (LLMs). version: 0.0.1 servers: - url: https://api.fireworks.ai/inference/v1/ security: - BearerAuth: [] paths: /embeddings: post: summary: Create embeddings operationId: createEmbedding requestBody: required: true content: application/json: schema: $ref: '#/components/schemas/CreateEmbeddingRequest' responses: '200': description: OK content: application/json: schema: $ref: '#/components/schemas/CreateEmbeddingResp"
             }
           ],
           "followup": {
-            "run": "50574492129",
-            "at": "2026-12-20T03:15:56.115Z",
+            "run": "51206731616",
+            "at": "2026-12-23T00:20:13.975Z",
             "strategy": 3
           }
         }
