@@ -41,7 +41,12 @@ import {
   vercelPageSearchPriceSchema,
   type VercelPricingContracts,
 } from "./vercel-pricing-contracts.ts";
-import { recognizeVercelDiscovery, vercelListSchema } from "./vercel-discovery.ts";
+import {
+  isVercelAutoRouter,
+  recognizeVercelDiscovery,
+  vercelListSchema,
+  withVercelIndexPricing,
+} from "./vercel-discovery.ts";
 
 const decimal = z.string().regex(/^(?:0|[1-9]\d*)(?:\.\d+)?$/);
 
@@ -203,13 +208,16 @@ const itemSchema = z.object({
   id: modelIdSchema.refine((value) => value.split("/").length === 2),
   object: z.literal("model"),
   created: z.number().int().nonnegative(),
-  released: z.number().int().nonnegative(),
+  released: z.number().int().nonnegative().optional(),
   owned_by: z.string().min(1),
   name: z.string().min(1),
   description: z.string(),
   context_window: z.number().int().nonnegative().optional(),
   max_tokens: z.number().int().nonnegative().optional(),
   type: z.string().min(1),
+  kind: z.unknown().optional(),
+  // Router membership does not establish a model price or route tariff.
+  models: z.unknown().optional(),
   tags: z.array(z.string().min(1)).optional(),
   modalities: z
     .object({
@@ -218,7 +226,7 @@ const itemSchema = z.object({
     })
     .strip(),
   supported_parameters: z.array(z.string().min(1)).optional(),
-  supported_specifications: z.array(z.string().min(1)).min(1),
+  supported_specifications: z.array(z.string().min(1)).min(1).optional(),
   deprecated_at: z.number().int().nonnegative().optional(),
   // Unconsumed reasoning representation and privacy metadata cannot invalidate a model.
   interleaved: z.unknown().optional(),
@@ -236,6 +244,16 @@ const itemSchema = z.object({
   video_capabilities: videoCapabilitiesSchema.optional(),
   pricing: pricingSchema,
 });
+
+const indexItemSchema = itemSchema
+  .refine((item) => item.released !== undefined || isVercelAutoRouter(item), {
+    path: ["released"],
+    message: "Release timestamp required for a non-router model",
+  })
+  .refine((item) => item.supported_specifications !== undefined || isVercelAutoRouter(item), {
+    path: ["supported_specifications"],
+    message: "Specifications required for a non-router model",
+  });
 
 const modelIdentitySchema = z.object({ id: modelIdSchema });
 
@@ -1918,7 +1936,9 @@ export function parseVercelCatalog(input: Input): SourceParseResult {
       : undefined;
   const rows =
     discovered ??
-    vercelListSchema.parse(bundled.success ? JSON.parse(bundled.data.index.body) : value).data;
+    vercelListSchema
+      .parse(bundled.success ? JSON.parse(bundled.data.index.body) : value)
+      .data.map(withVercelIndexPricing);
   if (discovered === undefined)
     assertItemCount(
       "Vercel model catalog",
@@ -1930,7 +1950,7 @@ export function parseVercelCatalog(input: Input): SourceParseResult {
   const parsed = recognizeItems({
     label: "Vercel model",
     items: rows,
-    schema: itemSchema,
+    schema: indexItemSchema,
     modelId: "id",
     rootKeys: Object.keys(itemSchema.shape),
     skipInvalidItems: true,

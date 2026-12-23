@@ -109,8 +109,13 @@ before issuing discovered requests and again by the same parser during offline r
 discovery rejects a downloaded list, the collector captures the original list in the source bundle
 and rejects the catalog during parsing, so the refresh diagnostic and replay evidence share a digest.
 
-The model list is the exhaustive inventory and primary model-level price source. A `speech` row
-tagged `websocket-speech` declares streaming delivery; `websocket-realtime` and
+The model list is the exhaustive inventory and primary model-level price source. Only the exact
+`vercel/auto` row marked `kind: "router"` may omit the price object, release timestamp, and
+supported specifications. An omitted router price makes no model-list price claim: member IDs
+identify possible targets, not prices for the router. The router's `created` timestamp does not
+establish a release date. The ordinary model and list guards still apply.
+
+A `speech` row tagged `websocket-speech` declares streaming delivery; `websocket-realtime` and
 `websocket-transcription` declare realtime delivery. The original tag is retained as evidence.
 Speech type or audio output alone does not establish streaming.
 The list's `audited_zdr` and `strict_audited_zdr` are unconsumed privacy metadata, not aliases
@@ -355,9 +360,10 @@ Independent search service books publish:
   `$3 / 1,000` for Markdown or JSON extraction; and
 - DeepSeek Search and Fetch: `$0.75 / 1,000` billable requests for each independent service.
 
-Browserbase Fetch retains independent provider-owned `format` and `proxies` conditions. The actual
-upstream options determine the six disjoint totals; a requested format or an undocumented fallback
-does not prove which option was billed. DeepSeek bills only successful nonempty upstream results
+Browserbase Fetch retains independent provider-owned `format` and `proxies` conditions. The guide
+ties its surcharges to the options sent upstream and reported in gateway usage metadata. Those
+options determine the six disjoint totals; a requested format or an undocumented fallback does not
+prove which option was billed. DeepSeek bills only successful nonempty upstream results
 or page content, including results filtered before delivery. Failed, timed-out and empty responses
 are unbilled. Generic successful-call telemetry does not prove that nonempty condition, so the
 caller supplies the billable count. Fetch remains retrieval rather than model inference or search.
@@ -407,10 +413,11 @@ are not stream-interrupt detectors. A non-terminal stream cannot be priced from 
 metadata alone.
 
 Search-count and regional-default evidence accepts whitespace wrapping inside the reviewed prose
-without joining unrelated paragraphs. Service-tier evidence recognizes both the existing passive
-omission wording and the explicit statement that AI Gateway omits the field when the provider
-reports the standard tier. This omission default assumes the caller receives complete gateway
-metadata; a client that drops that metadata needs request logs instead of guessing the served tier.
+without joining unrelated paragraphs. The Fast guide says AI Gateway omits `speed` at standard
+speed, including after fallback to the base model. The service-tier guide ties billing to the tier
+the provider served and omits the field when the provider reports Standard. These omission defaults
+require complete gateway metadata; a client that drops it needs request logs instead of guessing
+the served speed or tier.
 Region's absence default additionally requires the owned response statement that `inferenceEndpoint`
 is null when no region is pinned. Request omission alone does not establish response-field semantics.
 Losing that default statement removes only the default, while a still-documented resolved-region

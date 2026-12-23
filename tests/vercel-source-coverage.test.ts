@@ -5,6 +5,10 @@ import { extractVercelPricingInputs } from "../src/catalog/vercel-accounting.ts"
 import { assembleParsedProviderPricing } from "../src/catalog/pricing-adapter.ts";
 import { manifests } from "../src/catalog/manifests.ts";
 import { evaluateApplicability } from "../src/catalog/pricing-applicability.ts";
+import {
+  sourcePricingReconciliation,
+  type PricingReconciliationItem,
+} from "../src/catalog/pricing-reconciliation.ts";
 import { vercelPricingContracts } from "../src/catalog/vercel-pricing-contracts.ts";
 
 const searchPath = "/docs/ai-gateway/models-and-providers/web-search.md";
@@ -125,15 +129,38 @@ it("publishes newly documented search and fetch services independently of model 
   }
 });
 
+it("keeps Browserbase Fetch rates when its guide confirms upstream options via usage metadata", async () => {
+  const body = await fixture("browserbase-fetch");
+  const rates = parse(body).find((f) => f.resource_key === "browserbase-fetch")?.price_facts;
+  const legacyRates = parse(await fixture("additional-services")).find(
+    (f) => f.resource_key === "browserbase-fetch",
+  )?.price_facts;
+  expect(rates).toHaveLength(6);
+  expect(rates).toEqual(legacyRates);
+  expect(parse(body.replace("options sent upstream", "options requested by the caller"))).toEqual(
+    [],
+  );
+});
+
 it("withholds only a changed service tariff and never prices the Tako cap as an amount", async () => {
   const body = await fixture("additional-services");
   for (const changed of [
     body.replace("Routing through proxies adds $3", "Routing through proxies adds $4"),
     body.replace("options actually sent upstream", "requested options"),
   ]) {
-    const facts = parse(changed);
+    const reconciliation: PricingReconciliationItem[] = [];
+    const facts = vercelCommercialFacts({
+      documents: new Map([[searchPath, changed]]),
+      sourceId: "vercel-models",
+      onPricingReconciliation: (item) => reconciliation.push(item),
+    });
     expect(facts.some((f) => f.resource_key === "browserbase-fetch")).toBe(false);
     expect(facts.some((f) => f.resource_key === "deepseek-search")).toBe(true);
+    expect(sourcePricingReconciliation([], reconciliation, true).diagnostics).toContainEqual({
+      disposition: "unsupported",
+      reason_code: "browserbase_fetch_pricing_contract_unrecognized",
+      sample: searchPath,
+    });
   }
   const facts = parse(body.replace("empty results are not billed", "empty results are billed"));
   expect(facts.some((f) => f.resource_key?.startsWith("deepseek-"))).toBe(false);

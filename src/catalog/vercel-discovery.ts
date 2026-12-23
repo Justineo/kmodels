@@ -12,16 +12,35 @@ export const vercelListSchema = z.strictObject({
   data: z.array(z.unknown()),
 });
 
+export function isVercelAutoRouter(row: unknown): row is { id: "vercel/auto"; kind: "router" } {
+  return (
+    row !== null &&
+    typeof row === "object" &&
+    "id" in row &&
+    row.id === "vercel/auto" &&
+    "kind" in row &&
+    row.kind === "router"
+  );
+}
+
+export function withVercelIndexPricing(row: unknown): unknown {
+  // An empty object represents no catalog quotes, not a free rate.
+  return isVercelAutoRouter(row) && !("pricing" in row) ? { ...row, pricing: {} } : row;
+}
+
 const discoverySchema = vercelListSchema.extend({
   data: z.array(
-    z.looseObject({
-      id: modelIdSchema.refine((id) => {
-        const segments = id.split("/");
-        const slug = segments[1];
-        return segments.length === 2 && slug !== "" && slug !== "." && slug !== "..";
+    z.preprocess(
+      withVercelIndexPricing,
+      z.looseObject({
+        id: modelIdSchema.refine((id) => {
+          const segments = id.split("/");
+          const slug = segments[1];
+          return segments.length === 2 && slug !== "" && slug !== "." && slug !== "..";
+        }),
+        pricing: z.record(z.string(), z.unknown()),
       }),
-      pricing: z.record(z.string(), z.unknown()),
-    }),
+    ),
   ),
 });
 

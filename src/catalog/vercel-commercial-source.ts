@@ -50,7 +50,7 @@ export function vercelCommercialFacts(input: Input): SourceCommercialPricingFact
       body.includes(marker) &&
       !facts.some(({ resource_key }) => resource_key === key)
     )
-      report(input, "unsupported", `${key}_pricing_contract_unrecognized`);
+      report(input, "unsupported", `${key.replaceAll("-", "_")}_pricing_contract_unrecognized`);
   }
   return facts;
 }
@@ -214,7 +214,7 @@ function browserbaseFacts(input: Input, body: string): SourceCommercialPricingFa
       /A plain `raw` fetch costs \$1 per 1,000 requests/i,
       /Routing through proxies adds \$3 per 1,000/i,
       /extraction \(`markdown` or `json` format\) adds another \$3 per 1,000/i,
-      /surcharges are billed from the options actually sent upstream/i,
+      /surcharges (?:are billed from the options actually sent upstream|depend on the options sent upstream and reported in the gateway usage metadata)/i,
     )
   )
     return search;

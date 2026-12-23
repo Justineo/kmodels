@@ -1,0 +1,3 @@
+<!-- Reviewed excerpt from https://vercel.com/docs/ai-gateway/models-and-providers/fast-mode.md, 2026-12-23. -->
+
+Check the speed the provider served in `providerMetadata.gateway.routing.speed` in the AI SDK, or `provider_metadata.gateway.routing.speed` on Chat Completions, OpenAI Responses, and Anthropic Messages responses. AI Gateway sets `speed` to `fast` only when the provider served the fast tier. At standard speed, including after fallback to the base model, AI Gateway omits `speed`. If your client omits the routing metadata, check [request logs](/docs/ai-gateway/observability-and-spend/logs) before drawing conclusions about the tier.

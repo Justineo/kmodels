@@ -40,8 +40,8 @@ const contracts: readonly Contract[] = [
     document: fastPath,
     markers: [
       /providerMetadata\.gateway\.routing\.speed/,
-      /only sets this field to `fast` when the request was genuinely served fast/i,
-      /field is omitted/i,
+      /only sets this field to `fast` when the request was genuinely served fast|sets `speed` to `fast` only when the provider served the fast tier/i,
+      /served at standard speed(?: \([^\r\n()]*\))?, the field is omitted|the field is omitted for standard speed|At standard speed(?:, including after fallback to the base model)?, AI Gateway omits `speed`/i,
     ],
     channel: "response",
     locator: { kind: "provider_field", value: "providerMetadata.gateway.routing.speed" },
@@ -53,7 +53,7 @@ const contracts: readonly Contract[] = [
     document: serviceTierPath,
     markers: [
       /providerMetadata\.gateway\.serviceTier/,
-      /bills the request at the tier the provider actually served/i,
+      /bills the request at the tier the provider (?:actually )?served/i,
       /field is omitted|If the provider reports the standard tier, AI Gateway omits this field/i,
     ],
     channel: "response",
@@ -81,7 +81,7 @@ const contracts: readonly Contract[] = [
     markers: [
       /experimental_generateImage|generateImage\s*\(/,
       /result\.images|const\s*\{\s*images\b/,
-      /image-only(?:\s+or\s+multimodal)?\s+models/i,
+      /image-only(?:\s+(?:and|or)\s+multimodal)?\s+models/i,
     ],
     channel: "result",
     locator: { kind: "provider_field", value: "AiSdkGenerateImageResult.images" },
