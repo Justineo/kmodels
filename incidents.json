@@ -10985,16 +10985,17 @@
         "39185f371a4323122004173b43dd062132a1275b8dd9be07f5f46a676fd48026",
         "f7700e2866fe73b87982e8fb1075f83a3bddcdfdff3c916bbee1d567e1bc1db8"
       ],
-      "blocker": "selected",
+      "blocker": "published_consumer_unverified",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "Run offline repair and verify the published consumer.",
+      "next": "Verify this obligation against fresh published data and its consumer.",
       "at": "2026-12-23T18:03:15.953Z",
       "first_seen_at": "2026-12-23T17:02:10.528Z",
       "recurrences": 0,
       "run": "51403681059",
       "refresh": "51401600149",
       "refresh_attempt": 1,
-      "state": "open"
+      "state": "awaiting_publication",
+      "published_after": "2026-12-23T18:28:40.961Z"
     },
     "3a6c93fd6e6a81092435bd6d2675d2cc95441b5ac581df15bfe4561defc8a699": {
       "id": "3a6c93fd6e6a81092435bd6d2675d2cc95441b5ac581df15bfe4561defc8a699",
@@ -13310,11 +13311,12 @@
         "continuation_identity": "a02939c3db1dcbf0a60889a0c9b5e9afb2663baaf944f62c3275cdc14ebedcfb",
         "incident_fingerprint": "6309e884b38bfce52a7071435b1192eb8c8df012eb8dc91ec5ba37803302a0f3",
         "recorded_at": "2026-12-23T18:14:07.833Z",
-        "usage_known": false,
-        "input_tokens": null,
-        "output_tokens": null,
-        "estimated_usd": 2,
-        "outcome": "reserved"
+        "usage_known": true,
+        "input_tokens": 1710592,
+        "output_tokens": 11992,
+        "estimated_usd": 0.587268,
+        "observed_usd": 0.587268,
+        "outcome": "auto_push"
       }
     ]
   },
@@ -18119,14 +18121,17 @@
     },
     "06b75d2c57fb7fd926d6e84aa0a27d9aa28319f437a7d3438c5801c96d8d6e88": {
       "kind": "attempt",
-      "at": "2026-12-23T17:43:51.284Z",
-      "run": "51392828132",
+      "at": "2026-12-23T18:28:40.961Z",
+      "run": "51403681059",
       "id": "a02939c3db1dcbf0a60889a0c9b5e9afb2663baaf944f62c3275cdc14ebedcfb",
       "inputs": "06b75d2c57fb7fd926d6e84aa0a27d9aa28319f437a7d3438c5801c96d8d6e88",
-      "outcome": "rejected",
-      "patch": "9e99c877796adc966dc821e63f826a3fb4306ba8dfe456dd0d12fb989a4e9cfc",
-      "feedback": "50f5a5f93ba3a842c21a34f1fdd2f42f9fb6353d8d07ff8e8045fb3ea97853b8",
-      "used": []
+      "outcome": "auto_push",
+      "patch": "c5fda3ef2c42eb83cddcc71bbbcc37ea0b399c6f588d877b5ddf08fbe53a3d84",
+      "revision": "0c11cb13d339fed9f0c1cb5f7fe6aaaa65ed7948",
+      "consumed": "50f5a5f93ba3a842c21a34f1fdd2f42f9fb6353d8d07ff8e8045fb3ea97853b8",
+      "used": [
+        "50f5a5f93ba3a842c21a34f1fdd2f42f9fb6353d8d07ff8e8045fb3ea97853b8"
+      ]
     }
   },
   "audits": {
