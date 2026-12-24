@@ -10,10 +10,15 @@ Status: implemented
 - Adapter tests use reviewed files under `tests/fixtures/`. Exact IDs, values, ordering, and counts
   are appropriate here because the input is immutable until the fixture and its expected behavior
   are intentionally updated together.
+  Shared manifest tests check the extractor family and a positive revision. The repair gate
+  compares the revision against the actual base so a provider repair can advance it independently.
 - Generated-data tests read the accepted catalog/pricing pair through
   `tests/generated-data-context.ts`. They validate schemas, referential integrity, projection
   parity, security boundaries, and explicit resource budgets. They must not encode
   the current existence, price, status, or variant count of an otherwise volatile provider record.
+  The diagnostic identity scan excludes a valid GUID only in the meter slot of an Azure
+  Retail obligation. Scan the owner, region, malformed tuples and free text for account IDs,
+  ARNs and email addresses.
   Source-reference closure requires every model, canonical pricing and accepted replay reference to
   resolve to a catalog source. A collected service or accounting source need not have a consumer
   in the current pair: compatible catalog observations may advance while pricing retains its

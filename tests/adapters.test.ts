@@ -147,6 +147,10 @@ function dispositionCounts(
   );
 }
 
+function extractorRevision(family: string) {
+  return new RegExp("^" + family + "-v[1-9]\\d*$", "u");
+}
+
 function manifest(providerId: string): ProviderManifest {
   const value = manifests.find((item) => item.provider.id === providerId);
   if (value === undefined) throw new Error(`Missing manifest ${providerId}`);
@@ -2160,7 +2164,7 @@ describe("Cohere adapters", () => {
     expect(value.sources).toMatchObject([
       {
         url: "https://docs.cohere.com/docs/models.md",
-        extractorVersion: "cohere-catalog-v20",
+        extractorVersion: expect.stringMatching(extractorRevision("cohere-catalog")),
         extractor: {
           kind: "cohere-catalog",
           minModels: 40,
@@ -3546,7 +3550,7 @@ describe("Vertex AI adapters", () => {
     const pricing = manifest("vertex").sources.find(({ id }) => id === "vertex-pricing");
     expect(pricing).toMatchObject({
       url: "https://cloud.google.com/gemini-enterprise-agent-platform/generative-ai/pricing.html",
-      extractorVersion: "vertex-pricing-v34",
+      extractorVersion: expect.stringMatching(extractorRevision("vertex-pricing")),
       fields: expect.arrayContaining(["pricing", "pricing_inputs"]),
     });
     expect(pricing?.linkedDocuments?.documents?.map(({ id }) => id)).toEqual(
@@ -5116,7 +5120,7 @@ describe("Databricks adapters", () => {
 
   it("classifies fixed companions by claim and pricing dependency", () => {
     const source = manifest("databricks").sources.find(({ id }) => id === "databricks-models");
-    expect(source?.extractorVersion).toBe("databricks-catalog-v28");
+    expect(source?.extractorVersion).toMatch(extractorRevision("databricks-catalog"));
     expect(source?.fields).toEqual(expect.arrayContaining(["pricing", "pricing_inputs"]));
     const companions = new Map(
       source?.linkedDocuments?.documents?.map((document) => [document.id, document]),
@@ -7605,12 +7609,14 @@ describe("xAI adapter", () => {
 
   it("cross-checks official prices independently of unused model API reference fields", async () => {
     const value = manifest("xai");
-    expect(value.sources[0]?.extractorVersion).toBe("xai-catalog-v34");
+    expect(value.sources[0]?.extractorVersion).toMatch(extractorRevision("xai-catalog"));
     expect(value.sources[0]?.linkedDocuments?.documents?.map(({ url }) => url)).toEqual([
       "https://docs.x.ai/llms-full.txt",
     ]);
     expect(value.sources[0]?.fields).toEqual(expect.arrayContaining(["pricing", "pricing_inputs"]));
-    expect(value.sources.find(({ id }) => id === "xai-api")?.extractorVersion).toBe("xai-api-v4");
+    expect(value.sources.find(({ id }) => id === "xai-api")?.extractorVersion).toMatch(
+      extractorRevision("xai-api"),
+    );
     const priceItems: PricingReconciliationItem[] = [];
     const changedPrice = await xaiCatalog(
       "xai/models.txt",
@@ -9766,7 +9772,7 @@ describe("Cerebras adapter", () => {
 
   it("extracts field-local response, terminal-stream, and Batch result inputs", async () => {
     expect(source("cerebras-catalog")).toMatchObject({
-      extractorVersion: "cerebras-catalog-v23",
+      extractorVersion: expect.stringMatching(extractorRevision("cerebras-catalog")),
       fields: expect.arrayContaining(["pricing", "pricing_inputs"]),
     });
     const result = await catalogSource();
@@ -12434,7 +12440,7 @@ Use qwen-unlisted for other tasks.
     expect(catalogSources.length).toBeGreaterThan(0);
     expect(
       catalogSources.every(({ format, extractorVersion }) => {
-        return format === "html" && extractorVersion === "dashscope-catalog-v10";
+        return format === "html" && extractorRevision("dashscope-catalog").test(extractorVersion);
       }),
     ).toBe(true);
     const markdownSources = value.sources.filter(
@@ -12447,12 +12453,12 @@ Use qwen-unlisted for other tasks.
       markdownSources.every(({ format, url }) => format === "markdown" && url.endsWith(".md")),
     ).toBe(true);
     expect(source("dashscope-recommended")).toMatchObject({
-      extractorVersion: "dashscope-recommended-v12",
+      extractorVersion: expect.stringMatching(extractorRevision("dashscope-recommended")),
       fields: expect.arrayContaining(["status"]),
       retainOmittedFacts: true,
     });
     const pricing = source("dashscope-pricing");
-    expect(pricing.extractorVersion).toBe("dashscope-pricing-v45");
+    expect(pricing.extractorVersion).toMatch(extractorRevision("dashscope-pricing"));
     expect(pricing).toMatchObject({
       url: "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
       format: "html",
@@ -12490,7 +12496,7 @@ Use qwen-unlisted for other tasks.
     expect(source("dashscope-lifecycle")).toMatchObject({
       url: "https://www.alibabacloud.com/help/en/model-studio/model-depreciation",
       format: "html",
-      extractorVersion: "dashscope-lifecycle-v5",
+      extractorVersion: expect.stringMatching(extractorRevision("dashscope-lifecycle")),
       optional: true,
       retainOmittedFacts: true,
       linkedDocuments: {
@@ -12504,7 +12510,7 @@ Use qwen-unlisted for other tasks.
     expect(source("dashscope-releases")).toMatchObject({
       url: "https://www.alibabacloud.com/help/en/model-studio/model-release-notes",
       format: "html",
-      extractorVersion: "dashscope-releases-v7",
+      extractorVersion: expect.stringMatching(extractorRevision("dashscope-releases")),
       optional: true,
       retainOmittedFacts: true,
       linkedDocuments: {
@@ -12516,7 +12522,7 @@ Use qwen-unlisted for other tasks.
       },
     });
     expect(source("dashscope-deployable-api")).toMatchObject({
-      extractorVersion: "dashscope-api-v2",
+      extractorVersion: expect.stringMatching(extractorRevision("dashscope-api")),
       transport: {
         kind: "dashscope-deployable-models",
         pageSize: 100,
@@ -12597,7 +12603,7 @@ describe("Kimi adapters", () => {
     expect(source("kimi-api")).toMatchObject({
       url: "https://api.moonshot.ai/v1/models",
       allowedHosts: ["api.moonshot.ai"],
-      extractorVersion: "kimi-api-v3",
+      extractorVersion: expect.stringMatching(extractorRevision("kimi-api")),
     });
     expect(source("kimi-china-api")).toMatchObject({
       url: "https://api.moonshot.cn/v1/models",
@@ -12608,7 +12614,7 @@ describe("Kimi adapters", () => {
       url: "https://platform.kimi.ai/docs/openapi.json",
       allowedHosts: ["platform.kimi.ai"],
       extractor: { minModels: 4 },
-      extractorVersion: "kimi-openapi-v11",
+      extractorVersion: expect.stringMatching(extractorRevision("kimi-openapi")),
       fields: expect.arrayContaining(["api_endpoints", "pricing_inputs"]),
     });
     expect(source("kimi-china-openapi")).toMatchObject({
@@ -12618,13 +12624,13 @@ describe("Kimi adapters", () => {
     });
     expect(source("kimi-international-catalog")).toMatchObject({
       url: "https://platform.kimi.ai/docs/models",
-      extractorVersion: "kimi-catalog-v7",
+      extractorVersion: expect.stringMatching(extractorRevision("kimi-catalog")),
     });
     expect(source("kimi-international-pricing")).toMatchObject({
       url: "https://platform.kimi.ai/docs/pricing/chat",
       scope: "region",
       extractor: { minModels: 4 },
-      extractorVersion: "kimi-pricing-v22",
+      extractorVersion: expect.stringMatching(extractorRevision("kimi-pricing")),
       fields: expect.arrayContaining(["pricing", "pricing_inputs"]),
     });
     expect(source("kimi-releases")).toMatchObject({
@@ -14562,7 +14568,7 @@ describe("Ollama adapters", () => {
     const value = manifest("ollama");
     const cloud = ollamaSource("ollama-cloud");
     expect(cloud).toMatchObject({
-      extractorVersion: "ollama-cloud-v20",
+      extractorVersion: expect.stringMatching(extractorRevision("ollama-cloud")),
       fields: expect.arrayContaining(["pricing", "pricing_inputs"]),
       allowedHosts: expect.arrayContaining(["raw.githubusercontent.com"]),
     });

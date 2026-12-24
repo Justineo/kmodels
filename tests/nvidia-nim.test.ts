@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vite-plus/test";
+import { modelConsumer, confirmProducerGuide } from "../scripts/audit-publication.ts";
 import { collectProvider } from "../src/catalog/collector.ts";
 import { catalogJson } from "../src/catalog/endpoints.ts";
 import { publicCatalog } from "./catalog-export-fixture.ts";
@@ -147,6 +148,70 @@ async function nativeBundle() {
   ];
   return { rows, page, bundle: { index: { url: sharedUrl, body: inventory }, documents } };
 }
+
+it("checks inventory endpoint declarations against the exact exported API variant", async () => {
+  const id = "perplexity-ai/pplx-decider-v1.3";
+  const routes = ["/v1/decisions", "/v1/systemone"];
+  const feed = (supported_endpoints: string[]) =>
+    JSON.stringify({
+      object: "list",
+      data: [
+        { object: "model", id, supported_endpoints },
+        { object: "model", id: unknownId },
+      ],
+    });
+  const guide = feed(routes);
+  vi.mocked(fetchSource).mockImplementation(async (s) => {
+    if (s.id === "nvidia-nim-models") return payload(guide);
+    throw Error("No supplements");
+  });
+  const result = await collectProvider(manifest(), undefined, { sources: {} }, now);
+  const version = "1".repeat(64);
+  const { models } = publicCatalog(
+    catalogJson({
+      catalog_version: version,
+      generated_at: now,
+      providers: [result.provider],
+      models: result.models,
+      sources: result.sources,
+      coverage: [result.coverage],
+      warnings: result.warnings,
+    }),
+  );
+  const exact = models.find((m) => m.model_id === id);
+  expect(exact).toMatchObject({ status: "unknown", tasks: [] });
+  expect(exact?.api_endpoints?.map((e) => e.path)).toEqual(routes);
+  expect(models.find((m) => m.model_id === unknownId)?.api_endpoints).toBeUndefined();
+  const meta = { provider_id: "nvidia", catalog_version: version, generated_at: now };
+  const check = () =>
+    modelConsumer(
+      "nvidia_inventory",
+      guide,
+      {
+        ...meta,
+        models: models.map((m) => ({
+          model_id: m.model_id,
+          variants: [
+            m,
+            { ...exact, id_kind: "alias", api_endpoints: routes.map((path) => ({ path })) },
+          ],
+        })),
+      },
+      { ...meta, provider: { coverage: result.coverage } },
+      now,
+      version,
+    );
+  expect(check().checks.every((c) => c.ok)).toBe(true);
+  exact?.api_endpoints?.pop();
+  expect(check().checks.filter((c) => !c.ok)).toEqual([
+    { path: "/endpoints/" + id + "/v1/systemone", ok: false },
+  ]);
+  const source = manifest().sources.find((s) => s.id === "nvidia-nim-models");
+  if (!source) throw Error("Missing inventory");
+  expect(() =>
+    confirmProducerGuide("nvidia_inventory", source, feed(["/v1/decisions"]), guide),
+  ).toThrow("changed");
+});
 
 it("surfaces new hosted price fields without treating them as reviewed tariffs", async () => {
   const { bundle, rows } = await nativeBundle();

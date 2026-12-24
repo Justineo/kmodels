@@ -14,7 +14,7 @@ const sourceId = "dashscope-pricing";
 const at = "2026-12-18T11:03:05.000Z";
 const audio = {
   type: "omni_audio_output_token",
-  priceName: "Output: Text&Audio (Text is billed at the text-output rate)",
+  priceName: "Output: Text&Audio (unreviewed billing basis)",
   priceUnit: "Per 1M tokens",
   price: "44",
 };

@@ -6,9 +6,14 @@ import { pricingObligationsSchema } from "../../src/catalog/pricing-audit.ts";
 import { manifests } from "../../src/catalog/manifests.ts";
 import { providerReplayId } from "../../src/catalog/transport/provider-replay.ts";
 import { sha256, stableCompactJson } from "../../src/catalog/io.ts";
-import { acquisitionIssueSchema, sourceErrorMessage } from "../../src/catalog/source-failure.ts";
+import {
+  acquisitionIssueSchema,
+  dependencyFailureSchema,
+  maxDependencyFailures,
+  sourceErrorMessage,
+} from "../../src/catalog/source-failure.ts";
 import { audioModel, auditRegions } from "../../src/catalog/regional-price-audit.ts";
-import { auditKind, auditCase, coveredAudit } from "../publication-audits.ts";
+import { auditKind, auditCase, autoRouterProof, coveredAudit } from "../publication-audits.ts";
 import {
   updateRepairBudget,
   budgetLedgerSchema,
@@ -25,6 +30,7 @@ import {
   canReproduce,
   reproductionDigest,
   feedbackDigest,
+  nextFeedback,
   repairInputs,
   supersededObservation,
   targetDigest,
@@ -39,6 +45,11 @@ const run = z.string().regex(/^\d+$/);
 const group = z.object({
   assembly_hash: hash.optional(),
   acquisition_issue: acquisitionIssueSchema.optional(),
+  limited_dependencies: z
+    .array(dependencyFailureSchema.shape.dependency_id)
+    .min(1)
+    .max(maxDependencyFailures)
+    .optional(),
   pricing_obligations: pricingObligationsSchema.optional(),
   id: hash,
   provider: z.string(),
@@ -311,6 +322,21 @@ export function assemblyTargets(ledger: Ledger, provider: string) {
   });
 }
 
+// Older Together observations only retained the exact card keys in the message.
+function limitedDependencies(item: Incident, message: string) {
+  if (item.limited_dependencies) return item.limited_dependencies;
+  if (item.source !== "together-model-cards" || message.length >= 1024) return;
+  const cards = message
+    .split(", ")
+    .map(
+      (part) =>
+        /^(together-model-cards\/models\/[a-z0-9-]+) \(Response exceeded byte limit \(\d+ bytes\)\)$/.exec(
+          part,
+        )?.[1],
+    );
+  if (cards.every((id) => id !== undefined)) return cards;
+}
+
 // A quarantine can repeat the same failed source assertion under provider and pricing validation.
 export function recoveryTargets(ledger: Ledger, provider: string) {
   const open = Object.values(ledger.incidents).filter(
@@ -322,6 +348,7 @@ export function recoveryTargets(ledger: Ledger, provider: string) {
     original: string[];
     after: string;
     parseOnly: boolean;
+    dependencies: string[] | undefined;
     repair: z.infer<typeof sourceRecovery>["repair"];
   }>((i) => {
     if (!i.source || i.findings?.length !== 1 || !i.findings[0]) return [];
@@ -331,23 +358,29 @@ export function recoveryTargets(ledger: Ledger, provider: string) {
     // A failed root fetch cannot have a complete original body. A successful
     // source does not prove that a missing companion or field was recovered.
     const direct = subject === source && trigger !== undefined;
+    const dependencies =
+      trigger === "source_response_limit" ? limitedDependencies(i, message) : undefined;
+    const rootFailure =
+      i.acquisition_issue &&
+      (trigger === "source_location_change" ||
+        trigger === "source_response_limit" ||
+        trigger === "source_acquisition_failure");
+    const legacyPageFailure =
+      trigger === "source_location_change" &&
+      !i.evidence.length &&
+      !message.includes("Dependency evidence") &&
+      / (?:HTTP 429 on page \d+|API exceeded page limit)$/.test(message);
     const acquisition =
       direct &&
       !i.published_after &&
       !paths.length &&
-      ((i.acquisition_issue &&
-        ["source_location_change", "source_response_limit", "source_acquisition_failure"].includes(
-          trigger,
-        )) ||
-        (trigger === "source_location_change" &&
-          !i.evidence.length &&
-          !message.includes("Dependency evidence") &&
-          / (?:HTTP 429 on page \d+|API exceeded page limit)$/.test(message)));
+      (dependencies?.length || rootFailure || legacyPageFailure);
     if (!acquisition && !i.evidence.length) return [];
     const repair = publicationBinding(ledger, i);
     const proof = {
       source,
       original: i.evidence,
+      dependencies,
       repair,
       after: i.last_failed_at ?? i.published_after ?? i.at,
       parseOnly: trigger === "source_parse_failure",
@@ -454,6 +487,7 @@ export function observations(
       ]),
     ];
     const triggers = [...new Set(candidates.flatMap((c) => c.triggers ?? [c.trigger]))];
+    const single = candidates.length === 1 ? candidates[0] : undefined;
     const findings = candidates.map((c) => ({
       subject: c.subject_id,
       message: sourceErrorMessage(new Error(c.message)),
@@ -467,7 +501,8 @@ export function observations(
         assembly && candidates.every((c) => c.source_hash === assembly.source_hash)
           ? assembly.source_hash
           : undefined,
-      acquisition_issue: candidates.length === 1 ? candidates[0]?.acquisition_issue : undefined,
+      acquisition_issue: single?.acquisition_issue,
+      limited_dependencies: single?.limited_dependencies,
       pricing_obligations: candidates.find((c) => c.pricing_obligations)?.pricing_obligations,
       provider: g.provider_id,
       source: g.source_id,
@@ -535,6 +570,12 @@ function applyProof(state: Ledger) {
             ),
           )
         : []);
+    if (
+      kind === "vercel_inventory" &&
+      item.triggers.includes("source_location_change") &&
+      !paths.includes(autoRouterProof)
+    )
+      continue;
     if (item.findings?.some((f) => f.paths.some((p) => !paths.includes(p)))) continue;
     item.audit = kind;
     recordResolution(state, item, proof.generated_at, proof.at);
@@ -613,7 +654,12 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
       review?.state !== "completed" ||
       review.sample !== e.sample ||
       !finding ||
-      ((e.refuted || e.verified_input || e.binding) && !e.document) ||
+      ((e.refuted || e.verified_input || e.verified_endpoints || e.binding) && !e.document) ||
+      (e.verified_endpoints &&
+        (e.refuted ||
+          review.audit !== "nvidia_inventory" ||
+          finding.source.replace(/^official\./, "") !== "supported_endpoints" ||
+          !/^(?:published(?:\.0|\[0\])\.)?api_endpoints$/.test(finding.target))) ||
       (e.binding && (e.refuted || !isCatalogReview(review.audit))) ||
       (e.verified_input && (e.refuted || review.audit !== "nvidia_inventory"))
     )
@@ -637,6 +683,7 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
         (finding.research ??= []).push(e.research);
       if (e.document) finding.document = e.document;
       if (e.refuted) finding.decision = "refuted";
+      if (e.verified_endpoints) finding.decision = "confirmed";
       if (e.verified_input) {
         finding.decision = "confirmed";
         finding.verified_input = e.verified_input;
@@ -969,7 +1016,7 @@ async function main() {
       outcome,
       patch,
       revision: process.env.REPAIR_REVISION || undefined,
-      feedback: patch && feedback ? feedbackDigest(patch, feedback) : undefined,
+      feedback: nextFeedback(patch, feedback, prior?.feedback),
       consumed: target.reproduce_run
         ? reproductionDigest(repairInputs(target))
         : prior && feedbackDigest(prior.patch_sha256, prior.feedback),

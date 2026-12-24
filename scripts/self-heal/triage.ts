@@ -10,6 +10,7 @@ import {
   type CatalogRepairCandidate,
 } from "../../src/catalog/catalog-repair.ts";
 import { manifests } from "../../src/catalog/manifests.ts";
+import { azureRetailSourceId } from "../../src/catalog/azure-retail-publication.ts";
 import { sha256, stableCompactJson } from "../../src/catalog/io.ts";
 import { providerModelSchema } from "../../src/catalog/schema.ts";
 import {
@@ -438,6 +439,10 @@ export const boundEvidenceFileSchema = z.strictObject({
     .optional(),
   context_kind: z.enum(["catalog_models", "azure_retail", "catalog_inventory"]).optional(),
   retail_baseline: z.literal(true).optional(),
+  absent_retail_scopes: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
 });
 
 export type BoundEvidenceFile = z.infer<typeof boundEvidenceFileSchema>;
@@ -708,6 +713,28 @@ export function selectSelfHealTarget(
       });
       continue;
     }
+    const [candidate] = targetCandidates;
+    const retail = candidate?.pricing_obligations?.retail;
+    if (
+      sourceId === azureRetailSourceId &&
+      targetCandidates.length === 1 &&
+      candidate?.trigger === "source_contract_change" &&
+      candidate.diagnostics.every((d) => d.path === "/pricing/accepted_retail_scopes") &&
+      retail?.length &&
+      evidenceFiles.some(
+        (file) =>
+          file.source_id === sourceId &&
+          file.source_hash === candidate.source_hash &&
+          file.absent_retail_scopes === sha256(stableCompactJson(retail)),
+      )
+    ) {
+      skipped.push({
+        ...scope,
+        reason: "acquisition_failure",
+        detail: `All ${retail.length} affected Retail meters are absent from the captured response. Recapture and verify their published prices.`,
+      });
+      continue;
+    }
     // A failed acquisition has no complete body to replay. Its next independent
     // observation is the next bounded fetch, not a paid parser change.
     const failure = targetCandidates.find((c) =>
@@ -937,12 +964,30 @@ const IGNORED_EVIDENCE_FILES = new Set([
   "target.json",
 ]);
 
+// Compare the sealed input directly. A parser that drops a present meter must
+// still be investigated, even if another missing meter is absent upstream.
+export function absentRetailScopes(body: string, keys: readonly string[]) {
+  if (!keys.length) return;
+  const key = z.tuple([z.string().startsWith("azure/"), z.string().min(1), z.string()]);
+  try {
+    const rows = z
+      .object({ prices: z.array(z.object({ meterId: z.string().min(1) })).min(1) })
+      .parse(JSON.parse(body));
+    const present = new Set(rows.prices.map((row) => row.meterId.toLowerCase()));
+    if (keys.every((k) => !present.has(key.parse(JSON.parse(k))[1].toLowerCase())))
+      return sha256(stableCompactJson(keys));
+  } catch {
+    // A changed envelope or malformed key cannot prove absence.
+  }
+}
+
 /**
  * Discover captured public source evidence files (`*.json.gz` from `captureRepairSource` and
  * `*.json` from `fetch-catalog-evidence.ts`) and emit portable relative paths + content hashes.
  */
 export async function discoverEvidenceFiles(
   directory: string | undefined,
+  refresh?: unknown,
 ): Promise<BoundEvidenceFile[]> {
   if (directory === undefined) return [];
   const rootDir = resolve(directory);
@@ -993,9 +1038,21 @@ export async function discoverEvidenceFiles(
           stem,
           providerIdBySourceId.get(evidence.source_id),
         );
+        const retail =
+          evidence.source_id === azureRetailSourceId &&
+          contextInfo?.retail_baseline &&
+          refresh !== undefined
+            ? catalogRepairCandidates(normalizeRefreshTelemetry(refresh)).find(
+                (c) =>
+                  c.source_id === azureRetailSourceId && c.source_hash === evidence.source_hash,
+              )?.pricing_obligations?.retail
+            : undefined;
         results.push(
           boundEvidenceFileSchema.parse({
             source_id: evidence.source_id,
+            ...(retail?.length && {
+              absent_retail_scopes: absentRetailScopes(evidence.body, retail),
+            }),
             ...(evidence.scope === "acquisition" ? { acquisition: true } : {}),
             relative_path: relPath,
             source_hash: evidence.source_hash,
@@ -1143,10 +1200,10 @@ async function main(): Promise<void> {
   const requireRefreshReport = args.includes("--require-refresh-report");
   const requireSourceEvidence = args.includes("--require-source-evidence");
 
-  const [refreshTelemetry, quarantineRaw, archivedFiles, budgetLedger] = await Promise.all([
-    readTelemetry(dataDir, requireRefreshReport),
+  const refreshTelemetry = await readTelemetry(dataDir, requireRefreshReport);
+  const [quarantineRaw, archivedFiles, budgetLedger] = await Promise.all([
     readFile(join(dataDir, "quarantine.json"), "utf8").catch(() => "[]"),
-    discoverEvidenceFiles(evidenceDir),
+    discoverEvidenceFiles(evidenceDir, refreshTelemetry),
     budgetLedgerPath === undefined ? undefined : readBudgetLedger(resolve(budgetLedgerPath)),
   ]);
 
@@ -1227,7 +1284,7 @@ async function main(): Promise<void> {
         JSON.stringify(captures),
       );
     if (captures.some((c) => c.outcome === "recovered")) {
-      evidenceFiles = await discoverEvidenceFiles(evidenceDir);
+      evidenceFiles = await discoverEvidenceFiles(evidenceDir, refreshTelemetry);
       result = select();
     }
   }

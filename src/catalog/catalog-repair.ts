@@ -115,6 +115,7 @@ type SourceAttempt = z.infer<typeof sourceAttemptSchema>;
 
 export interface CatalogRepairCandidate {
   acquisition_issue?: AcquisitionIssue;
+  limited_dependencies?: string[];
   provider_id: string;
   scope: "source" | "provider";
   subject_id: string;
@@ -292,6 +293,11 @@ export function catalogRepairCandidates(input: unknown): CatalogRepairCandidate[
         );
         if (limited.length === 1 && limited[0]?.id === source.id)
           value.acquisition_issue = "response_limit";
+        else if (limited.every(({ id }) => id.startsWith(source.id + "/"))) {
+          if (sourceAttempt.dependency_failures_omitted)
+            value.message += " (incomplete dependency list)";
+          else value.limited_dependencies = limited.map(({ id }) => id).sort();
+        }
         candidates.set(`${value.provider_id}\0${value.subject_id}\0response_limit`, value);
       }
       const trigger =

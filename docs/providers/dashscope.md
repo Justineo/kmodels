@@ -176,6 +176,11 @@ audio. The exact model and native meter pair (`audio_output_token`, `multi_outpu
 separate from text-only output. Qwen3 Omni's guide covers both thinking modes with one audio
 quote, so a thinking-specific text sibling does not restrict the audio rate. Existing guide
 rates still take precedence where the guide owns the same regional meter.
+The distinct console label `Output: Text&Audio (Text is billed at the text-output rate)`
+on Qwen3.5 and Qwen3.8 Omni Realtime charges audio alongside the matching text rate.
+Only an explicit text sibling in the same price group and time band extends to combined
+output. On the reviewed non-realtime Qwen3.5 Omni rows in Beijing and Singapore the guide
+states that only audio is charged. Keep the contradictory console quote raw.
 The standard `qwen3.8-omni-flash` input, implicit-cache and output console quotes are unified
 per-million-token prices. Match them against a unique guide column in the same region and
 deployment. Unscoped console evidence stays raw and a disagreement enters repair. A cache-hit
@@ -347,7 +352,10 @@ retain the quote and enter pricing repair. Directing creation with and without a
 image are distinct operations.
 The guide's `World experience (480P)` and `World Experience (720P)` labels describe the same
 `session_runtime` meter per second (including `/ s` quotes). Keep the published resolution,
-region, and deployment scope; the 720P guide quotes are for Directing and Acting, not Adventure.
+region and deployment scope. In 1.0 only Directing and Acting have 720P guide quotes.
+HappyOyster 1.5 Adventure explicitly prices creation per call and world experience at
+both 480p and 720p per second. Normalize the resolution suffix to uppercase and require
+the corresponding native operation and resolution on console rows.
 The console's exact Adventure (480P) and Directing (480P/720P) World Experience rows use the
 same meter when the native key, label, and `Per second` unit agree. The guide owns matching
 regional and resolution scopes; console `Per voice` quotes do not establish a per-call tariff.

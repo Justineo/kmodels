@@ -3,7 +3,7 @@ import { z } from "zod";
 import { canonicalJsonKey } from "./canonical-value.ts";
 import { linkedBundleSchema, type LinkedBundle } from "./bundle.ts";
 import { extractDashscopePricingInputs } from "./dashscope-accounting.ts";
-import { isDashscopeHappyWan, parseDashscopeMarket } from "./dashscope-market.ts";
+import { happyOysterMode, isDashscopeHappyWan, parseDashscopeMarket } from "./dashscope-market.ts";
 import {
   extractDashscopeImageSearchFacts,
   extractDashscopeTextToImageSearchFacts,
@@ -2685,23 +2685,25 @@ function billingItemPrices(
   id: string,
   billingItem: string,
 ): { rates: SourcePriceFact[]; raw: SourceRawPricingFact[] } {
-  const mode = id.match(/^happyoyster-1\.0-(adventure|directing|acting)$/)?.[1];
   const operations = new Map([
     ["World creation", "world_creation"],
     ["World creation (without reference image)", "world_creation_without_reference_image"],
     ["World creation (with reference image)", "world_creation_with_reference_image"],
     ["Instruction injection", "instruction_injection"],
   ]);
-  const resolution = billingItem.match(/^World [eE]xperience \((480P|720P)\)$/)?.[1];
+  const resolution = billingItem
+    .match(/^World [eE]xperience \((480[Pp]|720[Pp])\)$/)?.[1]
+    ?.toUpperCase();
+  const mode = happyOysterMode(id, resolution);
   const operation = resolution === undefined ? operations.get(billingItem) : "world_experience";
   const supported =
     mode !== undefined &&
     operation !== undefined &&
     (mode === "directing" || !operation.startsWith("world_creation_")) &&
-    (mode !== "adventure" || (operation !== "instruction_injection" && resolution !== "720P"));
-  if (!supported) return { rates: [], raw: billingItemQuotes(input, table, row, billingItem) };
+    (mode !== "adventure" || operation !== "instruction_injection");
   const rates: SourcePriceFact[] = [];
   const raw = billingItemQuotes(input, table, row, billingItem);
+  if (!supported) return { rates, raw };
   for (const [index, header] of table.headers.entries()) {
     const cell = row[index];
     if (!/price/i.test(header) || cell === undefined) continue;

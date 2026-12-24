@@ -882,6 +882,70 @@ it("keeps Batch File, thinking, time bands and contradictory media labels separa
 
 const combinedAudioLabel = "Output: Text&Audio (Output text is not charged)";
 
+it("charges both outputs only for the reviewed realtime meter and billing period", () => {
+  const audio = {
+    type: "omni_audio_output_token",
+    priceName: "Output: Text&Audio (Text is billed at the text-output rate)",
+    priceUnit: "Per 1M tokens",
+    price: "62",
+    timeBand: "standard",
+  };
+  const text = {
+    ...audio,
+    type: "omni_no_audio_output_token",
+    priceName: "Output: Text",
+    price: "12.4",
+  };
+  const row = (model: string, prices: (typeof audio)[]) => ({
+    model,
+    prices,
+    scope: "PUBLIC",
+    serviceSites: ["international"],
+    supports: { inference: true },
+  });
+  const items: PricingReconciliationItem[] = [];
+  const { models } = parseDashscopeMarket(
+    { ...input, onPricingReconciliation: (item) => items.push(item) },
+    {
+      market: [
+        {
+          region: "ap-southeast-1",
+          scope: "international",
+          models: [
+            row("qwen3.5-omni-plus-realtime", [text, audio]),
+            row("qwen3.5-omni-plus-realtime-2026-03-15", [{ ...text, timeBand: "offpeak" }, audio]),
+            row("qwen3.5-omni-plus", [{ ...audio, price: "44" }]),
+            row("qwen3.5-omni-other", [audio]),
+            row("qwen3.8-omni-flash-realtime", [
+              { ...text, type: "omni_text_output_token", price: "0.7" },
+              { ...audio, price: "1.87" },
+            ]),
+          ],
+        },
+      ],
+    },
+  );
+  for (const model of [models[0], models[4]]) {
+    expect(model?.price_facts).toMatchObject([
+      { meter: "output_text" },
+      { meter: "output_audio", conditions: { audio: true } },
+    ]);
+    expect(model?.price_facts[0]?.conditions).not.toHaveProperty("audio");
+  }
+  expect(models[1]?.price_facts[0]?.conditions).toMatchObject({
+    audio: false,
+    billing_period: "off_peak",
+  });
+  expect(models[2]?.raw_price_facts[0]?.raw).toMatchObject({
+    amount: "44",
+    label: audio.priceName,
+  });
+  expect(items.filter((i) => i.disposition === "raw").map((i) => i.reason_code)).toEqual([
+    "market_omni_output_conflict",
+    "unsupported_pricing_cell_preserved",
+  ]);
+});
+
 it("keeps Qwen3 Omni audio output shared across thinking modes and Qwen3.5 text output separate", () => {
   const textPrice = {
     type: "purein_text_output_token",
@@ -1419,6 +1483,76 @@ it("reconciles HappyWan Prime US guide and console duration tariffs in the US sc
   expect(
     items.filter(({ reason_code }) => reason_code === "market_meter_owned_by_pricing_guide"),
   ).toHaveLength(2);
+});
+
+it("preserves the Adventure 1.5 creation unit and both guide resolutions", async () => {
+  const bundle = (await dashscopeInferenceFixture()).get("dashscope-pricing");
+  if (!bundle) throw Error("Missing pricing fixture");
+  const model = "happyoyster-1.5-adventure";
+  bundle.index.body = `
+    <main><h2>World models</h2><h3>Singapore</h3><table>
+      <tr><th>Model ID</th><th>Service Deployment Scope</th><th>Billing item</th><th>Unit price</th></tr>
+      <tr><td>${model}</td><td>International</td><td>World creation</td><td>$0.0077/Times</td></tr>
+      <tr><td>${model}</td><td>International</td><td>World experience (480p)</td><td>$0.0308/second</td></tr>
+      <tr><td>${model}</td><td>International</td><td>World experience (720p)</td><td>$0.0462/second</td></tr>
+    </table></main>`;
+  const row = {
+    model,
+    scope: "PUBLIC",
+    serviceSites: ["international"],
+    supports: { inference: true },
+    prices: [
+      {
+        type: "ct_wld_adven_user_frame",
+        priceName: "World Creation ",
+        priceUnit: "Per voice",
+        price: "0.0077",
+        timeBand: "standard",
+      },
+      {
+        type: "HO_adventure_720P",
+        priceName: "World Experience (720P)",
+        priceUnit: "Per second",
+        price: "0.0462",
+      },
+    ],
+  };
+  const result = parseSource({
+    ...input,
+    body: JSON.stringify({
+      ...bundle,
+      market: [
+        {
+          region: "ap-southeast-1",
+          scope: "international",
+          models: [row],
+        },
+      ],
+    }),
+  }).models.find((m) => m.model_id === model);
+  expect(result?.price_facts).toMatchObject([
+    {
+      meter: "inference",
+      unit: "request",
+      price: "0.0077",
+      conditions: { operation: "world_creation" },
+    },
+    {
+      meter: "session_runtime",
+      unit: "second",
+      price: "0.0308",
+      conditions: { resolution: "480P" },
+    },
+    {
+      meter: "session_runtime",
+      unit: "second",
+      price: "0.0462",
+      conditions: { resolution: "720P" },
+    },
+  ]);
+  expect(result?.raw_price_facts).toMatchObject([
+    { reason: "unknown_unit", raw: { unit: "Per voice" } },
+  ]);
 });
 
 it("reconciles HappyOyster world experience by region and resolution", async () => {

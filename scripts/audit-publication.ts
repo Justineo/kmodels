@@ -7,6 +7,8 @@ import { load as loadHtml } from "cheerio";
 import {
   auditKind,
   auditCase,
+  autoRouterPage,
+  autoRouterProof,
   cases,
   priceAudit,
   type AuditKind,
@@ -207,11 +209,13 @@ const identity = z.object({
   catalog_version: hash,
   generated_at: z.iso.datetime(),
 });
+const inventoryEndpoints = z.array(z.string().startsWith("/v1/")).max(64);
+
 function publicInventory(kind: AuditKind, guide: string, rules: readonly string[] = []) {
   const list = nativeRows.parse(JSON.parse(guide));
   const inventory = new Map<
     string,
-    { modes: string[]; facts: { rule: string; values: string[] }[] }
+    { modes: string[]; endpoints: string[]; facts: { rule: string; values: string[] }[] }
   >();
   for (const row of list.data) {
     const { id, type, tags = [] } = row;
@@ -224,6 +228,10 @@ function publicInventory(kind: AuditKind, guide: string, rules: readonly string[
     }
     inventory.set(id, {
       modes,
+      endpoints:
+        kind === "nvidia_inventory" && row.supported_endpoints !== undefined
+          ? [...new Set(inventoryEndpoints.parse(row.supported_endpoints))].sort()
+          : [],
       facts: rules.map((rule) => ({ rule, values: nativeFacts(kind, rule, row) })),
     });
   }
@@ -315,6 +323,11 @@ export function confirmProducerGuide(
     throw Error("Provider facts changed between consumer and producer captures");
 }
 
+const endpointSchema = z.object({ path: z.string() });
+function hasEndpoint(endpoints: readonly unknown[] | undefined, path: string) {
+  return endpoints?.some((e) => endpointSchema.safeParse(e).data?.path === path) ?? false;
+}
+
 export function modelConsumer(
   kind: Exclude<AuditKind, PriceAudit>,
   guide: string,
@@ -400,9 +413,7 @@ export function modelConsumer(
             path: "/retrieval/" + id + "/embeddings/modalities/input/text",
             ok:
               !!v &&
-              !!v.api_endpoints?.some(
-                (e) => z.object({ path: z.literal("/v1/embeddings") }).safeParse(e).success,
-              ) &&
+              hasEndpoint(v.api_endpoints, "/v1/embeddings") &&
               z
                 .object({ input: z.array(z.string()) })
                 .safeParse(v.modalities)
@@ -416,10 +427,14 @@ export function modelConsumer(
     const rows = new Map(index.models.map((m) => [m.model_id, m.variants]));
     return {
       complete: fresh && rows.size === index.models.length,
-      checks: [...inventory].flatMap(([id, { modes, facts }]) => {
+      checks: [...inventory].flatMap(([id, { modes, endpoints, facts }]) => {
         const variants = rows.get(id)?.filter((v) => v.id_kind === "api_id") ?? [];
         return [
           { path: "/inventory/" + id, ok: variants.length > 0 },
+          ...endpoints.map((endpoint) => ({
+            path: "/endpoints/" + id + endpoint,
+            ok: variants.length === 1 && hasEndpoint(variants[0]?.api_endpoints, endpoint),
+          })),
           ...facts.flatMap((f) => semanticChecks(kind, f.rule, id, f.values, variants)),
           ...modes.map((mode) => ({
             path: "/delivery/" + id + "/" + mode,
@@ -489,6 +504,7 @@ const refreshSchema = z.object({
               source_id: z.string(),
               outcome: z.string(),
               dependency_failures: z.array(z.object({ dependency_id: z.string() })).optional(),
+              dependency_failures_omitted: z.number().optional(),
             }),
           ),
         })
@@ -552,7 +568,7 @@ export async function verify(dir: string, kind: AuditKind, rules: readonly strin
   }
   if (!priceAudit(kind)) {
     const pricing = rules.includes(pairedPricing) ? await loadPricing() : undefined;
-    const { complete, checks } = modelConsumer(
+    const { complete, checks: observed } = modelConsumer(
       kind,
       guide,
       JSON.parse(await load("models")),
@@ -562,6 +578,20 @@ export async function verify(dir: string, kind: AuditKind, rules: readonly strin
       rules,
       pricing?.fresh ? pricing.lookup : undefined,
     );
+    const checks: { path: string; ok: boolean }[] = [...observed];
+    if (
+      kind === "vercel_inventory" &&
+      accepted &&
+      !origin.dependency_failures_omitted &&
+      !origin.dependency_failures?.some((f) => f.dependency_id === autoRouterPage) &&
+      nativeRows
+        .parse(JSON.parse(guide))
+        .data.some(
+          (row) => row.id === "vercel/auto" && row.kind === "router" && row.pricing === undefined,
+        ) &&
+      checks.some((c) => c.path === "/inventory/vercel/auto" && c.ok)
+    )
+      checks.push({ path: autoRouterProof, ok: true });
     if (kind !== "nvidia_embed_qa")
       return {
         ...meta,

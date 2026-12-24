@@ -1,4 +1,5 @@
 import { researchDocument } from "./research-links.ts";
+import { z } from "zod";
 import { manifests, type SourceManifest } from "../../src/catalog/manifests.ts";
 import { linkedPublicSource, reviewedPublicSource } from "../../src/catalog/public-evidence.ts";
 import { markdownProse } from "../../src/catalog/markdown.ts";
@@ -70,22 +71,49 @@ export async function readModelCard(id: string) {
   };
 }
 
-// Both numbers must be printed with their account tiers in the same model-owned statement.
+const limits = z.record(z.string(), z.unknown());
+const tierFields = [
+  { native: "max_context_length", published: "context_tokens", label: "Context window" },
+  {
+    native: "max_completion_tokens",
+    published: "max_output_tokens",
+    label: "(?:Max|Maximum) output",
+  },
+];
+
 export function tierCounterexample(
   source: string,
   target: string,
   native: unknown,
   published: unknown,
   summary: string,
-) {
-  const label =
-    source === "limits.max_context_length" && target === "limits.context_tokens"
-      ? "Context window"
-      : source === "limits.max_completion_tokens" && target === "limits.max_output_tokens"
-        ? "(?:Max|Maximum) output"
-        : undefined;
+  counterevidence = "",
+): string | undefined {
+  const grouped = source === "limits" && target === "limits";
+  // A request to expose the tier itself remains a separate unresolved claim.
+  if (grouped && !/\b(?:different|another|separate)\b[^.]{0,60}\btier\b/i.test(counterevidence))
+    return;
+  const original = limits.safeParse(native).data;
+  const exported = limits.safeParse(published).data;
+  const clauses = [];
+  for (const field of tierFields) {
+    if (!grouped && (source !== "limits." + field.native || target !== "limits." + field.published))
+      continue;
+    const clause = tierClause(
+      field.label,
+      original?.[field.native] ?? native,
+      exported?.[field.published] ?? published,
+      summary,
+    );
+    if (!clause) return;
+    clauses.push(clause);
+  }
+  return clauses.length ? clauses.join(" ") : undefined;
+}
+
+// Both numbers must be printed with their account tiers in the same model-owned statement.
+function tierClause(label: string, native: unknown, published: unknown, summary: string) {
   if (
-    !label ||
     typeof native !== "number" ||
     typeof published !== "number" ||
     !Number.isSafeInteger(native) ||

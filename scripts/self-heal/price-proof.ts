@@ -6,7 +6,10 @@ import { durationCoverage } from "../../src/catalog/pricing-audit.ts";
 import { rateLocator } from "../../src/catalog/pricing-adapter.ts";
 import { rationalFromDecimal, divideRationals } from "../../src/catalog/pricing-rational.ts";
 import { stableCompactJson } from "../../src/catalog/io.ts";
-import { azureRetailSourceId } from "../../src/catalog/azure-retail-publication.ts";
+import {
+  azureRetailMeterKey,
+  azureRetailSourceId,
+} from "../../src/catalog/azure-retail-publication.ts";
 
 function* publishedRates(partition: PriceDataProvider, source: string) {
   for (const book of partition.books) {
@@ -30,38 +33,39 @@ function* publishedRates(partition: PriceDataProvider, source: string) {
 
 // Match each obligation to one deployed rate. A provider-level "fresh" flag or
 // the same native meter under a different owner cannot settle this incident.
-export function publishedRetailScopes(lookup: unknown, keys: readonly string[]) {
+export function publishedRetailScopes(lookup: unknown) {
   const partition = validatePriceData(lookup).providers.find(
     (p) => p.snapshot.provider_id === "azure",
   );
-  if (!partition || partition.snapshot.publication !== "fresh" || !keys.length) return false;
-  const pending = new Map<string, { uid: string; region: string }>();
-  for (const key of keys) {
-    const [uid, meter, region] = z
-      .tuple([z.string(), z.string(), z.string()])
-      .parse(JSON.parse(key));
-    if (!uid.startsWith("azure/") || !meter || !region || pending.has(meter)) return false;
-    pending.set(meter, { uid, region });
-  }
-
+  const scopes = new Set<string>();
+  if (partition?.snapshot.publication !== "fresh") return scopes;
   for (const { owners, variant, locator } of publishedRates(partition, azureRetailSourceId)) {
-    if (locator.kind !== "meter") continue;
-    const scope = pending.get(locator.value);
-    if (!scope || !owners.includes(scope.uid)) continue;
+    if (locator.kind !== "meter" || !locator.value) continue;
     const app = partition.applicabilities[variant.applicability_id];
-    if (
-      app?.any_of.some((clause) =>
-        clause.all_of.some(
-          (c) =>
-            c.kind === "categorical" &&
-            c.dimension.value === "region" &&
-            c.values.some((v) => v.value === scope.region),
-        ),
-      )
-    )
-      pending.delete(locator.value);
+    for (const clause of app?.any_of ?? []) {
+      for (const condition of clause.all_of) {
+        if (condition.kind !== "categorical" || condition.dimension.value !== "region") continue;
+        for (const region of condition.values) {
+          if (!region.value) continue;
+          for (const uid of owners)
+            if (uid.startsWith("azure/"))
+              scopes.add(azureRetailMeterKey(uid, locator.value, region.value));
+        }
+      }
+    }
   }
-  return pending.size === 0;
+  return scopes;
+}
+
+export function missingRetailScopes(published: ReadonlySet<string>, keys: readonly string[]) {
+  const meters = new Set<string>();
+  const tuple = z.tuple([z.string(), z.string(), z.string()]);
+  return keys.filter((key) => {
+    const [, meter] = tuple.parse(JSON.parse(key));
+    if (meters.has(meter)) return true;
+    meters.add(meter);
+    return !published.has(key);
+  });
 }
 
 export function publishedDurations(

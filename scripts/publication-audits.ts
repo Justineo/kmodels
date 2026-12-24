@@ -1,5 +1,6 @@
 import { catalogCase, catalogKinds, isCatalogReview } from "./review-registry.ts";
 import { z } from "zod";
+import { sha256 } from "../src/catalog/io.ts";
 import { assemblyFingerprint } from "../src/catalog/transport/provider-replay.ts";
 
 import { audioModel, pricingGuide } from "../src/catalog/regional-price-audit.ts";
@@ -64,6 +65,8 @@ export const cases = {
 export function auditCase(kind: AuditKind) {
   return isCatalogReview(kind) ? catalogCase(kind) : cases[kind];
 }
+export const autoRouterPage = "vercel-models/model-page/" + sha256("vercel/auto");
+export const autoRouterProof = "/router/vercel/auto";
 export function coveredAudit(
   provider: string,
   source: string | undefined,
@@ -71,6 +74,19 @@ export function coveredAudit(
   triggers: readonly string[],
 ): AuditKind | undefined {
   if (!findings.length || !triggers.length) return;
+  if (
+    provider === "vercel" &&
+    source === cases.vercel_inventory.source &&
+    triggers.every((t) => t === "source_location_change") &&
+    findings.every(
+      (f) =>
+        f.subject === source &&
+        !f.paths.length &&
+        f.message ===
+          "Dependency evidence requires investigation: " + autoRouterPage + ": HTTP 404",
+    )
+  )
+    return "vercel_inventory";
   if (triggers.every((t) => t === "published_consumer_audit"))
     return auditKind.options.find(
       (kind) => auditCase(kind).provider === provider && findings.every((f) => f.subject === kind),

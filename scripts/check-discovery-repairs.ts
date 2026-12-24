@@ -12,8 +12,12 @@ import {
 import { retailMeterKeys, azureRetailSourceId } from "../src/catalog/azure-retail-publication.ts";
 import { unitPriceSchema } from "../src/catalog/pricing-schema.ts";
 import { readStoredPricingCompilation } from "../src/catalog/pricing-compilation.ts";
-import { publishedRetailScopes, publishedDurations } from "./self-heal/price-proof.ts";
-import { fetchStateSchema } from "../src/catalog/fetch.ts";
+import {
+  missingRetailScopes,
+  publishedRetailScopes,
+  publishedDurations,
+} from "./self-heal/price-proof.ts";
+import { fetchStateSchema, type FetchState } from "../src/catalog/fetch.ts";
 import {
   sourceRefreshAttemptSchema,
   type SourceRefreshAttempt,
@@ -233,6 +237,26 @@ export function blocksSourceRecovery(candidate: CatalogRepairCandidate, parseOnl
   );
 }
 
+export function freshSource(
+  state: FetchState,
+  source: string,
+  at: string,
+  dependencies: readonly string[] = [],
+) {
+  for (const key of [source, ...dependencies]) {
+    if (key !== source && !key.startsWith(source + "/")) return;
+    const current = state.sources[key];
+    if (
+      !current?.contentHash ||
+      current.checkedAt !== at ||
+      current.lastSuccessAt !== at ||
+      current.consecutiveFailures !== 0
+    )
+      return;
+  }
+  return state.sources[source]?.contentHash;
+}
+
 function completeCapture(s: SourceRefreshAttempt, pricing: boolean) {
   if (!s.parsed_models || !["changed", "unchanged"].includes(s.outcome)) return false;
   if (s.dependency_failures?.length || s.dependency_failures_omitted || s.contract_findings_omitted)
@@ -278,7 +302,7 @@ async function publication(
         : [];
     const recovered = [];
     const targets = fresh ? recoveryTargets(ledger, p.provider_id) : [];
-    for (const { item, source, original, repair, after, parseOnly } of targets) {
+    for (const { item, source, original, repair, after, parseOnly, dependencies } of targets) {
       if (after >= report.generated_at) continue;
       const s = p.attempt?.sources.find((s) => s.source_id === source);
       const obligations = item.pricing_obligations;
@@ -286,15 +310,15 @@ async function publication(
       if (!s || !completeCapture(s, pricing)) continue;
       if (unresolved.some((c) => c.source_id === source && blocksSourceRecovery(c, parseOnly)))
         continue;
-      const current = state.sources[source];
+      const contentHash = freshSource(state, source, report.generated_at, dependencies);
+      if (!contentHash) continue;
       if (
-        !current?.contentHash ||
-        current.checkedAt !== report.generated_at ||
-        current.lastSuccessAt !== report.generated_at ||
-        current.consecutiveFailures !== 0
+        !repair &&
+        !obligations &&
+        !dependencies &&
+        !s.extractor_changed &&
+        original.includes(contentHash)
       )
-        continue;
-      if (!repair && !obligations && !s.extractor_changed && original.includes(current.contentHash))
         continue;
       recovered.push({
         obligations,
@@ -306,7 +330,7 @@ async function publication(
           repair,
           source,
           provider: p.provider_id,
-          source_hash: current.contentHash,
+          source_hash: contentHash,
           catalog_version: report.catalog_version,
           at: report.generated_at,
           run: deploymentRun,
@@ -409,6 +433,10 @@ async function publication(
             verified_at: new Date().toISOString(),
           });
       }
+      const compilation = recovered.some((r) => r.obligations)
+        ? await readStoredPricingCompilation("data/pricing-inputs.json.gz")
+        : undefined;
+      let retail: { accepted: Set<string>; published: Set<string> } | undefined;
       for (const { receipt: e, obligations, pricing: pricingIncident } of recovered) {
         const pricing =
           pricingIncident ||
@@ -419,7 +447,6 @@ async function publication(
         if (pricing && expectedPricing !== "accepted") continue;
         const lookup = pricing ? prices : undefined;
         if (obligations) {
-          const compilation = await readStoredPricingCompilation("data/pricing-inputs.json.gz");
           const source = compilation?.providers
             .find((p) => p.provider_id === e.provider)
             ?.sources.find((s) => s.source_id === e.source);
@@ -434,13 +461,21 @@ async function publication(
             continue;
           }
           if (obligations.retail.length) {
-            const accepted = retailMeterKeys(source);
-            if (
-              source.source_id !== azureRetailSourceId ||
-              !obligations.retail.every((key) => accepted.has(key)) ||
-              !publishedRetailScopes(lookup, obligations.retail)
-            ) {
-              console.warn("Missing published Retail scopes for " + e.source);
+            if (source.source_id !== azureRetailSourceId) continue;
+            retail ??= {
+              accepted: retailMeterKeys(source),
+              published: publishedRetailScopes(lookup),
+            };
+            const { accepted, published } = retail;
+            const absent = obligations.retail.filter((key) => !accepted.has(key));
+            const missing = missingRetailScopes(published, obligations.retail);
+            if (absent.length || missing.length) {
+              console.warn("Unresolved Retail scopes", {
+                incident: e.id,
+                required: obligations.retail.length,
+                absent_from_input: absent.length,
+                without_published_rate: missing.length,
+              });
               continue;
             }
           }

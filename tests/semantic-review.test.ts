@@ -419,6 +419,22 @@ it("refutes an exact scoped difference only with linked identity and both indepe
   expect(proof(claim, 4096, 2048)).toBeUndefined();
   expect(proof(claim.replace("Maximum output", "Context window"))).toBeUndefined();
   expect(proof(claim.replace("paid tiers", "Dedicated tiers"))).toBeUndefined();
+  const both =
+    "Context window: 8K tokens (8,192) for Free Trial and 16K tokens (16,384) for paid tiers and trial customers. " +
+    claim;
+  const group = (summary: string, counter = "The lower limits apply to a different tier") =>
+    tierCounterexample(
+      "limits",
+      "limits",
+      { max_context_length: 8192, max_completion_tokens: 2048 },
+      { context_tokens: 16384, max_output_tokens: 4096 },
+      summary,
+      counter,
+    );
+  expect(group(both)).toBe(both);
+  expect(group(claim)).toBeUndefined();
+  expect(group(both.replace("16,384", "8,192"))).toBeUndefined();
+  expect(group(both, "Expose the separate Free Trial limits")).toBeUndefined();
   const ledger = incidentLedger.parse({ incidents: {}, attempts: {} });
   applyEvent(ledger, reservation);
   const review = {

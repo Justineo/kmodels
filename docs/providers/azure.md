@@ -244,7 +244,9 @@ Standard prices match the unmarked and LongCo meters for the same region, deploy
 meter with the same Retail start. Keep both observations and the Retail validity. The table's
 `<272k` and `>272k` exclude 272,000 itself. Unrecognized context-length labels enter pricing
 repair. Unmatched overlapping quotes stay conflicting. A model's context window or another
-provider's threshold does not supply an Azure tariff bound.
+provider's threshold does not supply an Azure tariff bound. A Global Standard pairing
+cannot disambiguate Data Zone, Flex or Batch quotes. A retained meter without a numeric
+public rate remains outstanding in the publication audit.
 
 The public price page's explicit Standard Pricing or Standard Processing header establishes
 `service_tier=standard` independently of the deployment's Global Standard or Data Zone Standard

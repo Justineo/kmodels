@@ -23,6 +23,10 @@ import type { SourceParseInput } from "./source-parse.ts";
 
 const buildOrigin = "https://build.nvidia.com";
 const cardPath = /^\/[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*$/iu;
+const hostedEndpoints = z
+  .array(z.string().regex(/^\/v1(?:\/[a-z0-9][a-z0-9_-]*)+$/i))
+  .max(64)
+  .optional();
 const modelsSchema = z.object({
   object: z.literal("list"),
   data: z
@@ -31,29 +35,37 @@ const modelsSchema = z.object({
     .max(2_000),
 });
 
-function hostedIds(body: string, report?: SourceParseInput["onContractFinding"]): string[] {
+function hostedModels(body: string) {
   const { data } = modelsSchema.parse(parseSourceJson(body, "NVIDIA hosted model list"));
   assertSourceConstraint(
     "NVIDIA hosted model list repeated a model ID",
     new Set(data.map(({ id }) => id)).size === data.length,
     data,
   );
-  return data.map((row) => {
-    reportCatalogPricing(report, row.id, "/data/*", row);
-    return row.id;
-  });
+  return data;
+}
+
+function hostedIds(body: string) {
+  return hostedModels(body).map((row) => row.id);
 }
 
 export function parseNvidiaNimModels(input: SourceParseInput) {
-  return hostedIds(input.body, input.onContractFinding).map((id) =>
-    baseModel({
+  return hostedModels(input.body).map((row) => {
+    const { id } = row;
+    reportCatalogPricing(input.onContractFinding, id, "/data/*", row);
+    const model = baseModel({
       providerId: input.provider.id,
       id,
       name: id,
       sourceId: input.source.id,
       observedAt: input.observedAt,
-    }),
-  );
+    });
+    // The inventory supplies paths only. It cannot establish availability or a task.
+    const paths = hostedEndpoints.parse(row.supported_endpoints);
+    if (paths?.length)
+      model.api_endpoints = [...new Set(paths)].map((path) => ({ name: path, path }));
+    return model;
+  });
 }
 
 export function nvidiaNimCandidateSlugs(id: string): string[] {

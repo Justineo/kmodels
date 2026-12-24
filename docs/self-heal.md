@@ -51,6 +51,8 @@ applies a zero ceiling without changing repository configuration. Triage still r
 source or provider group, its evidence or missing input, the budget decision, and its next
 step. Retrying a rejected patch requires unused verifier feedback for a replay-proven
 patch. Triage must recover that exact patch and feedback before scheduling the retry.
+If the retry returns the same verifier feedback, a different patch digest alone cannot
+fund another attempt.
 
 When generation ended with `no_patch` or `generate_failed` and there is no patch or
 feedback, a later refresh can earn one additional attempt per diagnostic and extractor
@@ -99,7 +101,9 @@ artifact. Only its ID and the discrepancy flag pass through workflow outputs.
   or repurchase a published repair. A later recurrence is a new observation.
 - A root acquisition failure may have no complete response. Wait for a successful bounded
   acquisition, accepted assembly, a positive parse and matching public exports. A successful
-  parent fetch cannot clear a failed companion. A queued or deferred pricing diagnostic may
+  parent fetch cannot clear a failed companion. For oversized companions, retain their
+  exact keys and require a successful fetch receipt for every key in that same snapshot.
+  Incomplete dependency lists cannot establish recovery. A queued or deferred pricing diagnostic may
   also recover on changed source evidence under the normal pricing publication checks.
 - A provider assembly repair needs the original assembly digest, exact verified patch and
   a subsequent accepted snapshot. Compare the provider's complete set of model UIDs to the
@@ -107,6 +111,9 @@ artifact. Only its ID and the discrepancy flag pass through workflow outputs.
   all model references and a numeric rate. A message-only quarantine cannot receive this proof.
 - The NVIDIA, Cerebras and Vercel inventory checks enumerate the IDs in the provider's
   public model API and require each one to appear as an API ID in the fresh consumer export.
+  NVIDIA also requires each declared endpoint path on the unique matching API variant.
+  For the retired Vercel Auto price-page request, require the explicit unpriced router,
+  its exported API ID and a complete dependency report without that page failure.
   A new ID is checked on its first observation. Absence from the current feed does not prove
   retirement. The Gateway check also verifies delivery modes declared by its WebSocket tags.
   Streaming speech, realtime voice, and realtime transcription have distinct source evidence.
@@ -206,6 +213,9 @@ the scope cannot satisfy the positive rate check.
 For [Azure Retail](providers/azure.md), the same scoped-quote comparison runs on the public
 source and again at publication. Only a matching source diagnostic with an exact receipt can
 replace the duplicate provider alert. The broader publication check remains authoritative.
+Before funding a parser repair, check the affected meter IDs in the hash-bound raw
+response. If all are absent, wait for another acquisition and keep every scope open.
+A present meter, mixed diagnostic or changed envelope still needs investigation.
 
 The packet and journal retain the exact affected pricing keys, up to 5,000 per check. Verify
 the same obligations on the baseline before spending. A later accepted refresh with unchanged
@@ -214,6 +224,9 @@ verify all affected native meters by owner and region, or the normalized source 
 matching exported per-second prices and locators. A hidden or shadowed quote without matching
 public evidence remains open. Legacy incidents without these obligations cannot infer recovery
 from a newer timestamp alone.
+For each Retail incident, report missing accepted inputs and missing numeric exports
+separately. Build the two indexes once per provider snapshot, keeping duplicate meter,
+owner and region checks per incident.
 
 ## Blind semantic review
 
@@ -282,6 +295,12 @@ For an unresolved finding the reviewer can request a reviewed companion or selec
 Follow-up excludes the original discovery card, alternate HTML or Markdown URLs for the same page, and byte-identical copies from new evidence. It can follow a relevant link on that card or look up a topic in the provider's public documentation index (`/llms.txt`) on an already reviewed host. A manual run of **Review published catalog semantics** processes up to four due samples without reserving a paid review. When a finding allows an equivalent context limit elsewhere, follow-up checks the archived full public export against the original deployment timestamp and catalog version. The compact request limit must also match the provider’s per-request value. Only an exact literal on the same unique API variant can refute the omission. This does not establish a structured numeric limit.
 
 For NVIDIA, the exact hosted ID must own a unique retrieval registry row and a matching OpenAPI request on the shared embeddings host. The same registry row bounds further research links to its model card and operation. Another model’s operation cannot count as supporting evidence. An explicitly typed text input compatible with any published modality selector can corroborate a reviewer's modality hypothesis. Only this model's declared input enters the deployment and offline replay checks. Examples, image filenames and model descriptions do not establish additional structured inputs. The operation supplies no lifecycle promotion. The scheduled verifier reads these independent documents before commissioning a provider patch and after the repaired catalog is published.
+
+Archived reviews can replay the NVIDIA endpoint comparison on their sealed inventory and export.
+New paid samples still need a healthy baseline. For a grouped Cerebras limit discrepancy,
+both context and completion values must independently match the documented Free Trial and
+Paid tiers before accepting a tier counterexample. An unresolved unqualified price probe
+alone cannot establish an omitted scoped price.
 
 Alongside learned mappings for token limits, modalities and capabilities, specialized checks cover native Cerebras capabilities and delivery modes, and explicit Vercel modalities with the embedding exception. Linked prose without an independently supported interpretation remains an open hypothesis. A new commercial dimension or a genuinely new type of evidence can still require a reviewed verifier change. An explicit card conflict or ambiguous API variant withholds the claim. A witnessed discrepancy activates a declarative check for all applicable IDs, including future models. An ordinary investigation recaptures the live facts, reproduces the failed paths on sealed producer inputs, and applies the existing repair and publication gates. The reviewer cannot supply executable rules or edit its verifier.
 

@@ -83,7 +83,7 @@ import {
 import { cohereModelDocumentUrls } from "./cohere-documents.ts";
 import { ollamaPricedModelPageIds, ollamaPricingUrl } from "./ollama-pricing.ts";
 import { vercelPageSearchPrices, vercelPricingContracts } from "./vercel-pricing-contracts.ts";
-import { recognizeVercelDiscovery } from "./vercel-discovery.ts";
+import { isVercelAutoRouter, recognizeVercelDiscovery } from "./vercel-discovery.ts";
 import { withAcquisitionResponse } from "./transport/repair-replay.ts";
 import {
   dashscopeMarketRegions,
@@ -1388,7 +1388,7 @@ async function fetchTogetherModelLibrary(
       key: `${source.id}${url.pathname}`,
       url,
       format: "html",
-      maxResponseBytes: 1024 * 1024,
+      maxResponseBytes: 2 * 1024 * 1024,
       optional: pricing === undefined,
       claimLocal: pricing === undefined,
     });
@@ -1720,8 +1720,9 @@ async function fetchVercelModels(source: SourceManifest): Promise<FetchResult> {
     ),
   );
   const missing = data.filter(
-    ({ id, pricing }) =>
-      Object.keys(pricing).every((key) => key === "request") || searchModels.has(id),
+    (row) =>
+      !isVercelAutoRouter(row) &&
+      (Object.keys(row.pricing).every((key) => key === "request") || searchModels.has(row.id)),
   );
   assertItemCount(
     "Vercel model pricing pages",

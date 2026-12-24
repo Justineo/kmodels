@@ -2,6 +2,7 @@ import { expect, it } from "vite-plus/test";
 import { catalogRepairCandidates } from "../src/catalog/catalog-repair.ts";
 import {
   blocksSourceRecovery,
+  freshSource,
   publishedSource,
   publishedAssembly,
 } from "../scripts/check-discovery-repairs.ts";
@@ -11,11 +12,14 @@ import {
   assemblyTargets,
   incidentLedger,
   observations,
+  recoveryTargets,
   collectedRelocations,
   catalogOnly,
 } from "../scripts/self-heal/incidents.ts";
 import {
   continuationIdentity,
+  nextFeedback,
+  feedbackDigest,
   repairInputs,
   reproductionDigest,
 } from "../scripts/self-heal/incident-identity.ts";
@@ -26,14 +30,135 @@ import {
   buildSettledBudgetEntry,
 } from "../scripts/self-heal/budget.ts";
 import { audioModel } from "../src/catalog/regional-price-audit.ts";
-import { recoveryTargets } from "../scripts/self-heal/incidents.ts";
 import { maintenanceHealth } from "../scripts/self-heal/health.ts";
+import { autoRouterPage, autoRouterProof } from "../scripts/publication-audits.ts";
 
 const at = "2026-12-08T00:00:00.000Z",
   later = "2026-12-09T00:00:00.000Z",
   latest = "2026-12-10T00:00:00.000Z";
 const source = "dashscope-pricing",
   hash = "a".repeat(64);
+
+it("binds response limit recovery to every failed card in the accepted refresh", () => {
+  const source = "together-model-cards";
+  const keys = ["1017", "1214"].map((id) => source + "/models/deepseek-v4-1-flash-" + id);
+  const observeCards = (omitted?: number) => {
+    const report = {
+      schema_version: 2,
+      generated_at: at,
+      providers: [
+        {
+          provider_id: "together",
+          signals: [],
+          attempt: {
+            outcome: "accepted",
+            sources: [
+              {
+                source_id: source,
+                outcome: "changed",
+                content_hash: hash,
+                dependency_failures_omitted: omitted,
+                dependency_failures: keys.map((dependency_id) => ({
+                  dependency_id,
+                  outcome: "fetch_failed",
+                  impact: "claim",
+                  response_byte_limit: 1048576,
+                  message: "Response exceeded byte limit (1048576 bytes)",
+                })),
+              },
+            ],
+          },
+        },
+      ],
+    };
+    const state = incidentLedger.parse({ incidents: {}, attempts: {} });
+    applyEvent(state, observations(selectSelfHealTarget(report, []), at, "2", "1", 1));
+    return state;
+  };
+  const ledger = observeCards();
+  const [target] = recoveryTargets(ledger, "together");
+  expect(target?.dependencies).toEqual(keys);
+  if (!target) throw Error("Missing Together target");
+  delete target.item.limited_dependencies;
+  expect(recoveryTargets(ledger, "together")[0]?.dependencies).toEqual(keys);
+  expect(recoveryTargets(observeCards(1), "together")).toEqual([]);
+  const success = {
+    contentHash: hash,
+    consecutiveFailures: 0,
+    checkedAt: later,
+    lastSuccessAt: later,
+  };
+  const sources = Object.fromEntries([source, ...keys].map((key) => [key, success]));
+  expect(freshSource({ sources }, source, later, keys)).toBe(hash);
+  for (const key of keys) {
+    for (const change of [{ lastSuccessAt: at }, { consecutiveFailures: 1 }]) {
+      const state = { sources: { ...sources, [key]: { ...success, ...change } } };
+      expect(freshSource(state, source, later, keys)).toBeUndefined();
+    }
+  }
+  expect(freshSource({ sources: { [source]: success } }, source, later, keys)).toBeUndefined();
+});
+
+it("does not earn another retry by changing patch bytes under the same rejection", () => {
+  const changed = "b".repeat(64);
+  const reason = "Expected extractor version to change";
+  expect(nextFeedback(hash, reason)).toBe(feedbackDigest(hash, reason));
+  expect(nextFeedback(changed, reason, reason)).toBeUndefined();
+  expect(nextFeedback(changed, "Different failure", reason)).toBe(
+    feedbackDigest(changed, "Different failure"),
+  );
+});
+
+it("requires specific fresh router evidence to retire only the obsolete Auto page", () => {
+  const source = "vercel-models";
+  const incident = (id: string, page: string) => ({
+    id,
+    at,
+    run: "1",
+    state: "open",
+    provider: "vercel",
+    source,
+    triggers: ["source_location_change"],
+    evidence: [],
+    blocker: "missing_evidence",
+    next: "investigate",
+    findings: [
+      {
+        subject: source,
+        message: "Dependency evidence requires investigation: " + page + ": HTTP 404",
+        paths: [],
+      },
+    ],
+  });
+  const other = "b".repeat(64);
+  const ledger = incidentLedger.parse({
+    attempts: {},
+    incidents: {
+      [hash]: incident(hash, autoRouterPage),
+      [other]: incident(other, source + "/model-page/" + other),
+    },
+  });
+  const proof = {
+    kind: "vercel_inventory" as const,
+    run: "2",
+    at: latest,
+    generated_at: later,
+    status: "verified" as const,
+    evidence: [hash],
+  };
+  applyEvent(ledger, { ...proof, generated_at: at, paths: [autoRouterProof] });
+  applyEvent(ledger, { ...proof, paths: ["/inventory/vercel/auto"] });
+  expect(ledger.incidents[hash]?.state).toBe("open");
+  applyEvent(ledger, {
+    ...proof,
+    run: "3",
+    at: "2026-12-11T00:00:00.000Z",
+    paths: [autoRouterProof],
+  });
+  expect(ledger.incidents[hash]?.state).toBe("verified");
+  expect(ledger.incidents[other]?.state).toBe("open");
+});
+
 it("only omits pricing proof for a registered provider without pricing inputs", () => {
   expect(catalogOnly("nvidia")).toBe(true);
   expect(catalogOnly("gemini")).toBe(false);

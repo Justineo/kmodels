@@ -350,6 +350,14 @@ function isMarketAudioOnlyCharge(id: string, price: z.infer<typeof marketPriceSc
   }
 }
 
+function billedOmniAudio(price: z.infer<typeof marketPriceSchema>) {
+  return (
+    price.type === "omni_audio_output_token" &&
+    price.priceName === "Output: Text&Audio (Text is billed at the text-output rate)" &&
+    price.priceUnit === "Per 1M tokens"
+  );
+}
+
 function marketHappyWan(
   id: string,
   price: z.infer<typeof marketPriceSchema>,
@@ -371,16 +379,22 @@ function marketHappyWan(
   };
 }
 
+// The guide and console use the same model IDs and resolution limits.
+export function happyOysterMode(id: string, resolution?: string) {
+  if (id === "happyoyster-1.0-adventure" && resolution === "720P") return;
+  if (id === "happyoyster-1.5-adventure") return "adventure";
+  return id.match(/^happyoyster-1\.0-(adventure|directing|acting)$/)?.[1];
+}
+
 function marketWorldExperience(
   id: string,
   price: z.infer<typeof marketPriceSchema>,
 ): ReturnType<typeof marketMeters> {
-  const mode = id.match(/^happyoyster-1\.0-(adventure|directing)$/)?.[1];
   const resolution = price.priceName.match(/^World Experience \((480P|720P)\)$/)?.[1];
+  const mode = happyOysterMode(id, resolution);
   if (
-    mode === undefined ||
+    (mode !== "adventure" && mode !== "directing") ||
     resolution === undefined ||
-    (mode === "adventure" && resolution !== "480P") ||
     price.type !== `HO_${mode}_${resolution}`
   )
     return undefined;
@@ -446,6 +460,14 @@ function reviewedMarketLimitation(
   | undefined {
   const { type, priceName, priceUnit, timeBand, discount } = price;
   if (discount !== undefined) return undefined;
+  // The non-realtime guide explicitly bills only audio for combined responses.
+  if (
+    billedOmniAudio(price) &&
+    /^qwen3\.5-omni-(?:flash|plus)(?:-2026-03-15)?$/.test(id) &&
+    (scopeKey === "cn-beijing:asia-pacific-china" || scopeKey === "ap-southeast-1:international") &&
+    (timeBand === "standard" || timeBand === undefined)
+  )
+    return { reason: "unknown_applicability", code: "market_omni_output_conflict" };
   if (
     id === "qwen3.8-omni-flash" &&
     timeBand === "standard" &&
@@ -472,8 +494,8 @@ function reviewedMarketLimitation(
         code: "market_world_operation_unit_mismatch",
       } as const;
       if (
-        id === "happyoyster-1.0-adventure" &&
         type === "ct_wld_adven_user_frame" &&
+        happyOysterMode(id) === "adventure" &&
         priceName === "World Creation "
       )
         return { ...mismatch, operation: "world_creation" };
@@ -563,11 +585,18 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
           conditions: tierConditions(tier.rangeName),
         })),
       ];
+      const realtimeText =
+        row.model === "qwen3.8-omni-flash-realtime"
+          ? "omni_text_output_token"
+          : /^qwen3\.5-omni-(?:flash|plus)-realtime(?:-2026-03-15)?$/.test(row.model)
+            ? "omni_no_audio_output_token"
+            : undefined;
       for (const [groupIndex, group] of groups.entries()) {
         const prices = group.prices.map((price) =>
           recognizeValue("DashScope market price cell", marketPriceSchema, price),
         );
         const thinking = prices.some(({ type }) => type.startsWith("thinking_"));
+        const billedAudio = realtimeText ? prices.filter(billedOmniAudio) : [];
         const audioOutput = prices.some(({ type }) =>
           /^(?:omni_audio|audio|multi)_output_token$/.test(type),
         );
@@ -584,7 +613,7 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
           const audioOnlyCharge = isMarketAudioOnlyCharge(row.model, price);
           const mapping: ReturnType<typeof marketMeters> = speechCharacters
             ? { meters: ["output_audio"], unit: "million_characters" }
-            : audioOnlyCharge
+            : audioOnlyCharge || billedAudio.includes(price)
               ? { meters: ["output_audio"], unit: "million_tokens", conditions: { audio: true } }
               : ((groupIndex === 0 ? marketVoice(row.model, price) : undefined) ??
                 marketHappyWan(row.model, price) ??
@@ -596,12 +625,17 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
             publishedResolution !== undefined &&
             mapping.conditions.resolution !== publishedResolution;
           const batch = /_batch(?:_chat)?$/.test(price.type);
+          const textBilledWithAudio =
+            price.type === realtimeText &&
+            price.priceName === "Output: Text" &&
+            billedAudio.some((audio) => audio.timeBand === price.timeBand);
           const applicable: SourcePriceFact["conditions"] = {
             ...conditions,
             ...group.conditions,
             ...(resolutionConflict ? {} : mapping?.conditions),
             ...(audioOutput &&
             mapping?.meters.includes("output_text") &&
+            !textBilledWithAudio &&
             (type !== "omni_text_output_token" ||
               (combinedOmniOutput && price.priceName === "Output: Text"))
               ? { audio: false }

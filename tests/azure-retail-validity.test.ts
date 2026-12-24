@@ -1,8 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { expect, it } from "vite-plus/test";
-import { publishedDurations, publishedRetailScopes } from "../scripts/self-heal/price-proof.ts";
+import {
+  missingRetailScopes,
+  publishedDurations,
+  publishedRetailScopes,
+} from "../scripts/self-heal/price-proof.ts";
 import { parseReplayContext } from "../scripts/replay-catalog-evidence.ts";
-import { selectSelfHealTarget } from "../scripts/self-heal/triage.ts";
+import { absentRetailScopes, selectSelfHealTarget } from "../scripts/self-heal/triage.ts";
 import {
   applyEvent,
   incidentLedger,
@@ -323,6 +327,23 @@ it("routes a lost native scope through source replay and requires that exact dep
   };
   const options = { requireSourceEvidence: true, evidenceFiles: [file] };
   expect(selectSelfHealTarget(report, [], options).idle_reason).toBe("missing_evidence");
+  const missing = JSON.stringify({ prices: [{ meterId: "other" }] });
+  const absent = absentRetailScopes(missing, keys);
+  expect(absent).toBeDefined();
+  const defer = selectSelfHealTarget(report, [], {
+    ...options,
+    evidenceFiles: [{ ...file, retail_baseline: true, absent_retail_scopes: absent }],
+  });
+  expect(defer.skipped_providers[0]?.reason).toBe("acquisition_failure");
+  const waiting = incidentLedger.parse({ incidents: {}, attempts: {} });
+  applyEvent(waiting, observations(defer, at, "42", "41", 1));
+  expect(recoveryTargets(waiting, "azure")[0]?.item.pricing_obligations?.retail).toEqual(keys);
+  expect(
+    absentRetailScopes(missing, [...keys, azureRetailMeterKey(model.uid, "OTHER", "centralus")]),
+  ).toBeUndefined();
+  expect(absentRetailScopes(JSON.stringify({ prices: [native] }), keys)).toBeUndefined();
+  expect(absentRetailScopes('{"prices":[{}]}', keys)).toBeUndefined();
+  expect(absentRetailScopes(missing, ["broken"])).toBeUndefined();
   const selected = selectSelfHealTarget(report, [], {
     ...options,
     evidenceFiles: [{ ...file, retail_baseline: true }],
@@ -338,18 +359,15 @@ it("routes a lost native scope through source replay and requires that exact dep
     keys,
   ]);
   const { data } = assemble([native]);
-  expect(publishedRetailScopes(data, keys)).toBe(true);
-  expect(
-    publishedRetailScopes(data, [...keys, azureRetailMeterKey(model.uid, "missing", "centralus")]),
-  ).toBe(false);
-  expect(
-    publishedRetailScopes(data, [azureRetailMeterKey(model.uid, String(native.meterId), "eastus")]),
-  ).toBe(false);
-  expect(
-    publishedRetailScopes(data, [
-      azureRetailMeterKey("azure/other", String(native.meterId), "centralus"),
-    ]),
-  ).toBe(false);
+  const published = publishedRetailScopes(data);
+  expect(missingRetailScopes(published, keys)).toEqual([]);
+  expect(missingRetailScopes(published, [...keys, ...keys])).toEqual(keys);
+  for (const missing of [
+    azureRetailMeterKey(model.uid, "missing", "centralus"),
+    azureRetailMeterKey(model.uid, String(native.meterId), "eastus"),
+    azureRetailMeterKey("azure/other", String(native.meterId), "centralus"),
+  ])
+    expect(missingRetailScopes(published, [missing])).toEqual([missing]);
 });
 
 it("checks the source locator and exact converted duration rate in the published lookup", () => {

@@ -17,6 +17,7 @@ import { readPublishedAssetProfile } from "../src/catalog/published-assets.ts";
 import { catalogEnvelopeSchema } from "../src/catalog/schema.ts";
 import { inferencePriceMappingSchema } from "../src/pricing/inference-schema.ts";
 import { generatedData } from "./generated-data-context.ts";
+import { hasCredentialIdentity } from "./diagnostic-identities.ts";
 
 const retiredHuggingFaceSourceHosts = new Map([
   ["huggingface-featherless", "api.featherless.ai"],
@@ -273,14 +274,12 @@ describe("generated static catalog", () => {
 
   it("does not publish credential identities in collection diagnostics", async () => {
     const { catalog } = await generatedData();
-    const diagnostics = JSON.stringify({
+    const diagnostics = {
       coverage: catalog.coverage,
       warnings: catalog.warnings,
       quarantine: await json("data/quarantine.json"),
       refresh: await json("data/refresh-summary.json"),
-    });
-    expect(diagnostics).not.toMatch(
-      /\barn:aws(?:-[a-z0-9-]+)?:|\b\d{12}\b|\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b/i,
-    );
+    };
+    expect(hasCredentialIdentity(diagnostics)).toBe(false);
   });
 });

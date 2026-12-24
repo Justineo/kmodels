@@ -448,7 +448,7 @@ it.each(["complete", "profile failure"])(
   },
 );
 
-it.each(["complete", "card failure", "US row only"])(
+it.each(["complete", "card failure", "US row only", "large card", "oversized card"])(
   "acquires Together price cards with %s evidence",
   async (scenario) => {
     const source = reviewedPublicSource("together-serverless");
@@ -456,10 +456,12 @@ it.each(["complete", "card failure", "US row only"])(
       new URL("./fixtures/together/cache-library.html", import.meta.url),
       "utf8",
     );
-    const card = await readFile(
+    let card = await readFile(
       new URL("./fixtures/together/cache-card.html", import.meta.url),
       "utf8",
     );
+    if (scenario === "large card") card = card.padEnd(1_067_520);
+    if (scenario === "oversized card") card = card.padEnd(2 * 1024 * 1024 + 1);
     const body = [
       "## Chat models",
       "| Model name | API model string | Cached input pricing (per 1M tokens) |",
@@ -490,7 +492,9 @@ it.each(["complete", "card failure", "US row only"])(
       ...source,
       linkedDocuments: { path: /$a/, minDocuments: 0, maxDocuments: 0, concurrency: 1 },
     });
-    if (scenario === "card failure") {
+    if (scenario === "oversized card") {
+      await expect(result).rejects.toThrow(/byte limit/);
+    } else if (scenario === "card failure") {
       await expect(result).rejects.toThrow("failed");
     } else {
       const fetched = await result;
@@ -1049,6 +1053,34 @@ const vercelBatchGuide = [
   "Synchronous requests don't accept `-batch` IDs.",
   "",
 ].join("\n");
+
+it("fetches endpoints but no supplemental price page for the Auto router", async () => {
+  const { source } = vercelModelsSource();
+  const data = [
+    { id: "vercel/auto", kind: "router" },
+    { id: "other/auto", pricing: {} },
+  ];
+  transport.responses.set("ai-gateway.vercel.sh", [
+    "HTTP/1.1 200 OK\r\n\r\n" + JSON.stringify({ object: "list", data }),
+    ...data.map(() => 'HTTP/1.1 200 OK\r\n\r\n{"wrong":"endpoint envelope"}'),
+  ]);
+  transport.responses.set("vercel.com", ["HTTP/1.1 404 Not Found\r\n\r\nmissing"]);
+  await fetchSource({
+    ...source,
+    linkedDocuments: {
+      path: /$^/,
+      minDocuments: 0,
+      maxDocuments: 0,
+      concurrency: 1,
+      documents: [],
+    },
+    extractor: { kind: "vercel-catalog", minModels: 2, maxModels: 2 },
+  });
+  expect(transport.calls).toContain(source.url + "/vercel/auto/endpoints");
+  expect(
+    transport.calls.filter((url) => url.startsWith("https://vercel.com/ai-gateway/models/")),
+  ).toEqual(["https://vercel.com/ai-gateway/models/other/auto"]);
+});
 
 it("binds supplemental Vercel prices to exact model pages when model slugs collide", async () => {
   const { source } = vercelModelsSource();

@@ -129,7 +129,8 @@ The list's `audited_zdr` and `strict_audited_zdr` are unconsumed privacy metadat
 for `zdr` or evidence of a public model capability.
 
 The documented per-model endpoint API enriches exact route identity and route-specific rates.
-A public model page is fetched when the model-list price object is empty, contains only an
+The exact Auto router keeps endpoint discovery but needs no supplemental model price page.
+For other models a public page is fetched when the model-list price object is empty, contains only an
 unqualified per-request field, or an endpoint publishes X Search pricing keys that require
 independent page evidence. The page is requested at
 `/ai-gateway/models/<creator>/<model>` and must declare that exact canonical URL. Two creators can

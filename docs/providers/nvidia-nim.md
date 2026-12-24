@@ -16,6 +16,9 @@ Kmodels covers the public model-ID inventory from NVIDIA's hosted
 shared endpoint, which can be collected without a key. The
 [NVIDIA API Catalog quickstart](https://docs.api.nvidia.com/nim/docs/api-quickstart)
 describes the hosted service and its invocation credentials.
+An inventory row's optional `supported_endpoints` supplies distinct relative `/v1/`
+paths for that exact ID. Preserve separate function addresses from Build. A path alone
+establishes neither a task nor availability.
 
 The inventory establishes exact shared-endpoint identifiers. Some listed IDs have deprecated cards
 or unavailable endpoint banners, so inventory membership alone leaves lifecycle unknown.

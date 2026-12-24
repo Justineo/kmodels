@@ -53,7 +53,9 @@ evidence remain necessary; a successful API response alone does not make these v
 public tariffs.
 
 The optional [Model Library](https://www.together.ai/models) overlay follows its bounded
-public pagination and fetches Serverless cards for exact catalog IDs. A card's displayed
+public pagination and fetches Serverless cards for exact catalog IDs. Each index page and
+card may use up to 2 MiB of HTML, including shared site markup. The 150-card limit and
+the separate metadata and pricing bundle caps still apply. A card's displayed
 endpoint must repeat that ID before it supplies a description or context-window label.
 Reasoning tags and labeled modalities from the library and matched cards are recorded as
 positive metadata. Rounded context

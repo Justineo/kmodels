@@ -24,6 +24,14 @@ const REDACTION_PLACEHOLDER_PATTERN = /\[(?:source|resource|account|identity|cre
 export const feedbackDigest = (patch: string, feedback: string) =>
   sha256(stableCompactJson([patch, feedback]));
 
+export function nextFeedback(
+  patch: string | undefined,
+  feedback: string | undefined,
+  previous?: string,
+) {
+  return patch && feedback && feedback !== previous ? feedbackDigest(patch, feedback) : undefined;
+}
+
 // A session that produced no proposal cannot yield verifier feedback. Allow
 // one independent reproduction per repair input, never one per refresh.
 export const reproductionDigest = (inputs: string) => sha256("reproduction/" + inputs);
