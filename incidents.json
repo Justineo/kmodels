@@ -1994,8 +1994,8 @@
       "audit": "nvidia_inventory",
       "first_seen_at": "2026-12-24T03:26:06.700Z",
       "recurrences": 1,
-      "at": "2026-12-24T03:26:06.700Z",
-      "run": "51499908734",
+      "at": "2026-12-24T03:27:41.733Z",
+      "run": "51500453941",
       "state": "open"
     },
     "d8cf94e89ff63e51fc24313b160789caab685b0385a7924857eda431f1df6662": {
@@ -3928,6 +3928,10 @@
       }
     },
     "15a6a46f5874b46d7f57ec590c41903819f4d3ccca65688e8c9a7ecfc8c9e28c": {
+      "limited_dependencies": [
+        "together-model-cards/models/deepseek-v4-1-flash-1017",
+        "together-model-cards/models/deepseek-v4-1-flash-1214"
+      ],
       "id": "15a6a46f5874b46d7f57ec590c41903819f4d3ccca65688e8c9a7ecfc8c9e28c",
       "provider": "together",
       "source": "together-model-cards",
@@ -3945,10 +3949,10 @@
       "blocker": "acquisition_limit",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: source_response_limit(together-model-cards/models/deepseek-v4-1-flash-1017 (Response exceeded byte limit (1048576 bytes)), together-model-cards/models/deepseek-v4-1-flash-1214 (Response exceeded byte limit (1048576 bytes)))",
       "next": "Review the measured response size and recapture within the approved limit.",
-      "at": "2026-12-24T03:02:56.919Z",
       "first_seen_at": "2026-12-21T19:02:02.477Z",
       "recurrences": 0,
-      "run": "51499125546",
+      "at": "2026-12-24T03:02:56.919Z",
+      "run": "51500453941",
       "refresh": "51496778614",
       "refresh_attempt": 1,
       "state": "open"
@@ -4331,13 +4335,13 @@
         "f2d334d6b7f2d8341511537524f13db0c3d62a5ef113e475a31f99f30facff98",
         "4c0480a27b568b066fa979f377a7b5797beead427d7c23256cda2867f1018b74"
       ],
-      "blocker": "recent_incomplete_repair",
-      "detail": "Inspect run 51120118814. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
-      "next": "Inspect run 51120118814. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
-      "at": "2026-12-24T03:02:56.919Z",
+      "blocker": "selected",
+      "detail": "Run offline repair and verify the published consumer.",
+      "next": "Run offline repair and verify the published consumer.",
       "first_seen_at": "2026-12-22T16:02:51.726Z",
       "recurrences": 0,
-      "run": "51499125546",
+      "at": "2026-12-24T03:02:56.919Z",
+      "run": "51500453941",
       "refresh": "51496778614",
       "refresh_attempt": 1,
       "state": "open"
@@ -16574,10 +16578,11 @@
       "blocker": "missing_evidence",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: source_location_change(vercel-models)",
       "next": "Capture the missing reviewed input or provider context and replay it offline.",
-      "at": "2026-12-24T03:02:56.919Z",
+      "audit": "vercel_inventory",
       "first_seen_at": "2026-12-23T23:02:11.890Z",
       "recurrences": 0,
-      "run": "51499125546",
+      "at": "2026-12-24T03:02:56.919Z",
+      "run": "51500453941",
       "refresh": "51496778614",
       "refresh_attempt": 1,
       "state": "open"
@@ -22451,8 +22456,8 @@
         "/endpoints/perplexity-ai/pplx-decider-v1.3/v1/systemone"
       ],
       "rules": [],
-      "at": "2026-12-24T03:26:06.700Z",
-      "run": "51499908734",
+      "at": "2026-12-24T03:27:41.733Z",
+      "run": "51500453941",
       "generated_at": "2026-12-24T03:02:56.919Z",
       "catalog_version": "9f141056638bbefb7d10338b38de273ac53190cf91dd16cbfe3f1ecfd4ebfeb9",
       "status": "mismatch",
