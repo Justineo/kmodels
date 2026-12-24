@@ -368,7 +368,8 @@ function marketHappyWan(
   const quality = match?.[3];
   const direction = match?.[4];
   if (resolution === undefined || direction === undefined) return undefined;
-  if (quality !== undefined && id !== "happywan-prime") return undefined;
+  if (quality !== undefined && id !== "happywan-prime" && id !== "happywan-prime-us")
+    return undefined;
   const label = direction === "input" ? "Video input" : "Video generation";
   const specification = quality === undefined ? resolution : `${resolution} ${quality}`;
   if (price.priceName !== `${label}（${specification} output）`) return undefined;

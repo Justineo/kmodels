@@ -507,12 +507,13 @@ are billed separately:
 `input_video` counts actual input seconds and `video_generation` counts successfully generated
 output seconds. Both rates use **output** resolution, not the input video's resolution. The
 reviewed console cells use 480P, 720P or 1080P, with 4K SDR and 4K HDR additionally supported for
-the exact `happywan-prime` ID. The console key's resolution, direction and (for 4K) dynamic
-range must agree with its label and use `Per second`. The USD guide corroborates the Prime
-quotes, distinguishing its plain `4K` (SDR) and `4K HDR` rows. Keep both 4K conditions distinct
-even when their input amounts match. Do not copy these console quotes to other IDs, scopes, or
-currencies. Guide rows under `Output video specifications`, including the guide-only Prime US
-4K quotes, are not ingested by the current guide parser. Where both sources are recognized,
+the exact `happywan-prime` and `happywan-prime-us` IDs. The console key's resolution, direction
+and (for 4K) dynamic range must agree with its label and use `Per second`. The guides distinguish
+plain `4K` (SDR) and `4K HDR`. Keep both 4K conditions distinct even when their input amounts match.
+The US console supplies the Prime US USD 4K rates; the CNY guide lists separate CNY rates and
+does not establish the USD amounts. Do not copy console quotes to other IDs, scopes, or
+currencies. Guide rows under `Output video specifications` are not ingested by the current
+guide parser. Where both sources are recognized,
 reconcile the same meter, output specification, region and deployment scope. For
 `happywan-prime-us` in US (Virginia), the guide's `United States` scope is the console's `US` scope.
 An absent quote does not create a rate. The collected video API reference does not cover these

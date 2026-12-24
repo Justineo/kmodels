@@ -1160,7 +1160,7 @@ it("normalizes only reviewed HappyWan video duration cells", () => {
   ).toHaveLength(4);
 });
 
-it("preserves HappyWan Prime's separate 4K SDR and HDR input and generation quotes", () => {
+it("preserves separate 4K SDR and HDR quotes for HappyWan Prime and Prime US", () => {
   const quotes = [
     ["4K_SDR_input", "Video input（4K SDR output）", "0.31", "input_video", "SDR"],
     ["4K_SDR_output", "Video generation（4K SDR output）", "0.51", "video_generation", "SDR"],
@@ -1198,35 +1198,35 @@ it("preserves HappyWan Prime's separate 4K SDR and HDR input and generation quot
       },
     ],
   });
+  for (const [id, scopeKey, region, deployment_scope] of [
+    ["happywan-prime", "ap-southeast-1:international", "Singapore", "International"],
+    ["happywan-prime-us", "us-east-1:united-states", "US (Virginia)", "US"],
+  ]) {
+    const model = models.find(({ model_id }) => model_id === id);
+    expect(model?.price_facts).toMatchObject(
+      quotes.map(([key, , price, meter, quality]) => ({
+        meter,
+        price,
+        currency: "USD",
+        unit: "second",
+        conditions: { region, deployment_scope, resolution: "4K", quality },
+        raw_price: price,
+        raw_unit: "Per second",
+        source_locator: {
+          kind: "provider_key",
+          value: `${scopeKey}/${id}/${key}/standard`,
+        },
+      })),
+    );
+  }
   const prime = models.find(({ model_id }) => model_id === "happywan-prime");
-  expect(prime?.price_facts).toMatchObject(
-    quotes.map(([key, , price, meter, quality]) => ({
-      meter,
-      price,
-      currency: "USD",
-      unit: "second",
-      conditions: {
-        region: "Singapore",
-        deployment_scope: "International",
-        resolution: "4K",
-        quality,
-      },
-      raw_price: price,
-      raw_unit: "Per second",
-      source_locator: {
-        kind: "provider_key",
-        value: `ap-southeast-1:international/happywan-prime/${key}/standard`,
-      },
-    })),
-  );
   expect(prime?.raw_price_facts).toMatchObject(
     [wrongLabel, wrongUnit].map(({ type, priceName, price, priceUnit }) => ({
       raw: { meter: type, label: priceName, amount: price, unit: priceUnit },
     })),
   );
   const primeUs = models.find(({ model_id }) => model_id === "happywan-prime-us");
-  expect(primeUs?.price_facts).toEqual([]);
-  expect(primeUs?.raw_price_facts).toHaveLength(4);
+  expect(primeUs?.raw_price_facts).toEqual([]);
 });
 
 it("keeps HappyWan quantities and output resolution caller-supplied", () => {
