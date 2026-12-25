@@ -176,10 +176,12 @@ and may have the opposite meaning: a key named `base` can display Peak, while `p
 Off-Peak. Missing or ambiguous labels cannot establish a conditional numeric quote.
 The central table's explicit Off-Peak rows and their paired standard rows establish `off_peak` and
 `peak` variants. The owned schedule uses the shared weekly UTC rule: Peak is weekdays from 12:00
-to 18:00, and Off-Peak is the remainder, including weekends. Windows follow the shared inclusive
+to 18:00, and Off-Peak is the remainder, including weekends. The reviewed sentence uses
+`12:00–18:00 UTC`; the prior `12:00 and 18:00 UTC` wording expresses the same rule. The vocabulary
+retains the observed sentence. Windows follow the shared inclusive
 start/exclusive end convention. The caller resolves the period from its billing instant and supplies
 that selector. SDK `evaluatedAt` controls snapshot and quote validity; it does not supply a server
-billing timestamp or implicitly select a period. If that exact schedule claim drifts, prices remain
+billing timestamp or implicitly select a period. For unreviewed schedule wording, prices remain
 manually selectable and the structured rule is withheld. Legacy `Base` labels
 remain separate caller selections unless their meaning is established by the source.
 Snapshots that recorded only internal rate keys do not establish the displayed period's

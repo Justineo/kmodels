@@ -6,8 +6,10 @@ import type { SourceParseInput } from "./source-parse.ts";
 import { contractExtensionEvidence } from "./source-contract.ts";
 
 export const ollamaPricingUrl = "https://ollama.com/pricing";
-const scheduleClaim =
-  "Off-peak pricing apply outside 12:00 and 18:00 UTC on weekdays and all day on weekends.";
+const scheduleClaims = [
+  "Off-peak pricing apply outside 12:00 and 18:00 UTC on weekdays and all day on weekends.",
+  "Off-peak prices apply outside 12:00–18:00 UTC on weekdays and all day on weekends.",
+];
 const text = (value: string) => value.replace(/\s+/g, " ").trim();
 const meters = ["input_text", "cache_read_text", "output_text"] as const;
 
@@ -232,10 +234,11 @@ export function applyOllamaPublicPricing(
     model.pricing_state = model.price_facts.length > 0 ? "numeric" : "unknown";
   }
   if (paired.size === 0) return [];
-  if (
-    paragraphs !==
-    `Pay as you go with usage credits. Prices are per million tokens. ${scheduleClaim}`
-  ) {
+  const scheduleClaim = scheduleClaims.find(
+    (claim) =>
+      paragraphs === `Pay as you go with usage credits. Prices are per million tokens. ${claim}`,
+  );
+  if (scheduleClaim === undefined) {
     input.onContractFinding?.(contractExtensionEvidence(["/public-pricing/billing_period_rule"]));
     return [];
   }

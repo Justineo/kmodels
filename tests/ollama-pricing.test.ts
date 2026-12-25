@@ -122,25 +122,43 @@ it.each([false, true])(
   },
 );
 
-it("joins the independent model table exactly and publishes its owned weekly schedule", async () => {
+it.each([
+  "Off-peak pricing apply outside 12:00 and 18:00 UTC",
+  "Off-peak prices apply outside 12:00–18:00 UTC",
+])("publishes the owned weekly schedule for %s", async (wording) => {
   const models = [model("deepseek-v4.1-flash"), model("kimi-k3"), model("gpt-oss:20b")];
   const vocabulary = applyOllamaPublicPricing(
     { provider, source, observedAt, body: "" },
     models,
-    await publicPricing(),
+    (await publicPricing()).replace(
+      /Off-peak pricing apply\s+outside 12:00 and 18:00 UTC/,
+      wording,
+    ),
   );
   expect(models.map((m) => m.price_facts.length)).toEqual([6, 3, 3]);
+  expect(
+    models[0]?.price_facts.map((f) => [f.conditions.billing_period, f.meter, f.price, f.unit]),
+  ).toEqual([
+    ["peak", "input_text", "0.30", "million_tokens"],
+    ["peak", "cache_read_text", "0.006", "million_tokens"],
+    ["peak", "output_text", "1.20", "million_tokens"],
+    ["off_peak", "input_text", "0.15", "million_tokens"],
+    ["off_peak", "cache_read_text", "0.003", "million_tokens"],
+    ["off_peak", "output_text", "0.60", "million_tokens"],
+  ]);
   expect(models[2]?.price_facts.map((f) => f.price)).toEqual(["0.07", "0.035", "0.30"]);
   expect(vocabulary).toMatchObject([
     {
       key: "peak",
+      definition: `${wording} on weekdays and all day on weekends.`,
       schedule: {
         kind: "weekly_time_windows",
         time_zone: "UTC",
+        days: ["monday", "tuesday", "wednesday", "thursday", "friday"],
         windows: [{ from: "12:00", until: "18:00" }],
       },
     },
-    { key: "off_peak", schedule: { kind: "weekly_time_remainder" } },
+    { key: "off_peak", schedule: { kind: "weekly_time_remainder", time_zone: "UTC" } },
   ]);
   const partition = assembleParsedProviderPricing(
     provider.id,
@@ -255,14 +273,25 @@ it("uses an exact model's input-only Cloud billing contract without inventing ca
   }
 });
 
-it("withholds the structured rule when the owned schedule claim changes", async () => {
+it.each([
+  "Off-peak prices apply outside 12:00–19:00 UTC on weekdays and all day on weekends.",
+  "Off-peak prices apply outside 12:00–18:00 UTC on weekdays, excluding public holidays.",
+])("withholds the structured rule for unreviewed schedule %s", async (claim) => {
   const models = [model("deepseek-v4.1-flash")];
+  const findings: string[] = [];
   const vocabulary = applyOllamaPublicPricing(
-    { provider, source, observedAt, body: "" },
+    {
+      provider,
+      source,
+      observedAt,
+      body: "",
+      onContractFinding: ({ diagnostics }) => findings.push(...diagnostics.map(({ path }) => path)),
+    },
     models,
-    (await publicPricing()).replace("all day on weekends", "excluding public holidays"),
+    (await publicPricing()).replace(/Off-peak pricing apply[^.]+\./, claim),
   );
   expect(vocabulary).toEqual([]);
+  expect(findings).toEqual(["/public-pricing/billing_period_rule"]);
   expect(models[0]?.price_facts).toHaveLength(6);
 });
 
