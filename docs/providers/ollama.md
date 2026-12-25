@@ -65,9 +65,10 @@ still apply. Replaying source facts does not turn a Library identity into a pric
   [OpenAI-compatibility guide](https://docs.ollama.com/api/openai-compatibility) establish supported
   routes and public usage behavior.
 - Exact released source from Ollama `v0.40.16` establishes the wire contract that the prose and
-  OpenAPI do not fully describe: native cached-token fields, OpenAI-compatible usage conversion,
-  terminal `include_usage` chunks, and Responses usage events. The tag is deliberately pinned so a
-  moving branch cannot silently change a calculation input; a provider review bumps it.
+  OpenAPI do not fully describe: native cached-token fields, terminal `include_usage` chunks, and
+  Responses usage events. It also witnesses OpenAI-compatible usage conversion. The tag is
+  deliberately pinned so a moving branch cannot silently change a calculation input; a provider
+  review bumps it.
 
 The native Cloud inventory is public; it contains exact IDs and modification metadata, not tariffs.
 The account usage API reports delayed aggregate spend and tokens, not a public unit-price book or
@@ -233,6 +234,13 @@ quantities are available through Ollama's OpenAI-compatible surfaces:
   `usage.input_tokens_details.cached_tokens`, and `usage.output_tokens`.
 - A Responses stream exposes the corresponding fields under `response.usage` on the terminal
   `response.completed` event.
+
+When the pinned Chat Completions and Completions converter document is absent, the Cloud POST
+operations' linked HTTP 200 JSON schemas can establish their integer usage fields. This fallback
+does not override a present converter with unreviewed field mappings. Streaming additionally
+requires the operation's event-stream response, boolean `stream_options.include_usage` request
+option, and the corresponding pinned writer's opt-in terminal usage chunk. The response schema
+alone does not establish stream availability.
 
 For a card with separate input and cached-input prices, the input term binds to
 `max(total_input_tokens - cached_input_tokens, 0)`, the cached-input term binds directly to cached

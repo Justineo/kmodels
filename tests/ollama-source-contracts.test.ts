@@ -3,6 +3,10 @@ import { expect, it } from "vite-plus/test";
 import { parseSource } from "../src/catalog/adapters.ts";
 import { normalizeOllamaModelPage } from "../src/catalog/fetch.ts";
 import { manifests } from "../src/catalog/manifests.ts";
+import {
+  extractOllamaPricingInputs,
+  ollamaUsageSourceBase,
+} from "../src/catalog/ollama-accounting.ts";
 import { assembleParsedProviderPricing } from "../src/catalog/pricing-adapter.ts";
 
 const manifest = manifests.find(({ provider }) => provider.id === "ollama");
@@ -16,6 +20,120 @@ function source(kind: "ollama-library" | "ollama-cloud") {
   if (!configured) throw Error("Missing source");
   return { ...configured, extractor: { kind, minModels: 1, maxModels: 30 } };
 }
+
+it.each([
+  "converter absent",
+  "unreviewed cached counter",
+  "local-only chat",
+  "detached text response",
+  "no stream request option",
+  "no text SSE response",
+  "no chat terminal guard",
+  "unwritten chat usage",
+  "contradictory converter",
+])("uses owned completion usage witnesses: %s", async (witness) => {
+  let schema = await fixture("completion-usage-openapi.yaml");
+  let middleware = await fixture("openai-middleware.go");
+  const converterUrl = `${ollamaUsageSourceBase}/openai/openai.go`;
+  const missing = (key: string) => {
+    switch (witness) {
+      case "unreviewed cached counter":
+      case "contradictory converter":
+        return key.endsWith(".cached_input_tokens");
+      case "local-only chat":
+        return key.startsWith("openai.chat.");
+      case "detached text response":
+        return key.startsWith("openai.completions.");
+      case "no stream request option":
+        return key.includes(".stream.");
+      case "no text SSE response":
+        return key.startsWith("openai.completions.stream.");
+      case "no chat terminal guard":
+      case "unwritten chat usage":
+        return key.startsWith("openai.chat.stream.");
+      default:
+        return false;
+    }
+  };
+  if (witness === "unreviewed cached counter")
+    schema = schema.replace(
+      "cached_tokens:\n              type: integer",
+      "cached_tokens:\n              type: string",
+    );
+  if (witness === "local-only chat")
+    schema = schema.replace(
+      "        - url: https://ollama.com\n          description: Ollama's cloud\n",
+      "",
+    );
+  if (witness === "detached text response")
+    schema = schema.replace(
+      '$ref: "#/components/schemas/OpenAITextCompletionResponse"',
+      "type: object",
+    );
+  if (witness === "no stream request option")
+    schema = schema.replace("include_usage:", "unsupported_option:");
+  if (witness === "no text SSE response") {
+    const textOperation = schema.indexOf("  /v1/completions:");
+    schema =
+      schema.slice(0, textOperation) +
+      schema.slice(textOperation).replace("text/event-stream:", "text/plain:");
+  }
+  if (witness === "no chat terminal guard")
+    middleware = middleware.replace("if chatResponse.Done {", "if chatResponse.Partial {");
+  if (witness === "unwritten chat usage")
+    middleware = middleware.replace("w.ResponseWriter.Write", "w.Buffer.Write");
+  const documents = new Map([
+    ["https://docs.ollama.com/openapi.yaml", schema],
+    [
+      "https://docs.ollama.com/api/openai-compatibility.md",
+      await fixture("openai-compatibility.md"),
+    ],
+    [`${ollamaUsageSourceBase}/middleware/openai.go`, middleware],
+  ]);
+  if (witness === "contradictory converter")
+    documents.set(
+      converterUrl,
+      (await fixture("openai-types.go")).replaceAll(
+        "CachedTokens: *r.Metrics.PromptEvalCachedCount",
+        "CachedTokens: *r.Metrics.FutureCachedCount",
+      ),
+    );
+  const sourceRef = "ollama-cloud-models";
+  const findings: string[] = [];
+  const inputs = extractOllamaPricingInputs({
+    documents,
+    sourceRef,
+    onFinding: ({ diagnostics }) => findings.push(...diagnostics.map(({ path }) => path)),
+  });
+  const expected = ["chat", "completions"].flatMap((protocol) =>
+    [
+      ["input_tokens", "prompt_tokens"],
+      ["cached_input_tokens", "prompt_tokens_details/cached_tokens"],
+      ["output_tokens", "completion_tokens"],
+    ].flatMap(([signal, field]) => [
+      {
+        key: `openai.${protocol}.${signal}`,
+        channel: "response",
+        locator: { kind: "json_pointer", value: `/usage/${field}` },
+        availability: "success_only",
+        source_ref: sourceRef,
+      },
+      {
+        key: `openai.${protocol}.stream.${signal}`,
+        channel: "stream_event",
+        locator: { kind: "json_pointer", value: `/usage/${field}` },
+        availability: "terminal_only",
+        source_ref: sourceRef,
+      },
+    ]),
+  );
+  const known = expected.filter(({ key }) => !missing(key));
+  expect(inputs).toHaveLength(known.length);
+  expect(inputs).toEqual(expect.arrayContaining(known));
+  expect(
+    findings.filter((path) => /^\/pricing-inputs\/openai\.(chat|completions)\./.test(path)),
+  ).toEqual(expected.filter(({ key }) => missing(key)).map(({ key }) => `/pricing-inputs/${key}`));
+});
 
 it("limits local dispositions to verified Library cards without a Cloud identity", () => {
   const library = source("ollama-library");

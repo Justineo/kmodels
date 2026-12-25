@@ -15,6 +15,7 @@ interface Input {
 interface Contract {
   fact: Omit<SourcePricingInputFact, "source_ref">;
   requirements: readonly { url: string; markers: readonly RegExp[] }[];
+  openAiUsage?: { operation: OpenAiOperation; conversion: RegExp };
 }
 
 const usageUrl = "https://docs.ollama.com/api/usage.md";
@@ -27,16 +28,34 @@ const openaiUrl = `${ollamaUsageSourceBase}/openai/openai.go`;
 const responsesUrl = `${ollamaUsageSourceBase}/openai/responses.go`;
 const middlewareUrl = `${ollamaUsageSourceBase}/middleware/openai.go`;
 
+const openAiOperations = [
+  {
+    protocol: "chat",
+    path: "/v1/chat/completions",
+    response: "OpenAIChatCompletionResponse",
+    writer: "ChatWriter",
+    converter: "ToUsage",
+  },
+  {
+    protocol: "completions",
+    path: "/v1/completions",
+    response: "OpenAITextCompletionResponse",
+    writer: "CompleteWriter",
+    converter: "ToUsageGenerate",
+  },
+] as const;
+type OpenAiOperation = (typeof openAiOperations)[number];
+
 const contracts: readonly Contract[] = [
   ...nativeContracts("generate", "/api/generate", "GenerateResponse"),
   ...nativeContracts("chat", "/api/chat", "ChatResponse"),
-  ...openAiContracts("chat", "/v1/chat/completions", "ToUsage", /ChatWriter/),
-  ...openAiContracts("completions", "/v1/completions", "ToUsageGenerate", /CompleteWriter/),
+  ...openAiOperations.flatMap(openAiContracts),
   ...responsesContracts(),
 ];
-const requiredUrls = new Set(
-  contracts.flatMap(({ requirements }) => requirements.map(({ url }) => url)),
-);
+const requiredUrls = new Set([
+  openaiUrl,
+  ...contracts.flatMap(({ requirements }) => requirements.map(({ url }) => url)),
+]);
 
 export function extractOllamaPricingInputs(input: Input): SourcePricingInputFact[] {
   const documents = new Map<string, string>();
@@ -45,17 +64,37 @@ export function extractOllamaPricingInputs(input: Input): SourcePricingInputFact
     if (body !== undefined)
       documents.set(url, body.replace(/\\([_$*])/g, "$1").replace(/\s+/g, " "));
   }
-  const facts = contracts.flatMap(({ fact, requirements }): SourcePricingInputFact[] => {
-    const present = requirements.every(({ url, markers }) => {
-      const body = documents.get(url);
-      return body !== undefined && markers.every((marker) => marker.test(body));
-    });
-    if (!present) {
-      input.onFinding?.(contractExtensionEvidence([`/pricing-inputs/${fact.key}`]));
-      return [];
-    }
-    return [{ ...fact, source_ref: input.sourceRef }];
-  });
+  const openAiTypes = documents.get(openaiUrl);
+  const openApiUsage =
+    openAiTypes === undefined
+      ? openApiCompletionUsage(input.documents.get(openapiUrl) ?? "")
+      : undefined;
+  const streamPaths = new Set(
+    openAiOperations
+      .filter((operation) =>
+        hasCompletionUsageChunk(input.documents.get(middlewareUrl) ?? "", operation),
+      )
+      .map(({ path }) => path),
+  );
+  const facts = contracts.flatMap(
+    ({ fact, requirements, openAiUsage }): SourcePricingInputFact[] => {
+      const present =
+        requirements.every(({ url, markers }) => {
+          const body = documents.get(url);
+          return body !== undefined && markers.every((marker) => marker.test(body));
+        }) &&
+        (openAiUsage === undefined ||
+          ((fact.channel !== "stream_event" || streamPaths.has(openAiUsage.operation.path)) &&
+            (openAiTypes === undefined
+              ? openApiUsage?.(openAiUsage.operation, fact) === true
+              : openAiUsage.conversion.test(openAiTypes))));
+      if (!present) {
+        input.onFinding?.(contractExtensionEvidence([`/pricing-inputs/${fact.key}`]));
+        return [];
+      }
+      return [{ ...fact, source_ref: input.sourceRef }];
+    },
+  );
   const systemOne = systemOneInput(input);
   return finalizePricingInputs(
     [...facts, ...systemOne.facts],
@@ -161,56 +200,21 @@ function nativeUsage(
   ];
 }
 
-function openAiContracts(
-  protocol: "chat" | "completions",
-  path: string,
-  converter: "ToUsage" | "ToUsageGenerate",
-  writer: RegExp,
-): Contract[] {
+function openAiContracts(operation: OpenAiOperation): Contract[] {
   return [
-    ...openAiUsage(
-      protocol,
-      path,
-      converter,
-      writer,
-      "input_tokens",
-      "prompt_tokens",
-      conversion(converter, "input_tokens"),
-    ),
-    ...openAiUsage(
-      protocol,
-      path,
-      converter,
-      writer,
-      "cached_input_tokens",
-      "prompt_tokens_details/cached_tokens",
-      conversion(converter, "cached_input_tokens"),
-    ),
-    ...openAiUsage(
-      protocol,
-      path,
-      converter,
-      writer,
-      "output_tokens",
-      "completion_tokens",
-      conversion(converter, "output_tokens"),
-    ),
+    ...openAiUsage(operation, "input_tokens", "prompt_tokens"),
+    ...openAiUsage(operation, "cached_input_tokens", "prompt_tokens_details/cached_tokens"),
+    ...openAiUsage(operation, "output_tokens", "completion_tokens"),
   ];
 }
 
 function openAiUsage(
-  protocol: "chat" | "completions",
-  path: string,
-  converter: "ToUsage" | "ToUsageGenerate",
-  writer: RegExp,
+  operation: OpenAiOperation,
   signal: "cached_input_tokens" | "input_tokens" | "output_tokens",
   fieldPath: string,
-  conversionMarker: RegExp,
 ): Contract[] {
-  const requirements = [
-    { url: compatibilityUrl, markers: [new RegExp(escapeRegExp(path))] },
-    { url: openaiUrl, markers: [conversionMarker] },
-  ];
+  const { protocol, path, converter } = operation;
+  const requirements = [{ url: compatibilityUrl, markers: [new RegExp(escapeRegExp(path))] }];
   return [
     contract(
       `openai.${protocol}.${signal}`,
@@ -224,21 +228,72 @@ function openAiUsage(
       "stream_event",
       `/usage/${fieldPath}`,
       "terminal_only",
-      [
-        ...requirements,
-        { url: compatibilityUrl, markers: [/stream_options/, /include_usage/] },
-        {
-          url: middlewareUrl,
-          markers: [
-            writer,
-            /IncludeUsage/,
-            new RegExp(`openai\\.${converter}\\(`),
-            /Choices\s*=\s*\[\]/,
-          ],
-        },
-      ],
+      [...requirements, { url: compatibilityUrl, markers: [/stream_options/, /include_usage/] }],
     ),
-  ];
+  ].map((entry) => ({
+    ...entry,
+    openAiUsage: { operation, conversion: conversion(converter, signal) },
+  }));
+}
+
+// The JSON schema cannot establish when a usage chunk is emitted.
+function hasCompletionUsageChunk(body: string, { writer, converter }: OpenAiOperation): boolean {
+  const method = body.match(
+    new RegExp(String.raw`^func \(w \*${writer}\) writeResponse\([^\n]+\n([\s\S]*?)^\}`, "m"),
+  )?.[1];
+  if (method === undefined) return false;
+  return new RegExp(
+    String.raw`^(\t+)if (\w+)\.Done \{\r?\n(?:\1\t[^\n]*\r?\n|\r?\n)*?` +
+      String.raw`\1\tif w\.streamOptions != nil && w\.streamOptions\.IncludeUsage \{\r?\n` +
+      String.raw`\1\t\tu := openai\.${converter}\(\2\)\r?\n\1\t\t(\w+)\.Usage = &u\r?\n` +
+      String.raw`(?:\1\t\t\3\.Timings = [^\n]+\r?\n)?\1\t\t\3\.Choices = \[\]openai\.\w+\{\}\r?\n` +
+      String.raw`\1\t\t(\w+), err := json\.Marshal\(\3\)\r?\n(?:\1\t\t[^\n]*\r?\n)*?` +
+      String.raw`\1\t\t_, err = w\.ResponseWriter\.Write\(\[\]byte\(fmt\.Sprintf\("data: %s\\n\\n", \4\)\)\)\r?$`,
+    "m",
+  ).test(method);
+}
+
+function openApiCompletionUsage(body: string) {
+  const schemaReader = openApiYamlSchemaReader(body);
+  const operations = new Map(
+    openAiOperations.flatMap(({ path, response }) => {
+      const route = ["paths", path, "post"];
+      const operation = yamlPath(body, route);
+      if (operation === undefined) return [];
+      const servers = yamlBlock(operation, "servers", 6);
+      const responseContent = [...route, "responses", "200", "content"];
+      const json = yamlPath(body, [...responseContent, "application/json", "schema"]);
+      if (
+        !/^        - url: https:\/\/ollama\.com$/m.test(servers ?? "") ||
+        schemaReference(json, 16) !== response
+      )
+        return [];
+      const request = schemaReference(
+        yamlPath(body, [...route, "requestBody", "content", "application/json", "schema"]),
+        14,
+      );
+      const stream =
+        yamlPath(body, [...responseContent, "text/event-stream"]) !== undefined &&
+        request !== undefined &&
+        schemaReader(request, ["stream_options", "include_usage"]).join() === "boolean";
+      return [[path, stream]] as const;
+    }),
+  );
+  return ({ path, response }: OpenAiOperation, fact: Contract["fact"]): boolean =>
+    operations.has(path) &&
+    (fact.channel !== "stream_event" || operations.get(path) === true) &&
+    schemaReader(response, fact.locator.value.slice(1).split("/")).join() === "integer";
+}
+
+function schemaReference(block: string | undefined, indentation: number): string | undefined {
+  const prefix = `${" ".repeat(indentation)}$ref:`;
+  const declarations = block?.split(/\r?\n/).filter((line) => line.startsWith(prefix));
+  return declarations?.length === 1
+    ? declarations[0]
+        ?.slice(prefix.length)
+        .trim()
+        .match(/^["']#\/components\/schemas\/([\w-]+)["']$/)?.[1]
+    : undefined;
 }
 
 function responsesContracts(): Contract[] {
