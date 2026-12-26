@@ -1,7 +1,7 @@
 import { load } from "cheerio";
 import { geminiStudioMarkdown, studioMarkup, studioPriceMarkup } from "./gemini-studio.ts";
 import { z } from "zod";
-import { linkedBundleSchema } from "./bundle.ts";
+import { linkedBundleSchema, type LinkedBundle } from "./bundle.ts";
 import {
   applyGeminiCapabilityDetails,
   type GeminiCapabilityPage,
@@ -460,13 +460,84 @@ function studioSection(markdown: string, heading: string, depth = 2): string | u
   );
 }
 
-function pageModels(input: Input, body: string, card: Card | undefined): PageModel[] {
+function shellModel(
+  input: Input,
+  body: string,
+  url: string,
+  index: LinkedBundle["index"],
+): PageModel | undefined {
+  const { pathname } = new URL(url);
+  if (
+    url !== `https://aistudio.google.com${pathname}` ||
+    !/^\/docs\/models\/[a-z0-9.-]+$/.test(pathname) ||
+    index.url !== input.source.url
+  )
+    return;
+  const $ = load(body, { scriptingEnabled: false });
+  const root = $("body").children().not("script, noscript");
+  const canonical = $('head link[rel="canonical"]');
+  const alternate = $('head link[rel="alternate"][type="text/markdown"]');
+  if (
+    root.length !== 1 ||
+    !root.is("app-root:empty") ||
+    $("noscript > pre").length !== 0 ||
+    canonical.length !== 1 ||
+    canonical.attr("href") !== url ||
+    alternate.length !== 1 ||
+    alternate.attr("href") !== `${pathname}.md`
+  )
+    return;
+  const markdown = geminiStudioMarkdown(index.body);
+  if (markdown === undefined) return;
+  // The client shell has no card facts. Bind the index's own code to the link in the same entry.
+  const entries = [
+    ...markdownProse(markdown).matchAll(
+      /^([^\r\n]+?) — ([^\r\n]+)\r?\n[ \t]*\r?\n((?:\*[ \t]+[^\r\n]+\r?\n)+)[ \t]*\r?\n\[Try in AI Studio\]\([^)\r\n]+\) \[(\/docs\/models\/[a-z0-9.-]+)\]\(\4\)[ \t]*\r?$/gm,
+    ),
+  ].filter((entry) => entry[4] === pathname);
+  const [, name, description, fields] = entries[0] ?? [];
+  if (entries.length !== 1 || !name || !description || !fields) return;
+  const codes = fields.split(/\r?\n/).filter((line) => /^\*[ \t]+\*Model code\*/.test(line));
+  const id = codes[0]?.match(/^\*[ \t]+\*Model code\*[ \t]+`([^`]+)`[ \t]*$/)?.[1];
+  if (
+    codes.length !== 1 ||
+    id === undefined ||
+    pathname !== `/docs/models/${id}` ||
+    !modelIdSchema.safeParse(id).success
+  )
+    return;
+  return {
+    model: {
+      ...baseModel({
+        providerId: input.provider.id,
+        id,
+        name,
+        sourceId: input.source.id,
+        observedAt: input.observedAt,
+      }),
+      description,
+    },
+    versionIds: [],
+  };
+}
+
+function pageModels(
+  input: Input,
+  { body, url }: LinkedBundle["documents"][number],
+  card: Card | undefined,
+  index?: LinkedBundle["index"],
+): PageModel[] {
   const markdown = geminiStudioMarkdown(body);
   const $ = load(markdown === undefined ? body : studioMarkup(markdown));
   const tables = $(".devsite-article-body table").filter(
     (_index, table) => property($, $(table), /(?:Model|Agent) code$/i) !== undefined,
   );
-  if (tables.length === 0) throw new Error("Gemini model page omitted its labeled code");
+  if (tables.length === 0) {
+    const fallback =
+      markdown === undefined && index ? shellModel(input, body, url, index) : undefined;
+    if (fallback !== undefined) return [fallback];
+    throw new Error("Gemini model page omitted its labeled code");
+  }
   const pageTitle = text($("h1.devsite-page-title").first().text());
   return tables.toArray().flatMap((element): PageModel[] => {
     const table = $(element);
@@ -2303,8 +2374,9 @@ export function parseGeminiCatalog(input: Input): ProviderModel[] {
     const path = new URL(page.url).pathname;
     for (const { model, versionIds: aliases } of pageModels(
       input,
-      page.body,
+      page,
       indexCards.get(path),
+      bundle.index,
     )) {
       capabilityPages.push({ model, document: page });
       if (models.has(model.model_id)) continue;
@@ -2327,7 +2399,7 @@ export function parseGeminiCatalog(input: Input): ProviderModel[] {
     const target = id ? models.get(id) : undefined;
     if (!target || versionIds.has(target.model_id)) continue;
     try {
-      const matches = pageModels(input, page.body, undefined).filter(
+      const matches = pageModels(input, page, undefined).filter(
         ({ model }) => model.model_id === id,
       );
       if (matches.length !== 1 || !matches[0]) {

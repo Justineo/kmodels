@@ -67,7 +67,10 @@ and follows official model cards. The migration serves template Markdown directl
 HTML no-script fallback. Decode template tables and Markdown cells in embedded HTML rows.
 Read the linked capability label and its adjacent support status together. Duration and timeout
 labels delimit token declarations without supplying token limits. Legacy HTML bundles remain
-replayable. Fixed
+replayable. If the linked AI Studio page is only its client shell with no Markdown payload, the
+index may supply identity, name, and description from a unique entry whose labeled model code
+matches its own exact model link. A rendered card still needs its labeled code. The index
+fallback does not supply capability flags, limits, modality directions, or routes. Fixed
 first-party companions provide lifecycle, changelog, Gemma identity, and Interactions routes. This
 source owns model identity and does not depend on the pricing page.
 
