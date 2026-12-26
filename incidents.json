@@ -63,18 +63,17 @@
         "index_relocation"
       ],
       "evidence": [
-        "572740e39b6b6550e9bb16b86750e29bb86bd43d74f1750374a73916ecf33e9e",
-        "29d39e57342dc542f04ca4ad9ac5435723fb846f09f2b743814c37b5bfa59408",
-        "784d907fdb9886aa91b490e50f6389ce077eef21521cdbb8a2916a320fc83317"
+        "1c45912da6ebcc49b1b9c2dab899c7fc8767536378ecbd7a8c6928cde90b4a87",
+        "8895c4d64435b61264794abd919d37e37c3c0c46644aefbc9c338c0479e66f34",
+        "3f8cb06e5a8d28841b7274ce08f4cc73996ab26d5b3fcf5e5e9c19ff051156e1"
       ],
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
-      "at": "2026-12-26T21:02:04.590Z",
-      "run": "52009468540",
-      "refresh": "52008103256",
-      "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "52009468540"
+      "at": "2026-12-26T22:02:26.406Z",
+      "run": "52016792554",
+      "refresh": "52015105937",
+      "state": "awaiting_publication",
+      "blocker": "published_consumer_unverified",
+      "next": "Verify the recovered catalog and public exports."
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -84,18 +83,17 @@
         "index_relocation"
       ],
       "evidence": [
-        "1f8faf0589ade72062da9423512bf5c8253e23c283d5e66af5e2c30c3633687c",
-        "f7d1031b6df85fb8ad25a7f24831ec5e793ca6657db57a5a0042e8d7fda11f48",
-        "784d907fdb9886aa91b490e50f6389ce077eef21521cdbb8a2916a320fc83317"
+        "f6240b7359700ec775dea1a2ddb57ca9b505f23a2a055f9e66057e76e09fccc6",
+        "7329062eadeccbd9cc501f82825c562f1972674f10e2501d0c5882f91540737c",
+        "3f8cb06e5a8d28841b7274ce08f4cc73996ab26d5b3fcf5e5e9c19ff051156e1"
       ],
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
-      "at": "2026-12-26T21:02:04.590Z",
-      "run": "52009468540",
-      "refresh": "52008103256",
-      "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "52009468540"
+      "at": "2026-12-26T22:02:26.406Z",
+      "run": "52016792554",
+      "refresh": "52015105937",
+      "state": "awaiting_publication",
+      "blocker": "published_consumer_unverified",
+      "next": "Verify the recovered catalog and public exports."
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -105,18 +103,17 @@
         "index_relocation"
       ],
       "evidence": [
-        "07bb45c669ea0007051bb4c40e9fd489ec629f8f7b419486915e9ab57b80bbdc",
-        "4261e655098db96e8396b58c6326b9aa427d6b2fde16afd94632336a59a460d2",
-        "784d907fdb9886aa91b490e50f6389ce077eef21521cdbb8a2916a320fc83317"
+        "b583d8afa1b3c22a56103fadecbdc54961b4b354827d85ea49c07d791e48bb24",
+        "63b51d13b310044e31a5ff7fb4bfbb948a5ad9a6b4ba47cdc153ae8b5ca0ae25",
+        "3f8cb06e5a8d28841b7274ce08f4cc73996ab26d5b3fcf5e5e9c19ff051156e1"
       ],
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
-      "at": "2026-12-26T21:02:04.590Z",
-      "run": "52009468540",
-      "refresh": "52008103256",
-      "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
-      "proof": "52009468540"
+      "at": "2026-12-26T22:02:26.406Z",
+      "run": "52016792554",
+      "refresh": "52015105937",
+      "state": "awaiting_publication",
+      "blocker": "published_consumer_unverified",
+      "next": "Verify the recovered catalog and public exports."
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -385,32 +382,16 @@
         }
       ],
       "evidence": [],
-      "blocker": "none",
+      "blocker": "missing_evidence",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation), provider_validation(provider_quarantined)",
-      "next": "The current source and its published exports recovered. Reopen on recurrence.",
-      "at": "2026-12-14T04:03:49.629Z",
-      "run": "49216719865",
-      "refresh": "49209568367",
+      "next": "Capture the missing reviewed input or provider context and replay it offline.",
+      "first_seen_at": "2026-12-26T22:02:26.406Z",
+      "recurrences": 1,
+      "at": "2026-12-26T22:02:26.406Z",
+      "run": "52016792554",
+      "refresh": "52015105937",
       "refresh_attempt": 1,
-      "state": "verified",
-      "proof": "49856219316",
-      "recovery": {
-        "kind": "source_recovery",
-        "id": "dbf814a27fa611b4ba5cce333bfabb5efa3e6bf2dede1ed5d2d22d1fc624c1e9",
-        "observation": "49216719865",
-        "run": "49856219316",
-        "at": "2026-12-16T17:02:15.749Z",
-        "source": "gemini-models",
-        "provider": "gemini",
-        "catalog_version": "ce9c9c7b20b27f9bdf7df3e3cf91ed24fd1b518bf273b6346f9624f727651c3f",
-        "source_hash": "d9e842618ded2c83cca6f09c9bccb153cfe244c146232223e418a93925441eee",
-        "assets": [
-          "fc2a5f284e7949f1a27fa59ff7fd1a52b3be4578118f5f678a4e4d74055051a9",
-          "c1e006d23852ced3ca4d01d264313f1f602d80b21421f71249c8bf4a7e154247",
-          "681ceba1cd1bfec3b79e0a8f1cb51a745b460edcd4f11a97c0c44ddc93b6515b",
-          "5e631343c41d4c50848c7a9feeb35ffb336127ae2bb6a5ae2512909baa0ead04"
-        ]
-      }
+      "state": "open"
     },
     "6cb8f8cef824268edac033af29735c4efdbac45be6ca3de2581d8daa928fb1d0": {
       "id": "6cb8f8cef824268edac033af29735c4efdbac45be6ca3de2581d8daa928fb1d0",
@@ -427,35 +408,19 @@
         }
       ],
       "evidence": [
-        "fbbaa7f02098ee93f93703e2d4673fc408c5ac57a4edabad4f457241b2b02507",
-        "68d0fb5c47d75fe510649ab5c1c97141c2211b9d3e091c3f677bcaf453fea72e"
+        "f67a54bd0024899241008b2603963f33ee6a6f06d5c34dea18db0b1ef7eaef1b",
+        "edc450eb8776c95866b4266e16eaf6abb6a6a984647e9dfafedb069a11b437ee"
       ],
-      "blocker": "none",
+      "blocker": "selected",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "The current source and its published exports recovered. Reopen on recurrence.",
-      "at": "2026-12-14T04:03:49.629Z",
-      "run": "49216719865",
-      "refresh": "49209568367",
+      "next": "Run offline repair and verify the published consumer.",
+      "first_seen_at": "2026-12-26T22:02:26.406Z",
+      "recurrences": 1,
+      "at": "2026-12-26T22:02:26.406Z",
+      "run": "52016792554",
+      "refresh": "52015105937",
       "refresh_attempt": 1,
-      "state": "verified",
-      "proof": "49856219316",
-      "recovery": {
-        "kind": "source_recovery",
-        "id": "6cb8f8cef824268edac033af29735c4efdbac45be6ca3de2581d8daa928fb1d0",
-        "observation": "49216719865",
-        "run": "49856219316",
-        "at": "2026-12-16T17:02:15.749Z",
-        "source": "gemini-models",
-        "provider": "gemini",
-        "catalog_version": "ce9c9c7b20b27f9bdf7df3e3cf91ed24fd1b518bf273b6346f9624f727651c3f",
-        "source_hash": "d9e842618ded2c83cca6f09c9bccb153cfe244c146232223e418a93925441eee",
-        "assets": [
-          "fc2a5f284e7949f1a27fa59ff7fd1a52b3be4578118f5f678a4e4d74055051a9",
-          "c1e006d23852ced3ca4d01d264313f1f602d80b21421f71249c8bf4a7e154247",
-          "681ceba1cd1bfec3b79e0a8f1cb51a745b460edcd4f11a97c0c44ddc93b6515b",
-          "5e631343c41d4c50848c7a9feeb35ffb336127ae2bb6a5ae2512909baa0ead04"
-        ]
-      }
+      "state": "open"
     },
     "b5db51b1bae01e0a939ce21899c4f82e63160b848c3dae61d98fdf19faf68402": {
       "id": "b5db51b1bae01e0a939ce21899c4f82e63160b848c3dae61d98fdf19faf68402",
@@ -16846,11 +16811,11 @@
       "blocker": "missing_evidence",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation)",
       "next": "Capture the missing reviewed input or provider context and replay it offline.",
-      "at": "2026-12-26T21:02:04.590Z",
       "first_seen_at": "2026-12-25T13:02:50.660Z",
       "recurrences": 0,
-      "run": "52009478412",
-      "refresh": "52008103256",
+      "at": "2026-12-26T22:02:26.406Z",
+      "run": "52016792554",
+      "refresh": "52015105937",
       "refresh_attempt": 1,
       "state": "open"
     },
