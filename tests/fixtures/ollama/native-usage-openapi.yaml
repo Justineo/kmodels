@@ -1,0 +1,97 @@
+openapi: 3.1.0
+components:
+  schemas:
+    GenerateResponse:
+      type: object
+      properties:
+        done:
+          type: boolean
+          description: Indicates whether generation has finished
+        prompt_eval_count:
+          type: integer
+          description: Number of input tokens in the prompt
+        prompt_eval_cached_count:
+          type: integer
+          description: Number of prompt tokens read from the cache
+        prompt_eval_duration:
+          type: integer
+          description: Time spent evaluating uncached prompt tokens in nanoseconds
+        eval_count:
+          type: integer
+          description: Number of output tokens generated in the response
+    GenerateStreamEvent:
+      type: object
+      properties:
+        done:
+          type: boolean
+          description: Indicates whether the stream has finished
+        prompt_eval_count:
+          type: integer
+          description: Number of input tokens in the prompt
+        prompt_eval_cached_count:
+          type: integer
+          description: Number of prompt tokens read from the cache
+        prompt_eval_duration:
+          type: integer
+          description: Time spent evaluating uncached prompt tokens in nanoseconds
+        eval_count:
+          type: integer
+          description: Number of output tokens generated in the response
+    ChatResponse:
+      type: object
+      properties:
+        done:
+          type: boolean
+          description: Indicates whether the chat response has finished
+        prompt_eval_count:
+          type: integer
+          description: Number of tokens in the prompt
+        prompt_eval_cached_count:
+          type: integer
+          description: Number of prompt tokens read from the cache
+        prompt_eval_duration:
+          type: integer
+          description: Time spent evaluating uncached prompt tokens in nanoseconds
+        eval_count:
+          type: integer
+          description: Number of tokens generated in the response
+    ChatStreamEvent:
+      type: object
+      properties:
+        done:
+          type: boolean
+          description: True for the final event in the stream
+        prompt_eval_count:
+          type: integer
+          description: Number of input tokens in the prompt
+        prompt_eval_duration:
+          type: integer
+          description: Time spent evaluating uncached prompt tokens in nanoseconds
+        eval_count:
+          type: integer
+          description: Number of output tokens generated in the response
+paths:
+  /api/generate:
+    post:
+      responses:
+        "200":
+          description: Generation responses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateResponse"
+            application/x-ndjson:
+              schema:
+                $ref: "#/components/schemas/GenerateStreamEvent"
+  /api/chat:
+    post:
+      responses:
+        "200":
+          description: Chat response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatResponse"
+            application/x-ndjson:
+              schema:
+                $ref: "#/components/schemas/ChatStreamEvent"

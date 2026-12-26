@@ -2,21 +2,29 @@ package middleware
 
 type ChatWriter struct{}
 
-func (w *ChatWriter) writeResponse(chatResponse api.ChatResponse) {
-	if chatResponse.Done {
-		finishChunk := openai.FinishChunk(w.id, chatResponse, w.toolCallSent)
-		if w.streamOptions != nil && w.streamOptions.IncludeUsage {
-			u := openai.ToUsage(chatResponse)
-			finishChunk.Usage = &u
-			finishChunk.Timings = openai.ToTimings(chatResponse.Metrics)
-			finishChunk.Choices = []openai.ChunkChoice{}
-			d, err := json.Marshal(finishChunk)
-			if err != nil {
-				return 0, err
+func (w *ChatWriter) writeResponse(data []byte) (int, error) {
+	var chatResponse api.ChatResponse
+	err := json.Unmarshal(data, &chatResponse)
+	if err != nil {
+		return 0, err
+	}
+	if w.stream {
+		if chatResponse.Done {
+			finishChunk := openai.FinishChunk(w.id, chatResponse, w.toolCallSent)
+			if w.streamOptions != nil && w.streamOptions.IncludeUsage {
+				u := openai.ToUsage(chatResponse)
+				finishChunk.Usage = &u
+				finishChunk.Timings = openai.ToTimings(chatResponse.Metrics)
+				finishChunk.Choices = []openai.ChunkChoice{}
+				d, err := json.Marshal(finishChunk)
+				if err != nil {
+					return 0, err
+				}
+				_, err = w.ResponseWriter.Write([]byte(fmt.Sprintf("data: %s\n\n", d)))
 			}
-			_, err = w.ResponseWriter.Write([]byte(fmt.Sprintf("data: %s\n\n", d)))
 		}
 	}
+	return len(data), nil
 }
 
 type CompleteWriter struct{}

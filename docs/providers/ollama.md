@@ -225,8 +225,18 @@ Native Generate and Chat responses expose:
 - `prompt_eval_cached_count`: input tokens read from cache;
 - `eval_count`: output tokens generated.
 
-Streaming native responses expose those fields only on the final `done: true` chunk. The same
-quantities are available through Ollama's OpenAI-compatible surfaces:
+Native stream usage is documented on the final `done: true` chunk. When the pinned native types
+document is absent, the linked HTTP 200 JSON response and NDJSON event schemas for each native
+POST operation can establish their integer usage fields alongside the usage guide. A stream
+schema must also expose a boolean `done`. The fallback does not override a present pinned
+document. The Chat NDJSON schema omits `prompt_eval_cached_count` without forbidding it. In that
+case, the linked Chat JSON schema establishes the integer field, the usage guide includes it in
+terminal usage, and the pinned Chat writer corroborates it by decoding streamed Chat response
+bytes and forwarding the optional field only when present. A conflicting schema or missing
+corroboration leaves the locator unknown. This is a wire mapping, not a guarantee that every
+terminal event includes a cache counter.
+
+The same kinds of quantities are available through Ollama's OpenAI-compatible surfaces:
 
 - Chat Completions and Completions non-stream responses use `usage.prompt_tokens`,
   `usage.prompt_tokens_details.cached_tokens`, and `usage.completion_tokens`.

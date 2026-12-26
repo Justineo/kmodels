@@ -15,6 +15,10 @@ interface Input {
 interface Contract {
   fact: Omit<SourcePricingInputFact, "source_ref">;
   requirements: readonly { url: string; markers: readonly RegExp[] }[];
+  nativeUsage?: {
+    schema: NativeOperation["response" | "stream"];
+    releaseMarkers: readonly RegExp[];
+  };
   openAiUsage?: { operation: OpenAiOperation; conversion: RegExp };
 }
 
@@ -27,6 +31,17 @@ const typesUrl = `${ollamaUsageSourceBase}/api/types.go`;
 const openaiUrl = `${ollamaUsageSourceBase}/openai/openai.go`;
 const responsesUrl = `${ollamaUsageSourceBase}/openai/responses.go`;
 const middlewareUrl = `${ollamaUsageSourceBase}/middleware/openai.go`;
+
+const nativeOperations = [
+  {
+    protocol: "generate",
+    path: "/api/generate",
+    response: "GenerateResponse",
+    stream: "GenerateStreamEvent",
+  },
+  { protocol: "chat", path: "/api/chat", response: "ChatResponse", stream: "ChatStreamEvent" },
+] as const;
+type NativeOperation = (typeof nativeOperations)[number];
 
 const openAiOperations = [
   {
@@ -47,12 +62,12 @@ const openAiOperations = [
 type OpenAiOperation = (typeof openAiOperations)[number];
 
 const contracts: readonly Contract[] = [
-  ...nativeContracts("generate", "/api/generate", "GenerateResponse"),
-  ...nativeContracts("chat", "/api/chat", "ChatResponse"),
+  ...nativeOperations.flatMap(nativeContracts),
   ...openAiOperations.flatMap(openAiContracts),
   ...responsesContracts(),
 ];
 const requiredUrls = new Set([
+  typesUrl,
   openaiUrl,
   ...contracts.flatMap(({ requirements }) => requirements.map(({ url }) => url)),
 ]);
@@ -64,25 +79,31 @@ export function extractOllamaPricingInputs(input: Input): SourcePricingInputFact
     if (body !== undefined)
       documents.set(url, body.replace(/\\([_$*])/g, "$1").replace(/\s+/g, " "));
   }
+  const nativeTypes = documents.get(typesUrl);
+  const openapi = input.documents.get(openapiUrl) ?? "";
   const openAiTypes = documents.get(openaiUrl);
-  const openApiUsage =
-    openAiTypes === undefined
-      ? openApiCompletionUsage(input.documents.get(openapiUrl) ?? "")
+  const middleware = input.documents.get(middlewareUrl) ?? "";
+  const nativeSchemaUsage =
+    nativeTypes === undefined
+      ? openApiNativeUsage(openapi, documents.get(usageUrl) ?? "", middleware, openAiTypes ?? "")
       : undefined;
+  const openApiUsage = openAiTypes === undefined ? openApiCompletionUsage(openapi) : undefined;
   const streamPaths = new Set(
     openAiOperations
-      .filter((operation) =>
-        hasCompletionUsageChunk(input.documents.get(middlewareUrl) ?? "", operation),
-      )
+      .filter((operation) => hasCompletionUsageChunk(middleware, operation))
       .map(({ path }) => path),
   );
   const facts = contracts.flatMap(
-    ({ fact, requirements, openAiUsage }): SourcePricingInputFact[] => {
+    ({ fact, requirements, nativeUsage, openAiUsage }): SourcePricingInputFact[] => {
       const present =
         requirements.every(({ url, markers }) => {
           const body = documents.get(url);
           return body !== undefined && markers.every((marker) => marker.test(body));
         }) &&
+        (nativeUsage === undefined ||
+          (nativeTypes === undefined
+            ? nativeSchemaUsage?.(nativeUsage.schema, fact) === true
+            : nativeUsage.releaseMarkers.every((marker) => marker.test(nativeTypes)))) &&
         (openAiUsage === undefined ||
           ((fact.channel !== "stream_event" || streamPaths.has(openAiUsage.operation.path)) &&
             (openAiTypes === undefined
@@ -146,36 +167,21 @@ function systemOneInput(input: Input): { facts: SourcePricingInputFact[]; expect
   };
 }
 
-function nativeContracts(
-  protocol: "chat" | "generate",
-  path: string,
-  responseType: "ChatResponse" | "GenerateResponse",
-): Contract[] {
+function nativeContracts(operation: NativeOperation): Contract[] {
   return [
+    ...nativeUsage(operation, "input_tokens", "prompt_eval_count", "PromptEvalCount"),
     ...nativeUsage(
-      protocol,
-      path,
-      responseType,
-      "input_tokens",
-      "prompt_eval_count",
-      "PromptEvalCount",
-    ),
-    ...nativeUsage(
-      protocol,
-      path,
-      responseType,
+      operation,
       "cached_input_tokens",
       "prompt_eval_cached_count",
       "PromptEvalCachedCount",
     ),
-    ...nativeUsage(protocol, path, responseType, "output_tokens", "eval_count", "EvalCount"),
+    ...nativeUsage(operation, "output_tokens", "eval_count", "EvalCount"),
   ];
 }
 
 function nativeUsage(
-  protocol: "chat" | "generate",
-  path: string,
-  responseType: "ChatResponse" | "GenerateResponse",
+  { protocol, path, response, stream }: NativeOperation,
   signal: "cached_input_tokens" | "input_tokens" | "output_tokens",
   field: string,
   goField: string,
@@ -183,21 +189,89 @@ function nativeUsage(
   const requirements = [
     { url: usageUrl, markers: [new RegExp(`\\b${field}\\b`)] },
     { url: openapiUrl, markers: [new RegExp(`${escapeRegExp(path)}:`)] },
-    {
-      url: typesUrl,
-      markers: [
-        new RegExp(`type ${responseType} struct \\{[\\s\\S]{0,3000}\\bMetrics\\b`),
-        new RegExp(`${goField}[^\n]*json:"${field}(?:,omitempty)?"`),
-      ],
-    },
+  ];
+  const releaseMarkers = [
+    new RegExp(`type ${response} struct \\{[\\s\\S]{0,3000}\\bMetrics\\b`),
+    new RegExp(`${goField}[^\n]*json:"${field}(?:,omitempty)?"`),
   ];
   return [
-    contract(`native.${protocol}.${signal}`, "response", `/${field}`, "success_only", requirements),
-    contract(`native.${protocol}.stream.${signal}`, "stream_event", `/${field}`, "terminal_only", [
-      ...requirements,
-      { url: usageUrl, markers: [/final chunk[^.]*done[^.]*true/i] },
-    ]),
+    {
+      ...contract(
+        `native.${protocol}.${signal}`,
+        "response",
+        `/${field}`,
+        "success_only",
+        requirements,
+      ),
+      nativeUsage: { schema: response, releaseMarkers },
+    },
+    {
+      ...contract(
+        `native.${protocol}.stream.${signal}`,
+        "stream_event",
+        `/${field}`,
+        "terminal_only",
+        [...requirements, { url: usageUrl, markers: [/final chunk[^.]*done[^.]*true/i] }],
+      ),
+      nativeUsage: { schema: stream, releaseMarkers },
+    },
   ];
+}
+
+function openApiNativeUsage(body: string, guide: string, middleware: string, openAiTypes: string) {
+  const schemaReader = openApiYamlSchemaReader(body);
+  const linkedSchemas = new Set(
+    nativeOperations.flatMap(({ path, response, stream }) => {
+      const content = ["paths", path, "post", "responses", "200", "content"];
+      return (
+        [
+          ["application/json", response],
+          ["application/x-ndjson", stream],
+        ] as const
+      ).flatMap(([mediaType, schema]) =>
+        schemaReference(yamlPath(body, [...content, mediaType, "schema"]), 16) === schema
+          ? [schema]
+          : [],
+      );
+    }),
+  );
+  // ChatWriter decodes a ChatResponse from the bytes sent to the stream writer before
+  // forwarding the optional cache counter. Use it to corroborate the usage guide, not as
+  // a substitute for the native operation and schemas.
+  const chatUsage = openAiTypes.match(
+    /\bfunc ToUsage\(r api\.ChatResponse\) Usage \{(.*?) return usage \}/,
+  )?.[1];
+  const chatCacheUsage =
+    linkedSchemas.has("ChatResponse") &&
+    schemaReader("ChatResponse", ["prompt_eval_cached_count"]).join() === "integer" &&
+    hasUndeclaredChatStreamCache(body) &&
+    /`prompt_eval_cached_count`: How many prompt tokens were read from the cache/i.test(guide) &&
+    /usage fields are included (?:as part of|in) the final chunk,? where `done` is `true`/i.test(
+      guide,
+    ) &&
+    hasCompletionUsageChunk(middleware, openAiOperations[0], true) &&
+    /if r\.Metrics\.PromptEvalCachedCount != nil \{ usage\.PromptTokensDetails = &PromptTokensDetails\{CachedTokens:\s*\*r\.Metrics\.PromptEvalCachedCount\} \}/.test(
+      chatUsage ?? "",
+    );
+  return (schema: NativeOperation["response" | "stream"], fact: Contract["fact"]): boolean =>
+    linkedSchemas.has(schema) &&
+    (fact.channel !== "stream_event" || schemaReader(schema, ["done"]).join() === "boolean") &&
+    (schemaReader(schema, [fact.locator.value.slice(1)]).join() === "integer" ||
+      (fact.key === "native.chat.stream.cached_input_tokens" && chatCacheUsage));
+}
+
+function hasUndeclaredChatStreamCache(body: string): boolean {
+  // The usage guide and pinned writer can fill an omission, not override an explicit schema.
+  const schema = yamlPath(body, ["components", "schemas", "ChatStreamEvent"]);
+  if (schema === undefined) return false;
+  const keys = schema.match(/^ {6}\S.*$/gm);
+  const properties = yamlBlock(schema, "properties", 6);
+  return (
+    keys?.length === 2 &&
+    keys.includes("      type: object") &&
+    properties !== undefined &&
+    !/^ {8}["']?prompt_eval_cached_count["']?:/m.test(properties)
+  );
 }
 
 function openAiContracts(operation: OpenAiOperation): Contract[] {
@@ -237,20 +311,37 @@ function openAiUsage(
 }
 
 // The JSON schema cannot establish when a usage chunk is emitted.
-function hasCompletionUsageChunk(body: string, { writer, converter }: OpenAiOperation): boolean {
+function hasCompletionUsageChunk(
+  body: string,
+  { writer, converter }: OpenAiOperation,
+  requireChatDecode = false,
+): boolean {
   const method = body.match(
     new RegExp(String.raw`^func \(w \*${writer}\) writeResponse\([^\n]+\n([\s\S]*?)^\}`, "m"),
   )?.[1];
   if (method === undefined) return false;
-  return new RegExp(
-    String.raw`^(\t+)if (\w+)\.Done \{\r?\n(?:\1\t[^\n]*\r?\n|\r?\n)*?` +
-      String.raw`\1\tif w\.streamOptions != nil && w\.streamOptions\.IncludeUsage \{\r?\n` +
-      String.raw`\1\t\tu := openai\.${converter}\(\2\)\r?\n\1\t\t(\w+)\.Usage = &u\r?\n` +
-      String.raw`(?:\1\t\t\3\.Timings = [^\n]+\r?\n)?\1\t\t\3\.Choices = \[\]openai\.\w+\{\}\r?\n` +
-      String.raw`\1\t\t(\w+), err := json\.Marshal\(\3\)\r?\n(?:\1\t\t[^\n]*\r?\n)*?` +
-      String.raw`\1\t\t_, err = w\.ResponseWriter\.Write\(\[\]byte\(fmt\.Sprintf\("data: %s\\n\\n", \4\)\)\)\r?$`,
-    "m",
-  ).test(method);
+  const terminal = method.match(
+    new RegExp(
+      String.raw`^(\t+)if (\w+)\.Done \{\r?\n(?:\1\t[^\n]*\r?\n|\r?\n)*?` +
+        String.raw`\1\tif w\.streamOptions != nil && w\.streamOptions\.IncludeUsage \{\r?\n` +
+        String.raw`\1\t\tu := openai\.${converter}\(\2\)\r?\n\1\t\t(\w+)\.Usage = &u\r?\n` +
+        String.raw`(?:\1\t\t\3\.Timings = [^\n]+\r?\n)?\1\t\t\3\.Choices = \[\]openai\.\w+\{\}\r?\n` +
+        String.raw`\1\t\t(\w+), err := json\.Marshal\(\3\)\r?\n(?:\1\t\t[^\n]*\r?\n)*?` +
+        String.raw`\1\t\t_, err = w\.ResponseWriter\.Write\(\[\]byte\(fmt\.Sprintf\("data: %s\\n\\n", \4\)\)\)\r?$`,
+      "m",
+    ),
+  );
+  const response = terminal?.[2];
+  return (
+    response !== undefined &&
+    (!requireChatDecode ||
+      (terminal?.[1] === "\t\t" &&
+        new RegExp(
+          String.raw`^\tvar ${response} api\.ChatResponse\r?\n\terr := json\.Unmarshal\(data, &${response}\)\r?\n` +
+            String.raw`[\s\S]*?^\tif w\.stream \{`,
+          "m",
+        ).test(method.slice(0, terminal.index))))
+  );
 }
 
 function openApiCompletionUsage(body: string) {

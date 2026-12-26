@@ -22,6 +22,131 @@ function source(kind: "ollama-library" | "ollama-cloud") {
 }
 
 it.each([
+  "types absent",
+  "noninteger generate response counter",
+  "detached chat response",
+  "no terminal guide",
+  "nonboolean generate stream done",
+  "contradictory pinned types",
+  "no chat wire decode",
+  "no chat cache forwarding",
+  "closed chat stream schema",
+  "contradictory chat stream field",
+  "explicit chat stream field",
+])("uses owned native usage witnesses: %s", async (witness) => {
+  let schema = await fixture("native-usage-openapi.yaml");
+  let guide = await fixture("usage.md");
+  let middleware = await fixture("openai-middleware.go");
+  let converter = await fixture("openai-types.go");
+  const lacksChatStreamCache = [
+    "detached chat response",
+    "no chat wire decode",
+    "no chat cache forwarding",
+    "closed chat stream schema",
+    "contradictory chat stream field",
+  ].includes(witness);
+  const missing = (key: string) => {
+    if (witness === "contradictory pinned types") return key.endsWith(".cached_input_tokens");
+    if (lacksChatStreamCache && key === "native.chat.stream.cached_input_tokens") return true;
+    switch (witness) {
+      case "noninteger generate response counter":
+        return key === "native.generate.input_tokens";
+      case "detached chat response":
+        return key.startsWith("native.chat.") && !key.includes(".stream.");
+      case "no terminal guide":
+        return key.includes(".stream.");
+      case "nonboolean generate stream done":
+        return key.startsWith("native.generate.stream.");
+      default:
+        return false;
+    }
+  };
+  if (witness === "noninteger generate response counter")
+    schema = schema.replace(
+      "prompt_eval_count:\n          type: integer",
+      "prompt_eval_count:\n          type: string",
+    );
+  if (witness === "detached chat response")
+    schema = schema.replace('/schemas/ChatResponse"', '/schemas/GenerateResponse"');
+  if (witness === "no terminal guide") guide = guide.replace("final chunk", "stream");
+  if (witness === "nonboolean generate stream done")
+    schema = schema.replace(
+      "type: boolean\n          description: Indicates whether the stream has finished",
+      "type: string\n          description: Indicates whether the stream has finished",
+    );
+  if (witness === "no chat wire decode" || witness === "explicit chat stream field")
+    middleware = middleware.replace(
+      "json.Unmarshal(data, &chatResponse)",
+      "json.Unmarshal(data, &other)",
+    );
+  if (witness === "no chat cache forwarding")
+    converter = converter.replace(
+      "CachedTokens: *r.Metrics.PromptEvalCachedCount",
+      "CachedTokens: 0",
+    );
+  if (witness === "closed chat stream schema")
+    schema = schema.replace(
+      "ChatStreamEvent:\n      type: object",
+      "ChatStreamEvent:\n      type: object\n      additionalProperties: false",
+    );
+  if (witness === "contradictory chat stream field" || witness === "explicit chat stream field")
+    schema = schema.replace(
+      "ChatStreamEvent:\n      type: object\n      properties:",
+      `ChatStreamEvent:
+      type: object
+      properties:
+        prompt_eval_cached_count:
+          type: ${witness === "explicit chat stream field" ? "integer" : "string"}`,
+    );
+  const documents = new Map([
+    ["https://docs.ollama.com/openapi.yaml", schema],
+    ["https://docs.ollama.com/api/usage.md", guide],
+    [`${ollamaUsageSourceBase}/middleware/openai.go`, middleware],
+    [`${ollamaUsageSourceBase}/openai/openai.go`, converter],
+  ]);
+  if (witness === "contradictory pinned types")
+    documents.set(
+      `${ollamaUsageSourceBase}/api/types.go`,
+      (await fixture("api-types.go")).replace("prompt_eval_cached_count", "future_cached_count"),
+    );
+  const sourceRef = "ollama-cloud-models";
+  const findings: string[] = [];
+  const inputs = extractOllamaPricingInputs({
+    documents,
+    sourceRef,
+    onFinding: ({ diagnostics }) => findings.push(...diagnostics.map(({ path }) => path)),
+  });
+  const expected = ["generate", "chat"].flatMap((protocol) =>
+    [
+      ["input_tokens", "prompt_eval_count"],
+      ["cached_input_tokens", "prompt_eval_cached_count"],
+      ["output_tokens", "eval_count"],
+    ].flatMap(([signal, field]) => [
+      {
+        key: `native.${protocol}.${signal}`,
+        channel: "response",
+        locator: { kind: "json_pointer", value: `/${field}` },
+        availability: "success_only",
+        source_ref: sourceRef,
+      },
+      {
+        key: `native.${protocol}.stream.${signal}`,
+        channel: "stream_event",
+        locator: { kind: "json_pointer", value: `/${field}` },
+        availability: "terminal_only",
+        source_ref: sourceRef,
+      },
+    ]),
+  );
+  const known = expected.filter(({ key }) => !missing(key));
+  expect(inputs).toHaveLength(known.length);
+  expect(inputs).toEqual(expect.arrayContaining(known));
+  expect(findings.filter((path) => path.startsWith("/pricing-inputs/native."))).toEqual(
+    expected.filter(({ key }) => missing(key)).map(({ key }) => `/pricing-inputs/${key}`),
+  );
+});
+
+it.each([
   "converter absent",
   "unreviewed cached counter",
   "local-only chat",
