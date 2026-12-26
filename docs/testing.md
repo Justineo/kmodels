@@ -10,6 +10,8 @@ Status: implemented
 - Adapter tests use reviewed files under `tests/fixtures/`. Exact IDs, values, ordering, and counts
   are appropriate here because the input is immutable until the fixture and its expected behavior
   are intentionally updated together.
+  Use the redacted evidence from the catalog fetcher to refresh Vertex inference fixtures.
+  The bundle loader rejects Google API key strings before parsing fixture JSON.
   Shared manifest tests check the extractor family and a positive revision. The repair gate
   compares the revision against the actual base so a provider repair can advance it independently.
 - Generated-data tests read the accepted catalog/pricing pair through
