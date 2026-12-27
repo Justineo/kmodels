@@ -42,6 +42,7 @@ import {
 } from "../catalog-review.ts";
 import {
   discoverWitnesses,
+  IneligibleReviewSource,
   pairedCatalog,
   pairedPricing,
   verifyWitnesses,
@@ -103,11 +104,25 @@ const evidenceMeta = z.object({
   source: z.url(),
   snapshot: snapshotSchema,
 });
-async function evidence(root: string, kind: ReviewKind, archived = false) {
+async function evidence(
+  root: string,
+  kind: ReviewKind,
+  archived?: { review: Review; packet: Packet },
+) {
   const dir = join(root, kind);
   const meta = evidenceMeta.parse(await json(join(dir, "result.json")));
-  if (meta.kind !== kind || meta.source !== auditCase(kind).guide)
-    throw Error("Audit scope mismatch");
+  if (meta.kind !== kind) throw Error("Audit scope mismatch");
+  if (archived) {
+    const { review, packet } = archived;
+    if (
+      packet.reservation.run !== review.run ||
+      sha256(packet.input) !== review.sample ||
+      reviewEvidence(meta.hashes, packet.catalog_evidence) !== review.evidence
+    )
+      throw Error("Review evidence changed");
+  }
+  if (meta.source !== auditCase(kind).guide)
+    throw new IneligibleReviewSource("Audit scope mismatch");
   async function body(key: keyof typeof meta.hashes) {
     const value = await readFile(join(dir, key), "utf8");
     if (sha256(value) !== meta.hashes[key]) throw Error("Changed deployment artifact: " + key);
@@ -144,7 +159,7 @@ async function evidence(root: string, kind: ReviewKind, archived = false) {
   if (subjects.length !== variants.size) throw Error("Duplicate public review model");
   const docs =
     isCatalogReview(kind) && meta.hashes.witnesses
-      ? verifyWitnesses(kind, guide, JSON.parse(await body("witnesses")))
+      ? verifyWitnesses(kind, guide, JSON.parse(await body("witnesses")), !!archived)
       : [];
   const claims = isCatalogReview(kind) ? corroborate(kind, guide, docs) : undefined;
   const gaps = claims ? identityGaps(claims, subjects) : [];
@@ -633,7 +648,11 @@ async function plan(root: string, history: string, out: string) {
       ).data;
       if (!meta || meta.kind !== kind || !matchesSnapshot(meta.snapshot, snapshot)) continue;
     }
-    const captured = await evidence(origin, kind);
+    const captured = await evidence(origin, kind).catch((error: unknown) => {
+      if (!fromSurvey || !(error instanceof IneligibleReviewSource)) throw error;
+      console.warn("Survey source no longer eligible", kind);
+    });
+    if (!captured) continue;
     const { support, claims } = captured;
     // Reuse the sealed sample for deterministic mismatches before funding a nomination.
     let priceData =
@@ -980,23 +999,19 @@ function due(f: Finding, now: number) {
       ((f.research?.length ?? 0) < 2 && now - Date.parse(f.followup.at) >= 86400000))
   );
 }
-export function pendingFollowup(reviews: Review[], now = Date.now()) {
+export function followupQueue(reviews: Review[], now = Date.now()) {
   return reviews
-    .filter(
-      (r) =>
-        r.state === "completed" &&
-        now - Date.parse(r.at) < 28 * 86400000 &&
-        r.findings.some((f) => due(f, now)),
-    )
-    .sort((a, b) => lastAttempt(a).localeCompare(lastAttempt(b)) || a.at.localeCompare(b.at))[0];
-  function lastAttempt(r: Review) {
-    return (
-      r.findings
-        .filter((f) => due(f, now))
-        .map((f) => f.followup?.at ?? "")
-        .sort()[0] ?? ""
-    );
-  }
+    .flatMap((review) => {
+      if (review.state !== "completed" || now - Date.parse(review.at) >= 28 * 86400000) return [];
+      const pending = review.findings.filter((f) => due(f, now));
+      if (!pending.length) return [];
+      const last = pending.map((f) => f.followup?.at ?? "").sort()[0] ?? "";
+      return [{ review, last, findings: pending.length }];
+    })
+    .sort((a, b) => a.last.localeCompare(b.last) || a.review.at.localeCompare(b.review.at));
+}
+export function pendingFollowup(reviews: Review[], now = Date.now()) {
+  return followupQueue(reviews, now)[0]?.review;
 }
 export function followupAttempts(review: Review, run: string | undefined, now = Date.now()) {
   const event = {
@@ -1019,9 +1034,16 @@ export function followupAttempts(review: Review, run: string | undefined, now = 
       }),
     }));
 }
-async function followup(review: Review, root: string, missing: boolean) {
+export async function followup(review: Review, root: string, missing: boolean) {
   const attempts = followupAttempts(review, process.env.GITHUB_RUN_ID);
-  if (missing) {
+  const packet = missing ? undefined : packetSchema.parse(await json(join(root, "packet.json")));
+  const captured =
+    packet &&
+    (await evidence(root, review.audit, { review, packet }).catch((error: unknown) => {
+      if (!(error instanceof IneligibleReviewSource)) throw error;
+      console.warn("Archived review source no longer eligible", review.run, review.audit);
+    }));
+  if (!packet || !captured) {
     // Rotate unavailable packets without claiming the current checks ran.
     await save(
       join(root, "followup.json"),
@@ -1029,14 +1051,6 @@ async function followup(review: Review, root: string, missing: boolean) {
     );
     return;
   }
-  const packet = packetSchema.parse(await json(join(root, "packet.json")));
-  const captured = await evidence(root, review.audit, true);
-  if (
-    packet.reservation.run !== review.run ||
-    sha256(packet.input) !== review.sample ||
-    reviewEvidence(captured.meta.hashes, packet.catalog_evidence) !== review.evidence
-  )
-    throw Error("Review evidence changed");
   let priceData: ReturnType<typeof captureReviewPrices> | undefined;
   let contexts: ReturnType<typeof archivedContexts> | undefined;
   const indexes = new Map<string, Promise<string>>();

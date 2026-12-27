@@ -203,6 +203,8 @@ export function inspectTargetReplayReadiness(
       );
     if (diagnostics.some((d) => d.path === "/pricing/explicit_duration") && !proof?.duration.length)
       contextErrors.push("Missing scoped duration prices");
+    if (diagnostics.some((d) => d.path === "/pricing/web_requests") && !proof?.web_requests)
+      contextErrors.push("Missing standalone web request pricing evidence");
   }
   return {
     targetSourceIds,
@@ -714,6 +716,20 @@ export function selectSelfHealTarget(
       continue;
     }
     const [candidate] = targetCandidates;
+    if (
+      candidate?.unavailable_dependencies &&
+      targetCandidates.length === 1 &&
+      !candidate.triggers
+    ) {
+      skipped.push({
+        ...scope,
+        reason: "acquisition_failure",
+        detail:
+          "Recapture the missing usage evidence before repairing input mappings: " +
+          candidate.unavailable_dependencies.join(", "),
+      });
+      continue;
+    }
     const retail = candidate?.pricing_obligations?.retail;
     if (
       sourceId === azureRetailSourceId &&
@@ -1138,6 +1154,7 @@ export function needsRefreshEvidence(report: unknown, provider?: string) {
   return catalogRepairCandidates(normalizeRefreshTelemetry(report)).some(
     (candidate) =>
       (!provider || candidate.provider_id === provider) &&
+      !(candidate.unavailable_dependencies && !candidate.triggers) &&
       !["source_acquisition_failure", "source_location_change", "source_response_limit"].includes(
         candidate.trigger,
       ) &&

@@ -75,6 +75,18 @@ const requiredUrls = new Set([
   ...contracts.flatMap(({ requirements }) => requirements.map(({ url }) => url)),
 ]);
 
+export function ollamaInputKeys(url: string) {
+  return contracts
+    .filter(
+      ({ requirements, nativeUsage, openAiUsage, fact }) =>
+        requirements.some((r) => r.url === url) ||
+        (nativeUsage && url === typesUrl) ||
+        (openAiUsage &&
+          (url === openaiUrl || (url === middlewareUrl && fact.channel === "stream_event"))),
+    )
+    .map(({ fact }) => fact.key);
+}
+
 export function extractOllamaPricingInputs(input: Input): SourcePricingInputFact[] {
   const documents = new Map<string, string>();
   for (const url of requiredUrls) {

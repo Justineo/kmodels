@@ -825,7 +825,7 @@ describe("DeepSeek adapters", () => {
     expect(manifest("deepseek")).not.toHaveProperty("supersededModelIds");
     const catalogSource = source("deepseek-catalog");
     expect(catalogSource).toMatchObject({
-      extractorVersion: "deepseek-catalog-v34",
+      extractorVersion: "deepseek-catalog-v35",
       fields: expect.arrayContaining(["api_endpoints", "pricing_inputs"]),
       linkedDocuments: {
         minDocuments: 0,
@@ -850,6 +850,7 @@ describe("DeepSeek adapters", () => {
         url: "https://api-docs.deepseek.com/zh-cn/quick_start/pricing/",
       },
       { id: "search-billing", url: "https://api-docs.deepseek.com/guides/search/" },
+      { id: "fetch-billing", url: "https://api-docs.deepseek.com/guides/fetch/" },
       { id: "messages", url: "https://api-docs.deepseek.com/api/create-message" },
       { id: "file-parsing", url: "https://api-docs.deepseek.com/guides/document_parsing.md" },
       { id: "ocr-billing", url: "https://api-docs.deepseek.com/guides/ocr.md" },

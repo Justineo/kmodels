@@ -203,8 +203,10 @@ calculated and the synchronous rate is not copied into Batch.
   ordinary prose and unrelated sections establish no lifecycle fact.
 - Malformed inventory rows, rate components, model cards, usage fields, and lifecycle references are
   isolated to the affected claim.
-- Missing model cards retain exact catalog identities. Missing usage companions retain numeric rates
-  but omit unsupported quantity methods.
+- Missing model cards retain exact catalog identities. Missing Chat, Completions, Batch or Python
+  SDK references affect only their endpoint, feature and usage claims. A missing SDK guide withholds
+  terminal stream mappings while supported response fields and fresh rates remain available. The
+  Prompt Caching guide qualifies the input tariff, so its absence retains the commercial partition.
 - Source conflicts choose the stronger exact structured observation and remain visible in pricing
   reconciliation.
 - A failed optional source never erases valid sibling facts. Provider snapshot preservation remains

@@ -1392,7 +1392,12 @@ export async function collectProvider(
             pricingReconciliationItems.push(item);
           },
           onPricingDependencyFailure: (url) => {
-            if (retainsPricingOnFailure(source)) invalidPricingDependencies.add(url);
+            if (!retainsPricingOnFailure(source)) return;
+            // A missing fixed companion may also be reported by the parser.
+            // Its failed request already establishes why the bundle is incomplete.
+            const fixed = source.linkedDocuments?.documents?.find((doc) => doc.url === url);
+            if (!fixed || !omittedPricingDependencies.has(source.id + "/" + fixed.id))
+              invalidPricingDependencies.add(url);
           },
         });
         azureRetailUnmatchedVersionMeters ??= parsedSource.azureRetailUnmatchedVersionMeters;
@@ -1444,7 +1449,7 @@ export async function collectProvider(
               observedAt,
               replayCatalogModels,
               priorRetail,
-              source.id === "dashscope-pricing" ? result.body : undefined,
+              { id: source.id, body: result.body },
             )
           : undefined;
       const contractSummary = contractFindings.summary();

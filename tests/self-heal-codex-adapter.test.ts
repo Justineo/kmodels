@@ -1431,7 +1431,9 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
     "defer failed formatter",
     "defer failed config sandbox",
   ] as const;
-  it.each(replayScenarios)("keeps candidate replay isolated: %s", async (scenario) => {
+  it.each(replayScenarios)("keeps candidate replay isolated: %s", runIsolatedReplay, 15_000);
+
+  async function runIsolatedReplay(scenario: (typeof replayScenarios)[number]) {
     const oversizedRequest = scenario === "accept oversized request patch";
     const truncatedReplay = scenario === "handoff truncated replay";
     const malformedBaseline = scenario === "defer malformed baseline";
@@ -1929,5 +1931,5 @@ describe("self-heal Codex adapter end-to-end isolation", () => {
       if (prevMaxUsd === undefined) delete process.env.SELF_HEAL_MAX_RUN_USD;
       else process.env.SELF_HEAL_MAX_RUN_USD = prevMaxUsd;
     }
-  });
+  }
 });

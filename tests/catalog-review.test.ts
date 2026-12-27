@@ -12,6 +12,7 @@ import { catalogCase, catalogKinds } from "../scripts/review-registry.ts";
 import { sha256 } from "../src/catalog/io.ts";
 import {
   discoverWitnesses,
+  IneligibleReviewSource,
   pairedCatalog,
   verifyWitnesses,
   witnessSamples,
@@ -50,6 +51,39 @@ it("derives discovery coverage and public source ownership from every registered
   );
   for (const k of catalogKinds)
     expect(reviewedPublicSource(catalogCase(k).source).access).toBe("public");
+});
+it("replays eligible archived links displaced by higher ranked companions without expanding acquisition", async () => {
+  const audit = "catalog_meta";
+  const spec = catalogCase(audit);
+  const guides = ["aa", "bb", "cc", "dd", "ee"].map((id) => `[Model ${id}](/models/${id})`);
+  const guide = ["# Model guides", ...guides].join("\n");
+  const reads: string[] = [];
+  const current = await discoverWitnesses(audit, guide, async ({ url }) => {
+    reads.push(url);
+    return url;
+  });
+  const old = {
+    url: new URL("/models/ee", spec.guide).href,
+    source: spec.source,
+    body: "Archived model",
+    hash: sha256("Archived model"),
+  };
+  expect(reads).toHaveLength(4);
+  expect(reads).not.toContain(old.url);
+  expect(() => verifyWitnesses(audit, guide, [old])).toThrow(IneligibleReviewSource);
+  expect(verifyWitnesses(audit, guide, [old], true)).toEqual([old]);
+  expect(() => verifyWitnesses(audit, guide, [...current, old], true)).toThrow();
+  for (const invalid of [
+    { url: new URL("/models/unlinked", spec.guide).href },
+    { url: "https://bad.invalid/models/ee" },
+    { source: "other" },
+  ])
+    expect(() => verifyWitnesses(audit, guide, [{ ...old, ...invalid }], true)).toThrow(
+      IneligibleReviewSource,
+    );
+  expect(() => verifyWitnesses(audit, guide, [{ ...old, body: "changed" }], true)).toThrow(
+    "Unbound first-party evidence",
+  );
 });
 it("discovers new links and cross-checks an unseen field without any correct baseline row", async () => {
   const guide = [

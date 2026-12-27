@@ -30,6 +30,7 @@ import {
 import { discoverEvidenceFiles, selectSelfHealTarget } from "../scripts/self-heal/triage.ts";
 import { captureAcquisition, replayAcquisition } from "../src/catalog/transport/repair-replay.ts";
 import { xaiInferenceBundle } from "./xai-inference-fixture.ts";
+import { ollamaInferenceFixtures } from "./ollama-inference-fixture.ts";
 
 const transport = vi.hoisted(() => {
   const failures = new Map<string, { code: number | string; stderr: string; message?: string }>();
@@ -1279,6 +1280,95 @@ it("keeps endpoint discovery for batch IDs when the Vercel batch guide is unavai
     ),
   ).toBe(true);
 });
+
+function respondOk(url: string, body: string) {
+  transport.responses.set(url, [`HTTP/1.1 200 OK\r\n\r\n${body}`]);
+}
+
+it.each(["python-sdk-readme", "accounting", "prompt-caching"])(
+  "limits a Cerebras %s outage to the claims that need it",
+  async (missing) => {
+    const manifest = manifests.find(({ provider }) => provider.id === "cerebras");
+    const source = manifest?.sources.find(({ id }) => id === "cerebras-catalog");
+    if (!manifest || !source) throw new Error("Missing Cerebras catalog");
+    const fixture = (file: string) =>
+      readFile(new URL(`./fixtures/cerebras/${file}`, import.meta.url), "utf8");
+    const catalog = linkedBundleSchema.parse(
+      JSON.parse(await fixture("inference-current-catalog.json")),
+    );
+    respondOk(source.url, catalog.index.body);
+    for (const { url, body } of catalog.documents) respondOk(url, body);
+    const docs = "https://inference-docs.cerebras.ai";
+    if (missing !== "prompt-caching")
+      respondOk(`${docs}/capabilities/prompt-caching.md`, await fixture("cache.md"));
+    if (missing === "python-sdk-readme") {
+      respondOk(`${docs}/api-reference/chat-completions.md`, await fixture("chat-completions.md"));
+      respondOk(`${docs}/api-reference/completions`, await fixture("completions-rendered.html"));
+      respondOk(`${docs}/capabilities/batch.md`, await fixture("batch.md"));
+    }
+    const result = await collectProvider(
+      { ...manifest, sources: [source] },
+      undefined,
+      { sources: {} },
+      "2026-10-30T18:50:00.000Z",
+    );
+    if (missing === "prompt-caching") {
+      expect(result.attempt.pricing).toMatchObject({
+        failure_code: "source_unavailable",
+        message: expect.stringContaining("cerebras-catalog/prompt-caching"),
+      });
+      return;
+    }
+    expect(result.attempt.pricing).toEqual({ outcome: "accepted" });
+    const inputs = result.pricingReplaySources?.flatMap((s) => s.pricing_inputs ?? []);
+    expect(inputs).toHaveLength(missing === "python-sdk-readme" ? 8 : 0);
+    expect(inputs?.some((input) => input.channel === "stream_event")).toBe(false);
+    expect(
+      result.pricing?.books.some((book) =>
+        book.scope.model_refs?.includes("cerebras/gpt-oss-120b"),
+      ),
+    ).toBe(true);
+  },
+);
+
+it.each(["accounting", "pricing", "lifecycle"])(
+  "isolates missing Ollama accounting documents from commercial dependencies (%s)",
+  async (missing) => {
+    const manifest = manifests.find(({ provider }) => provider.id === "ollama");
+    if (!manifest) throw new Error("Missing Ollama manifest");
+    const { cloud, library } = await ollamaInferenceFixtures();
+    respondOk("https://ollama.com/library", library);
+    respondOk("https://ollama.com/api/tags", JSON.stringify(cloud.list));
+    respondOk(cloud.catalog.url, cloud.catalog.body);
+    for (const { url, body } of cloud.documents)
+      if (missing !== "pricing" || url !== "https://ollama.com/pricing") respondOk(url, body);
+    if (missing !== "lifecycle")
+      respondOk(
+        "https://docs.ollama.com/cloud/model-lifecycle.md",
+        await readFile(new URL("./fixtures/ollama/lifecycle-current.txt", import.meta.url), "utf8"),
+      );
+    const result = await collectProvider(
+      manifest,
+      undefined,
+      { sources: {} },
+      "2026-10-30T18:50:00.000Z",
+    );
+    expect(result.attempt.outcome).toBe("accepted");
+    if (missing !== "accounting") {
+      expect(result.attempt.pricing).toMatchObject({
+        outcome: "failed",
+        failure_code: "source_unavailable",
+        message: expect.stringContaining(`ollama-cloud-models/${missing}`),
+      });
+      return;
+    }
+    expect(result.attempt.pricing).toEqual({ outcome: "accepted" });
+    expect(
+      result.pricing?.books.some((book) => book.scope.model_refs?.includes("ollama/kimi-k3")),
+    ).toBe(true);
+    expect(result.warnings).toContainEqual(expect.objectContaining({ code: "source_partial" }));
+  },
+);
 
 it("keeps a malformed Ollama list visible when the independent HTML inventory succeeds", async () => {
   const source: SourceManifest | undefined = manifests

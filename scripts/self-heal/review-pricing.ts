@@ -15,7 +15,11 @@ import { documentRows, isScoped } from "../catalog-review.ts";
 import type { ReviewKind } from "../semantic-contract.ts";
 
 type Snapshot = { generatedAt: string; coreCatalogVersion: string };
-export function priceLookup(provider: string, prices: string, parsed: InferencePriceMapping) {
+export function reviewPricePartition(
+  provider: string,
+  prices: string,
+  parsed: InferencePriceMapping,
+) {
   // Unknown IDs have no result-level freshness. Verify the actual provider partition first.
   const partition = createPricingSnapshot(JSON.parse(prices));
   const { providers, snapshot } = partition.data;
@@ -23,14 +27,20 @@ export function priceLookup(provider: string, prices: string, parsed: InferenceP
   if (
     providers.length !== 1 ||
     owner?.provider_id !== provider ||
-    owner.publication !== "fresh" ||
-    owner.observed_at !== snapshot.generatedAt
+    (owner.publication === "fresh" && owner.observed_at !== snapshot.generatedAt)
   )
     throw Error("Missing or stale public price partition");
-  return prepareInferencePriceLookup(partition, {
+  const { lookup } = prepareInferencePriceLookup(partition, {
     ...parsed,
     rules: parsed.rules.filter((r) => r.provider_id === provider),
-  }).lookup;
+  });
+  // Validate the mapping even for retained data, but never expose its rates as evidence.
+  return owner.publication === "retained" ? { retained: owner, snapshot } : { lookup };
+}
+export function priceLookup(provider: string, prices: string, parsed: InferencePriceMapping) {
+  const { lookup } = reviewPricePartition(provider, prices, parsed);
+  if (!lookup) throw Error("Missing or stale public price partition");
+  return lookup;
 }
 // Unqualified text-model rates describe ordinary requests.
 export function tokenQuote(guide: string, id: string) {

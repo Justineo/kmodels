@@ -512,6 +512,8 @@ const replaySummarySchema = z.object({
   models: z.array(z.unknown()),
   pricing_obligations: pricingObligationsSchema.optional(),
   normalized_durations: z.array(z.string().regex(/^[0-9a-f]{64}$/)).default([]),
+  web_requests_verified: z.boolean().optional(),
+  rejected_pricing_documents: z.number().int().nonnegative().optional(),
   assembly: z
     .object({
       outcome: z.enum(["accepted", "rejected", "not_configured"]),
@@ -557,6 +559,10 @@ function matchesPricingObligations(
     (target) =>
       (!target.pricing_obligations ||
         isDeepStrictEqual(summary.pricing_obligations, target.pricing_obligations)) &&
+      (!target.pricing_obligations?.web_requests ||
+        (summary.source_id === "deepseek-catalog" &&
+          summary.web_requests_verified === false &&
+          target.source_hash === summary.source_hash)) &&
       (!target.repair_subjects_sha256 ||
         summary.reconciliation?.repair_subjects_sha256 === target.repair_subjects_sha256),
   );
@@ -1298,6 +1304,18 @@ export function evaluateBeforeAfterReplay(params: {
   const baselineSummary = parsedBaseline.summary;
 
   const required = baselineSummary.pricing_obligations?.duration ?? [];
+  if (
+    baselineSummary.pricing_obligations?.web_requests &&
+    (!baselineSummary.source_hash ||
+      candidateSummary.source_hash !== baselineSummary.source_hash ||
+      candidateSummary.web_requests_verified !== true ||
+      candidateSummary.rejected_pricing_documents !== 0)
+  )
+    return {
+      ok: false,
+      reason:
+        "Restore both standalone tariffs and dated server-tool exemptions on the same capture",
+    };
   if (!matchesPricingObligations(baselineSummary, matchingCandidates))
     return { ok: false, reason: "Baseline did not reproduce the exact pricing obligations" };
   // A preserved price cell is already an observed charge. Dropping the cell

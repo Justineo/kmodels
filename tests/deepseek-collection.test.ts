@@ -2,6 +2,9 @@ import { readFile } from "node:fs/promises";
 import { deepseekBundle as catalogBundle } from "./deepseek-fixture.ts";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { collectProvider, pricingCompilationEntries } from "../src/catalog/collector.ts";
+import { selectSelfHealTarget } from "../scripts/self-heal/triage.ts";
+import { evaluateBeforeAfterReplay } from "../scripts/self-heal/gate.ts";
+import { replayCatalogEvidence } from "../scripts/replay-catalog-evidence.ts";
 import { fetchSource } from "../src/catalog/fetch.ts";
 import { manifests, type ProviderManifest } from "../src/catalog/manifests.ts";
 import { sha256 } from "../src/catalog/io.ts";
@@ -37,6 +40,133 @@ async function fixture(name: string): Promise<string> {
 }
 
 describe("DeepSeek commercial dependency isolation", () => {
+  it("captures persistent service drift and requires restored billing evidence on replay", async () => {
+    const manifest = manifests.find((m) => m.provider.id === "deepseek");
+    const source = manifest?.sources.find((s) => s.id === "deepseek-catalog");
+    if (!manifest || !source) throw Error("Missing DeepSeek catalog");
+    const bundle = await catalogBundle(source);
+    // Align the fixture's two independent inventory disagreements to isolate billing.
+    for (const doc of bundle.documents) {
+      if (doc.url.endsWith("/create-completion"))
+        doc.body = doc.body.replace(
+          "<code>deepseek-v4-pro",
+          "<code>deepseek-v4-flash</code>, <code>deepseek-v4-pro",
+        );
+      if (doc.url.endsWith("/list-models"))
+        doc.body = doc.body.replace(
+          '{"id":"deepseek-v4-pro"',
+          '{"id":"deepseek-v4-flash-vision-exp","object":"model","owned_by":"deepseek"},{"id":"deepseek-v4-pro"',
+        );
+    }
+    const original = JSON.stringify(bundle);
+    const guide = bundle.documents.find((doc) => doc.url.includes("/guides/search/"));
+    if (!guide) throw Error("Missing search guide");
+    guide.body = guide.body.replace("non-empty", "empty");
+    const body = JSON.stringify(bundle);
+    const hash = sha256(body);
+    vi.mocked(fetchSource).mockResolvedValue({
+      body,
+      contentHash: hash,
+      etag: undefined,
+      lastModified: undefined,
+      dependencies: [],
+    });
+    const selected: ProviderManifest = { ...manifest, sources: [source] };
+    const prior = await collectProvider(selected, undefined, { sources: {} }, previousAt);
+    const next = await collectProvider(
+      selected,
+      core(prior, previousAt),
+      { sources: {} },
+      currentAt,
+    );
+    expect(next.attempt.sources[0]).toMatchObject({ outcome: "unchanged", content_hash: hash });
+    const report = {
+      schema_version: 2,
+      generated_at: currentAt,
+      providers: [{ provider_id: "deepseek", signals: [], attempt: next.attempt }],
+    };
+    const sourceId = source.id;
+    const select = (source_hash: string) =>
+      selectSelfHealTarget(report, [], {
+        requireSourceEvidence: true,
+        evidenceFiles: [
+          { source_id: sourceId, source_hash, sha256: hash, relative_path: "capture.json.gz" },
+        ],
+      });
+    expect(select(sha256(original)).status).toBe("idle");
+    const { target, skipped_providers } = select(hash);
+    expect(skipped_providers).toMatchObject([{ reason: "missing_evidence" }]);
+    if (!target) throw Error("Missing service repair");
+    expect(target.candidates[0]).toMatchObject({
+      source_hash: hash,
+      pricing_obligations: { web_requests: true },
+      diagnostics: [expect.objectContaining({ path: "/pricing/web_requests" })],
+    });
+    const replay = (value: string) =>
+      replayCatalogEvidence(sourceId, {
+        source_id: sourceId,
+        source_url: source.url,
+        scope: "source",
+        body: value,
+        source_hash: sha256(value),
+        observed_at: currentAt,
+      });
+    const baseline = replay(body);
+    expect(baseline.rejected_pricing_documents).toBe(1);
+    expect(baseline.web_requests_verified).toBe(false);
+    const output = (summary: unknown) => ({
+      status: 0,
+      stdout: JSON.stringify(summary),
+      stderr: "",
+    });
+    const compare = (candidate: unknown) =>
+      evaluateBeforeAfterReplay({
+        sourceId,
+        targetCandidates: target.candidates,
+        baseline: output(baseline),
+        candidate: output(candidate),
+      });
+    const restored = replay(original);
+    expect(restored.rejected_pricing_documents).toBe(0);
+    expect(restored.web_requests_verified).toBe(true);
+    const repaired = { ...restored, source_hash: hash };
+    expect(compare(repaired)).toEqual({ ok: true });
+    expect(compare(restored).ok).toBe(false);
+    expect(compare({ ...repaired, web_requests_verified: false }).ok).toBe(false);
+    expect(compare({ ...repaired, rejected_pricing_documents: 1 }).ok).toBe(false);
+    bundle.documents = bundle.documents.filter((doc) => doc !== guide);
+    const missing = replay(JSON.stringify(bundle));
+    expect(missing.pricing_obligations).toBeUndefined();
+    expect(missing.web_requests_verified).toBeUndefined();
+    const incomplete = JSON.stringify(bundle);
+    vi.mocked(fetchSource).mockResolvedValue({
+      body: incomplete,
+      contentHash: sha256(incomplete),
+      etag: undefined,
+      lastModified: undefined,
+      dependencies: [],
+      dependencyFailures: [
+        {
+          dependency_id: sourceId + "/search-billing",
+          impact: "bundle",
+          outcome: "fetch_failed",
+          http_status: 503,
+          message: "HTTP 503",
+        },
+      ],
+    });
+    const outage = await collectProvider(selected, undefined, { sources: {} }, currentAt);
+    expect(outage.pricingFailure).toBe("source_unavailable");
+    expect(
+      selectSelfHealTarget(
+        {
+          ...report,
+          providers: [{ provider_id: "deepseek", signals: [], attempt: outage.attempt }],
+        },
+        [],
+      ).status,
+    ).toBe("idle");
+  });
   it.each(["fetch", "parse"])(
     "keeps lifecycle %s failure local to the optional update overlay",
     async (failure) => {

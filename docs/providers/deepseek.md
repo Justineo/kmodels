@@ -46,10 +46,10 @@ The fetch bundle includes companions for catalog and rate-book fields:
   support when the catalog table has no Vision row;
 - the public [Lists Models](https://api-docs.deepseek.com/api/list-models) example as a second
   current-inventory witness and typed, exact token-limit evidence; and
-- the [Search & Fetch guide](https://api-docs.deepseek.com/guides/search/) for successful-request
-  qualification and the distinction between direct client API calls and model-triggered
-  server-side search. The English and Chinese price pages own amounts and the "Search & Fetch API
-  Pricing" / "Search 与 Fetch API 价格" sections; the guide's repeated prices do not replace them.
+- [Web Search](https://api-docs.deepseek.com/guides/search/) and
+  [Web Fetch](https://api-docs.deepseek.com/guides/fetch/) for each operation's successful
+  request criteria. Web Search also distinguishes direct clients from model-triggered tools.
+  The English and Chinese price pages own the amounts.
 
 Both price pages date the server-side exemption to November 18, 2026 at noon in Beijing
 (04:00 UTC). Current standalone amounts apply only to direct successful requests. The server-tool
@@ -166,32 +166,31 @@ not pricing or catalog identity.
 Search and Fetch have independent provider-service books, with no inferred model compatibility.
 Each book has one public offer with separate operation conditions for direct API calls and
 model-triggered server tools. Direct calls have one request tariff per billing currency.
-The guide states that a standalone
-request is billable only when it returns a result, and that searches calling the Search and Fetch
-APIs directly from the client are billed at the same prices (for example DeepSeek Harness with the
-DeepSeek Search API as the web search provider, and Codex Alpha Search). The linked Codex
-integration page describes the Alpha Search client feature but defers supported operations and
-billing to this guide, so it establishes no separate tariff. The parser requires those exact
-guide sentences, so a different client scope or any rounding of the qualification is rejected as
-contract drift instead of being silently priced. The guide's repeated amounts never replace the
-price pages' cells. These service rates do not inherit model Peak/Off-peak periods.
+The Search guide names DeepSeek Harness with the DeepSeek Search API selected and Codex Alpha
+Search as direct clients. These examples apply only to Search in the separate guides. Fetch
+has its own Billing section and charge evidence. The parser checks the complete prose of both
+sections. A missing guide prevents fresh pricing. Repeated amounts in the guides never replace
+the price pages' cells. These service rates do not inherit model Peak/Off-peak periods.
 
 The English `Search & Fetch API Pricing` and Chinese `Search 与 Fetch API 价格` sections own the
 amounts. Each publishes one `Item | Unit | Price` table (`项目 | 计费单位 | 价格`) with a
-`Search API (text)` row (`Search API（文字）`) and a `Fetch API` row, each at
-`Per 1,000 successful requests` (`每 1,000 次成功请求`). The section heading, column headers, row
-labels and units are the contract: the retired `Web Search & Fetch Pricing` heading, `Search
-(text, image)` row and `Per 1,000 searches` unit are rejected rather than reused, because a renamed
-or re-headed section may have changed its billing basis. Both pages date the exemption for
-model-triggered server-side search and web fetch; the parser cross-checks the English and Chinese
+`Search API (text and image search)` row (`Search API（文本与图片搜索）`) and a `Fetch API` row,
+each at `Per 1,000 successful requests` (`每 1,000 次成功请求`). Archived combined-guide
+captures require the matching text-only labels `Search API (text)` and `Search API（文字）`,
+the combined qualification and the corresponding introductions on both price pages.
+Mixing editions or substituting a per-search unit changes the billing contract.
+Both pages date the exemption for model-triggered server-side search and web fetch.
+The parser cross-checks the English and Chinese
 statements and records drift if they disagree. Both reviewed wordings distinguish the free
 server-side tool call from billable model tokens, including results appended to context.
 The complete billing prose must agree across each owned section. A later per-call fee or
 exception in the same section invalidates the exemption even when the original sentence remains.
 
 Both services charge per successful request, independently of the number of search results.
-Search requires HTTP 200 and a non-empty results array; Fetch requires HTTP 200 with page content.
-Failures, empty search results and timeouts are not billable. Consumers supply these precisely
+Search requires HTTP 200 and a non-empty results array. Text and image search share a price.
+Failure before image search begins, including an invalid query image, incurs no charge.
+Fetch requires HTTP 200 with page content. Failures, empty search results and timeouts are
+not billable. Consumers supply these precisely
 qualified request counts. A results-array length, generated token count or emitted tool-call event
 cannot substitute for a billable request count. No response counter or model association is guessed.
 

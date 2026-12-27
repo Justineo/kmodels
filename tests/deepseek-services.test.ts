@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { parseSource } from "../src/catalog/adapters.ts";
 import { manifests, type SourceManifest } from "../src/catalog/manifests.ts";
 import { assembleParsedProviderPricing } from "../src/catalog/pricing-adapter.ts";
+import { auditSourcePrices } from "../src/catalog/pricing-audit.ts";
 import { catalogSchema } from "../src/catalog/schema.ts";
 import { capturePricingReplaySources } from "../src/catalog/pricing-compilation.ts";
 import { websitePublication } from "../src/catalog/website-data.ts";
@@ -48,9 +49,28 @@ async function nativeBundle() {
     ],
   };
 }
-async function parsed(change?: (bundle: Awaited<ReturnType<typeof nativeBundle>>) => void) {
+type Bundle = Awaited<ReturnType<typeof nativeBundle>>;
+async function splitGuides(bundle: Bundle) {
+  const cny = bundle.documents.find((doc) => doc.url.includes("/zh-cn/"));
+  const search = bundle.documents.find((doc) => doc.url.includes("/guides/search/"));
+  if (!cny || !search) throw Error("Missing DeepSeek pricing documents");
+  bundle.index.body = bundle.index.body
+    .replace("Search API (text)", "Search API (text and image search)")
+    .replace("Search &amp; Fetch</a>.", "Web Search</a> and Web Fetch.");
+  cny.body = cny.body
+    .replace("Search API（文字）", "Search API（文本与图片搜索）")
+    .replace("网页搜索与抓取", "网页搜索 与 网页抓取");
+  search.body = await fixture("web-search-billing");
+  const fetch = {
+    url: "https://api-docs.deepseek.com/guides/fetch/",
+    body: await fixture("web-fetch-billing"),
+  };
+  bundle.documents.push(fetch);
+  return { cny, search, fetch };
+}
+async function parsed(change?: (bundle: Bundle) => void | Promise<void>) {
   const bundle = await nativeBundle();
-  change?.(bundle);
+  await change?.(bundle);
   const diagnostics: PricingReconciliationItem[] = [],
     findings: SourceContractEvidence[] = [],
     failures: string[] = [];
@@ -63,10 +83,12 @@ async function parsed(change?: (bundle: Awaited<ReturnType<typeof nativeBundle>>
     onPricingReconciliation: (item) => diagnostics.push(item),
     onPricingDependencyFailure: (url) => failures.push(url),
   });
-  return { result, diagnostics, findings, failures };
+  return { result, diagnostics, findings, failures, bundle };
 }
-async function compiled() {
-  const { result, failures } = await parsed();
+async function compiled(split = false) {
+  const { result, failures } = await parsed(async (bundle) => {
+    if (split) await splitGuides(bundle);
+  });
   expect(failures).toEqual([]);
   const partition = assembleParsedProviderPricing(
     "deepseek",
@@ -113,6 +135,87 @@ async function compiled() {
   return { partition, core, pricing };
 }
 describe("DeepSeek native Search and Fetch charges", () => {
+  it("requires the original quotes, signals and exemptions even when model prices remain intact", async () => {
+    const { result, bundle } = await parsed(async (bundle) => {
+      await splitGuides(bundle);
+    });
+    const verify = () =>
+      auditSourcePrices(result, () => {}, observedAt, undefined, undefined, {
+        id: source.id,
+        body: JSON.stringify(bundle),
+      }).web;
+    expect(verify()).toBe(true);
+    for (const service of result.commercial_facts ?? []) {
+      for (const rate of service.price_facts) {
+        const price = rate.price;
+        rate.price = "123";
+        expect(verify()).toBe(false);
+        rate.price = price;
+        const binding = rate.charge_binding;
+        delete rate.charge_binding;
+        expect(verify()).toBe(false);
+        if (binding) rate.charge_binding = binding;
+      }
+      for (const state of service.state_facts ?? []) {
+        const from = state.conditions.effective_from;
+        delete state.conditions.effective_from;
+        expect(verify()).toBe(false);
+        if (from) state.conditions.effective_from = from;
+      }
+    }
+    expect(verify()).toBe(true);
+    bundle.documents.pop();
+    expect(verify()).toBeUndefined();
+  });
+  it("binds image and text search to the Search rule and page content to the Fetch rule", async () => {
+    const { result, failures, diagnostics } = await parsed(async (bundle) => {
+      await splitGuides(bundle);
+    });
+    expect(failures).toEqual([]);
+    expect(diagnostics.filter((d) => d.disposition === "unresolved")).toEqual([]);
+    const requests = result.commercial_facts?.filter((f) => f.offer_key === "standalone");
+    expect(requests).toHaveLength(2);
+    for (const { resource_key, price_facts } of requests ?? []) {
+      expect(price_facts.map(({ currency, price }) => [currency, price])).toEqual([
+        ["USD", "0.75"],
+        ["CNY", "5"],
+      ]);
+      const search = resource_key === "web-search";
+      for (const { charge_binding } of price_facts) {
+        const proof = charge_binding?.observations[0];
+        expect(proof?.locator.value).toBe(
+          `https://api-docs.deepseek.com/guides/${search ? "search" : "fetch"}/#billing`,
+        );
+        expect(proof?.raw.fragment).toContain(
+          search ? "Text search and image search" : "HTTP 200 and page content",
+        );
+      }
+    }
+  });
+  it.each(["absent", "qualification", "image", "currency"])(
+    "rejects incomplete split billing evidence (%s)",
+    async (failure) => {
+      const { failures, diagnostics, result } = await parsed(async (bundle) => {
+        const { fetch, search, cny } = await splitGuides(bundle);
+        if (failure === "absent") bundle.documents.pop();
+        if (failure === "qualification")
+          fetch.body = fetch.body.replace("and page content", "or page content");
+        if (failure === "image")
+          search.body = search.body.replace("share the same price", "have separate prices");
+        if (failure === "currency") cny.body = cny.body.replace("文本与图片搜索", "文字");
+      });
+      expect(failures).toHaveLength(1);
+      expect(result.commercial_facts ?? []).toEqual([]);
+      expect(diagnostics).toContainEqual(
+        expect.objectContaining({
+          reason_code:
+            failure === "absent"
+              ? "commercial_source_unavailable"
+              : "commercial_source_contract_drift",
+        }),
+      );
+    },
+  );
   it("keeps standalone services independent of model compatibility and generation quantities", async () => {
     const { result, failures } = await parsed();
     expect(failures).toEqual([]);
@@ -206,80 +309,86 @@ describe("DeepSeek native Search and Fetch charges", () => {
       ),
     ).toBe(true);
   });
-  it("presents the metered request tariff and the dated server-side exemption through the shared website timeline", async () => {
-    const { core, pricing } = await compiled();
-    const website = websitePublication(core, pricing, "b".repeat(64));
-    expect(website.catalog.providers[0]?.pricing_coverage.standalone_resources).toBe(2);
-    const resources = website.providerPricing.flatMap((chunk) => chunk.resources);
-    expect(resources.map((resource) => resource.title).sort()).toEqual(["Web Fetch", "Web Search"]);
-    for (const resource of resources) {
-      expect(resource.offers).toHaveLength(1);
-      const server = resource.offers[0];
-      if (server === undefined) throw new Error("Missing scoped server-tool presentation");
-      const ref = server.offer_refs[0];
-      const detail =
-        ref === undefined
-          ? undefined
-          : website.offers.find(
-              (chunk) => chunk.provider_id === "deepseek" && chunk.chunk === ref[0],
-            )?.offers[ref[1]];
-      if (detail === undefined) throw new Error("Missing deferred service offer");
-      const timeline = projectWebsitePricingTimeline(detail, observedAt);
-      expect(timeline.current.rates).toHaveLength(2);
-      expect(timeline.current.states.map((state) => state.state)).not.toContain("free");
-      expect(timeline.next_change_at).toBe("2026-11-18T04:00:00.000Z");
-      expect(timeline.upcoming?.effective_at).toBe("2026-11-18T04:00:00.000Z");
-      expect(timeline.upcoming?.offer.rates).toHaveLength(2);
-      expect(timeline.upcoming?.offer.states.map((state) => state.state)).toEqual(["free"]);
-      const granted = projectWebsitePricingTimeline(detail, "2026-11-18T04:00:00.000Z");
-      expect(granted.current.rates).toHaveLength(2);
-      expect(granted.current.states.map((state) => state.state)).toEqual(["free"]);
-      expect(granted.next_change_at).toBeUndefined();
-      expect(granted.upcoming).toBeUndefined();
-      const html = await renderComponent(PricingServiceOffer, {
-        offer: granted.current,
-        resourceTitle: resource.title,
-      });
-      expect(html).toContain("Model tool call");
-      expect(html).toContain("Successful direct API call");
-      expect(html).toContain("Billing currency");
-      expect(html).not.toMatch(/Public rates|No rates match|class="exact-rate"/);
-      const operation = granted.current.selectors.find((s) => s.dimension.value === "operation");
-      const currency = granted.current.selectors.find(
-        (s) => s.dimension.value === "billing_currency",
-      );
-      if (operation?.kind !== "categorical" || currency?.kind !== "categorical")
-        throw new Error("Missing service conditions");
-      for (const { value } of operation.values) {
-        const call = { kind: "categorical", dimension: operation.dimension, value } as const;
-        const view = async (boundSelectors: readonly PricingSelection[]) =>
-          load(
-            await renderComponent(PricingOfferBreakdown, {
-              offer: granted.current,
-              service: true,
-              boundSelectors,
-            }),
-          );
-        const partial = await view([call]);
-        if (value.value === "server_tools") {
-          expect(partial(".state-label").text()).toBe("Free");
-          expect(partial("fieldset")).toHaveLength(0);
-          expect(partial(".exact-rate")).toHaveLength(0);
-        } else {
-          expect(partial("fieldset").text()).toContain("Billing currency");
-          expect(partial(".exact-rate")).toHaveLength(0);
-          for (const quote of currency.values) {
-            const result = await view([
-              call,
-              { kind: "categorical", dimension: currency.dimension, value: quote.value },
-            ]);
-            expect(result(".exact-rate").text()).toBe(quote.label === "USD" ? "$0.75" : "CNY 5");
-            expect(result(".charge-driver-facts")).toHaveLength(0);
+  it.each([false, true])(
+    "presents the metered tariff and dated exemption through the website (split guides: %s)",
+    async (split) => {
+      const { core, pricing } = await compiled(split);
+      const website = websitePublication(core, pricing, "b".repeat(64));
+      expect(website.catalog.providers[0]?.pricing_coverage.standalone_resources).toBe(2);
+      const resources = website.providerPricing.flatMap((chunk) => chunk.resources);
+      expect(resources.map((resource) => resource.title).sort()).toEqual([
+        "Web Fetch",
+        "Web Search",
+      ]);
+      for (const resource of resources) {
+        expect(resource.offers).toHaveLength(1);
+        const server = resource.offers[0];
+        if (server === undefined) throw new Error("Missing scoped server-tool presentation");
+        const ref = server.offer_refs[0];
+        const detail =
+          ref === undefined
+            ? undefined
+            : website.offers.find(
+                (chunk) => chunk.provider_id === "deepseek" && chunk.chunk === ref[0],
+              )?.offers[ref[1]];
+        if (detail === undefined) throw new Error("Missing deferred service offer");
+        const timeline = projectWebsitePricingTimeline(detail, observedAt);
+        expect(timeline.current.rates).toHaveLength(2);
+        expect(timeline.current.states.map((state) => state.state)).not.toContain("free");
+        expect(timeline.next_change_at).toBe("2026-11-18T04:00:00.000Z");
+        expect(timeline.upcoming?.effective_at).toBe("2026-11-18T04:00:00.000Z");
+        expect(timeline.upcoming?.offer.rates).toHaveLength(2);
+        expect(timeline.upcoming?.offer.states.map((state) => state.state)).toEqual(["free"]);
+        const granted = projectWebsitePricingTimeline(detail, "2026-11-18T04:00:00.000Z");
+        expect(granted.current.rates).toHaveLength(2);
+        expect(granted.current.states.map((state) => state.state)).toEqual(["free"]);
+        expect(granted.next_change_at).toBeUndefined();
+        expect(granted.upcoming).toBeUndefined();
+        const html = await renderComponent(PricingServiceOffer, {
+          offer: granted.current,
+          resourceTitle: resource.title,
+        });
+        expect(html).toContain("Model tool call");
+        expect(html).toContain("Successful direct API call");
+        expect(html).toContain("Billing currency");
+        expect(html).not.toMatch(/Public rates|No rates match|class="exact-rate"/);
+        const operation = granted.current.selectors.find((s) => s.dimension.value === "operation");
+        const currency = granted.current.selectors.find(
+          (s) => s.dimension.value === "billing_currency",
+        );
+        if (operation?.kind !== "categorical" || currency?.kind !== "categorical")
+          throw new Error("Missing service conditions");
+        for (const { value } of operation.values) {
+          const call = { kind: "categorical", dimension: operation.dimension, value } as const;
+          const view = async (boundSelectors: readonly PricingSelection[]) =>
+            load(
+              await renderComponent(PricingOfferBreakdown, {
+                offer: granted.current,
+                service: true,
+                boundSelectors,
+              }),
+            );
+          const partial = await view([call]);
+          if (value.value === "server_tools") {
+            expect(partial(".state-label").text()).toBe("Free");
+            expect(partial("fieldset")).toHaveLength(0);
+            expect(partial(".exact-rate")).toHaveLength(0);
+          } else {
+            expect(partial("fieldset").text()).toContain("Billing currency");
+            expect(partial(".exact-rate")).toHaveLength(0);
+            for (const quote of currency.values) {
+              const result = await view([
+                call,
+                { kind: "categorical", dimension: currency.dimension, value: quote.value },
+              ]);
+              expect(result(".exact-rate").text()).toBe(quote.label === "USD" ? "$0.75" : "CNY 5");
+              expect(result(".charge-driver-facts")).toHaveLength(0);
+            }
           }
         }
       }
-    }
-  });
+    },
+  );
   it("uses the price pages for amounts while keeping guide quotes explicitly excluded", async () => {
     const { result, diagnostics, failures } = await parsed((bundle) => {
       const guide = bundle.documents.find((doc) => doc.url.includes("/guides/search/"));

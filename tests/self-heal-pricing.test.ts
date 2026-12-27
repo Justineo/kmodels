@@ -56,7 +56,7 @@ function replay(
     at,
     undefined,
     undefined,
-    guide,
+    guide ? { id: "dashscope-pricing", body: guide } : undefined,
   );
   return {
     status: 0,

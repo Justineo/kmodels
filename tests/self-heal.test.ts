@@ -3767,7 +3767,7 @@ describe("self-heal zero-cost end-to-end 4-job pipeline", () => {
     });
     expect(recovered.outcome).toBe("dry_run");
     expect((await readBudgetLedger(ledgerPath)).entries).toHaveLength(1);
-  });
+  }, 15_000);
 
   it("delivers an exact verified patch and journals its confirmed publication time", async ({
     onTestFinished,

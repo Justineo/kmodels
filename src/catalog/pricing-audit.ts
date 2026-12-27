@@ -1,6 +1,7 @@
 import { load } from "cheerio";
 import { z } from "zod";
 import { linkedBundleSchema } from "./bundle.ts";
+import { articleSection, htmlTables } from "./html.ts";
 import { pricingGuide } from "./regional-price-audit.ts";
 import { scaleDecimal } from "./pricing.ts";
 import { missingRetailQuotes } from "./azure-retail-publication.ts";
@@ -15,8 +16,96 @@ export const pricingObligationsSchema = z
   .strictObject({
     retail: z.array(z.string().min(1)).max(5000),
     duration: z.array(z.string().regex(/^[a-f0-9]{64}$/)).max(5000),
+    web_requests: z.literal(true).optional(),
   })
-  .refine((o) => o.retail.length + o.duration.length > 0);
+  .refine((o) => o.retail.length + o.duration.length > 0 || o.web_requests);
+
+export const webRequestServices = [
+  { key: "web-search", meter: "web_search", signal: "successful_search_requests" },
+  { key: "web-fetch", meter: "retrieval", signal: "successful_fetch_requests" },
+] as const;
+export const webRequestsFreeFrom = "2026-11-18T04:00:00.000Z";
+
+// Check the two price pages independently of the parser. A missing guide cannot
+// establish a code defect. A model token price cannot satisfy a service tariff.
+function webRequestCoverage(body: string, result: SourceParseResult) {
+  const { index, documents } = linkedBundleSchema.parse(JSON.parse(body));
+  function companion(path: string) {
+    const matches = documents.filter(
+      (d) => d.url.replace(/\/$/, "") === "https://api-docs.deepseek.com" + path,
+    );
+    if (matches.length === 1) return matches[0]?.body;
+  }
+  const cny = companion("/zh-cn/quick_start/pricing");
+  const search = articleSection(companion("/guides/search") ?? "", "Billing");
+  if (!cny || !search) return;
+  const fetch = articleSection(companion("/guides/fetch") ?? "", "Billing");
+  const facts = result.commercial_facts ?? [];
+  let complete = true;
+  for (const [currency, page, title, unit] of [
+    ["USD", index.body, "Search & Fetch API Pricing", "Per 1,000 successful requests"],
+    ["CNY", cny, "Search 与 Fetch API 价格", "每 1,000 次成功请求"],
+  ] as const) {
+    const tables = htmlTables(articleSection(page, title) ?? "");
+    const rows = tables[0]?.rows;
+    if (
+      tables.length !== 1 ||
+      !rows ||
+      rows.length !== 2 ||
+      !rows.every((r) => r[1]?.text === unit)
+    )
+      return;
+    const legacy = currency === "USD" ? "Search API (text)" : "Search API（文字）";
+    const split =
+      currency === "USD" ? "Search API (text and image search)" : "Search API（文本与图片搜索）";
+    for (const { key, meter, signal } of webRequestServices) {
+      const matches = rows.filter(([label]) =>
+        key === "web-fetch"
+          ? label?.text === "Fetch API"
+          : label?.text === legacy || (label?.text === split && !!fetch),
+      );
+      const quote = matches[0]?.[2]?.text ?? "";
+      const amount = (
+        currency === "USD" ? /^\$(\d+(?:\.\d+)?)$/ : /^[¥￥]?(\d+(?:\.\d+)?)元?$/
+      ).exec(quote)?.[1];
+      if (matches.length !== 1 || !amount) return;
+      const service = facts.filter(
+        (f) =>
+          f.source_ref === "deepseek-catalog" &&
+          f.resource_kind === "service" &&
+          f.book_key === "service:" + key &&
+          f.resource_key === key &&
+          !f.model_refs.length,
+      );
+      const rates = service.find((f) => f.offer_key === "standalone")?.price_facts;
+      const states = service.find((f) => f.offer_key === "server_tools")?.state_facts;
+      if (
+        service.length !== 2 ||
+        rates?.length !== 2 ||
+        states?.length !== 1 ||
+        !rates.some(
+          (f) =>
+            f.meter === meter &&
+            f.currency === currency &&
+            f.conditions.billing_currency === currency &&
+            f.unit === "thousand_requests" &&
+            f.price === amount &&
+            f.source_ref === "deepseek-catalog" &&
+            f.charge_binding?.signal.value === signal &&
+            f.charge_binding.aggregation === "request",
+        ) ||
+        !states.some(
+          (f) =>
+            f.state === "free" &&
+            f.source_ref === "deepseek-catalog" &&
+            f.conditions.effective_from === webRequestsFreeFrom,
+        )
+      )
+        complete = false;
+    }
+  }
+  return complete;
+}
 
 function operationName(value?: string) {
   return value
@@ -168,23 +257,31 @@ export function auditSourcePrices(
   observedAt: string,
   catalog?: readonly ProviderModel[],
   priorRetail?: PricingReplaySource,
-  dashscopeGuide?: string,
+  capture?: { id: string; body: string },
 ) {
   const { required, normalized } = durationCoverage(result.models);
-  if (dashscopeGuide) {
+  if (capture?.id === "dashscope-pricing") {
     const covered = new Set(normalized);
-    for (const key of guideAudioKeys(dashscopeGuide)) if (!covered.has(key)) required.push(key);
+    for (const key of guideAudioKeys(capture.body)) if (!covered.has(key)) required.push(key);
   }
+  const web =
+    capture?.id === "deepseek-catalog" ? webRequestCoverage(capture.body, result) : undefined;
+  if (web === false) report(contractExtensionEvidence(["/pricing/web_requests"]));
   if (required.length) report(contractExtensionEvidence(["/pricing/explicit_duration"]));
   const loss =
     priorRetail && catalog ? publicRetailLoss(result, observedAt, catalog, priorRetail) : undefined;
   if (loss) report(contractExtensionEvidence(["/pricing/accepted_retail_scopes"]));
   const obligations =
-    loss || required.length
-      ? pricingObligationsSchema.safeParse({ retail: loss?.meters ?? [], duration: required })
+    loss || required.length || web === false
+      ? pricingObligationsSchema.safeParse({
+          retail: loss?.meters ?? [],
+          duration: required,
+          ...(web === false && { web_requests: true }),
+        })
       : undefined;
   return {
     normalized,
+    web,
     summary: {
       ...(loss && { message: loss.message }),
       ...(obligations?.success && { pricing_obligations: obligations.data }),

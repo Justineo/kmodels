@@ -67,6 +67,9 @@ The Bedrock Nova Geo regression prepares its standard, mismatched and latency-op
 sequentially in a 60-second setup hook, then checks them through the public lookup.
 The Mistral pricing suite prepares the successful public and regional catalogs once. Separate
 cases exercise a regional access failure with and without a previously accepted catalog.
+The self-heal adapter replay and blocked-verification scenarios exercise multiple isolated
+processes and Git checkouts per test. Use the same 15-second bound as the other delivery
+scenarios so retries finish before temporary repositories are removed.
 These timeouts bound a stalled test or setup; they are not product performance targets. Choose
 the boundary and budget for the work being exercised and cold CI measurements, rather than
 preserving an inherited limit unconditionally. Keep semantic assertions in the test. Moving

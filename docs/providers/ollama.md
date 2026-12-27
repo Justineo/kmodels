@@ -284,8 +284,12 @@ TODO, so Kmodels does not expose it as a trustworthy thinking-token input.
 - Malformed rate fields suppress only that meter within that named variant. A valid input, cached,
   output, Base, or Peak sibling remains published.
 - A mismatched page origin, path, model ID or title cannot supply prices or additional tag identities.
-  Independently witnessed list/catalog identities survive. A malformed central pricing dependency
-  retains the accepted commercial partition while catalog observations can still refresh.
+  Independently witnessed list/catalog identities survive.
+- Missing usage and compatibility guides, OpenAPI or pinned source files affect only the usage
+  locators they establish. Report the failed dependency and publish independently observed rates,
+  including when a second witness recovers all locators. The central tariff and both lifecycle
+  witnesses qualify commercial coverage and route eligibility. Missing any of these, or failing
+  to parse the central tariff, retains the accepted commercial partition.
 - Absence of a rate card means unknown price, not `not_published`. A previous verified rate is
   removed only when a fresh exhaustive source disproves it under the provider-atomic publication
   rules.

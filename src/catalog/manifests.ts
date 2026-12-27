@@ -1,6 +1,7 @@
 import type { PriceDimension } from "./pricing-schema.ts";
 import { bedrockMeteredRatesUrl, bedrockFoundationMeteredRatesUrl } from "./bedrock-geo-pricing.ts";
-import { ollamaUsageRelease, ollamaUsageSourceBase } from "./ollama-accounting.ts";
+import { ollamaInputKeys, ollamaUsageRelease, ollamaUsageSourceBase } from "./ollama-accounting.ts";
+import { cerebrasInputKeys } from "./cerebras-accounting.ts";
 import type { SourcePricingEvidence } from "./source-pricing-policy.ts";
 import { sagemakerCatalogUrl } from "./sagemaker.ts";
 import { vertexClaudeBatchSource, vertexClaudeIdSource } from "./vertex-inference-pricing.ts";
@@ -144,6 +145,7 @@ export interface LinkedDocuments {
     maxResponseBytes: number;
     optional?: boolean;
     claimLocal?: boolean;
+    pricingInputKeys?: readonly string[];
   }[];
 }
 
@@ -4502,7 +4504,7 @@ export const manifests = [
             {
               id: "completions",
               url: "https://inference-docs.cerebras.ai/api-reference/completions",
-              format: "html",
+              format: "html" as const,
               maxResponseBytes: mebibytes(1),
               optional: true,
             },
@@ -4512,7 +4514,11 @@ export const manifests = [
               maxResponseBytes: mebibytes(1),
               optional: true,
             },
-          ],
+          ].map((doc) => {
+            if (!["chat-completions", "completions", "batch", "python-sdk-readme"].includes(doc.id))
+              return doc;
+            return { ...doc, claimLocal: true, pricingInputKeys: cerebrasInputKeys(doc.url) };
+          }),
         },
       },
       {
@@ -4740,13 +4746,19 @@ export const manifests = [
                 "markdown",
               ],
             ] as const
-          ).map(([id, url, format]) => ({
-            id,
-            url,
-            format,
-            maxResponseBytes: mebibytes(1),
-            optional: true,
-          })),
+          ).map(([id, url, format]) => {
+            const usage =
+              ["usage", "openapi", "openai-compatibility"].includes(id) ||
+              url.startsWith(ollamaUsageSourceBase + "/");
+            return {
+              id,
+              url,
+              format,
+              maxResponseBytes: mebibytes(1),
+              optional: true,
+              ...(usage && { claimLocal: true, pricingInputKeys: ollamaInputKeys(url) }),
+            };
+          }),
         },
       },
     ],
@@ -4774,7 +4786,7 @@ export const manifests = [
         format: "html",
         stability: "semi_structured",
         extractor: { kind: "deepseek-catalog", minModels: 1, maxModels: 100 },
-        extractorVersion: "deepseek-catalog-v34",
+        extractorVersion: "deepseek-catalog-v35",
         pricingEvidence: firstPartyPricing("price_book", "exact_id"),
         fields: [
           "model_id",
@@ -4813,6 +4825,7 @@ export const manifests = [
               ["model-inventory", "https://api-docs.deepseek.com/api/list-models", 1],
               ["cny-pricing", "https://api-docs.deepseek.com/zh-cn/quick_start/pricing/", 1],
               ["search-billing", "https://api-docs.deepseek.com/guides/search/", 1],
+              ["fetch-billing", "https://api-docs.deepseek.com/guides/fetch/", 1],
               ["messages", "https://api-docs.deepseek.com/api/create-message", 1],
               [
                 "file-parsing",

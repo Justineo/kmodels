@@ -39,6 +39,110 @@ const at = "2026-12-08T00:00:00.000Z",
 const source = "dashscope-pricing",
   hash = "a".repeat(64);
 
+it.each([
+  [
+    "cerebras",
+    "cerebras-catalog",
+    "python-sdk-readme",
+    "chat.stream.input_tokens",
+    "chat.input_tokens",
+  ],
+  [
+    "ollama",
+    "ollama-cloud-models",
+    "usage",
+    "native.chat.input_tokens",
+    "openai.chat.input_tokens",
+  ],
+] as const)(
+  "waits only for the %s accounting document that owns every missing input",
+  (provider, id, doc, key, sibling) => {
+    const dependency_id = id + "/" + doc;
+    const failure = {
+      dependency_id,
+      impact: "claim",
+      outcome: "fetch_failed",
+      http_status: 503,
+      message: "Transient HTTP 503",
+    };
+    const finding = (field: string) => ({
+      disposition: "accept_with_signal",
+      diagnostics: [{ kind: "unknown_value", path: "/pricing-inputs/" + field, affected_items: 1 }],
+    });
+    const report = (change = {}) => ({
+      schema_version: 2,
+      generated_at: at,
+      providers: [
+        {
+          provider_id: provider,
+          signals: [],
+          attempt: {
+            outcome: "accepted",
+            sources: [
+              {
+                source_id: id,
+                outcome: "unchanged",
+                content_hash: hash,
+                dependency_failures: [failure],
+                contract_findings: [finding(key)],
+                pricing_reconciliation: { reason_counts: { pricing_input_contract_partial: 1 } },
+                ...change,
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const select = (change = {}) =>
+      selectSelfHealTarget(report(change), [], {
+        requireSourceEvidence: true,
+        evidenceFiles: [
+          { source_id: id, source_hash: hash, sha256: hash, relative_path: "input.json.gz" },
+        ],
+      });
+    const waiting = selectSelfHealTarget(report(), [], { requireSourceEvidence: true });
+    expect(waiting.skipped_providers).toMatchObject([{ reason: "acquisition_failure" }]);
+    expect(needsRefreshEvidence(report())).toBe(false);
+    expect(select().status).toBe("idle");
+    const ledger = incidentLedger.parse({ incidents: {}, attempts: {} });
+    applyEvent(ledger, observations(waiting, at, "2", "1", 1));
+    expect(recoveryTargets(ledger, provider)[0]?.dependencies).toEqual([dependency_id]);
+    if (provider === "cerebras") {
+      const protocol = id + "/chat-completions";
+      const both = select({
+        dependency_failures: [failure, { ...failure, dependency_id: protocol }],
+      });
+      expect(both.skipped_providers[0]?.candidates?.[0]?.unavailable_dependencies).toEqual([
+        protocol,
+        dependency_id,
+      ]);
+    }
+    for (const change of [
+      { dependency_failures: [] },
+      { dependency_failures: [{ ...failure, dependency_id: id + "/unrelated" }] },
+      { contract_findings: [finding(key), finding(sibling)] },
+      {
+        contract_findings: [
+          {
+            ...finding(key),
+            diagnostics: [{ ...finding(key).diagnostics[0], kind: "unknown_type" }],
+          },
+        ],
+      },
+      { contract_findings_omitted: 1 },
+      { contract_findings: [{ ...finding(key), diagnostic_count: 2 }] },
+      {
+        pricing_reconciliation: {
+          reason_counts: { pricing_input_contract_partial: 1, cache_pricing_policy_drift: 1 },
+        },
+      },
+    ]) {
+      expect(needsRefreshEvidence(report(change))).toBe(true);
+      expect(select(change).target?.source_id).toBe(id);
+    }
+  },
+);
+
 it("binds response limit recovery to every failed card in the accepted refresh", () => {
   const source = "together-model-cards";
   const keys = ["1017", "1214"].map((id) => source + "/models/deepseek-v4-1-flash-" + id);
@@ -387,6 +491,132 @@ it("reserves once, blocks a lost runner and reconciles actual usage without rese
   });
   expect(state.budget?.entries).toHaveLength(1);
   expect(() => parseBudgetLimitsFromEnv({ SELF_HEAL_MAX_RUN_USD: "-1" })).toThrow("ceiling");
+});
+
+function pricingIncident() {
+  const item = {
+    provider: "dashscope",
+    source,
+    triggers: ["source_pricing_structure"],
+    findings: [{ subject: source, message: "Missing pricing contracts", paths: [] }],
+    evidence: [hash],
+    blocker: "selected",
+    next: "replay",
+    at,
+    run: "5",
+    refresh: "4",
+    id: hash,
+    state: "open",
+  };
+  const state = incidentLedger.parse({
+    incidents: { [hash]: item },
+    attempts: {},
+    budget: emptyBudgetLedger(),
+  });
+  const selection = state.incidents[hash];
+  if (!selection) throw Error("Missing pricing incident");
+  const reservation = buildSettledBudgetEntry({
+    run_id: item.run,
+    recorded_at: later,
+    provider_id: item.provider,
+    continuation_identity: hash,
+    outcome: "reserved",
+    usage: { usage_known: false, input_tokens: null, output_tokens: null, estimated_usd: null },
+  });
+  const rejected = {
+    kind: "attempt" as const,
+    run: item.run,
+    at: later,
+    id: hash,
+    inputs: hash,
+    outcome: "rejected" as const,
+    patch: hash,
+    feedback: hash,
+  };
+  const targets = () => recoveryTargets(state, item.provider);
+  return { state, item: selection, reservation, rejected, targets };
+}
+
+it.each(["deferred", "dry_run"] as const)(
+  "settles a %s selection without consuming a previous proposal or a later observation",
+  (outcome) => {
+    const { state, item, reservation, rejected } = pricingIncident();
+    const prior = { ...rejected, at, run: "2" };
+    applyEvent(state, prior);
+    applyEvent(state, {
+      kind: "reserve_repair",
+      inputs: hash,
+      limits: parseBudgetLimitsFromEnv({}),
+      entry: reservation,
+      feedback: hash,
+    });
+    const settlement = {
+      kind: "settle_repair" as const,
+      entry: {
+        ...reservation,
+        outcome,
+        usage_known: true,
+        input_tokens: 0,
+        output_tokens: 0,
+        estimated_usd: 0,
+      },
+    };
+    applyEvent(state, settlement);
+    expect(item).toMatchObject({ state: "open", blocker: outcome });
+    expect(item.next).not.toBe("replay");
+    expect(state.attempts[hash]).toEqual({ ...prior, used: [] });
+    item.run = "7";
+    item.blocker = "selected";
+    applyEvent(state, settlement);
+    expect(item.blocker).toBe("selected");
+  },
+);
+
+it("allows independent deployment proof after replay rejected a pricing patch", () => {
+  const { state, item, targets, rejected } = pricingIncident();
+  expect(targets()).toEqual([]);
+  applyEvent(state, { ...rejected, feedback: undefined });
+  expect(targets()).toEqual([]);
+  applyEvent(state, { ...rejected, run: "3" });
+  expect(targets()).toEqual([]);
+  applyEvent(state, rejected);
+  expect(targets()).toMatchObject([{ source, original: [hash], repair: undefined }]);
+  const receipt = {
+    kind: "source_recovery" as const,
+    id: hash,
+    provider: item.provider,
+    source,
+    observation: item.run,
+    run: "7",
+    at: latest,
+    catalog_version: hash,
+    source_hash: "b".repeat(64),
+    assets: Array<string>(4).fill(hash),
+  };
+  applyEvent(state, {
+    ...receipt,
+    repair: { run: item.run, revision: "a".repeat(40), patch: hash },
+  });
+  expect(state.incidents[hash]?.state).toBe("open");
+  applyEvent(state, receipt);
+  expect(state.incidents[hash]).toMatchObject({ state: "verified", proof: "7" });
+  expect(state.attempts[hash]).toEqual({ ...rejected, used: [] });
+});
+
+it("retains exact duration checks on deferred pricing findings and older unreserved selections", () => {
+  const { state, item, targets, reservation } = pricingIncident();
+  item.blocker = "deferred";
+  item.findings?.[0]?.paths.push("/pricing/explicit_duration");
+  expect(targets()).toEqual([]);
+  item.pricing_obligations = { duration: [hash], retail: [] };
+  expect(targets()[0]?.item.pricing_obligations?.duration).toEqual([hash]);
+  item.blocker = "selected";
+  expect(targets()).toHaveLength(1);
+  state.budget = { version: 1, entries: [reservation] };
+  expect(targets()).toEqual([]);
+  state.budget = emptyBudgetLedger();
+  item.findings?.[0]?.paths.push("/pricing-inputs/another");
+  expect(targets()).toEqual([]);
 });
 
 it("requires the exact repair, rejects stale reports and reopens a fresh regression", () => {

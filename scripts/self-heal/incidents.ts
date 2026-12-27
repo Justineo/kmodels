@@ -42,14 +42,15 @@ import { activeRules, reviewEvent, evidenceFollowup } from "../semantic-contract
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const iso = z.iso.datetime();
 const run = z.string().regex(/^\d+$/);
+const dependencyKeys = z
+  .array(dependencyFailureSchema.shape.dependency_id)
+  .min(1)
+  .max(maxDependencyFailures);
 const group = z.object({
   assembly_hash: hash.optional(),
   acquisition_issue: acquisitionIssueSchema.optional(),
-  limited_dependencies: z
-    .array(dependencyFailureSchema.shape.dependency_id)
-    .min(1)
-    .max(maxDependencyFailures)
-    .optional(),
+  limited_dependencies: dependencyKeys.optional(),
+  unavailable_dependencies: dependencyKeys.optional(),
   pricing_obligations: pricingObligationsSchema.optional(),
   id: hash,
   provider: z.string(),
@@ -337,6 +338,12 @@ function limitedDependencies(item: Incident, message: string) {
   if (cards.every((id) => id !== undefined)) return cards;
 }
 
+function hasReservation(ledger: Ledger, item: Incident) {
+  return ledger.budget?.entries.some(
+    (e) => e.run_id === item.run && e.continuation_identity === item.id && e.outcome === "reserved",
+  );
+}
+
 // A quarantine can repeat the same failed source assertion under provider and pricing validation.
 export function recoveryTargets(ledger: Ledger, provider: string) {
   const open = Object.values(ledger.incidents).filter(
@@ -359,7 +366,11 @@ export function recoveryTargets(ledger: Ledger, provider: string) {
     // source does not prove that a missing companion or field was recovered.
     const direct = subject === source && trigger !== undefined;
     const dependencies =
-      trigger === "source_response_limit" ? limitedDependencies(i, message) : undefined;
+      trigger === "source_response_limit"
+        ? limitedDependencies(i, message)
+        : trigger === "source_pricing_structure" && i.blocker === "acquisition_failure"
+          ? i.unavailable_dependencies
+          : undefined;
     const rootFailure =
       i.acquisition_issue &&
       (trigger === "source_location_change" ||
@@ -374,7 +385,9 @@ export function recoveryTargets(ledger: Ledger, provider: string) {
       direct &&
       !i.published_after &&
       !paths.length &&
-      (dependencies?.length || rootFailure || legacyPageFailure);
+      ((trigger === "source_response_limit" && dependencies?.length) ||
+        rootFailure ||
+        legacyPageFailure);
     if (!acquisition && !i.evidence.length) return [];
     const repair = publicationBinding(ledger, i);
     const proof = {
@@ -385,14 +398,23 @@ export function recoveryTargets(ledger: Ledger, provider: string) {
       after: i.last_failed_at ?? i.published_after ?? i.at,
       parseOnly: trigger === "source_parse_failure",
     };
-    if (
-      acquisition ||
-      (direct &&
-        !i.published_after &&
-        ["queued", "recent_incomplete_repair"].includes(i.blocker) &&
-        trigger === "source_pricing_structure")
-    )
-      return [{ item: i, ...proof }];
+    if (acquisition) return [{ item: i, ...proof }];
+    if (direct && !i.published_after && trigger === "source_pricing_structure") {
+      // Verifier feedback identifies a replayed failure. A later deployment
+      // can prove source recovery independently of the rejected patch.
+      const rejected =
+        i.blocker === "rejected" &&
+        Object.values(ledger.attempts).some(
+          (a) =>
+            a.id === i.id && a.run === i.run && a.outcome === "rejected" && a.patch && a.feedback,
+        );
+      if (
+        rejected ||
+        (i.blocker === "acquisition_failure" && dependencies?.length) ||
+        ["queued", "recent_incomplete_repair"].includes(i.blocker)
+      )
+        return [{ item: i, ...proof }];
+    }
     if (i.published_after) {
       if (
         !repair ||
@@ -408,13 +430,23 @@ export function recoveryTargets(ledger: Ledger, provider: string) {
         return [];
       if (!proof.parseOnly) return [{ item: i, ...proof }];
     }
+    // A reconciliation reason can carry the same exact pricing checks as a
+    // standalone contract signal. Older zero-spend deferrals stayed selected.
+    const obligations = i.pricing_obligations;
+    const deferred =
+      trigger === "source_pricing_structure" &&
+      (i.blocker === "deferred" ||
+        (i.blocker === "selected" && hasReservation(ledger, i) === false));
     if (
-      i.pricing_obligations &&
-      trigger === "source_contract_change" &&
+      direct &&
+      obligations &&
+      (trigger === "source_contract_change" || deferred) &&
       paths.length &&
       paths.every(
         (path) =>
-          path === "/pricing/accepted_retail_scopes" || path === "/pricing/explicit_duration",
+          (path === "/pricing/accepted_retail_scopes" && obligations.retail.length) ||
+          (path === "/pricing/web_requests" && obligations.web_requests) ||
+          (path === "/pricing/explicit_duration" && obligations.duration.length),
       )
     )
       return [{ item: i, ...proof }];
@@ -503,6 +535,7 @@ export function observations(
           : undefined,
       acquisition_issue: single?.acquisition_issue,
       limited_dependencies: single?.limited_dependencies,
+      unavailable_dependencies: single?.unavailable_dependencies,
       pricing_obligations: candidates.find((c) => c.pricing_obligations)?.pricing_obligations,
       provider: g.provider_id,
       source: g.source_id,
@@ -637,6 +670,25 @@ export function applyEvent(state: Ledger, e: Event): Ledger {
       e.entry,
       e.kind === "reserve_repair" ? e.limits : undefined,
     );
+    // These settlements have no attempt event. Keep the previous proposal
+    // and its unused feedback intact while retiring this selection.
+    const { outcome, continuation_identity: id } = e.entry;
+    if (id && (outcome === "deferred" || outcome === "dry_run")) {
+      const item = state.incidents[id];
+      if (
+        item?.state === "open" &&
+        item.blocker === "selected" &&
+        item.run === e.entry.run_id &&
+        item.provider === e.entry.provider_id &&
+        !hasReservation(state, item)
+      ) {
+        item.blocker = outcome;
+        item.next =
+          outcome === "deferred"
+            ? "Check the deferred run and reproduce the failure on fresh evidence."
+            : "Review the dry run before scheduling publication.";
+      }
+    }
     return state;
   }
   if (e.kind === "learned_declarations") {

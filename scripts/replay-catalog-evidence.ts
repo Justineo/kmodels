@@ -281,6 +281,7 @@ function parseVerifiedEvidence(
     throw new Error("Mistral pricing replay requires its public regional inventory projection");
   onStage?.("parse_error");
   const reconciliation: PricingReconciliationItem[] = [];
+  const rejectedPricingDocuments = new Set<string>();
   const result = parseSource({
     provider: { ...manifest.provider, source_ids: manifest.sources.map(({ id }) => id) },
     source,
@@ -292,6 +293,7 @@ function parseVerifiedEvidence(
     ...(inventoryModels === undefined ? {} : { inventoryModels }),
     onContractFinding: findings.add,
     onPricingReconciliation: (item) => reconciliation.push(item),
+    onPricingDependencyFailure: (url) => rejectedPricingDocuments.add(url),
   });
   const audit = auditSourcePrices(
     result,
@@ -299,7 +301,7 @@ function parseVerifiedEvidence(
     evidence.observed_at,
     catalogModels,
     previousRetail,
-    source.id === "dashscope-pricing" ? body : undefined,
+    { id: source.id, body },
   );
   return {
     audit,
@@ -313,6 +315,7 @@ function parseVerifiedEvidence(
     inventoryModels,
     findings,
     reconciliation,
+    rejectedPricingDocuments,
   };
 }
 
@@ -424,8 +427,10 @@ function replaySummary(sourceId: string, parsed: ReturnType<typeof parseVerified
     ),
     pricing_inputs: result.pricing_inputs?.length ?? 0,
     normalized_durations: parsed.audit.normalized,
+    web_requests_verified: parsed.audit.web,
     ...parsed.audit.summary,
     commercial_facts: result.commercial_facts?.length ?? 0,
+    rejected_pricing_documents: parsed.rejectedPricingDocuments.size,
     ...findings.summary(),
     ...(replayCounts.total_findings === 0
       ? {}

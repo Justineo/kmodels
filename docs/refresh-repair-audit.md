@@ -164,6 +164,18 @@ Known missing accounting, endpoint, identity, currency, owned tariff/API scope, 
 contracts can require investigation while publication succeeds. An unknown meter or unbound product alone is not proof
 of an implementation defect.
 
+Separate missing acquisition evidence from changes to a captured usage guide.
+For a partial usage contract, defer only when every diagnostic describes an unknown
+input owned by a failed, registered claim-local document. Keep all matching dependency
+IDs, including overlapping witnesses. Require complete accepted findings and failure lists.
+Unexplained fields, rejected findings and separate pricing obligations still need investigation.
+See [pricing review and repair](self-heal.md#pricing-review-and-repair).
+
+For DeepSeek web requests, compare the parser output with the two price pages only when
+the corresponding billing guides were captured. Track a missing service rate or dated
+exemption through replay and the deployed service books. A generic commercial rejection
+or an increase in the number of normalized model prices cannot prove a service repair.
+
 This includes a previously consumed card input/output amount, public API price field or cache
 billing policy becoming unreadable. The native reconciliation reason and bounded sample survive
 even when accepted source bytes and a retained commercial partition are unchanged. Generic usage

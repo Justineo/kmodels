@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { usdPerUnit, matchesUnitAmount } from "./token-rate.ts";
-import { priceLookup } from "./self-heal/review-pricing.ts";
+import { reviewPricePartition } from "./self-heal/review-pricing.ts";
 import { load as loadHtml } from "cheerio";
 import {
   auditKind,
@@ -498,7 +498,9 @@ const refreshSchema = z.object({
       attempt: z
         .object({
           outcome: z.string(),
-          pricing: z.object({ outcome: z.string() }).optional(),
+          pricing: z
+            .object({ outcome: z.string(), failure_code: z.string().optional() })
+            .optional(),
           sources: z.array(
             z.object({
               source_id: z.string(),
@@ -512,7 +514,12 @@ const refreshSchema = z.object({
     }),
   ),
 });
-export async function verify(dir: string, kind: AuditKind, rules: readonly string[] = []) {
+export async function verify(
+  dir: string,
+  kind: AuditKind,
+  rules: readonly string[] = [],
+  data = "data",
+) {
   const meta = z
     .object({
       kind: auditKind.default("regional_audio"),
@@ -529,7 +536,7 @@ export async function verify(dir: string, kind: AuditKind, rules: readonly strin
   const guide = await load("guide");
   const { provider, source } = auditCase(kind);
   const refresh = refreshSchema.parse(
-    JSON.parse(await readFile("data/refresh-summary.json", "utf8")),
+    JSON.parse(await readFile(join(data, "refresh-summary.json"), "utf8")),
   );
   const current = refresh.providers.find((p) => p.provider_id === provider);
   const attempt = current?.attempt;
@@ -552,19 +559,31 @@ export async function verify(dir: string, kind: AuditKind, rules: readonly strin
   async function loadPricing() {
     const published = inferencePriceMappingSchema.parse(JSON.parse(await load("mapping")));
     const pinned = inferencePriceMappingSchema.parse(
-      JSON.parse(await readFile("data/inference-pricing.json", "utf8")),
+      JSON.parse(await readFile(join(data, "inference-pricing.json"), "utf8")),
     );
     if (
       pinned.core_catalog_version !== published.core_catalog_version ||
       pinned.pricing_data_version !== published.pricing_data_version
     )
       throw new Error("Site and checked-out snapshot differ");
-    const lookup = priceLookup(provider, await load("prices"), published);
+    const partition = reviewPricePartition(provider, await load("prices"), published);
+    const { retained, lookup } = partition;
+    if (
+      retained &&
+      (current?.pricing_publication !== "retained" ||
+        attempt?.pricing?.outcome !== "failed" ||
+        attempt.pricing.failure_code !== retained.refresh_failure.code ||
+        partition.snapshot.coreCatalogVersion !== snapshot.coreCatalogVersion ||
+        partition.snapshot.generatedAt !== snapshot.generatedAt ||
+        retained.refresh_failure.attempted_at !== snapshot.generatedAt ||
+        Date.parse(retained.observed_at) >= Date.parse(snapshot.generatedAt))
+    )
+      throw Error("Retained public pricing does not match the failed refresh");
     const fresh =
       current?.pricing_publication === "accepted" &&
       attempt?.pricing?.outcome === "accepted" &&
       published.core_catalog_version === snapshot.coreCatalogVersion;
-    return { lookup, fresh, pricingDataVersion: published.pricing_data_version };
+    return { lookup, retained, fresh, pricingDataVersion: published.pricing_data_version };
   }
   if (!priceAudit(kind)) {
     const pricing = rules.includes(pairedPricing) ? await loadPricing() : undefined;
@@ -600,14 +619,15 @@ export async function verify(dir: string, kind: AuditKind, rules: readonly strin
         snapshot: pricing
           ? { ...snapshot, pricingDataVersion: pricing.pricingDataVersion }
           : snapshot,
-        status: status(complete, checks),
+        ...(pricing?.retained && { retained_pricing: pricing.retained }),
+        status: status(complete && !pricing?.retained, checks),
         checks,
       };
     const unresolved = origin?.dependency_failures?.some(
       (f) => f.dependency_id === "nvidia-nim-retrieval/nvidia-embedding-2b-infer",
     );
     const state = fetchStateSchema.parse(
-      JSON.parse(await readFile("data/fetch-state.json", "utf8")),
+      JSON.parse(await readFile(join(data, "fetch-state.json"), "utf8")),
     );
     const receipt = state.sources[source + "/embed-qa-4-lifecycle"];
     const adopted =
@@ -626,13 +646,14 @@ export async function verify(dir: string, kind: AuditKind, rules: readonly strin
   }
   const pricing = await loadPricing();
   const { lookup, pricingDataVersion } = pricing;
-  const result = checkPrices(kind, lookup, guide);
+  const result = lookup ? checkPrices(kind, lookup, guide) : { complete: false, checks: [] };
   const fresh =
     pricing.fresh && result.checks.every((c) => c.snapshot.generatedAt === snapshot.generatedAt);
   return {
     ...meta,
     source: auditCase(kind).guide,
     snapshot: { ...snapshot, pricingDataVersion },
+    ...(pricing.retained && { retained_pricing: pricing.retained }),
     status: status(fresh && result.complete, result.checks),
     checks: result.checks,
   };

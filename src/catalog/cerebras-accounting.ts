@@ -48,6 +48,14 @@ const contracts: Contract[] = [
 
 const knownDocuments = new Set(Object.values(documents));
 
+export function cerebrasInputKeys(url: string) {
+  return contracts
+    .filter(({ fact, protocol }) =>
+      url === documents.sdk ? fact.channel === "stream_event" : url === documents[protocol],
+    )
+    .map(({ fact }) => fact.key);
+}
+
 export function readCerebrasReferences(input: Input) {
   const bodies = new Map<string, string | undefined>();
   for (const { url, body } of input.documents) {

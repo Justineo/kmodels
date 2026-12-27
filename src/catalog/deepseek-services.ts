@@ -1,6 +1,6 @@
 import { load } from "cheerio";
 import type { LinkedBundle } from "./bundle.ts";
-import { htmlTables, htmlText } from "./html.ts";
+import { articleSection as section, htmlTables, htmlText } from "./html.ts";
 import { deepseekPrice, type DeepseekCurrency } from "./deepseek-pricing-policy.ts";
 import { commercialResource, publishedRate, rawPricingFact } from "./pricing.ts";
 import type { SourceCommercialPricingFact, SourcePricingFacts } from "./pricing-source.ts";
@@ -8,31 +8,11 @@ import type { ProviderAtomRegistryEntry, RawPriceObservation } from "./pricing-s
 import type { SourceParseInput } from "./source-parse.ts";
 
 const guideUrl = "https://api-docs.deepseek.com/guides/search/";
+const fetchGuideUrl = "https://api-docs.deepseek.com/guides/fetch/";
 const cnyUrl = "https://api-docs.deepseek.com/zh-cn/quick_start/pricing/";
 const requestUnit = {
   factors: [{ unit: { namespace: "kmodels" as const, value: "request" as const }, power: 1 }],
 };
-
-// Only a direct, unquoted document section can own tariffs or billing policy.
-export function section(body: string, title: string): string | undefined {
-  const $ = load(body);
-  const article = $("article");
-  if (article.length !== 1 || article.parents("blockquote,pre,code,aside").length > 0) return;
-  const markdown = article.find(".theme-doc-markdown");
-  if (markdown.length > 1) return;
-  const root = markdown.length === 1 ? markdown : article;
-  const headings = root
-    .find("h2")
-    .filter(
-      (_, node) =>
-        !$(node).parentsUntil(root).is("blockquote,pre,code,aside,section") &&
-        htmlText($(node).text()) === title,
-    );
-  if (headings.length !== 1) return;
-  const owned = $("<div></div>").append(headings.nextUntil("h1,h2").clone());
-  owned.find("blockquote,pre,aside,script,style,template").remove();
-  return owned.html() ?? undefined;
-}
 
 export function document(bundle: LinkedBundle, url: string): string | undefined {
   const matches = bundle.documents.filter(
@@ -45,8 +25,12 @@ const standaloneBillingRule =
   "A standalone request is billable only when it returns HTTP 200 and produces a result (Search must return a non-empty results array, and Fetch must return page content). Failed requests, empty search results, and timeouts are not billed. count only controls how many results are returned and does not affect the per-request price.";
 const serverToolFreeRule =
   "Searches performed by the model through server-side tools are not billed (text search, image search and page fetch). Only model token usage is billed.";
-const clientDirectRule =
-  "Searches that call the Search and Fetch APIs directly from the client are billed at the prices above, such as search in DeepSeek Harness when Web search provider is DeepSeek Search API, and Codex Alpha Search.";
+const clientExamples =
+  ", such as search in DeepSeek Harness when Web search provider is DeepSeek Search API, and Codex Alpha Search.";
+const searchRule =
+  "A request is billable only when it returns HTTP 200 and a non-empty results array. Failed requests, empty results, timeouts, and image search requests that fail before the search (for example, an unavailable or invalid query image) are not billed. count only controls how many results are returned and does not affect the per-request price. Text search and image search share the same price and QPS quota.";
+const fetchRule =
+  "A request is billable only when it returns HTTP 200 and page content. Failed requests and timeouts are not billed.";
 const usdServerToolChange =
   "Starting 12:00 on November 18, 2026 (Beijing Time, UTC+8), server-side search and web fetch triggered when calling the model are no longer billed; only model token usage is billed.";
 const cnyServerToolChange =
@@ -55,6 +39,9 @@ const serviceNotices = {
   USD: {
     intro:
       "The Search and Fetch APIs are billed per use. For the billing rules, see Search & Fetch.",
+    separate:
+      "The Search and Fetch APIs are billed per use. For the billing rules, see Web Search and Web Fetch.",
+    search: "Search API (text and image search)",
     notices: [
       usdServerToolChange,
       "Starting 12:00 on November 18, 2026 (Beijing Time, UTC+8), the server-side search and web fetch tool calls triggered when calling the model are no longer billed; the results they return are appended to the model context and billed as model token usage.",
@@ -64,6 +51,8 @@ const serviceNotices = {
   },
   CNY: {
     intro: "Search 与 Fetch API 按次计费。 计费规则见 网页搜索与抓取。",
+    separate: "Search 与 Fetch API 按次计费。 计费规则见 网页搜索 与 网页抓取。",
+    search: "Search API（文本与图片搜索）",
     notices: [
       cnyServerToolChange,
       "自北京时间 2026 年 11 月 18 日 12:00 起，调用模型时触发的服务端搜索、网页抓取，其工具调用本身不再计费；工具返回的结果会拼接到模型上下文中参与推理，按模型 Token 用量计费。",
@@ -81,11 +70,12 @@ export function billingProse(body: string): string {
   return htmlText($.text());
 }
 
-function serviceNotice(body: string, currency: DeepseekCurrency) {
+function serviceNotice(body: string, currency: DeepseekCurrency, split: boolean) {
   const text = billingProse(body);
-  const { intro, notices, scope } = serviceNotices[currency];
+  const { intro, separate, notices, scope } = serviceNotices[currency];
   return notices.find(
-    (notice) => text === intro + " " + notice + (currency === "USD" ? " " : "") + scope,
+    (notice) =>
+      text === (split ? separate : intro) + " " + notice + (currency === "USD" ? " " : "") + scope,
   );
 }
 // Both reviewed price pages specify noon in Beijing (UTC+8).
@@ -125,14 +115,17 @@ function serviceQuotes(
   body: string,
   currency: DeepseekCurrency,
   url: string,
+  split: boolean,
 ): ServiceQuote[] {
   const headers = currency === "USD" ? "Item|Unit|Price" : "项目|计费单位|价格";
   const tables = htmlTables(body);
   const table = tables[0];
   if (tables.length !== 1 || table?.headers.join("|") !== headers)
     throw new Error("Service price table changed");
+  const label = (service: (typeof serviceDefinitions)[number]) =>
+    split && service.api === "Search" ? serviceNotices[currency].search : service.labels[currency];
   for (const row of table.rows)
-    if (!serviceDefinitions.some((service) => service.labels[currency] === row[0]?.text))
+    if (!serviceDefinitions.some((service) => label(service) === row[0]?.text))
       input.onPricingReconciliation?.({
         disposition: "unsupported",
         reason_code: "public_price_shape_unsupported",
@@ -143,7 +136,7 @@ function serviceQuotes(
           .slice(0, 256),
       });
   return serviceDefinitions.map((service) => {
-    const rows = table.rows.filter((row) => row[0]?.text === service.labels[currency]);
+    const rows = table.rows.filter((row) => row[0]?.text === label(service));
     if (rows.length !== 1) throw new Error("Missing or duplicate " + service.api + " quote");
     const row = rows[0],
       unit = row?.[1]?.text ?? "",
@@ -183,39 +176,62 @@ export function deepseekServicePricing(
     if (cny === undefined) throw new Error("Missing owned CNY service prices");
     dependencyUrl = guideUrl;
     if (billing === undefined) throw new Error("Missing owned billing companion");
+    const policy = billingProse(billing);
+    const split = policy.startsWith("The Search API is billed");
+    const clientRule =
+      (split
+        ? "Searches that call the Search API directly from the client are billed at the price above"
+        : "Searches that call the Search and Fetch APIs directly from the client are billed at the prices above") +
+      clientExamples;
     const expectedBilling = [
-      "The Search and Fetch APIs are billed per successful request, not by tokens or by the number of returned results:",
-      standaloneBillingRule,
+      split
+        ? "The Search API is billed per successful request, not by tokens or by the number of returned results:"
+        : "The Search and Fetch APIs are billed per successful request, not by tokens or by the number of returned results:",
+      split ? searchRule : standaloneBillingRule,
       serverToolFreeRule,
       "Server-side tools include the web tools, the web_search tool in the Responses API, Web Search in Claude Code, and search in DeepSeek Harness when Web search provider is set to DeepSeek server-side search or Auto (the default).",
-      clientDirectRule,
+      clientRule,
     ].join(" ");
-    if (billingProse(billing) !== expectedBilling)
-      throw new Error("Server-tool billing qualification changed");
+    if (policy !== expectedBilling) throw new Error("Server-tool billing qualification changed");
+    const guides = [billing];
+    if (split) {
+      dependencyUrl = fetchGuideUrl;
+      const fetch = section(document(bundle, fetchGuideUrl) ?? "", "Billing");
+      if (
+        !fetch ||
+        billingProse(fetch) !==
+          "The Fetch API is billed per successful request, not by tokens or by page size: " +
+            fetchRule +
+            " For billing of searches and server-side tool calls, see Web Search."
+      )
+        throw new Error("Missing or changed Fetch billing qualification");
+      guides.push(fetch);
+    }
     dependencyUrl = bundle.index.url;
-    const usdNotice = serviceNotice(usd, "USD");
+    const usdNotice = serviceNotice(usd, "USD", split);
     if (!usdNotice) throw new Error("Missing USD server-tool exemption instant");
     dependencyUrl = cnyUrl;
-    if (!serviceNotice(cny, "CNY"))
+    if (!serviceNotice(cny, "CNY", split))
       throw new Error("Missing matching CNY server-tool exemption instant");
-    const evidence: RawPriceObservation = {
+    const observation = (url: string, fragment: string, label?: string): RawPriceObservation => ({
       source_ref: input.source.id,
-      locator: { kind: "fragment", value: guideUrl + "#billing" },
-      raw: { fragment: standaloneBillingRule },
-    };
-
-    const clientEvidence: RawPriceObservation = {
-      source_ref: input.source.id,
-      locator: { kind: "fragment", value: guideUrl + "#billing" },
-      raw: { label: guideUrl, fragment: clientDirectRule },
-    };
+      locator: { kind: "fragment", value: url + "#billing" },
+      raw: { fragment, ...(label && { label }) },
+    });
     dependencyUrl = bundle.index.url;
-    const quotes = serviceQuotes(input, usd, "USD", bundle.index.url);
+    const quotes = serviceQuotes(input, usd, "USD", bundle.index.url, split);
     dependencyUrl = cnyUrl;
-    quotes.push(...serviceQuotes(input, cny, "CNY", cnyUrl));
+    quotes.push(...serviceQuotes(input, cny, "CNY", cnyUrl, split));
     const facts: SourceCommercialPricingFact[] = [];
     const vocabulary: ProviderAtomRegistryEntry[] = [];
     for (const service of serviceDefinitions) {
+      const observations =
+        split && service.api === "Fetch"
+          ? [observation(fetchGuideUrl, fetchRule)]
+          : [
+              observation(guideUrl, split ? searchRule : standaloneBillingRule),
+              observation(guideUrl, clientRule, guideUrl),
+            ];
       const signalKey = "successful_" + service.api.toLowerCase() + "_requests";
       const signal = { namespace: "provider" as const, provider_id: "deepseek", value: signalKey };
       vocabulary.push({
@@ -298,7 +314,7 @@ export function deepseekServicePricing(
           charge_binding: {
             signal,
             aggregation: "request",
-            observations: [evidence, clientEvidence],
+            observations,
           },
         });
       }
@@ -306,7 +322,7 @@ export function deepseekServicePricing(
       facts.push(direct, serverTools);
     }
     // The guide owns billing qualification; its repeated amounts do not override the price page.
-    for (const table of htmlTables(billing))
+    for (const table of guides.flatMap((body) => htmlTables(body)))
       for (const row of table.rows)
         input.onPricingReconciliation?.({
           disposition: "excluded",
@@ -319,7 +335,7 @@ export function deepseekServicePricing(
     input.onPricingReconciliation?.({
       disposition: "normalized",
       reason_code: "service_billing_rule_verified",
-      sample: standaloneBillingRule.slice(0, 256),
+      sample: (split ? searchRule : standaloneBillingRule).slice(0, 256),
     });
     input.onPricingReconciliation?.({
       disposition: "normalized",
@@ -328,9 +344,11 @@ export function deepseekServicePricing(
     });
     return { commercial_facts: facts, vocabulary };
   } catch (error) {
+    const captured =
+      dependencyUrl === bundle.index.url || document(bundle, dependencyUrl) !== undefined;
     input.onPricingReconciliation?.({
       disposition: "unresolved",
-      reason_code: "commercial_source_contract_drift",
+      reason_code: captured ? "commercial_source_contract_drift" : "commercial_source_unavailable",
       sample: "Search/Fetch: " + (error instanceof Error ? error.message : String(error)),
     });
     input.onPricingDependencyFailure?.(dependencyUrl);

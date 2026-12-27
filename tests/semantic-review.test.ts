@@ -1,9 +1,9 @@
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { expect, it } from "vite-plus/test";
-import { sha256 } from "../src/catalog/io.ts";
+import { expect, it, vi } from "vite-plus/test";
+import { sha256, stableCompactJson } from "../src/catalog/io.ts";
 import { inputEvidence } from "../scripts/nvidia-retrieval-contract.ts";
 import {
   alternateClaim,
@@ -25,6 +25,7 @@ import {
 import {
   reviewSpend,
   reviewAllowance,
+  followup,
   followupAttempts,
   pendingFollowup,
   reusableSurvey,
@@ -35,6 +36,7 @@ import {
 } from "../scripts/self-heal/semantic-review.ts";
 import { indexedModelCard, tierCounterexample } from "../scripts/self-heal/review-documents.ts";
 import { applyEvent, incidentLedger } from "../scripts/self-heal/incidents.ts";
+import { maintenanceHealth } from "../scripts/self-heal/health.ts";
 import { pendingConsumerAudits } from "../scripts/self-heal/investigate-consumers.ts";
 
 const kind = "cerebras_inventory",
@@ -96,11 +98,74 @@ it("rotates unavailable packets behind untouched reviews without promoting their
     for (const { event } of followupAttempts(review, "5", now)) applyEvent(ledger, event);
   const queue = Object.values(ledger.reviews ?? {});
   expect(pendingFollowup(queue, now)?.run).toBe("4");
+  const snapshot = {
+    generated_at: at,
+    core_catalog_version: "v",
+    data: { provider_snapshots: [] },
+  };
+  expect(maintenanceHealth(ledger, snapshot, now).followup).toMatchObject({
+    due_reviews: 3,
+    due_findings: 3,
+    next_run: "4",
+    next_audit: kind,
+    last_completed_at: at,
+  });
+  const expired = maintenanceHealth(ledger, snapshot, now + 28 * 86400000);
+  expect(expired.findings.unresolved).toBe(4);
+  expect(expired.followup).toMatchObject({ due_reviews: 0, due_findings: 0, next_run: null });
   expect(pendingFollowup(queue.slice(0, 3), now)?.run).toBe("1");
   expect(ledger.reviews?.["3"]?.findings[0]).toMatchObject({
     decision: "needs_evidence",
     followup: { run: "5", strategy: 3 },
   });
+});
+it("rotates retired review sources only after checking the original journal binding", async () => {
+  const root = await mkdtemp(join(tmpdir(), "retired-review-"));
+  const hashes = { guide: sha256("guide"), models: sha256("models"), provider: sha256("provider") };
+  const original = reviewEvent.parse({
+    ...reservation,
+    audit: "catalog_meta",
+    evidence: sha256(stableCompactJson(hashes)),
+    sample: sha256("sample"),
+  });
+  const review = reviewEvent.parse({
+    ...original,
+    state: "completed",
+    findings: [{ ...finding, decision: "needs_evidence", followup: { run: "4", at, strategy: 2 } }],
+  });
+  const now = Date.parse(at) + 86400000;
+  try {
+    vi.stubEnv("GITHUB_RUN_ID", "5");
+    vi.setSystemTime(now);
+    const dir = join(root, review.audit);
+    await mkdir(dir);
+    await writeFile(
+      join(dir, "result.json"),
+      JSON.stringify({
+        kind: review.audit,
+        observed_at: at,
+        source: "https://example.org/retired",
+        snapshot: { generatedAt: at, coreCatalogVersion: sha256("snapshot") },
+        status: "verified",
+        hashes,
+      }),
+    );
+    await writeFile(
+      join(root, "packet.json"),
+      JSON.stringify({ reservation: original, model: "model", input: "sample", ids: ["voice"] }),
+    );
+    await followup(review, root, false);
+    expect(JSON.parse(await readFile(join(root, "followup.json"), "utf8"))).toEqual(
+      followupAttempts(review, "5", now).map(({ event }) => event),
+    );
+    await expect(followup({ ...review, evidence: sha256("changed") }, root, false)).rejects.toThrow(
+      "Review evidence changed",
+    );
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    await rm(root, { recursive: true, force: true });
+  }
 });
 it("retains the exact public survey export for follow-up after the release expires", async () => {
   const dir = await mkdtemp(join(tmpdir(), "blind-archive-"));

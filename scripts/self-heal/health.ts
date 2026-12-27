@@ -3,6 +3,7 @@ import { gunzipSync } from "node:zlib";
 import { z } from "zod";
 import { providerPricingSnapshotSchema } from "../../src/catalog/pricing-schema.ts";
 import { incidentLedger } from "./incidents.ts";
+import { followupQueue } from "./semantic-review.ts";
 
 const pricingSnapshot = z.object({
   generated_at: z.iso.datetime(),
@@ -30,7 +31,9 @@ export function maintenanceHealth(history: unknown, pricing: unknown, now: numbe
     }))
     .sort((a, b) => b.age_minutes - a.age_minutes);
   const findings = { confirmed: 0, refuted: 0, unresolved: 0 };
-  for (const review of Object.values(ledger.reviews ?? {})) {
+  const reviews = Object.values(ledger.reviews ?? {});
+  const queue = followupQueue(reviews, now);
+  for (const review of reviews) {
     for (const { decision } of review.findings)
       findings[decision === "needs_evidence" ? "unresolved" : decision]++;
   }
@@ -62,6 +65,18 @@ export function maintenanceHealth(history: unknown, pricing: unknown, now: numbe
     median_resolution_minutes:
       lower === undefined || upper === undefined ? null : (lower + upper) / 2,
     findings,
+    followup: {
+      due_reviews: queue.length,
+      due_findings: queue.reduce((n, entry) => n + entry.findings, 0),
+      next_run: queue[0]?.review.run ?? null,
+      next_audit: queue[0]?.review.audit ?? null,
+      last_completed_at:
+        reviews
+          .filter((r) => r.state === "completed")
+          .map((r) => r.at)
+          .sort()
+          .at(-1) ?? null,
+    },
   };
 }
 
@@ -89,4 +104,10 @@ if (process.argv[1] === import.meta.filename) {
   console.log(
     `- Review findings: ${report.findings.confirmed} confirmed, ${report.findings.refuted} refuted, ${report.findings.unresolved} unresolved.`,
   );
+  const queue = report.followup;
+  console.log(
+    `- Due for follow-up: ${queue.due_findings} findings in ${queue.due_reviews} reviews. Latest completed review: ${queue.last_completed_at ?? "unknown"}.`,
+  );
+  if (queue.next_run)
+    console.log(`- Next evidence packet: ${queue.next_audit} from run ${queue.next_run}.`);
 }

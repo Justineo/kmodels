@@ -1,7 +1,7 @@
 import type { LinkedBundle } from "./bundle.ts";
 import { deepseekPrice } from "./deepseek-pricing-policy.ts";
-import { billingProse, document, section } from "./deepseek-services.ts";
-import { htmlTables } from "./html.ts";
+import { billingProse, document } from "./deepseek-services.ts";
+import { articleSection as section, htmlTables } from "./html.ts";
 import { markdownProse, markdownSection } from "./markdown.ts";
 import { commercialResource, publishedRate, rawPricingFact, scaleDecimal } from "./pricing.ts";
 import {

@@ -11,7 +11,13 @@ import {
 } from "../src/catalog/catalog-repair.ts";
 import { retailMeterKeys, azureRetailSourceId } from "../src/catalog/azure-retail-publication.ts";
 import { unitPriceSchema } from "../src/catalog/pricing-schema.ts";
-import { readStoredPricingCompilation } from "../src/catalog/pricing-compilation.ts";
+import { webRequestServices, webRequestsFreeFrom } from "../src/catalog/pricing-audit.ts";
+import { isStandardUnit } from "../src/catalog/pricing-commercial-assembly.ts";
+import {
+  readStoredPricingCompilation,
+  type PricingReplaySource,
+} from "../src/catalog/pricing-compilation.ts";
+import { matchesUnitAmount } from "./token-rate.ts";
 import {
   missingRetailScopes,
   publishedRetailScopes,
@@ -156,6 +162,106 @@ export function publishedAssembly(
     p.models.every((m) => variants.has(m.model_ref)) &&
     p.books.some((b) => b.offers.some((o) => o.terms.some((t) => t.kind === "rate")))
   );
+}
+
+// Direct requests and model-triggered tools share a public offer. Check exact
+// scopes so a free state cannot accidentally cover the paid operation.
+export function publishedWebRequests(lookup: unknown, source: PricingReplaySource) {
+  if (source.source_id !== "deepseek-catalog") return false;
+  const { providers, snapshot } = validatePriceData(lookup);
+  const provider = providers.find((p) => p.snapshot.provider_id === "deepseek");
+  const owner = provider?.sources.find((s) => s.id === source.source_id);
+  if (
+    provider?.snapshot.publication !== "fresh" ||
+    provider.snapshot.observed_at !== snapshot.generatedAt ||
+    owner?.content_hash !== source.content_hash ||
+    owner.observed_at !== snapshot.generatedAt
+  )
+    return false;
+  const choice = (dimension: string, value: string) => ({
+    kind: "categorical",
+    dimension: { namespace: "kmodels", value: dimension },
+    values: [{ namespace: "provider", provider_id: "deepseek", value }],
+  });
+  const scope = (id: number, currency?: string) => {
+    const all_of = currency
+      ? [choice("billing_currency", currency), choice("operation", "standalone")]
+      : [choice("operation", "server_tools")];
+    return isDeepStrictEqual(provider.applicabilities[id], { any_of: [{ all_of }] });
+  };
+  return webRequestServices.every(({ key, meter, signal }) => {
+    const bookKey = "service:" + key;
+    const facts = source.commercial_facts?.filter(
+      (f) => f.resource_key === key && f.book_key === bookKey && !f.model_refs.length,
+    );
+    const rates = facts?.find((f) => f.offer_key === "standalone")?.price_facts;
+    const state = facts?.find((f) => f.offer_key === "server_tools")?.state_facts?.[0];
+    const [book, duplicate] = provider.books.filter(
+      (b) => b.scope.kind === "provider_resource" && b.scope.resource_key === key,
+    );
+    const offer = book?.offers[0];
+    const term = offer?.terms[0];
+    const free = offer?.states[0];
+    if (
+      duplicate ||
+      book?.book_key !== bookKey ||
+      book.scope.kind !== "provider_resource" ||
+      book.scope.model_refs.length ||
+      book.scope.resource_kind.namespace !== "kmodels" ||
+      book.scope.resource_kind.value !== "service" ||
+      book.offers.length !== 1 ||
+      offer?.offer_key !== "public" ||
+      offer.states.length !== 1 ||
+      state?.state !== "free" ||
+      state.conditions.effective_from !== webRequestsFreeFrom ||
+      free?.state !== "free" ||
+      !scope(free.applicability_id) ||
+      !isDeepStrictEqual(free.validity, {
+        from: { value: webRequestsFreeFrom, precision: "datetime", inclusive: true },
+      }) ||
+      !isDeepStrictEqual(free.evidence, [
+        { source_ref: owner.id, locator: state.source_locator },
+      ]) ||
+      offer.terms.length !== 1 ||
+      term?.kind !== "rate" ||
+      term.meter.namespace !== "kmodels" ||
+      term.meter.value !== meter ||
+      term.variants.length !== 2 ||
+      rates?.length !== 2
+    )
+      return false;
+    return ["USD", "CNY"].every((currency) => {
+      const url =
+        currency === "USD" ? owner.url : "https://api-docs.deepseek.com/zh-cn/quick_start/pricing/";
+      const locator = {
+        kind: "table",
+        value: url + (key === "web-fetch" ? ": Fetch" : ": Search"),
+      };
+      const quote = rates.find(
+        (f) =>
+          f.currency === currency &&
+          f.conditions.billing_currency === currency &&
+          f.meter === meter &&
+          f.unit === "thousand_requests" &&
+          f.charge_binding?.signal.value === signal &&
+          f.charge_binding.aggregation === "request" &&
+          isDeepStrictEqual(f.source_locator, locator),
+      );
+      return (
+        quote &&
+        term.variants.some(
+          ({ price, validity, applicability_id, evidence }) =>
+            !validity &&
+            scope(applicability_id, currency) &&
+            price.denomination.kind === "fiat" &&
+            price.denomination.currency === currency &&
+            isStandardUnit(price.per, "request") &&
+            matchesUnitAmount(price.value, quote.price, 1000n) &&
+            isDeepStrictEqual(evidence, [{ source_ref: owner.id, locator }]),
+        )
+      );
+    });
+  });
 }
 
 // Verify the source's actual output in the deployed partition. A clean parser on
@@ -454,6 +560,7 @@ async function publication(
             !source ||
             compilation?.core_catalog_version !== e.catalog_version ||
             source.content_hash !== e.source_hash ||
+            (obligations.web_requests && !publishedWebRequests(lookup, source)) ||
             (obligations.duration.length &&
               !publishedDurations(lookup, source, obligations.duration))
           ) {

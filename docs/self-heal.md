@@ -46,6 +46,11 @@ zero-use preflight and generation failures release it without consuming verifier
 Replaying saved bytes requires no model allowance. A completed no-patch session still
 counts as a repair attempt.
 
+Settling `deferred` or `dry_run` leaves the incident open. Replace `selected` with that
+outcome only for the same incident, provider and run after its last reservation settles.
+These outcomes preserve the prior proposal and unused verifier feedback. A late settlement
+cannot change a newer selection. A dry run supplies no publication proof.
+
 A zero per-run or window ceiling disables paid generation. A manual `observe_only` run
 applies a zero ceiling without changing repository configuration. Triage still records every
 source or provider group, its evidence or missing input, the budget decision, and its next
@@ -103,8 +108,14 @@ artifact. Only its ID and the discrepancy flag pass through workflow outputs.
   acquisition, accepted assembly, a positive parse and matching public exports. A successful
   parent fetch cannot clear a failed companion. For oversized companions, retain their
   exact keys and require a successful fetch receipt for every key in that same snapshot.
-  Incomplete dependency lists cannot establish recovery. A queued or deferred pricing diagnostic may
-  also recover on changed source evidence under the normal pricing publication checks.
+  Incomplete dependency lists cannot establish recovery.
+- A single source pricing diagnostic that was queued or blocked by a recent incomplete
+  repair can recover independently on a changed source digest or extractor. For a
+  `rejected` repair, require the rejected attempt's patch and verifier feedback digests
+  for that same incident and run. The usual fresh extraction, diagnostic and public
+  pricing checks still apply. This proves recovery of the source and leaves the rejected
+  attempt intact. [Exact pricing obligations](#pricing-review-and-repair) can also
+  establish recovery when the source bytes are unchanged.
 - A provider assembly repair needs the original assembly digest, exact verified patch and
   a subsequent accepted snapshot. Compare the provider's complete set of model UIDs to the
   deployed partition. Where pricing applies, require the matching fresh price lookup with
@@ -122,6 +133,13 @@ artifact. Only its ID and the discrepancy flag pass through workflow outputs.
 - Price audits query the deployed lookup and verify amount, currency, unit, scope and source.
   They run even on first publication, with no history or blind nomination required.
   DashScope checks the audio input and text output rates for one model in Beijing and Singapore.
+  For an explicitly retained partition, validate its owner, capture hashes, mapping and
+  snapshot versions. Require an earlier observation and a failed pricing attempt at the
+  snapshot time with the same failure code as the refresh report. Record `inconclusive`
+  with the evidence digests and retain the failure details in the audit artifact. Skip
+  rate comparisons because the prices describe a prior observation. The audit still exits
+  nonzero and independent checks continue. Invalid bytes, inconsistent receipts and a
+  stale partition marked fresh remain errors.
 - Cerebras checks both directions for each exact public ID. For preview zeros capture and verify
   the independent [Developer price witness](providers/cerebras.md#published-rates).
 - Anthropic checks direct API rates independently corroborated by the
@@ -151,6 +169,12 @@ journal before the current observation. It reports retained price ages from prov
 times, open and awaiting-proof incidents with their next actions, tracked recurrences and
 separate counts of confirmed, refuted and unresolved nominations. Repeated failures keep the
 earliest recorded time until recovery. The next regression starts a new interval.
+
+The `followup` section uses the scheduler's queue. It reports due reviews and due findings,
+the next review run and audit, and the latest completed review's timestamp. The unresolved
+count includes findings outside the 28-day window, those waiting for the next evidence
+check and those that exhausted their document allowance. An empty queue alone cannot
+establish that all findings were resolved.
 
 The repair counts use the journal's latest attempt per repair input. A published patch counts
 as recovered when its matching receipt supplies a dated fresh snapshot. The median measures
@@ -198,6 +222,17 @@ An open audit holds that specific check. Other deferred incidents can coexist wi
 discovery on verified samples. Survey nominations still need fresh reproduction. Existing budget
 and deduplication rules apply.
 
+A missing usage guide can leave optional accounting fields unknown while the published
+rates remain valid. When `pricing_input_contract_partial` is the only repairable reason,
+triage waits for acquisition only if the complete set of reported `/pricing-inputs/`
+paths belongs to failed, claim-local usage documents. Match each path to the manifest's
+`pricingInputKeys` and retain every matching failed dependency. This case alone needs
+no replay shard or paid parser repair. A rejection, omitted diagnostics or dependencies,
+an unowned path, another trigger or a separate pricing obligation still requires investigation.
+Recovery requires successful fetches for the source and every recorded dependency in
+the same accepted snapshot, normalized pricing with no remaining diagnostic and fresh
+public evidence.
+
 The trusted source audit runs on public inputs during collection and offline replay. It checks
 explicit duration cells interpreted as token prices. For DashScope it independently reads
 unqualified USD audio input prices per second in the Beijing and Singapore ASR tables,
@@ -217,9 +252,19 @@ Before funding a parser repair, check the affected meter IDs in the hash-bound r
 response. If all are absent, wait for another acquisition and keep every scope open.
 A present meter, mixed diagnostic or changed envelope still needs investigation.
 
+The trusted [DeepSeek](providers/deepseek.md) check reads both published currencies for
+Search and Fetch. Require the matching billing guides before opening a web request obligation.
+Replay on the same bytes must restore each direct quote with its request signal and unit,
+both dated server-tool exemptions and no rejected pricing document. Verify both independent
+service books in the deployed price lookup. Model prices cannot discharge this obligation.
+
 The packet and journal retain the exact affected pricing keys, up to 5,000 per check. Verify
 the same obligations on the baseline before spending. A later accepted refresh with unchanged
-source bytes can close a standalone pricing finding even after a manual fix. Deployment must
+source bytes can close a standalone pricing finding even after a manual fix. For a
+`deferred` pricing reconciliation, each diagnostic path must have recorded Retail scopes,
+duration keys or the web request obligation for that path. Apply the same rule to an older `selected` incident only
+when the budget ledger shows no outstanding reservation for its run and incident.
+Any additional path without a corresponding check blocks this proof. Deployment must
 verify all affected native meters by owner and region, or the normalized source facts and
 matching exported per-second prices and locators. A hidden or shadowed quote without matching
 public evidence remains open. Legacy incidents without these obligations cannot infer recovery
@@ -239,9 +284,17 @@ from the actual index and the provider documentation URL on a reviewed host. It 
 additional documents of up to 1 MiB each. New links need no provider code. Discovery does not
 expand the collector's trust boundary or add dependencies to the hourly refresh.
 
-The offline verifier rebuilds the allowed document list, verifies the captured hashes and rejects
-duplicate bodies and alternate editions of the same URL. A mention may supply context for a blind
-review. Only unambiguous, independently repeated facts can activate automatic checks without
+For current acquisition, survey reuse and publication checks, the verifier reconstructs
+the first four eligible documents from the captured index and reviewed sources.
+Skip a survey sample whose sources no longer qualify. Only an archived follow-up bound
+to its original journal run, sample digest and evidence digest can replay its original
+selection of up to four documents. A newly registered companion can change the ranking
+while the older link remains eligible. Rebuild eligibility from the sealed parent and
+current manifest, check each exact URL and source ID, enforce current byte limits and
+verify the captured hashes. Exclude duplicate bodies and alternate editions of the same URL.
+
+A mention may supply context for a blind review. Only unambiguous, independently repeated
+facts can activate automatic checks without
 matching historical examples. For a globally owned, exact catalog ID, compare model identity,
 literal limits, modalities and capabilities by meaning, including native fields defined by a
 publisher dictionary. Duplicate identities and scoped claims are ineligible.
@@ -310,9 +363,11 @@ another paid review. Omit price observations from a different deployment. When a
 seal the full public catalog from the matching deployment for later review. This lets
 follow-up continue after snapshot release retention ends. Legacy packets can still use the
 archived release. A missing archive leaves dependent claims unresolved while independent
-checks continue. If the review packet itself is unavailable, record the attempt time and
-keep the previous verification strategy and decision. Try the least recently attempted
-eligible packet first so repeated download failures cannot block other investigations.
+checks continue. If the packet is unavailable or its original source or companion is
+no longer eligible, record the attempt time and keep the previous verification strategy
+and decision. Try the least recently attempted eligible packet first so an unavailable
+input cannot block other investigations. Digest mismatches and malformed evidence remain
+verification errors.
 
 Follow-up revisits older unresolved nominations under the current checks. Resolve the
 reviewer's sample paths against the named model, require an unambiguous variant, and apply

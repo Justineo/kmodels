@@ -11,6 +11,7 @@ import { documentRows, sampleDocument } from "./catalog-review.ts";
 import { catalogCase, type CatalogReview } from "./review-registry.ts";
 import { documentKey, repeatedDocuments, researchLinks } from "./self-heal/research-links.ts";
 
+const maxDocuments = 4;
 const documents = z
   .array(
     z.object({
@@ -20,12 +21,13 @@ const documents = z
       hash: z.hash("sha256"),
     }),
   )
-  .max(4);
+  .max(maxDocuments);
 export type Witness = z.infer<typeof documents>[number];
+export class IneligibleReviewSource extends Error {}
 
 // Look beyond the collector's index even when every exported ID and price is present.
 // The offline verifier reconstructs the same allowlist from the recorded parent.
-function candidates(kind: CatalogReview, guide: string) {
+function candidates(kind: CatalogReview, guide: string, archived?: ReadonlySet<string>) {
   const spec = catalogCase(kind);
   const root = reviewedPublicSource(spec.source);
   const manifest = manifests.find((m) => m.provider.id === spec.provider);
@@ -54,7 +56,7 @@ function candidates(kind: CatalogReview, guide: string) {
   const result = new Map<string, SourceManifest>();
   function add(s: SourceManifest) {
     const key = documentKey(s.url);
-    if (seen.has(key) || result.size === 4) return;
+    if (seen.has(key) || result.size === maxDocuments || (archived && !archived.has(s.url))) return;
     seen.add(key);
     result.set(s.url, { ...s, maxResponseBytes: Math.min(s.maxResponseBytes, 1048576) });
   }
@@ -68,7 +70,7 @@ function candidates(kind: CatalogReview, guide: string) {
     crawl?.path.test(new URL(url).pathname.replace(/\.md$/, "")) ?? false;
   links.sort((a, b) => Number(card(b.url)) - Number(card(a.url)));
   for (const link of /^\s*[[{]/.test(guide) ? [] : links) {
-    if (result.size === 4) break;
+    if (result.size === (archived?.size ?? maxDocuments)) break;
     const child = linkedPublicSource(parent, guide, link.url);
     add(
       crawl?.requestSuffix && card(link.url) && !link.url.endsWith(crawl.requestSuffix)
@@ -95,19 +97,28 @@ export function witnessSamples(docs: Witness[], ids: string[]) {
   return matches;
 }
 
-export function verifyWitnesses(kind: CatalogReview, guide: string, input: unknown) {
-  const allowed = candidates(kind, guide);
+export function verifyWitnesses(
+  kind: CatalogReview,
+  guide: string,
+  input: unknown,
+  archived = false,
+) {
+  const docs = documents.parse(input);
+  // A new companion can displace an older, still eligible link. Only a sealed
+  // follow-up may recheck the original selection against the current sources.
+  const selection = archived ? new Set(docs.map((doc) => doc.url)) : undefined;
+  const allowed = candidates(kind, guide, selection);
   const accepted: Witness[] = [];
   const original = { url: catalogCase(kind).guide, hash: sha256(guide) };
-  for (const doc of documents.parse(input)) {
+  for (const doc of docs) {
     const source = allowed.get(doc.url);
     if (
-      !source ||
-      source.id !== doc.source ||
-      Buffer.byteLength(doc.body) > source.maxResponseBytes ||
-      sha256(doc.body) !== doc.hash
+      sha256(doc.body) !== doc.hash ||
+      (source && Buffer.byteLength(doc.body) > source.maxResponseBytes)
     )
       throw Error("Unbound first-party evidence");
+    if (!source || source.id !== doc.source)
+      throw new IneligibleReviewSource("Unbound first-party evidence");
     if (!repeatedDocuments([doc], [original, ...accepted]).length) accepted.push(doc);
   }
   return accepted;

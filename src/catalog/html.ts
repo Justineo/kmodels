@@ -31,6 +31,27 @@ function unique(values: string[]): string[] {
   return [...new Set(values)];
 }
 
+// Only a direct, unquoted document section can own tariffs or billing policy.
+export function articleSection(body: string, title: string): string | undefined {
+  const $ = load(body);
+  const article = $("article");
+  if (article.length !== 1 || article.parents("blockquote,pre,code,aside").length > 0) return;
+  const markdown = article.find(".theme-doc-markdown");
+  if (markdown.length > 1) return;
+  const root = markdown.length === 1 ? markdown : article;
+  const headings = root
+    .find("h2")
+    .filter(
+      (_, node) =>
+        !$(node).parentsUntil(root).is("blockquote,pre,code,aside,section") &&
+        htmlText($(node).text()) === title,
+    );
+  if (headings.length !== 1) return;
+  const owned = $("<div></div>").append(headings.nextUntil("h1,h2").clone());
+  owned.find("blockquote,pre,aside,script,style,template").remove();
+  return owned.html() ?? undefined;
+}
+
 function cell($: Document, selection: Selection): HtmlCell {
   const values = (selector: string): string[] =>
     selection

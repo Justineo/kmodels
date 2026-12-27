@@ -116,6 +116,7 @@ type SourceAttempt = z.infer<typeof sourceAttemptSchema>;
 export interface CatalogRepairCandidate {
   acquisition_issue?: AcquisitionIssue;
   limited_dependencies?: string[];
+  unavailable_dependencies?: string[];
   provider_id: string;
   scope: "source" | "provider";
   subject_id: string;
@@ -243,6 +244,45 @@ function mergeTriggers(
   nextTrigger: CatalogRepairCandidate["trigger"],
 ): CatalogRepairCandidate["trigger"][] {
   return [...new Set([...(existing.triggers ?? [existing.trigger]), nextTrigger])];
+}
+
+// An incomplete accounting contract can be a consequence of a missing guide.
+// Require positive ownership of every failed field before deferring its repair.
+function unavailableInputs(source: SourceManifest, attempt: SourceAttempt) {
+  if (
+    !attempt.dependency_failures?.length ||
+    attempt.dependency_failures_omitted ||
+    attempt.contract_findings_omitted
+  )
+    return;
+  const findings = contractFindings(attempt);
+  if (
+    !findings.length ||
+    findings.some(
+      (f) =>
+        f.disposition === "reject" ||
+        f.diagnostics.some((d) => d.kind !== "unknown_value") ||
+        (f.diagnostic_count ?? f.diagnostics.length) !== f.diagnostics.length,
+    )
+  )
+    return;
+  const paths = new Set(findings.flatMap((f) => f.diagnostics.map((d) => d.path)));
+  if (!paths.size) return;
+  const covered = new Set<string>();
+  const missing: string[] = [];
+  for (const failure of attempt.dependency_failures) {
+    if (failure.outcome !== "fetch_failed") continue;
+    const doc = source.linkedDocuments?.documents?.find(
+      (d) => failure.dependency_id === source.id + "/" + d.id,
+    );
+    if (!doc?.claimLocal || !doc.pricingInputKeys) continue;
+    const owned = doc.pricingInputKeys
+      .map((key) => "/pricing-inputs/" + key)
+      .filter((path) => paths.has(path));
+    if (owned.length) missing.push(failure.dependency_id);
+    for (const path of owned) covered.add(path);
+  }
+  if (covered.size === paths.size) return missing.sort();
 }
 
 export function catalogRepairCandidates(input: unknown): CatalogRepairCandidate[] {
@@ -416,6 +456,13 @@ export function catalogRepairCandidates(input: unknown): CatalogRepairCandidate[
             ?.filter(({ reason_code }) => repairableReconciliationReasons.has(reason_code))
             .flatMap(({ sample }) => (sample === undefined ? [] : [sample])) ?? [];
         const missingReasonMap = Object.fromEntries(missingContracts);
+        const missingInputs =
+          missingContracts.length === 1 &&
+          missingReasonMap.pricing_input_contract_partial &&
+          !dependencySuffix &&
+          !sourceAttempt.pricing_obligations
+            ? unavailableInputs(source, sourceAttempt)
+            : undefined;
         const value: CatalogRepairCandidate = {
           ...sourceCandidate(
             provider.provider_id,
@@ -425,6 +472,7 @@ export function catalogRepairCandidates(input: unknown): CatalogRepairCandidate[
             `Missing reviewed source contracts: ${missingContracts.map(([reason, count]) => `${reason}: ${count}`).join(", ")}.${details.length === 0 ? "" : ` ${details.join("; ")}`}`,
           ),
           reconciliation_reasons: missingReasonMap,
+          ...(missingInputs && { unavailable_dependencies: missingInputs }),
           ...(reconciliation?.repair_subjects_sha256 && {
             repair_subjects_sha256: reconciliation.repair_subjects_sha256,
           }),
