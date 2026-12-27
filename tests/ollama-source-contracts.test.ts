@@ -156,31 +156,48 @@ it.each([
   "no chat terminal guard",
   "unwritten chat usage",
   "contradictory converter",
+  "middleware absent",
+  "middleware absent, no terminal documentation",
+  "middleware absent, no chat chunk usage",
+  "middleware absent, noninteger cached counter",
+  "middleware absent, contradictory converter",
+  "middleware absent, contradictory chat converter",
 ])("uses owned completion usage witnesses: %s", async (witness) => {
   let schema = await fixture("completion-usage-openapi.yaml");
   let middleware = await fixture("openai-middleware.go");
+  let converter = await fixture("openai-types.go");
   const converterUrl = `${ollamaUsageSourceBase}/openai/openai.go`;
   const missing = (key: string) => {
     switch (witness) {
       case "unreviewed cached counter":
       case "contradictory converter":
+      case "middleware absent, contradictory converter":
         return key.endsWith(".cached_input_tokens");
+      case "middleware absent, contradictory chat converter":
+        return key.startsWith("openai.chat.") && key.endsWith(".cached_input_tokens");
+      case "middleware absent, noninteger cached counter":
+        return key.includes(".stream.") && key.endsWith(".cached_input_tokens");
       case "local-only chat":
         return key.startsWith("openai.chat.");
       case "detached text response":
         return key.startsWith("openai.completions.");
       case "no stream request option":
+      case "middleware absent, no terminal documentation":
         return key.includes(".stream.");
       case "no text SSE response":
         return key.startsWith("openai.completions.stream.");
       case "no chat terminal guard":
       case "unwritten chat usage":
+      case "middleware absent, no chat chunk usage":
         return key.startsWith("openai.chat.stream.");
       default:
         return false;
     }
   };
-  if (witness === "unreviewed cached counter")
+  if (
+    witness === "unreviewed cached counter" ||
+    witness === "middleware absent, noninteger cached counter"
+  )
     schema = schema.replace(
       "cached_tokens:\n              type: integer",
       "cached_tokens:\n              type: string",
@@ -207,22 +224,34 @@ it.each([
     middleware = middleware.replace("if chatResponse.Done {", "if chatResponse.Partial {");
   if (witness === "unwritten chat usage")
     middleware = middleware.replace("w.ResponseWriter.Write", "w.Buffer.Write");
+  if (witness === "middleware absent, no terminal documentation")
+    schema = schema.replace(
+      "Include a final usage chunk when streaming",
+      "Include usage when streaming",
+    );
+  if (witness === "middleware absent, no chat chunk usage")
+    converter = converter.replace('`json:"usage,omitempty"`', '`json:"future_usage,omitempty"`');
+  if (witness.endsWith("contradictory converter"))
+    converter = converter.replaceAll(
+      "CachedTokens: *r.Metrics.PromptEvalCachedCount",
+      "CachedTokens: *r.Metrics.FutureCachedCount",
+    );
+  if (witness === "middleware absent, contradictory chat converter")
+    converter = converter.replace(
+      "CachedTokens: *r.Metrics.PromptEvalCachedCount",
+      "CachedTokens: *r.Metrics.FutureCachedCount",
+    );
   const documents = new Map([
     ["https://docs.ollama.com/openapi.yaml", schema],
     [
       "https://docs.ollama.com/api/openai-compatibility.md",
       await fixture("openai-compatibility.md"),
     ],
-    [`${ollamaUsageSourceBase}/middleware/openai.go`, middleware],
   ]);
-  if (witness === "contradictory converter")
-    documents.set(
-      converterUrl,
-      (await fixture("openai-types.go")).replaceAll(
-        "CachedTokens: *r.Metrics.PromptEvalCachedCount",
-        "CachedTokens: *r.Metrics.FutureCachedCount",
-      ),
-    );
+  if (!witness.startsWith("middleware absent"))
+    documents.set(`${ollamaUsageSourceBase}/middleware/openai.go`, middleware);
+  if (witness.startsWith("middleware absent") || witness.endsWith("contradictory converter"))
+    documents.set(converterUrl, converter);
   const sourceRef = "ollama-cloud-models";
   const findings: string[] = [];
   const inputs = extractOllamaPricingInputs({
@@ -258,6 +287,97 @@ it.each([
   expect(
     findings.filter((path) => /^\/pricing-inputs\/openai\.(chat|completions)\./.test(path)),
   ).toEqual(expected.filter(({ key }) => missing(key)).map(({ key }) => `/pricing-inputs/${key}`));
+});
+
+it.each([
+  { witness: "middleware absent", missing: [] },
+  {
+    witness: "no final event description",
+    missing: ["stream.input_tokens", "stream.cached_input_tokens", "stream.output_tokens"],
+  },
+  {
+    witness: "no terminal conversion",
+    missing: ["stream.input_tokens", "stream.cached_input_tokens", "stream.output_tokens"],
+  },
+  {
+    witness: "missing usage envelope",
+    missing: ["stream.input_tokens", "stream.cached_input_tokens", "stream.output_tokens"],
+  },
+  { witness: "changed cache counter", missing: ["stream.cached_input_tokens"] },
+  { witness: "noninteger output counter", missing: ["output_tokens", "stream.output_tokens"] },
+  {
+    witness: "present incompatible middleware",
+    missing: [
+      "input_tokens",
+      "cached_input_tokens",
+      "output_tokens",
+      "stream.input_tokens",
+      "stream.cached_input_tokens",
+      "stream.output_tokens",
+    ],
+  },
+])("binds Responses usage only with reviewed witnesses: $witness", async ({ witness, missing }) => {
+  let schema = await fixture("completion-usage-openapi.yaml");
+  let converter = await fixture("responses-types.go");
+  if (witness === "no final event description")
+    schema = schema.replace("event contains the final", "event contains a partial");
+  if (witness === "no terminal conversion")
+    converter = converter.replace("if r.Done", "if r.Partial");
+  if (witness === "missing usage envelope") converter = converter.replace('"usage":', '"other":');
+  if (witness === "changed cache counter")
+    converter = converter.replace(
+      "intValue(r.PromptEvalCachedCount)",
+      "intValue(r.FutureCachedCount)",
+    );
+  if (witness === "noninteger output counter")
+    schema = schema.replace(
+      "output_tokens:\n              type: integer",
+      "output_tokens:\n              type: string",
+    );
+  const documents = new Map([
+    ["https://docs.ollama.com/openapi.yaml", schema],
+    [
+      "https://docs.ollama.com/api/openai-compatibility.md",
+      await fixture("openai-compatibility.md"),
+    ],
+    [`${ollamaUsageSourceBase}/openai/responses.go`, converter],
+  ]);
+  if (witness === "present incompatible middleware")
+    documents.set(`${ollamaUsageSourceBase}/middleware/openai.go`, "package middleware");
+  const sourceRef = "ollama-cloud-models";
+  const findings: string[] = [];
+  const inputs = extractOllamaPricingInputs({
+    documents,
+    sourceRef,
+    onFinding: ({ diagnostics }) => findings.push(...diagnostics.map(({ path }) => path)),
+  });
+  const expected = [
+    ["input_tokens", "input_tokens"],
+    ["cached_input_tokens", "input_tokens_details/cached_tokens"],
+    ["output_tokens", "output_tokens"],
+  ].flatMap(([signal, field]) => [
+    {
+      key: `openai.responses.${signal}`,
+      channel: "response",
+      locator: { kind: "json_pointer", value: `/usage/${field}` },
+      availability: "success_only",
+      source_ref: sourceRef,
+    },
+    {
+      key: `openai.responses.stream.${signal}`,
+      channel: "stream_event",
+      locator: { kind: "json_pointer", value: `/response/usage/${field}` },
+      availability: "terminal_only",
+      source_ref: sourceRef,
+    },
+  ]);
+  const unknown = new Set(missing.map((key) => `openai.responses.${key}`));
+  expect(inputs.filter(({ key }) => key.startsWith("openai.responses."))).toEqual(
+    expected.filter(({ key }) => !unknown.has(key)).sort((a, b) => a.key.localeCompare(b.key)),
+  );
+  expect(findings.filter((path) => path.startsWith("/pricing-inputs/openai.responses."))).toEqual(
+    expected.filter(({ key }) => unknown.has(key)).map(({ key }) => `/pricing-inputs/${key}`),
+  );
 });
 
 it("limits local dispositions to verified Library cards without a Cloud identity", () => {

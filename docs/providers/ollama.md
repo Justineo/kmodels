@@ -251,8 +251,16 @@ When the pinned Chat Completions and Completions converter document is absent, t
 operations' linked HTTP 200 JSON schemas can establish their integer usage fields. This fallback
 does not override a present converter with unreviewed field mappings. Streaming additionally
 requires the operation's event-stream response, boolean `stream_options.include_usage` request
-option, and the corresponding pinned writer's opt-in terminal usage chunk. The response schema
-alone does not establish stream availability.
+option, and the corresponding pinned writer's opt-in terminal usage chunk. If the middleware
+document is absent, each linked Cloud operation must inherit the option that explicitly promises
+a final usage chunk. The pinned `ChatCompletionChunk` or `CompletionChunk` and its usage converter
+must also corroborate the field. A JSON response schema alone does not establish stream availability.
+
+For Responses without the middleware document, the linked Cloud HTTP 200 schema and pinned
+`ToResponse` converter establish the JSON usage fields. Streaming also requires the operation's
+documented final `response.completed` event and the pinned converter's `Done` path that places
+the same counters under `response.usage`. Neither fallback overrides a present middleware
+document that no longer matches the reviewed contract.
 
 For a card with separate input and cached-input prices, the input term binds to
 `max(total_input_tokens - cached_input_tokens, 0)`, the cached-input term binds directly to cached

@@ -20,6 +20,7 @@ interface Contract {
     releaseMarkers: readonly RegExp[];
   };
   openAiUsage?: { operation: OpenAiOperation; conversion: RegExp };
+  responsesMapping?: RegExp;
 }
 
 const usageUrl = "https://docs.ollama.com/api/usage.md";
@@ -48,6 +49,7 @@ const openAiOperations = [
     protocol: "chat",
     path: "/v1/chat/completions",
     response: "OpenAIChatCompletionResponse",
+    chunk: "ChatCompletionChunk",
     writer: "ChatWriter",
     converter: "ToUsage",
   },
@@ -55,6 +57,7 @@ const openAiOperations = [
     protocol: "completions",
     path: "/v1/completions",
     response: "OpenAITextCompletionResponse",
+    chunk: "CompletionChunk",
     writer: "CompleteWriter",
     converter: "ToUsageGenerate",
   },
@@ -82,33 +85,45 @@ export function extractOllamaPricingInputs(input: Input): SourcePricingInputFact
   const nativeTypes = documents.get(typesUrl);
   const openapi = input.documents.get(openapiUrl) ?? "";
   const openAiTypes = documents.get(openaiUrl);
-  const middleware = input.documents.get(middlewareUrl) ?? "";
+  const middleware = input.documents.get(middlewareUrl);
   const nativeSchemaUsage =
     nativeTypes === undefined
-      ? openApiNativeUsage(openapi, documents.get(usageUrl) ?? "", middleware, openAiTypes ?? "")
+      ? openApiNativeUsage(
+          openapi,
+          documents.get(usageUrl) ?? "",
+          middleware ?? "",
+          openAiTypes ?? "",
+        )
       : undefined;
-  const openApiUsage = openAiTypes === undefined ? openApiCompletionUsage(openapi) : undefined;
-  const streamPaths = new Set(
-    openAiOperations
-      .filter((operation) => hasCompletionUsageChunk(middleware, operation))
-      .map(({ path }) => path),
+  const completionUsage = completionUsageWitness(
+    openapi,
+    input.documents.get(openaiUrl),
+    middleware,
   );
+  const responsesFallback =
+    middleware === undefined
+      ? openApiResponsesUsage(openapi, input.documents.get(responsesUrl) ?? "")
+      : undefined;
   const facts = contracts.flatMap(
-    ({ fact, requirements, nativeUsage, openAiUsage }): SourcePricingInputFact[] => {
+    ({
+      fact,
+      requirements,
+      nativeUsage,
+      openAiUsage,
+      responsesMapping,
+    }): SourcePricingInputFact[] => {
       const present =
         requirements.every(({ url, markers }) => {
           const body = documents.get(url);
+          if (body === undefined && url === middlewareUrl && responsesMapping !== undefined)
+            return responsesFallback?.(fact, responsesMapping) === true;
           return body !== undefined && markers.every((marker) => marker.test(body));
         }) &&
         (nativeUsage === undefined ||
           (nativeTypes === undefined
             ? nativeSchemaUsage?.(nativeUsage.schema, fact) === true
             : nativeUsage.releaseMarkers.every((marker) => marker.test(nativeTypes)))) &&
-        (openAiUsage === undefined ||
-          ((fact.channel !== "stream_event" || streamPaths.has(openAiUsage.operation.path)) &&
-            (openAiTypes === undefined
-              ? openApiUsage?.(openAiUsage.operation, fact) === true
-              : openAiUsage.conversion.test(openAiTypes))));
+        (openAiUsage === undefined || completionUsage(openAiUsage, fact));
       if (!present) {
         input.onFinding?.(contractExtensionEvidence([`/pricing-inputs/${fact.key}`]));
         return [];
@@ -287,7 +302,7 @@ function openAiUsage(
   signal: "cached_input_tokens" | "input_tokens" | "output_tokens",
   fieldPath: string,
 ): Contract[] {
-  const { protocol, path, converter } = operation;
+  const { protocol, path } = operation;
   const requirements = [{ url: compatibilityUrl, markers: [new RegExp(escapeRegExp(path))] }];
   return [
     contract(
@@ -306,7 +321,7 @@ function openAiUsage(
     ),
   ].map((entry) => ({
     ...entry,
-    openAiUsage: { operation, conversion: conversion(converter, signal) },
+    openAiUsage: { operation, conversion: conversion(signal) },
   }));
 }
 
@@ -344,29 +359,95 @@ function hasCompletionUsageChunk(
   );
 }
 
-function openApiCompletionUsage(body: string) {
+function completionUsageWitness(
+  openapi: string,
+  converter: string | undefined,
+  middleware: string | undefined,
+) {
+  const schemaUsage =
+    converter === undefined || middleware === undefined
+      ? openApiCompletionUsage(openapi, middleware === undefined)
+      : undefined;
+  const witnesses = new Map(
+    openAiOperations.map((operation) => {
+      const body = converter?.match(
+        new RegExp(String.raw`^func ${operation.converter}\([^\n]*\n([\s\S]*?)^\}`, "m"),
+      )?.[1];
+      const stream =
+        middleware === undefined
+          ? new RegExp(
+              String.raw`^type ${operation.chunk} struct \{\r?\n[^}]*?^\tUsage[ \t]+\*Usage[ \t]+` +
+                '`json:"usage,omitempty"`\\r?$',
+              "m",
+            ).test(converter ?? "")
+          : hasCompletionUsageChunk(middleware, operation);
+      return [operation.path, { body, stream }] as const;
+    }),
+  );
+  return (
+    { operation, conversion }: NonNullable<Contract["openAiUsage"]>,
+    fact: Contract["fact"],
+  ): boolean => {
+    const stream = fact.channel === "stream_event";
+    const witness = witnesses.get(operation.path);
+    if (stream && witness?.stream !== true) return false;
+    return (
+      (converter === undefined
+        ? schemaUsage?.(operation, fact) === true
+        : conversion.test(witness?.body ?? "")) &&
+      (!stream || middleware !== undefined || schemaUsage?.(operation, fact) === true)
+    );
+  };
+}
+
+function openApiUsageRoute(body: string, path: string, response: string) {
+  const route = ["paths", path, "post"];
+  const operation = yamlPath(body, route);
+  if (operation === undefined) return;
+  const responseContent = [...route, "responses", "200", "content"];
+  const json = yamlPath(body, [...responseContent, "application/json", "schema"]);
+  if (
+    !/^        - url: https:\/\/ollama\.com$/m.test(yamlBlock(operation, "servers", 6) ?? "") ||
+    schemaReference(json, 16) !== response
+  )
+    return;
+  return {
+    request: schemaReference(
+      yamlPath(body, [...route, "requestBody", "content", "application/json", "schema"]),
+      14,
+    ),
+    eventStream: yamlPath(body, [...responseContent, "text/event-stream"]),
+  };
+}
+
+function openApiCompletionUsage(body: string, requireTerminalDescription: boolean) {
   const schemaReader = openApiYamlSchemaReader(body);
+  const schemas = ["components", "schemas"];
+  // The shared request options own the terminal-chunk promise. An SSE response alone does not.
+  const includeUsage = yamlPath(body, [
+    ...schemas,
+    "OpenAIGenerationOptions",
+    "properties",
+    "stream_options",
+    "properties",
+    "include_usage",
+  ]);
+  const terminalDescription =
+    /^ {14}description: Include a final usage chunk when streaming$/m.test(includeUsage ?? "");
   const operations = new Map(
     openAiOperations.flatMap(({ path, response }) => {
-      const route = ["paths", path, "post"];
-      const operation = yamlPath(body, route);
+      const operation = openApiUsageRoute(body, path, response);
       if (operation === undefined) return [];
-      const servers = yamlBlock(operation, "servers", 6);
-      const responseContent = [...route, "responses", "200", "content"];
-      const json = yamlPath(body, [...responseContent, "application/json", "schema"]);
-      if (
-        !/^        - url: https:\/\/ollama\.com$/m.test(servers ?? "") ||
-        schemaReference(json, 16) !== response
-      )
-        return [];
-      const request = schemaReference(
-        yamlPath(body, [...route, "requestBody", "content", "application/json", "schema"]),
-        14,
-      );
+      const { request, eventStream } = operation;
       const stream =
-        yamlPath(body, [...responseContent, "text/event-stream"]) !== undefined &&
+        eventStream !== undefined &&
         request !== undefined &&
-        schemaReader(request, ["stream_options", "include_usage"]).join() === "boolean";
+        schemaReader(request, ["stream_options", "include_usage"]).join() === "boolean" &&
+        (!requireTerminalDescription ||
+          (terminalDescription &&
+            /^ {8}- \$ref: "#\/components\/schemas\/OpenAIGenerationOptions"$/m.test(
+              yamlPath(body, [...schemas, request, "allOf"]) ?? "",
+            )));
       return [[path, stream]] as const;
     }),
   );
@@ -374,6 +455,52 @@ function openApiCompletionUsage(body: string) {
     operations.has(path) &&
     (fact.channel !== "stream_event" || operations.get(path) === true) &&
     schemaReader(response, fact.locator.value.slice(1).split("/")).join() === "integer";
+}
+
+function openApiResponsesUsage(body: string, converter: string) {
+  const response = "OpenAIResponsesResponse";
+  const route = openApiUsageRoute(body, "/v1/responses", response);
+  const schemaReader = openApiYamlSchemaReader(body);
+  const eventSchema = yamlBlock(route?.eventStream ?? "", "schema", 14);
+  const description = eventSchema?.match(
+    /^ {16}description: \|\r?\n((?: {18}[^\n]*\r?\n?)*)/m,
+  )?.[1];
+  const process = converter.match(
+    /^func \(c \*ResponsesStreamConverter\) Process\(r api\.ChatResponse\)[^\n]*\n([\s\S]*?)^\}/m,
+  )?.[1];
+  const builder = converter.match(
+    /^func \(c \*ResponsesStreamConverter\) buildResponseObject\([^\n]*usage map\[string\]any\)[^\n]*\n([\s\S]*?)^\}/m,
+  )?.[1];
+  const completed =
+    /\bA `response\.completed` event contains the final\s+response\./.test(description ?? "") &&
+    /^\tif r\.Done \{\r?\n\t\tevents = append\(events, c\.processCompletion\(r\)\.\.\.\)\r?$/m.test(
+      process ?? "",
+    ) &&
+    /^\t\t"usage":[ \t]+usage,\r?$/m.test(builder ?? "");
+  const terminalUsage = completed
+    ? converter
+        .match(
+          /^func \(c \*ResponsesStreamConverter\) processCompletion\(r api\.ChatResponse\)[^\n]*\n([\s\S]*?)^\}/m,
+        )?.[1]
+        ?.match(
+          /^\tusage := map\[string\]any\{\r?\n((?:\t\t[^\n]*\r?\n)+)\t\}\r?\n\tresponse := c\.buildResponseObject\("completed", c\.buildFinalOutput\(\), usage\)\r?\n(?:\tresponse\["completed_at"\] = time\.Now\(\)\.Unix\(\)\r?\n)?\tevents = append\(events, c\.newEvent\("response\.completed", map\[string\]any\{\r?\n\t\t"response": response,/m,
+        )?.[1]
+    : undefined;
+  const responseUsage = converter
+    .match(/^func ToResponse\([^\n]*\n([\s\S]*?)^\}/m)?.[1]
+    ?.match(
+      /^\treturn ResponsesResponse\{\r?\n(?:\t\t[^\n]*\r?\n)*?\t\tUsage: &ResponsesUsage\{\r?\n((?:\t\t\t[^\n]*\r?\n)+)\t\t\},/m,
+    )?.[1];
+  return (fact: Contract["fact"], mapping: RegExp): boolean =>
+    route !== undefined &&
+    mapping.test((fact.channel === "stream_event" ? terminalUsage : responseUsage) ?? "") &&
+    schemaReader(
+      response,
+      fact.locator.value
+        .replace(/^\/response\//, "/")
+        .slice(1)
+        .split("/"),
+    ).join() === "integer";
 }
 
 function schemaReference(block: string | undefined, indentation: number): string | undefined {
@@ -399,7 +526,7 @@ function responsesContracts(): Contract[] {
       "cached_input_tokens",
       "input_tokens_details/cached_tokens",
       /InputTokensDetails:\s*ResponsesInputTokensDetails\{CachedTokens:\s*intValue\(chatResponse\.PromptEvalCachedCount\)\}/,
-      /"cached_tokens":\s*intValue\(r\.PromptEvalCachedCount\)/,
+      /"input_tokens_details":\s*map\[string\]any\{\s*"cached_tokens":\s*intValue\(r\.PromptEvalCachedCount\)/,
     ),
     ...responsesUsage(
       "output_tokens",
@@ -416,46 +543,49 @@ function responsesUsage(
   responseMapping: RegExp,
   streamMapping: RegExp,
 ): Contract[] {
-  const common = [
-    { url: compatibilityUrl, markers: [/\/v1\/responses/] },
-    { url: middlewareUrl, markers: [/ResponsesWriter/, /openai\.ToResponse/] },
-  ];
+  const compatibility = { url: compatibilityUrl, markers: [/\/v1\/responses/] };
+  const middlewareMarkers = [/ResponsesWriter/, /openai\.ToResponse/];
   return [
-    contract(`openai.responses.${signal}`, "response", `/usage/${fieldPath}`, "success_only", [
-      ...common,
-      { url: responsesUrl, markers: [/func ToResponse\(/, responseMapping] },
-    ]),
-    contract(
-      `openai.responses.stream.${signal}`,
-      "stream_event",
-      `/response/usage/${fieldPath}`,
-      "terminal_only",
-      [
-        ...common,
-        { url: responsesUrl, markers: [/response\.completed/, streamMapping] },
-        {
-          url: middlewareUrl,
-          markers: [/NewResponsesStreamConverter/, /Content-Type[^\n]*text\/event-stream/],
-        },
-      ],
-    ),
+    {
+      ...contract(`openai.responses.${signal}`, "response", `/usage/${fieldPath}`, "success_only", [
+        compatibility,
+        { url: middlewareUrl, markers: middlewareMarkers },
+        { url: responsesUrl, markers: [/func ToResponse\(/, responseMapping] },
+      ]),
+      responsesMapping: responseMapping,
+    },
+    {
+      ...contract(
+        `openai.responses.stream.${signal}`,
+        "stream_event",
+        `/response/usage/${fieldPath}`,
+        "terminal_only",
+        [
+          compatibility,
+          { url: responsesUrl, markers: [/response\.completed/, streamMapping] },
+          {
+            url: middlewareUrl,
+            markers: [
+              ...middlewareMarkers,
+              /NewResponsesStreamConverter/,
+              /Content-Type[^\n]*text\/event-stream/,
+            ],
+          },
+        ],
+      ),
+      responsesMapping: streamMapping,
+    },
   ];
 }
 
-function conversion(
-  converter: "ToUsage" | "ToUsageGenerate",
-  signal: "cached_input_tokens" | "input_tokens" | "output_tokens",
-): RegExp {
-  const prefix = `func ${converter}\\(`;
+function conversion(signal: "cached_input_tokens" | "input_tokens" | "output_tokens"): RegExp {
   switch (signal) {
     case "input_tokens":
-      return new RegExp(`${prefix}[\\s\\S]{0,600}PromptTokens:\\s*r\\.Metrics\\.PromptEvalCount`);
+      return /PromptTokens:\s*r\.Metrics\.PromptEvalCount\s*,/;
     case "cached_input_tokens":
-      return new RegExp(
-        `${prefix}[\\s\\S]{0,900}PromptTokensDetails\\s*=\\s*&PromptTokensDetails\\{CachedTokens:\\s*\\*r\\.Metrics\\.PromptEvalCachedCount\\}`,
-      );
+      return /PromptTokensDetails\s*=\s*&PromptTokensDetails\{CachedTokens:\s*\*r\.Metrics\.PromptEvalCachedCount\}/;
     case "output_tokens":
-      return new RegExp(`${prefix}[\\s\\S]{0,600}CompletionTokens:\\s*r\\.Metrics\\.EvalCount`);
+      return /CompletionTokens:\s*r\.Metrics\.EvalCount\s*[,}]/;
   }
 }
 

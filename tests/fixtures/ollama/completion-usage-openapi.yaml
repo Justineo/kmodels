@@ -57,6 +57,26 @@ components:
       properties:
         usage:
           $ref: "#/components/schemas/OpenAIGenerationUsage"
+    OpenAIResponsesResponse:
+      type: object
+      properties:
+        usage:
+          type: [object, "null"]
+          description: "Token counts for the response, or null when usage is unavailable."
+          properties:
+            input_tokens:
+              type: integer
+              description: "Number of input tokens."
+            output_tokens:
+              type: integer
+              description: "Number of generated tokens."
+            input_tokens_details:
+              type: object
+              description: "Breakdown of input token usage."
+              properties:
+                cached_tokens:
+                  type: integer
+                  description: "Number of input tokens reused from cache."
 paths:
   /v1/chat/completions:
     post:
@@ -100,3 +120,24 @@ paths:
             text/event-stream:
               schema:
                 type: string
+  /v1/responses:
+    post:
+      servers:
+        - url: http://localhost:11434
+          description: Ollama
+        - url: https://ollama.com
+          description: Ollama's cloud
+      responses:
+        "200":
+          description: A response or a stream of response events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenAIResponsesResponse"
+            text/event-stream:
+              schema:
+                type: string
+                description: |
+                  With `stream: true`, named server-sent events carry JSON data such as
+                  `response.output_text.delta`. A `response.completed` event contains the final
+                  response. A stream can report a failure with `response.failed`.
