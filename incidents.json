@@ -67,13 +67,13 @@
         "5a800b0f3ba2389d8089cfda49bf894ece0ab68f716a3e90c794b1608f96e7bb",
         "e4fea048b40507f08f8d5ef605692d421af3cb4475e1d344897b017fb1f5d41c"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-27T12:02:57.387Z",
       "run": "52106906591",
       "refresh": "52105532131",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "3bc3d27b367dcdbc2da772713d48dd7335ba410db4c4d3ab544bf00b3da79a98",
         "e4fea048b40507f08f8d5ef605692d421af3cb4475e1d344897b017fb1f5d41c"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-27T12:02:57.387Z",
       "run": "52106906591",
       "refresh": "52105532131",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "3d4a3c7dcfc939631185535e3a9bde8e54385620e4775c4cb79f35efc21829ba",
         "e4fea048b40507f08f8d5ef605692d421af3cb4475e1d344897b017fb1f5d41c"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-27T12:02:57.387Z",
       "run": "52106906591",
       "refresh": "52105532131",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -22110,17 +22110,17 @@
           "target": "limits",
           "observation": "The native row reports a 65,536-token context and a 32,768-token completion limit. The public variant for the same API ID reports a 131,072-token context and a 40,960-token output limit. The published values may lead users to submit requests that exceed the limits enforced by the API.",
           "counterevidence": "First-party documentation for this exact API ID showing that the published limits apply to the exported scope and that the lower native limits apply only to a different endpoint, deployment, tier, or older revision would explain the discrepancy.",
-          "decision": "needs_evidence",
+          "decision": "refuted",
           "document": {
             "key": "cerebras-catalog/model/qwen-3.8-27b",
             "url": "https://inference-docs.cerebras.ai/models/qwen-3.8-27b.md",
             "hash": "5822dec50a7cc29d6163c44359656109154ed7579f6b238f7ec80bc4d46554cc",
-            "excerpt": "Model ID: `qwen-3.8-27b`. Context window: 64K tokens (65,536) for Free Trial and 128K tokens (131,072) for paid tiers and trial customers. Maximum output: 32K tokens (32,768) for Free Trial and 40K tokens (40,960) for paid tiers and trial customers. Pricing: $0.99 per million input tokens and $1.49 per million output tokens. Free Trial rate limits: 300 requests per minute, 150K uncached tokens per minute, 750K total tokens per minute (temporarily increased from 450K), and no hourly or daily token caps. Request and token rate limits match Developer limits. Developer rate limits: 300 requests per minute, 150K uncached tokens per minute, 750K total tokens per minute (temporarily increased from 450K), and no hourly or daily token caps. Modality: multimodal. Accepts text and base64-encoded PNG "
+            "excerpt": "Context window: 64K tokens (65,536) for Free Trial and 128K tokens (131,072) for paid tiers and trial customers. Maximum output: 32K tokens (32,768) for Free Trial and 40K tokens (40,960) for paid tiers and trial customers."
           },
           "followup": {
-            "run": "50980764090",
-            "at": "2026-12-22T05:27:08.095Z",
-            "strategy": 3
+            "run": "52106906591",
+            "at": "2026-12-27T12:16:19.515Z",
+            "strategy": 4
           }
         }
       ]
