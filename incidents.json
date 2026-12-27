@@ -67,13 +67,13 @@
         "2116f6e003205e0db512c19c4c65c7bf139f1b1b1a3993700c3c8ad6a661c690",
         "640801ac677ebca3c32857d84141e43697ae035ef85e2771f255e3d4c846359d"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-27T06:03:15.321Z",
       "run": "52067551783",
       "refresh": "52066300841",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "80cf0d16ba70f27b3fa73e4b813eb0056246b56f98f03da14d17320a44f04f42",
         "640801ac677ebca3c32857d84141e43697ae035ef85e2771f255e3d4c846359d"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-27T06:03:15.321Z",
       "run": "52067551783",
       "refresh": "52066300841",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "a800411e7370379c4f5603f1340202da48b165275443ddd02d9729c6cd9af529",
         "640801ac677ebca3c32857d84141e43697ae035ef85e2771f255e3d4c846359d"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-27T06:03:15.321Z",
       "run": "52067551783",
       "refresh": "52066300841",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -21937,11 +21937,17 @@
               "url": "https://dev.meta.ai/docs/cookbook/alert-fatigue-copilot.md",
               "hash": "826907be9b4830ad3eaa6313a1787b60759f294a35cbb98e04ba3adcec4de802",
               "excerpt": "ents to itself. The core rule of the loop: each turn the model reads context, reasons, emits strict JSON, writes state files, and decides whether the task is done. `validate_alert_output.py` is the oracle for whether that JSON matches the schema. *Screenshots and captured output throughout are from an actual run; because the model is non-deterministic, your results may differ.* ## When does the CLI use alert triage? - Completing triage takes more than one turn — the model probes, then chats, then self-assesses. - It has to read structured data, extract patterns, and then decide what to propose. - An objective JSON schema defines \"done\" for each step, so the harness can tell when a turn succeeded. ## The alert triage contract ``` ┌────────────────────────────────────────────────────────┐ │ "
+            },
+            {
+              "key": "link-f287fa714e8799cb65fc",
+              "url": "https://dev.meta.ai/docs/cookbook/api-fundamentals.md",
+              "hash": "7ccbcf09a85b3cfb3fdef7cde6737622426d66ef96051940019e670979fb8e41",
+              "excerpt": "hunk. - [Tool and function calling](https://dev.meta.ai/docs/cookbook/tool-function-calling): Detect a tool call, execute it, and feed the result back into the loop. - [Structured output](https://dev.meta.ai/docs/cookbook/structured-output): Return JSON that matches your schema and parses on the first try. - [Prompt caching](https://dev.meta.ai/docs/cookbook/prompt-caching): Reuse a stable prompt prefix and measure cached tokens. - [Reasoning and thinking tokens](https://dev.meta.ai/docs/cookbook/reasoning-thinking-tokens): Set reasoning effort and replay reasoning across turns. - [Vision input](https://dev.meta.ai/docs/cookbook/vision-input): Send images by URL or base64 and get structured analysis back. - [Long context](https://dev.meta.ai/docs/cookbook/long-context): Pack repo-scale con"
             }
           ],
           "followup": {
-            "run": "50878412602",
-            "at": "2026-12-21T19:17:46.634Z",
+            "run": "52067551783",
+            "at": "2026-12-27T06:16:43.406Z",
             "strategy": 3
           }
         },
@@ -21958,11 +21964,17 @@
               "url": "https://dev.meta.ai/docs/image-generation",
               "hash": "48a7982c609bf38a920886777aeb5f2473a0c3f574214c70bdfe1c7b1c336ca5",
               "excerpt": "as video. ModelModel IDWhat it makesEndpointsGuideMuse Image 2muse-image-2.0Images from text and up to 10 input images/v1/images/generations, /v1/images/editsMuse ImageMuse Image 1muse-image-1.0Images, with built-in web search and conversational editing/v1/images/generations, /v1/images/edits, /v1/responsesMuse Image 1Muse Video 2muse-video-2.0Video with audio from text, reference images, video and audio/v1/videosMuse Video Images Generate: describe an image and get it back in one response, as base64. Edit: send an image and say what to change. The rest stays as it was. Combine: send up to 10 images to Muse Image 2 and say how they fit together, such as the character from one in the setting of another. Lettering and layouts: posters, diagrams and infographics with words rendered in the ima"
+            },
+            {
+              "key": "link-b568eb2880d0942060a4",
+              "url": "https://dev.meta.ai/docs/api-reference/images.md",
+              "hash": "23d21cec3a26bcc989a5471462b19dd3ab72571ed80ff7803a0b3ee6b6886865",
+              "excerpt": "# Images The images endpoints generate an image from a text prompt and edit or compose existing images. - [Generate an image](https://dev.meta.ai/docs/api-reference/images/create-image) - [Edit an image](https://dev.meta.ai/docs/api-reference/images/edit-image) - [Schemas](https://dev.meta.ai/docs/api-reference/images/schemas) For prompts, reference images, and worked examples, see the [Muse Image](https://dev.meta.ai/docs/muse-image) guide. "
             }
           ],
           "followup": {
-            "run": "50878412602",
-            "at": "2026-12-21T19:17:46.634Z",
+            "run": "52067551783",
+            "at": "2026-12-27T06:16:43.406Z",
             "strategy": 3
           }
         }
