@@ -22385,8 +22385,26 @@
       "evidence": "b156b9463683f25a7b728ce797e418f66c401299f1218bd60ed243e9460510b3",
       "sample": "00b7e0d40091b39206357fc9cb6d0437ec44f78f78711b0099f387c28637ef61",
       "reserved_usd": 0.06461,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.00529,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "nvidia/nvclip",
+          "source": "published.0.description",
+          "target": "modalities.input.image",
+          "observation": "The description identifies NV-CLIP as a multimodal embeddings model for image and text, but the structured input modality list is empty. Catalog users filtering for image-input embedding models may miss this entry even when viewing deprecated models.",
+          "counterevidence": "First-party documentation showing that image input was not supported by this exact API variant, or an exact public variant listing image input in an authoritative alternate field, would refute the discrepancy.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "nvidia/nvclip",
+          "source": "published.0.description",
+          "target": "modalities.input.text",
+          "observation": "The description identifies NV-CLIP as a multimodal embeddings model for image and text, but the structured input modality list is empty. Catalog users filtering for text-input embedding models may miss this entry even when viewing deprecated models.",
+          "counterevidence": "First-party documentation showing that text input was not supported by this exact API variant, or an exact public variant listing text input in an authoritative alternate field, would refute the discrepancy.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
