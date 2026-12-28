@@ -67,13 +67,13 @@
         "90579dd4809b7d110e8592b0a16c3025f386798c56573865c9e5cca295c69362",
         "c0fd9569f03be6a1fbf9754354f611ee8d2fe2777b65a4ef8757c57a4a2453fd"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-28T06:05:11.885Z",
       "run": "52238020332",
       "refresh": "52236486658",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "12cbbd460236f1a3b8f305ca79454071107b3375d95911a96c07d9388a6d5740",
         "c0fd9569f03be6a1fbf9754354f611ee8d2fe2777b65a4ef8757c57a4a2453fd"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-28T06:05:11.885Z",
       "run": "52238020332",
       "refresh": "52236486658",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "9fc2e9b3715b46dc7a8fecb4a2905a6aca49f52101b6d3920767ca9f9ba7e7fd",
         "c0fd9569f03be6a1fbf9754354f611ee8d2fe2777b65a4ef8757c57a4a2453fd"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-28T06:05:11.885Z",
       "run": "52238020332",
       "refresh": "52236486658",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -22282,11 +22282,17 @@
           "target": "api_endpoints",
           "observation": "The native row lists \"/v1/decisions\" and \"/v1/systemone\" as supported endpoints for this exact model ID. The public variant has no api_endpoints field, so users cannot discover either route from that variant. The listed paths do not by themselves establish access or entitlement.",
           "counterevidence": "An equivalent endpoint listing available to catalog users for this exact variant, or first-party documentation showing that these routes are internal or outside the global_catalog scope, would refute the finding.",
-          "decision": "needs_evidence",
+          "decision": "confirmed",
           "followup": {
-            "run": "51297685198",
-            "at": "2026-12-23T09:28:17.960Z",
-            "strategy": 3
+            "run": "52238020332",
+            "at": "2026-12-28T06:18:07.380Z",
+            "strategy": 4
+          },
+          "document": {
+            "key": "inventory-endpoints",
+            "url": "https://integrate.api.nvidia.com/v1/models",
+            "hash": "bf8c492e809d18302d83e4167ef623ddfd3a77a9d4b7bbb3a1212c012109ac2b",
+            "excerpt": "[{\"path\":\"/endpoints/perplexity-ai/pplx-decider-v1.3/v1/decisions\",\"ok\":false},{\"path\":\"/endpoints/perplexity-ai/pplx-decider-v1.3/v1/systemone\",\"ok\":false}]"
           }
         }
       ]
