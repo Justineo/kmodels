@@ -62,8 +62,11 @@ const openApiSchema = z.object({
   components: z.object({ schemas: z.record(z.string(), z.unknown()) }),
 });
 const objectSchema = z.record(z.string(), z.unknown());
-const referenceSchema = z.object({
-  $ref: z.string().regex(/^#\/components\/schemas\/[A-Za-z0-9]+$/),
+const schemaRef = z.string().regex(/^#\/components\/schemas\/[A-Za-z0-9]+$/);
+const referenceSchema = z.object({ $ref: schemaRef });
+const modelDiscriminatorSchema = z.object({
+  propertyName: z.literal("model"),
+  mapping: z.record(modelIdSchema, schemaRef),
 });
 const chatPath = "/v1/chat/completions";
 const responsesPath = "/v1/responses";
@@ -486,33 +489,59 @@ function batchUsageExample(body: string, field: string): boolean {
 }
 
 function responsesEndpoint(spec: JsonSpec): KimiEndpointClaim {
-  const request = dereference(spec, requestSchema(spec, responsesPath));
-  const model = object(schemaAt(spec, request, ["model"]));
-  const modelIds = documentedModelIds(model);
-  if (
-    typeof model.example !== "string" ||
-    modelIds === undefined ||
-    !modelIds.includes(model.example)
-  )
-    throw new Error("Kimi Responses model scope changed");
+  const request = object(dereference(spec, requestSchema(spec, responsesPath)));
+  let modelIds = discriminatedModelIds(spec, request);
+  if (modelIds === undefined) {
+    const model = object(schemaAt(spec, request, ["model"]));
+    modelIds = documentedModelIds(model);
+    if (typeof model.example !== "string" || !modelIds?.includes(model.example))
+      throw new Error("Kimi Responses model scope changed");
+  }
   responseSchema(spec, responsesPath, "application/json");
   responseSchema(spec, responsesPath, "text/event-stream");
   return { name: "Responses", path: responsesPath, modelIds };
 }
 
 function messagesEndpoint(spec: JsonSpec): KimiEndpointClaim {
-  const request = dereference(spec, requestSchema(spec, messagesPath));
-  const model = object(schemaAt(spec, request, ["model"]));
-  const values = z.array(modelIdSchema).parse(model.enum);
-  const documented = documentedModelIds(model);
-  if (
-    documented !== undefined &&
-    (values.length !== documented.length || values.some((value) => !documented.includes(value)))
-  )
-    throw new Error("Kimi Messages model scope changed");
+  const request = object(dereference(spec, requestSchema(spec, messagesPath)));
+  let modelIds = discriminatedModelIds(spec, request);
+  if (modelIds === undefined) {
+    const model = object(schemaAt(spec, request, ["model"]));
+    modelIds = z.array(modelIdSchema).parse(model.enum);
+    const documented = documentedModelIds(model);
+    if (
+      documented !== undefined &&
+      (modelIds.length !== documented.length || modelIds.some((id) => !documented.includes(id)))
+    )
+      throw new Error("Kimi Messages model scope changed");
+  }
   responseSchema(spec, messagesPath, "application/json");
   responseSchema(spec, messagesPath, "text/event-stream");
-  return { name: "Anthropic Messages", path: messagesPath, modelIds: values };
+  return { name: "Anthropic Messages", path: messagesPath, modelIds };
+}
+
+function discriminatedModelIds(
+  spec: JsonSpec,
+  request: Record<string, unknown>,
+): string[] | undefined {
+  if (request.discriminator === undefined) return undefined;
+  const { mapping } = modelDiscriminatorSchema.parse(request.discriminator);
+  const unmatched = new Map(Object.entries(mapping));
+  const modelIds = [...unmatched.keys()];
+  const branches = oneOf(request).map((branch) => referenceSchema.parse(branch).$ref);
+  if (modelIds.length === 0 || branches.length === 0)
+    throw new Error("Kimi endpoint omitted discriminated model scope");
+  for (const $ref of branches) {
+    const model = object(property(inheritedProperties(spec, { $ref }), "model"));
+    for (const id of z.array(modelIdSchema).min(1).parse(model.enum)) {
+      if (unmatched.get(id) !== $ref)
+        throw new Error("Kimi endpoint discriminator disagrees with request model enum");
+      unmatched.delete(id);
+    }
+  }
+  if (unmatched.size !== 0)
+    throw new Error("Kimi endpoint discriminator maps models outside its request branches");
+  return modelIds;
 }
 
 function documentedModelIds(model: Record<string, unknown>): string[] | undefined {

@@ -4955,7 +4955,7 @@ export const manifests = [
           minModels: 4,
           maxModels: 30,
         },
-        extractorVersion: "kimi-openapi-v11",
+        extractorVersion: "kimi-openapi-v12",
         fields: [
           "model_id",
           "tasks",
