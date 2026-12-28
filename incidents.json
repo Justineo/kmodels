@@ -67,13 +67,13 @@
         "2a7d01c2f14dccbd7f42340821c0eab34f37a1aebbd3b0652f71561c097d1bb2",
         "505f42d4b1dff22b6a5d8c11503d791eb36163c933445fb96562b663aac9d1c9"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-28T14:03:03.340Z",
       "run": "52313050467",
       "refresh": "52310721568",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "01458830b5b63387d89eac2547c83717b0b86ca7be88626e6ea698ab360faaf1",
         "505f42d4b1dff22b6a5d8c11503d791eb36163c933445fb96562b663aac9d1c9"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-28T14:03:03.340Z",
       "run": "52313050467",
       "refresh": "52310721568",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "6d8d24033edd7c1c3bdbcaeb8f0fd5487c8dc31394b2f0adc4c8b9427e0817d9",
         "505f42d4b1dff22b6a5d8c11503d791eb36163c933445fb96562b663aac9d1c9"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-28T14:03:03.340Z",
       "run": "52313050467",
       "refresh": "52310721568",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -21783,11 +21783,17 @@
           "target": "api_endpoints",
           "observation": "The native row lists `/v1/decisions` and `/v1/systemone`, but the public variant lists only an NVCF function invocation URL. Catalog users cannot discover either native route from the export. The NVCF URL may be an alternate invocation surface; its presence does not establish that either route is unsupported.",
           "counterevidence": "First-party documentation showing that these routes are internal, restricted to another deployment scope, or intentionally represented by the NVCF URL for this exact variant would refute the omission as a catalog defect. No associated documents were supplied.",
-          "decision": "needs_evidence",
+          "decision": "confirmed",
           "followup": {
-            "run": "51461548909",
-            "at": "2026-12-23T23:17:38.977Z",
-            "strategy": 3
+            "run": "52313050467",
+            "at": "2026-12-28T14:17:15.014Z",
+            "strategy": 4
+          },
+          "document": {
+            "key": "inventory-endpoints",
+            "url": "https://integrate.api.nvidia.com/v1/models",
+            "hash": "bf8c492e809d18302d83e4167ef623ddfd3a77a9d4b7bbb3a1212c012109ac2b",
+            "excerpt": "[{\"path\":\"/endpoints/nvidia/nemotron-3.5-decision-8b/v1/decisions\",\"ok\":false},{\"path\":\"/endpoints/nvidia/nemotron-3.5-decision-8b/v1/systemone\",\"ok\":false}]"
           }
         }
       ]
