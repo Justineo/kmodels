@@ -22358,8 +22358,18 @@
       "evidence": "8f88945dc50ad67543a8682afc050bbce2f2f2d936916108760d920db6e3d867",
       "sample": "169b790a1a8d3eebb8f3fc1bc4db6d70023b8edd814d77aca9f4ab7917639c30",
       "reserved_usd": 0.08925,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.008278,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "elevenlabs/sound-effects-v2",
+          "source": "official.tags",
+          "target": "tasks",
+          "observation": "The native row is tagged \"sound-effects\" and describes generating sound effects from text prompts. The public variant lists only \"speech_synthesis\". This can place the model in speech or voice filters without making it discoverable as a sound-effects generator.",
+          "counterevidence": "A first-party definition of the public task taxonomy showing that \"speech_synthesis\" intentionally covers non-speech sound generation, or evidence that the exact exported variant has a separate sound-effects classification used for discovery, would refute the discrepancy. The native type \"speech\" alone does not establish either.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
