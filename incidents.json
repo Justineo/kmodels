@@ -24,7 +24,7 @@
       "refresh": "48461382611",
       "refresh_attempt": 1,
       "state": "verified",
-      "proof": "52406560231"
+      "proof": "52418728725"
     },
     "f90ccc59198198a04fece68b41ce641068fb86c20228e99c3b1003c4abf21700": {
       "id": "f90ccc59198198a04fece68b41ce641068fb86c20228e99c3b1003c4abf21700",
@@ -52,7 +52,7 @@
       "at": "2026-12-16T15:20:31.646Z",
       "run": "49830282078",
       "state": "verified",
-      "proof": "52406560231",
+      "proof": "52418728725",
       "audited_snapshot_at": "2026-12-16T15:02:30.656Z"
     },
     "70d371541f3c541a2c92690fccda5adb4362959bc9e2702b0d661aed9f5331af": {
@@ -67,13 +67,14 @@
         "02d65d173a8599754273ecc34cb63ca997c48410263157d0f1ba57a947095f6a",
         "c20e0798846c96c8975760407969c392274ce2da56bf2d983254271aa455e230"
       ],
-      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
-      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-29T00:05:34.658Z",
-      "run": "52418741431",
+      "run": "52418728725",
       "refresh": "52413801755",
-      "state": "awaiting_publication"
+      "state": "verified",
+      "blocker": "none",
+      "next": "Reopen on a newer observation.",
+      "proof": "52418728725"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +88,14 @@
         "1e944acab09123a2ee7b5b18e0410c62394c19172c8a330b93f701853be133af",
         "c20e0798846c96c8975760407969c392274ce2da56bf2d983254271aa455e230"
       ],
-      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
-      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-29T00:05:34.658Z",
-      "run": "52418741431",
+      "run": "52418728725",
       "refresh": "52413801755",
-      "state": "awaiting_publication"
+      "state": "verified",
+      "blocker": "none",
+      "next": "Reopen on a newer observation.",
+      "proof": "52418728725"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +109,14 @@
         "074378db5cee811cfaaa8ebb60e1137f239e52805f2ce408a1c0d55fbb62ea67",
         "c20e0798846c96c8975760407969c392274ce2da56bf2d983254271aa455e230"
       ],
-      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
-      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-29T00:05:34.658Z",
-      "run": "52418741431",
+      "run": "52418728725",
       "refresh": "52413801755",
-      "state": "awaiting_publication"
+      "state": "verified",
+      "blocker": "none",
+      "next": "Reopen on a newer observation.",
+      "proof": "52418728725"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -127,31 +130,26 @@
           "subject": "vercel-models",
           "message": "Published consumer audit",
           "paths": [
-            "/inventory/vercel/auto",
-            "/inventory/assemblyai/stt-3.7-realtime",
-            "/delivery/assemblyai/stt-3.7-realtime/realtime",
-            "/inventory/assemblyai/stt-3.7-realtime-agent",
-            "/delivery/assemblyai/stt-3.7-realtime-agent/realtime",
-            "/inventory/assemblyai/universal-3.6-pro-realtime",
-            "/delivery/assemblyai/universal-3.6-pro-realtime/realtime"
+            "/inventory/elevenlabs/scribe-v3",
+            "/inventory/elevenlabs/scribe-v3-live",
+            "/delivery/elevenlabs/scribe-v3-live/realtime"
           ]
         }
       ],
+      "audited_snapshot_at": "2026-12-29T00:05:34.658Z",
       "evidence": [
-        "0d02c62d2f14b10528adc7963bfbf0bd5d785d2f3ce52cee73a8531cd86ba95c",
-        "4712477f3845990ebfc74ac46c2ad13390edaa750f37f38b82558cf059df92bc",
-        "0d15492a587bca96c5887a9fe30e389382fe029df4bc4183a37f6a4f3eeb31bf"
+        "5006313459365a084286371182ac3064b0e84d1e18cf0efa4688fcc20fc55b97",
+        "cbd14d2eff5b21dc74d6edc536ceced1ab1a7fbc8c014184791fcaaccbb91abe",
+        "0f1e917232ebe778111a9574d8e6ee5370d589a9ffbe521e8d785f1c00a33b2c"
       ],
-      "blocker": "none",
-      "next": "Reopen if the source or published query regresses.",
+      "blocker": "mismatch",
+      "next": "Recapture official evidence and replay the published consumer check.",
       "audit": "vercel_inventory",
-      "at": "2026-12-23T21:13:20.351Z",
-      "first_seen_at": "2026-12-23T10:17:18.564Z",
-      "recurrences": 5,
-      "run": "51439290092",
-      "state": "verified",
-      "proof": "52406560231",
-      "audited_snapshot_at": "2026-12-23T17:02:10.528Z"
+      "first_seen_at": "2026-12-29T00:44:37.508Z",
+      "recurrences": 6,
+      "at": "2026-12-29T00:44:37.508Z",
+      "run": "52418728725",
+      "state": "open"
     },
     "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906": {
       "id": "9145265d8051abee5ed624ae4fe52a66ede4396eaec7a0e8ddb6d79f2f295906",
@@ -217,7 +215,7 @@
       "at": "2026-12-10T09:58:57.583Z",
       "run": "48517651447",
       "state": "verified",
-      "proof": "52406560231",
+      "proof": "52418728725",
       "audited_snapshot_at": "2026-12-10T08:04:05.941Z"
     },
     "26a63e85b7668d12e42909d51ad937ed01ed96381095daa86a0f075d9857965f": {
@@ -248,7 +246,7 @@
       "refresh": "48510618911",
       "refresh_attempt": 1,
       "state": "verified",
-      "proof": "52406560231",
+      "proof": "52418728725",
       "published_after": "2026-12-10T09:57:49.046Z"
     },
     "952368438112b55ba0740ebeeffde700990e5f587ec29f07faa1fd281d01cc5b": {
@@ -597,7 +595,7 @@
       "at": "2026-12-11T17:13:46.190Z",
       "run": "48833766051",
       "state": "verified",
-      "proof": "52406560231",
+      "proof": "52418728725",
       "audited_snapshot_at": "2026-12-11T17:02:55.573Z"
     },
     "34a523840d6f87f9aaaa077cbcacddb31f5bbd797f1efc820bb6fcf680662b7a": {
@@ -623,7 +621,7 @@
       "recurrences": 1,
       "run": "51790680274",
       "state": "verified",
-      "proof": "52406560231",
+      "proof": "52418728725",
       "audited_snapshot_at": "2026-12-16T19:01:57.301Z"
     },
     "e78df986ae98f8a60115a6c241cf0a57ea736ff806dc262d120e9b3c0dd34f97": {
@@ -1372,7 +1370,7 @@
       "recurrences": 1,
       "run": "51946441411",
       "state": "verified",
-      "proof": "52406560231",
+      "proof": "52418728725",
       "audited_snapshot_at": "2026-12-17T10:02:36.646Z"
     },
     "30e0f7b6d9228bd49ec8eb0a9c9e346c147192a0fa94e7d28a439fbc4fbd3f68": {
@@ -1827,7 +1825,7 @@
       "at": "2026-12-15T04:27:55.389Z",
       "run": "49462376158",
       "state": "verified",
-      "proof": "52406560231",
+      "proof": "52418728725",
       "audited_snapshot_at": "2026-12-15T04:03:45.349Z"
     },
     "bb9e5ac62fec01bc425965e770db0d244cee8c6a51258bc195a90e500cf1e996": {
@@ -1998,7 +1996,7 @@
       "recurrences": 1,
       "run": "51500453941",
       "state": "verified",
-      "proof": "52406560231",
+      "proof": "52418728725",
       "audited_snapshot_at": "2026-12-24T03:02:56.919Z"
     },
     "d8cf94e89ff63e51fc24313b160789caab685b0385a7924857eda431f1df6662": {
@@ -16986,7 +16984,7 @@
       "recurrences": 0,
       "run": "51790680274",
       "state": "verified",
-      "proof": "52406560231"
+      "proof": "52418728725"
     },
     "e71256b119a18578ca02543d566499031279e13c7ba71f37f254586d1fb657f1": {
       "id": "e71256b119a18578ca02543d566499031279e13c7ba71f37f254586d1fb657f1",
@@ -23231,16 +23229,16 @@
         "/regional_prices/qwen-audio-3.1-understanding/China (Beijing)/output_text"
       ],
       "failed_paths": [],
-      "at": "2026-12-28T23:19:33.521Z",
-      "run": "52406560231",
-      "generated_at": "2026-12-28T23:02:30.977Z",
-      "catalog_version": "0c5afe67bd20cb3f4ba271eea7b2e9a78a9bfb23133667ed6c68ce5f502e9915",
-      "pricing_data_version": "4ff16d59ea52c0440d6d0991167f12510e3e11e24658b1bba2971406ee04d91a",
+      "at": "2026-12-29T00:44:12.806Z",
+      "run": "52418728725",
+      "generated_at": "2026-12-29T00:05:34.658Z",
+      "catalog_version": "c20e0798846c96c8975760407969c392274ce2da56bf2d983254271aa455e230",
+      "pricing_data_version": "c5cca772a57da78f18925f35a7c4f7fdb98811424afcc63a4bae6f0392281f28",
       "status": "verified",
       "evidence": [
-        "014eb1a7db791a1ba65ff9d0a8bc9008faeddae896a425cea7ff4858aea6641b",
-        "89d09293ad80a2bfec0cbb954ec7ee8b7eaf7372e3b9bb94b1be53d3d9f97b33",
-        "53993550b0e0f933986f63be072b94e294b455a08625f151ce6a56b235da91ca"
+        "4347e3a6159cb3000be8758526c486aa01090abb730174969ee1328c506fbf10",
+        "470df0ec5d1c3869fde0806eb9a7ea74c7db267b1366183b16d163f9ffbc9f1a",
+        "32eee03d7edbf31d19aec784da683b0486ae1bb64ea346bd9704abe9e9f07dff"
       ]
     },
     "cerebras_token_rates": {
@@ -23254,16 +23252,16 @@
         "/public_token_rates/qwen-3.8-27b/completion"
       ],
       "failed_paths": [],
-      "at": "2026-12-28T23:19:36.947Z",
-      "run": "52406560231",
-      "generated_at": "2026-12-28T23:02:30.977Z",
-      "catalog_version": "0c5afe67bd20cb3f4ba271eea7b2e9a78a9bfb23133667ed6c68ce5f502e9915",
-      "pricing_data_version": "4ff16d59ea52c0440d6d0991167f12510e3e11e24658b1bba2971406ee04d91a",
+      "at": "2026-12-29T00:44:15.186Z",
+      "run": "52418728725",
+      "generated_at": "2026-12-29T00:05:34.658Z",
+      "catalog_version": "c20e0798846c96c8975760407969c392274ce2da56bf2d983254271aa455e230",
+      "pricing_data_version": "c5cca772a57da78f18925f35a7c4f7fdb98811424afcc63a4bae6f0392281f28",
       "status": "verified",
       "evidence": [
         "1aae9226fc7241e079912a250f4a3b9abdc94f09322d5c3bc9de21c082e8c12f",
-        "06ab2c1441fa14ba38ee7bd2493822f95bc47cddf72c3d7ec8d52fe1d2ad07c8",
-        "53993550b0e0f933986f63be072b94e294b455a08625f151ce6a56b235da91ca"
+        "dc5c128c97b94fbf4482062a88d64984d59677b57a2ba0ea20aa2f7dc60df632",
+        "32eee03d7edbf31d19aec784da683b0486ae1bb64ea346bd9704abe9e9f07dff"
       ]
     },
     "nvidia_embed_qa": {
@@ -23272,16 +23270,16 @@
         "/models/nvidia/embed-qa-4/lifecycle"
       ],
       "failed_paths": [],
-      "at": "2026-12-28T23:19:53.138Z",
-      "run": "52406560231",
-      "generated_at": "2026-12-28T23:02:30.977Z",
-      "catalog_version": "0c5afe67bd20cb3f4ba271eea7b2e9a78a9bfb23133667ed6c68ce5f502e9915",
+      "at": "2026-12-29T00:44:28.257Z",
+      "run": "52418728725",
+      "generated_at": "2026-12-29T00:05:34.658Z",
+      "catalog_version": "c20e0798846c96c8975760407969c392274ce2da56bf2d983254271aa455e230",
       "status": "verified",
       "evidence": [
-        "8ee65914e87c508edd1e64eec2b50d7d82107254ee870472adee8734e89ba621",
-        "f06173e581ddbb1bb88322c7a9058684bbea45719fbc2dd15b694b9b86180945",
-        "552d7c007839f1401ec1787aa3f66347512e392a0e5775de29aada791cc6279e",
-        "ff55eec84b48e8dce9386b5e6ac7bf052500b6725eddd72cbad5d3cbd0f786b8"
+        "34f4e354dbd4f2fed41ab6f4c73be07a9245a32ca276a08922e50fe4152e2b94",
+        "e8747e181152333d956f664a3f709d3f6e7c613e1d819a39fcc742d1328c5ffb",
+        "049d79018d9f47f464dceba8515f381a127ad47b34af33780e8d505da50b4a7f",
+        "c0eb2128a744b21d8b701b6aee6e5305c5f7afb4cf8b7bea86e53e9ff3d1d06b"
       ]
     },
     "cerebras_inventory": {
@@ -23293,15 +23291,15 @@
       ],
       "failed_paths": [],
       "rules": [],
-      "at": "2026-12-28T23:19:59.911Z",
-      "run": "52406560231",
-      "generated_at": "2026-12-28T23:02:30.977Z",
-      "catalog_version": "0c5afe67bd20cb3f4ba271eea7b2e9a78a9bfb23133667ed6c68ce5f502e9915",
+      "at": "2026-12-29T00:44:33.748Z",
+      "run": "52418728725",
+      "generated_at": "2026-12-29T00:05:34.658Z",
+      "catalog_version": "c20e0798846c96c8975760407969c392274ce2da56bf2d983254271aa455e230",
       "status": "verified",
       "evidence": [
         "1aae9226fc7241e079912a250f4a3b9abdc94f09322d5c3bc9de21c082e8c12f",
-        "0f01b242ceed5ff4c066b0e9906d45fa0e8af3908771b97c4ef41ceb642ad56e",
-        "03852c4a2f340e22c72ad25187e474d855ef26347ed79f197fb6a2539cca33c3"
+        "f78dba94fbedb593ee6b67b3f1ad0b409e7d98b609e5d4742af1305cd950bd56",
+        "391edab7c1379559160214108d9144018fef04e4095eaf4a9b3a35570b86d835"
       ]
     },
     "nvidia_inventory": {
@@ -23347,15 +23345,15 @@
       ],
       "failed_paths": [],
       "rules": [],
-      "at": "2026-12-28T23:20:02.238Z",
-      "run": "52406560231",
-      "generated_at": "2026-12-28T23:02:30.977Z",
-      "catalog_version": "0c5afe67bd20cb3f4ba271eea7b2e9a78a9bfb23133667ed6c68ce5f502e9915",
+      "at": "2026-12-29T00:44:35.326Z",
+      "run": "52418728725",
+      "generated_at": "2026-12-29T00:05:34.658Z",
+      "catalog_version": "c20e0798846c96c8975760407969c392274ce2da56bf2d983254271aa455e230",
       "status": "verified",
       "evidence": [
         "bf8c492e809d18302d83e4167ef623ddfd3a77a9d4b7bbb3a1212c012109ac2b",
-        "f06173e581ddbb1bb88322c7a9058684bbea45719fbc2dd15b694b9b86180945",
-        "552d7c007839f1401ec1787aa3f66347512e392a0e5775de29aada791cc6279e"
+        "e8747e181152333d956f664a3f709d3f6e7c613e1d819a39fcc742d1328c5ffb",
+        "049d79018d9f47f464dceba8515f381a127ad47b34af33780e8d505da50b4a7f"
       ]
     },
     "vercel_inventory": {
@@ -23546,6 +23544,9 @@
         "/inventory/elevenlabs/scribe-v2",
         "/inventory/elevenlabs/scribe-v2-realtime",
         "/delivery/elevenlabs/scribe-v2-realtime/realtime",
+        "/inventory/elevenlabs/scribe-v3",
+        "/inventory/elevenlabs/scribe-v3-live",
+        "/delivery/elevenlabs/scribe-v3-live/realtime",
         "/inventory/elevenlabs/sound-effects-v2",
         "/inventory/elorian/glimpse",
         "/inventory/fireworks/ember-1",
@@ -23986,17 +23987,21 @@
         "/inventory/vercel/auto",
         "/router/vercel/auto"
       ],
-      "failed_paths": [],
+      "failed_paths": [
+        "/inventory/elevenlabs/scribe-v3",
+        "/inventory/elevenlabs/scribe-v3-live",
+        "/delivery/elevenlabs/scribe-v3-live/realtime"
+      ],
       "rules": [],
-      "at": "2026-12-28T23:20:05.019Z",
-      "run": "52406560231",
-      "generated_at": "2026-12-28T23:02:30.977Z",
-      "catalog_version": "0c5afe67bd20cb3f4ba271eea7b2e9a78a9bfb23133667ed6c68ce5f502e9915",
-      "status": "verified",
+      "at": "2026-12-29T00:44:37.508Z",
+      "run": "52418728725",
+      "generated_at": "2026-12-29T00:05:34.658Z",
+      "catalog_version": "c20e0798846c96c8975760407969c392274ce2da56bf2d983254271aa455e230",
+      "status": "mismatch",
       "evidence": [
-        "5e30c37e71eb85aa5afb8ae7f69216d9d421768fbbce91e8d8ae1f02211868c3",
-        "8dc979fec22c8cf02ae56367d204c603adf30797f44bd1a1dc847b5bc9e830ee",
-        "844fa4457a375ed154d1999491f5de7fb06ff159df9fd221cb470f5f6a21d308"
+        "5006313459365a084286371182ac3064b0e84d1e18cf0efa4688fcc20fc55b97",
+        "cbd14d2eff5b21dc74d6edc536ceced1ab1a7fbc8c014184791fcaaccbb91abe",
+        "0f1e917232ebe778111a9574d8e6ee5370d589a9ffbe521e8d785f1c00a33b2c"
       ]
     },
     "nvidia_retrieval_inputs": {
@@ -24008,15 +24013,15 @@
       "rules": [
         "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1"
       ],
-      "at": "2026-12-28T23:19:57.238Z",
-      "run": "52406560231",
-      "generated_at": "2026-12-28T23:02:30.977Z",
-      "catalog_version": "0c5afe67bd20cb3f4ba271eea7b2e9a78a9bfb23133667ed6c68ce5f502e9915",
+      "at": "2026-12-29T00:44:31.479Z",
+      "run": "52418728725",
+      "generated_at": "2026-12-29T00:05:34.658Z",
+      "catalog_version": "c20e0798846c96c8975760407969c392274ce2da56bf2d983254271aa455e230",
       "status": "verified",
       "evidence": [
         "301701dcca9bbbc4b3521f98f4116a89a40b53e516a086926053ed36b89f90e1",
-        "f06173e581ddbb1bb88322c7a9058684bbea45719fbc2dd15b694b9b86180945",
-        "552d7c007839f1401ec1787aa3f66347512e392a0e5775de29aada791cc6279e"
+        "e8747e181152333d956f664a3f709d3f6e7c613e1d819a39fcc742d1328c5ffb",
+        "049d79018d9f47f464dceba8515f381a127ad47b34af33780e8d505da50b4a7f"
       ]
     },
     "catalog_together": {
@@ -24062,15 +24067,15 @@
         "{\"field\":\"Function calling\",\"target\":\"capabilities.tool_call\"}",
         "{\"field\":\"Structured outputs\",\"target\":\"capabilities.structured_output\"}"
       ],
-      "at": "2026-12-28T23:20:08.082Z",
-      "run": "52406560231",
-      "generated_at": "2026-12-28T23:02:30.977Z",
-      "catalog_version": "0c5afe67bd20cb3f4ba271eea7b2e9a78a9bfb23133667ed6c68ce5f502e9915",
+      "at": "2026-12-29T00:44:39.900Z",
+      "run": "52418728725",
+      "generated_at": "2026-12-29T00:05:34.658Z",
+      "catalog_version": "c20e0798846c96c8975760407969c392274ce2da56bf2d983254271aa455e230",
       "status": "verified",
       "evidence": [
         "f739f52df244d7e0ba92c9dc6fc8b1f63a7c4a2d07c2928b1e0651efcc31a12a",
-        "896d622b0557b7d18cb16ab543496c0f5c4dd87d465c988ea943566a43b78a9b",
-        "98e63e2bc75372c15299a75dfaaacb26272c3ff72dee4ed72a7ab4eddfba0a7f"
+        "9bf17064ecdb4f4f48ef35a6b8d8df272d51cafebeafcd1f60519f3852259016",
+        "e5cf17a33630de52ede40bf16393765636eb8dbf65373752895857efe00aae36"
       ]
     },
     "anthropic_token_rates": {
@@ -24090,16 +24095,16 @@
         "/public_token_rates/claude-sonnet-5-6/batch/output_text"
       ],
       "failed_paths": [],
-      "at": "2026-12-28T23:19:40.176Z",
-      "run": "52406560231",
-      "generated_at": "2026-12-28T23:02:30.977Z",
-      "catalog_version": "0c5afe67bd20cb3f4ba271eea7b2e9a78a9bfb23133667ed6c68ce5f502e9915",
-      "pricing_data_version": "4ff16d59ea52c0440d6d0991167f12510e3e11e24658b1bba2971406ee04d91a",
+      "at": "2026-12-29T00:44:17.144Z",
+      "run": "52418728725",
+      "generated_at": "2026-12-29T00:05:34.658Z",
+      "catalog_version": "c20e0798846c96c8975760407969c392274ce2da56bf2d983254271aa455e230",
+      "pricing_data_version": "c5cca772a57da78f18925f35a7c4f7fdb98811424afcc63a4bae6f0392281f28",
       "status": "verified",
       "evidence": [
         "b48f2a4d867f24971a9917f2621679fef454d9734683b38ecaad9e69877592ea",
-        "2c5f3ced3f737dc8c99393bdd1490a0a7f42117ba58562a198f28fdbbe6f8135",
-        "53993550b0e0f933986f63be072b94e294b455a08625f151ce6a56b235da91ca"
+        "d2acfe44afaf751905773ce12540d77cf024f760e6396434de2f87d8bce7636c",
+        "32eee03d7edbf31d19aec784da683b0486ae1bb64ea346bd9704abe9e9f07dff"
       ]
     },
     "catalog_cerebras": {
@@ -24117,18 +24122,18 @@
         "corroborated_catalog",
         "corroborated_pricing"
       ],
-      "at": "2026-12-28T23:20:11.136Z",
-      "run": "52406560231",
-      "generated_at": "2026-12-28T23:02:30.977Z",
-      "catalog_version": "0c5afe67bd20cb3f4ba271eea7b2e9a78a9bfb23133667ed6c68ce5f502e9915",
-      "pricing_data_version": "4ff16d59ea52c0440d6d0991167f12510e3e11e24658b1bba2971406ee04d91a",
+      "at": "2026-12-29T00:44:42.170Z",
+      "run": "52418728725",
+      "generated_at": "2026-12-29T00:05:34.658Z",
+      "catalog_version": "c20e0798846c96c8975760407969c392274ce2da56bf2d983254271aa455e230",
+      "pricing_data_version": "c5cca772a57da78f18925f35a7c4f7fdb98811424afcc63a4bae6f0392281f28",
       "status": "verified",
       "evidence": [
         "9c777f4ac7ad7f9c71bf4fde5465ee637af20be85ba3f13feb3a37ff61c5b874",
-        "0f01b242ceed5ff4c066b0e9906d45fa0e8af3908771b97c4ef41ceb642ad56e",
-        "03852c4a2f340e22c72ad25187e474d855ef26347ed79f197fb6a2539cca33c3",
-        "06ab2c1441fa14ba38ee7bd2493822f95bc47cddf72c3d7ec8d52fe1d2ad07c8",
-        "53993550b0e0f933986f63be072b94e294b455a08625f151ce6a56b235da91ca"
+        "f78dba94fbedb593ee6b67b3f1ad0b409e7d98b609e5d4742af1305cd950bd56",
+        "391edab7c1379559160214108d9144018fef04e4095eaf4a9b3a35570b86d835",
+        "dc5c128c97b94fbf4482062a88d64984d59677b57a2ba0ea20aa2f7dc60df632",
+        "32eee03d7edbf31d19aec784da683b0486ae1bb64ea346bd9704abe9e9f07dff"
       ]
     }
   }
