@@ -67,13 +67,13 @@
         "14a519f335d5d0717ec44d8beed07f704b66ba542c265de20fedc9d4ade57209",
         "48bc957dccbb77e1840ef1796f413b8764a0c0d39e907f24000f98f09afcf0f8"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-29T17:02:48.445Z",
       "run": "52572802453",
       "refresh": "52570160503",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "4580a82002a4ff5a63daefadf6922671fd538b2d92aec82b2fafa5cb16e8ffaf",
         "48bc957dccbb77e1840ef1796f413b8764a0c0d39e907f24000f98f09afcf0f8"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-29T17:02:48.445Z",
       "run": "52572802453",
       "refresh": "52570160503",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "071a4523f9479517cc497bc9af7ccbdc47d5c85c38fcf38ff8b6ade5b38cf68f",
         "48bc957dccbb77e1840ef1796f413b8764a0c0d39e907f24000f98f09afcf0f8"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-29T17:02:48.445Z",
       "run": "52572802453",
       "refresh": "52570160503",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -22526,7 +22526,18 @@
           "target": "limits.context_tokens",
           "observation": "The native row reports 65,536 context tokens, while the global catalog variant reports 131,072 without a tier qualifier. The first-party model page supports both values: 65,536 for Free Trial and 131,072 for paid tiers and trial customers. The export preserves the higher limit but not its scope, so Free Trial users may submit requests that exceed their context limit.",
           "counterevidence": "An explicit paid-tier and trial-customer scope for the exported limit, or a user-visible tier-specific limit elsewhere in the exact export, would refute the scope-loss finding.",
-          "decision": "needs_evidence"
+          "decision": "refuted",
+          "followup": {
+            "run": "52572802453",
+            "at": "2026-12-29T17:18:05.280Z",
+            "strategy": 3
+          },
+          "document": {
+            "key": "cerebras-catalog/model/qwen-3.8-27b",
+            "url": "https://inference-docs.cerebras.ai/models/qwen-3.8-27b.md",
+            "hash": "5822dec50a7cc29d6163c44359656109154ed7579f6b238f7ec80bc4d46554cc",
+            "excerpt": "Context window: 64K tokens (65,536) for Free Trial and 128K tokens (131,072) for paid tiers and trial customers."
+          }
         },
         {
           "model_id": "qwen-3.8-27b",
@@ -22534,7 +22545,18 @@
           "target": "limits.max_output_tokens",
           "observation": "The native row reports 32,768 maximum completion tokens, while the global catalog variant reports 40,960 maximum output tokens without a tier qualifier. The first-party model page confirms that 32,768 applies to Free Trial and 40,960 to paid tiers and trial customers. Free Trial users relying on the export may configure a maximum output above their tier's limit.",
           "counterevidence": "An explicit paid-tier and trial-customer scope for the exported limit, or a user-visible tier-specific limit elsewhere in the exact export, would refute the scope-loss finding.",
-          "decision": "needs_evidence"
+          "decision": "refuted",
+          "followup": {
+            "run": "52572802453",
+            "at": "2026-12-29T17:18:05.280Z",
+            "strategy": 3
+          },
+          "document": {
+            "key": "cerebras-catalog/model/qwen-3.8-27b",
+            "url": "https://inference-docs.cerebras.ai/models/qwen-3.8-27b.md",
+            "hash": "5822dec50a7cc29d6163c44359656109154ed7579f6b238f7ec80bc4d46554cc",
+            "excerpt": "Maximum output: 32K tokens (32,768) for Free Trial and 40K tokens (40,960) for paid tiers and trial customers."
+          }
         }
       ]
     }
