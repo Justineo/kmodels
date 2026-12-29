@@ -22458,8 +22458,18 @@
       "evidence": "2beb0775b380b66a0a5dab41c289fe3cc1b698a7405a11516727cac6c392c5aa",
       "sample": "c959bf5264eca785ef496742d68af43975f6d5eded9a1f96e39a457719e6230f",
       "reserved_usd": 0.08986,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.007651,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "indiejoseph/bert-base-cantonese",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "tasks",
+          "observation": "The excerpt contains an exact providerId match for indiejoseph/bert-base-cantonese with provider \"hf-inference\", status \"live\", and task \"fill-mask\". The active HF Inference variant publishes only \"text_generation\". Masked-token prediction is not free-form text generation; users filtering by task or choosing an inference operation could be misled.",
+          "counterevidence": "An authoritative task mapping showing that \"text_generation\" is the catalog's documented representation for fill-mask, or a current first-party record showing that the exact exported HF Inference variant serves text generation instead, would refute the discrepancy.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
