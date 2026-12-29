@@ -22517,8 +22517,26 @@
       "evidence": "f5bb9466600e591eba510f127fb9082d648497b393389480a238cec5352a01e4",
       "sample": "e060d63a451a285702e9807137458a83a8892c7da16079be8539755dcb455345",
       "reserved_usd": 0.09671,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.010298,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "qwen-3.8-27b",
+          "source": "official.limits.max_context_length",
+          "target": "limits.context_tokens",
+          "observation": "The native row reports 65,536 context tokens, while the global catalog variant reports 131,072 without a tier qualifier. The first-party model page supports both values: 65,536 for Free Trial and 131,072 for paid tiers and trial customers. The export preserves the higher limit but not its scope, so Free Trial users may submit requests that exceed their context limit.",
+          "counterevidence": "An explicit paid-tier and trial-customer scope for the exported limit, or a user-visible tier-specific limit elsewhere in the exact export, would refute the scope-loss finding.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "qwen-3.8-27b",
+          "source": "official.limits.max_completion_tokens",
+          "target": "limits.max_output_tokens",
+          "observation": "The native row reports 32,768 maximum completion tokens, while the global catalog variant reports 40,960 maximum output tokens without a tier qualifier. The first-party model page confirms that 32,768 applies to Free Trial and 40,960 to paid tiers and trial customers. Free Trial users relying on the export may configure a maximum output above their tier's limit.",
+          "counterevidence": "An explicit paid-tier and trial-customer scope for the exported limit, or a user-visible tier-specific limit elsewhere in the exact export, would refute the scope-loss finding.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
