@@ -22822,8 +22822,18 @@
       "evidence": "6e125df155b6976badab999a7dfb64035cd24f3bc2008629bacbafab45f6be5c",
       "sample": "1b6c23f6b922515827da549977684645e3bdd4b64e75ca41a68b9fd76e450535",
       "reserved_usd": 0.084795,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.007956,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "qwen4-max",
+          "source": "first_party_documents.1.source_excerpt.truncated_preview",
+          "target": "capabilities.batch",
+          "observation": "The public variant marks batch support as \"unknown\". The first-party Batch inference document explicitly lists `qwen4-max` under supported models for China (Beijing), for both text generation and image and video understanding. Beijing is one of the variant's published model_api regions. The export therefore does not convey confirmed batch support in Beijing; the evidence does not establish support in other regions.",
+          "counterevidence": "A region-specific public batch declaration for this exact API ID in Beijing would refute the omission. Documentation showing that the Beijing listing applies to a different API variant or deployment would refute the source-to-variant match. The absence of `qwen4-max` from the Singapore batch list limits the finding to Beijing.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
