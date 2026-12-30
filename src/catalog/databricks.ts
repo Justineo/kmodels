@@ -833,16 +833,23 @@ function tieredPrices(
             .get();
     const headerCells = table.find("thead th");
     const headers = headerCells.map((_index, cell) => text($(cell).text())).get();
-    if (headers[0] !== "Model") throw new Error("Databricks tiered pricing header changed");
+    const flexibleReserved =
+      headers[0] === "Flexible Reserved Provisioned Throughput (DBU Per Hour Per 50 Model Units)";
+    if (!flexibleReserved && headers[0] !== "Model")
+      throw new Error("Databricks tiered pricing header changed");
     const separateQualifier = headers[1] === "";
     const modelColumns = headerCells.first().attr("colspan") ?? "1";
-    if (!["1", "2"].includes(modelColumns) || (modelColumns === "2" && separateQualifier))
+    if (
+      !flexibleReserved &&
+      (!["1", "2"].includes(modelColumns) || (modelColumns === "2" && separateQualifier))
+    )
       throw new Error("Databricks tiered pricing model header span changed");
     const qualifier = separateQualifier || modelColumns === "2";
-    const headingIndex = separateQualifier ? 2 : 1;
+    const headingIndex = flexibleReserved ? 0 : separateQualifier ? 2 : 1;
     const heading = headers[headingIndex] ?? "";
     if (
-      /^(?:Provisioned Throughput|Batch Inference) \(DBU Per Hour(?: Per \d+ Model Units)?\)$/.test(
+      flexibleReserved ||
+      /^(?:(?:On-Demand )?Provisioned Throughput|Batch Inference) \(DBU Per Hour(?: Per \d+ Model Units)?\)$/.test(
         heading,
       )
     ) {

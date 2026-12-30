@@ -369,6 +369,64 @@ it("excludes per-model-unit Batch compute without changing either page's token p
   );
   expect(current.models).toEqual(legacy.models);
 });
+it("keeps Standard and Priority token quotes beside reviewed hourly throughput tables", async () => {
+  const bundle = await databricksInferenceFixture();
+  const doc = bundle.documents.find(({ url }) => url.endsWith("/foundation-model-serving"));
+  if (!doc) throw new Error("Missing open prices");
+  doc.body = await readFile(
+    new URL("./fixtures/databricks/pricing-open-hourly.html", import.meta.url),
+    "utf8",
+  );
+  const items: PricingReconciliationItem[] = [];
+  const parse = () =>
+    parseSource({
+      provider: { ...manifest.provider, source_ids: [source.id] },
+      source,
+      observedAt: at,
+      body: JSON.stringify(bundle),
+      onPricingReconciliation: (item) => items.push(item),
+    }).models.find(({ model_id }) => model_id === "databricks-gte-large-en");
+
+  const gte = parse();
+  expect(gte?.price_facts).toHaveLength(2);
+  for (const [service_tier, raw_price, price] of [
+    ["standard", "1.857", "1.857"],
+    ["priority", "3.250", "3.25"],
+  ]) {
+    expect(gte?.price_facts).toContainEqual(
+      expect.objectContaining({
+        meter: "embedding",
+        raw_price,
+        raw_unit: "DBU / 1M Input tokens",
+        price,
+        currency: "DBU",
+        unit: "million_tokens",
+        conditions: { service_tier },
+      }),
+    );
+  }
+  expect(gte?.raw_price_facts).toEqual([]);
+
+  const heading = "Flexible Reserved Provisioned Throughput (DBU Per Hour Per 50 Model Units)";
+  for (const sample of [
+    heading,
+    "On-Demand Provisioned Throughput (DBU Per Hour Per 50 Model Units)",
+  ]) {
+    expect(items).toContainEqual({
+      disposition: "excluded",
+      reason_code: "account_compute_pricing",
+      sample,
+    });
+  }
+  expect(items.map(({ reason_code }) => reason_code)).not.toContain("open_model_pricing_rejected");
+
+  items.length = 0;
+  doc.body = doc.body.replace(heading, heading.replace("Per Hour", "Per 1M Tokens"));
+  expect(parse()?.price_facts).toEqual([]);
+  expect(items).toContainEqual(
+    expect.objectContaining({ reason_code: "open_model_pricing_rejected" }),
+  );
+});
 it("keeps geography and served tier as price conditions rather than deriving them from the ID", () => {
   const args = { provider_id: "databricks", model_id: "databricks-claude-sonnet-5-5" };
   const result = lookup()(args);

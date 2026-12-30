@@ -159,9 +159,13 @@ pricing joins remain required.
   only when the individual tariff label also spells its exact endpoint after normalizing
   version dots. Revision and Fast suffixes remain significant.
   Hourly compute tables remain excluded even when the heading specifies a model-unit
-  count, such as `Batch Inference (DBU Per Hour Per 50 Model Units)`. A token table may publish only
-  an Input column, as in the Jev row; that establishes an input rate without inventing an output
-  rate. Comma-separated version labels expand to exact catalog matches.
+  count, such as `Batch Inference (DBU Per Hour Per 50 Model Units)`.
+  The open-model page labels its model-keyed hourly rates `On-Demand Provisioned Throughput`.
+  Its `Flexible Reserved Provisioned Throughput (DBU Per Hour Per 50 Model Units)` table
+  starts with that heading instead of `Model` and quotes hourly rates by reservation term, not
+  token prices for individual models. Neither layout supplies model token rates.
+  A token table may publish only an Input column, as in the Jev row; that establishes an input
+  rate without inventing an output rate. Comma-separated version labels expand to exact catalog matches.
   A variant that resolves exactly takes precedence over broader name matching, so a combined row
   does not also bind a sibling whose catalog display name carries an unmatched provider suffix.
 - Token cells normalize with their complete published applicability. Regional-processing markers
