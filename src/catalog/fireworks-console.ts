@@ -21,9 +21,9 @@ const modeSchema = z.object({
     .array(
       z.object({
         sku: z.string(),
-        unit: z.string(),
+        unit: z.string().optional(),
         amount: z.object({
-          currencyCode: z.string(),
+          currencyCode: z.string().optional(),
           units: z.string().regex(/^(?:\$n)?(?:0|[1-9]\d*)$/u),
           nanos: z.number().int().min(0).max(999999999),
         }),

@@ -56,11 +56,15 @@ Serverless admission.
 
 Normalize USD `1M tokens` SKU amounts from exact Money units and nanos, including Flight's
 `$n` integer encoding. Input, cached input, output and retrieval-input labels own their
-respective meters. Keep unknown units or SKU labels as scoped raw evidence; an empty price
-list is not a free rate. Console prices can supply missing Priority rates and separately
-invoked Spot or decision routers. Preserve conflicting positive quotes for shared conflict
-resolution. System One decision routes never produce output tokens: their zero output SKU
-is non-applicable. Copy the evidenced decision endpoint to its literal router identity.
+respective meters. The console can omit both the SKU unit and Money currency code while still
+publishing a mode's invocation recipe. Keep incomplete quotes as scoped raw evidence without
+assuming USD or a token denominator. Retain independently documented rates for the exact
+request, but do not treat the raw quote as resolved. Unknown SKU labels also stay raw, and an
+empty price list is not a free rate. Complete console prices can supply missing Priority
+rates and separately invoked Spot or decision routers. Preserve conflicting positive quotes
+for shared conflict resolution. System One decision routes never produce output tokens: their
+zero output SKU is non-applicable. Copy the evidenced decision endpoint to its literal router
+identity.
 
 A tariff row alone does not establish hosted availability. The price book currently lists
 `accounts/fireworks/models/gpt-oss-120b` and

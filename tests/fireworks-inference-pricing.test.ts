@@ -370,6 +370,80 @@ it("skips length-framed Flight bytes even when they look like another record", (
   );
 });
 
+it("preserves incomplete console SKU quotes without pricing their exact route", async () => {
+  const target = "accounts/fireworks/routers/example-us-spot";
+  const skuInfos = [
+    { sku: "LLM input tokens (cached)", amount: { units: "$n0", nanos: 125000000 } },
+    {
+      sku: "LLM input tokens (uncached)",
+      unit: "1M tokens",
+      amount: { units: "$n1", nanos: 250000000 },
+    },
+    {
+      sku: "LLM output tokens",
+      amount: { currencyCode: "USD", units: "$n0", nanos: 0 },
+    },
+  ];
+  const mode = {
+    name: `${chatId}/serverlessModes/spot--us`,
+    usageIdentifier: target,
+    serviceTier: "spot",
+    skuInfos,
+  };
+  const profile = consoleProfile(chatId, [mode]);
+  const withProfile = (replacement: typeof profile) => ({
+    ...fireworksBundle,
+    documents: fireworksBundle.documents.map((doc) =>
+      doc.url === profile.url ? replacement : doc,
+    ),
+  });
+  const candidate = await collect(undefined, withProfile(profile));
+  expect(candidate.pricing.data.provider_snapshots[0]?.publication).toBe("fresh");
+  expect(candidate.catalog.models.some(({ model_id }) => model_id === target)).toBe(true);
+  expect(inputRate(candidate, `fireworks/${chatId}`)).toEqual([
+    { numerator: "1", denominator: "1000000" },
+    { numerator: "1", denominator: "500000" },
+  ]);
+  const result = lookup(candidate)({
+    provider_id: "fireworks",
+    model_id: target,
+    selectors: [
+      {
+        dimension: { namespace: "kmodels", value: "service_tier" },
+        kind: "categorical",
+        value: { namespace: "provider", provider_id: "fireworks", value: "spot" },
+      },
+    ],
+  });
+  expect(result).toMatchObject({ status: "unknown", reason: "unresolved_price" });
+  const terms = candidate.pricing.data.books
+    .filter(({ scope }) => scope.model_refs.includes(`fireworks/${target}`))
+    .flatMap(({ offers }) => offers)
+    .flatMap(({ terms }) => terms);
+  expect(terms.map(({ kind }) => kind)).toEqual(["raw"]);
+  expect(
+    terms.flatMap((term) =>
+      term.kind === "raw"
+        ? term.variants.flatMap(({ reason, observations }) =>
+            observations.map(({ raw }) => [reason, raw.fragment]),
+          )
+        : [],
+    ),
+  ).toEqual(
+    expect.arrayContaining(
+      skuInfos.map((sku, index) => [
+        index === 1 ? "unknown_denomination" : "unknown_unit",
+        JSON.stringify({ mode: mode.name, ...sku }),
+      ]),
+    ),
+  );
+
+  const malformed = consoleProfile(chatId, [
+    { ...mode, skuInfos: [{ ...skuInfos[0], unit: 1000000 }] },
+  ]);
+  await expect(collect(undefined, withProfile(malformed))).rejects.toThrow("/*/skuInfos/*/unit");
+});
+
 it("recovers documented rates when the console requires login and retains quotes on invalid widgets", async () => {
   const consoleRouter = "accounts/fireworks/routers/example-console-spot";
   const mode = consoleMode(chatId, "spot", consoleRouter, "", [700000000, 140000000, 210000000]);

@@ -638,7 +638,7 @@ export const manifests = [
         format: "html",
         stability: "semi_structured",
         extractor: { kind: "fireworks-serverless" },
-        extractorVersion: "fireworks-serverless-v9",
+        extractorVersion: "fireworks-serverless-v10",
         transport: { kind: "fireworks-serverless" },
         fields: [
           "model_id",
