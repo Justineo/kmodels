@@ -67,13 +67,13 @@
         "9f59c1e655a2a86b5ac30c90f7dbad006ea1492e7d8775e3b0e6878988c24ec9",
         "2f0c57768354189914a0499308b97856a834cbbb367fade2e898b2b397c501fd"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-30T22:02:32.375Z",
       "run": "52851122522",
       "refresh": "52848922570",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "cf1b83a10e3d3bc1e5d31e8076517fab278e2eab693ea15725d2ca587b6ceda6",
         "2f0c57768354189914a0499308b97856a834cbbb367fade2e898b2b397c501fd"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-30T22:02:32.375Z",
       "run": "52851122522",
       "refresh": "52848922570",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "7813e415b41e3db169397c751f8fb60e1a83c74b539fad81b0daf424cea637b4",
         "2f0c57768354189914a0499308b97856a834cbbb367fade2e898b2b397c501fd"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-30T22:02:32.375Z",
       "run": "52851122522",
       "refresh": "52848922570",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -17490,9 +17490,9 @@
       "blocker": "selected",
       "detail": "Run offline repair and verify the published consumer.",
       "next": "Run offline repair and verify the published consumer.",
+      "at": "2026-12-30T22:02:32.375Z",
       "first_seen_at": "2026-12-30T19:02:42.692Z",
       "recurrences": 0,
-      "at": "2026-12-30T22:02:32.375Z",
       "run": "52851122522",
       "refresh": "52848922570",
       "refresh_attempt": 1,
@@ -17670,20 +17670,6 @@
   "budget": {
     "version": 1,
     "entries": [
-      {
-        "run_id": "49913426566",
-        "run_attempt": 1,
-        "provider_id": "typesafe",
-        "continuation_identity": "b300a06143893b33d599ff8e3386a788c2a074e253aa2e04c593e808162f435c",
-        "incident_fingerprint": "1aef4e01c9e48949ded5d24914aaf66d8c98756693ddcede0c4767d992549b22",
-        "recorded_at": "2026-12-16T21:51:06.331Z",
-        "usage_known": true,
-        "input_tokens": 2787460,
-        "output_tokens": 30857,
-        "estimated_usd": 1.286998,
-        "observed_usd": 1.286998,
-        "outcome": "auto_push"
-      },
       {
         "run_id": "49918853002",
         "run_attempt": 1,
@@ -18411,6 +18397,19 @@
         "estimated_usd": 1.025398,
         "observed_usd": 1.025398,
         "outcome": "auto_push"
+      },
+      {
+        "run_id": "52851122522",
+        "run_attempt": 1,
+        "provider_id": "databricks",
+        "continuation_identity": "8de9abdedcec60d943e1a22debd39703ec9bb7a2040dfb1afa629d61cf142af9",
+        "incident_fingerprint": "ec54afcf813df928f0f7c57717d1504510f15b82f73a5ec453a3356fb0d10501",
+        "recorded_at": "2026-12-30T22:17:09.043Z",
+        "usage_known": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "estimated_usd": 2,
+        "outcome": "reserved"
       }
     ]
   },
