@@ -67,13 +67,13 @@
         "6bcfcc0d4bf6006a54ec0c03758f8a678018c583e42f2e67979d13f0fbb41fe3",
         "5e23d8e67618840ca65e89e7e1c5eb7bc82dd88c5db9a4cafc575d0e321202af"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-30T20:02:52.045Z",
       "run": "52831375271",
       "refresh": "52829349440",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "52831375271"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
@@ -88,13 +88,13 @@
         "d2840dbff8691e42ebd4942dcd8b89979c855f11603d614d389e4d1bff0a643f",
         "5e23d8e67618840ca65e89e7e1c5eb7bc82dd88c5db9a4cafc575d0e321202af"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-30T20:02:52.045Z",
       "run": "52831375271",
       "refresh": "52829349440",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "52831375271"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
@@ -109,13 +109,13 @@
         "d20b0195aa0da4d639c37afde6c46bde73d0701cfca0c0ba8601963c988851d3",
         "5e23d8e67618840ca65e89e7e1c5eb7bc82dd88c5db9a4cafc575d0e321202af"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-30T20:02:52.045Z",
       "run": "52831375271",
       "refresh": "52829349440",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "52831375271"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
@@ -1362,7 +1362,6 @@
           "paths": []
         }
       ],
-      "audited_snapshot_at": "2026-12-30T20:02:52.045Z",
       "evidence": [
         "2e1acc8fce7cf299b77d74be4c9b9db849632c2745f67069a5f240cce4255643",
         "375cf3979c1e2afa8b7745a505e4aef29bd3434c63bbb22318ac56015d24d160",
@@ -1371,11 +1370,12 @@
       "blocker": "inconclusive",
       "next": "Recapture official evidence and replay the published consumer check.",
       "audit": "regional_audio",
+      "at": "2026-12-30T20:18:19.990Z",
       "first_seen_at": "2026-12-30T19:17:51.808Z",
       "recurrences": 2,
-      "at": "2026-12-30T20:18:19.990Z",
       "run": "52831375271",
-      "state": "open"
+      "state": "open",
+      "audited_snapshot_at": "2026-12-30T20:02:52.045Z"
     },
     "30e0f7b6d9228bd49ec8eb0a9c9e346c147192a0fa94e7d28a439fbc4fbd3f68": {
       "pricing_obligations": {
@@ -17559,35 +17559,22 @@
         "e1cf6a156308a69240e83e7eba41c47d2d702c2b84d51494825e8b9dab955961",
         "f96a01d4dc7a287e1a78d353cde4551eb2b119303b9946188bee1c82e94a1a9c"
       ],
-      "blocker": "selected",
+      "blocker": "published_consumer_unverified",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "Run offline repair and verify the published consumer.",
+      "next": "Verify this obligation against fresh published data and its consumer.",
       "at": "2026-12-30T20:02:52.045Z",
       "first_seen_at": "2026-12-30T20:02:52.045Z",
       "recurrences": 0,
       "run": "52831386890",
       "refresh": "52829349440",
       "refresh_attempt": 1,
-      "state": "open"
+      "state": "awaiting_publication",
+      "published_after": "2026-12-30T20:34:15.920Z"
     }
   },
   "budget": {
     "version": 1,
     "entries": [
-      {
-        "run_id": "49896955518",
-        "run_attempt": 1,
-        "provider_id": "gemini",
-        "continuation_identity": "7a6c7f2ce127d197dca7489ab0318d47c99a5731608344e3480cae305e8ddc6b",
-        "incident_fingerprint": "a6b693f511d9e60b12c2ae0b1ed07092c623fefc62ba39ad8987460b418ed290",
-        "recorded_at": "2026-12-16T20:28:04.870Z",
-        "usage_known": true,
-        "input_tokens": 2610012,
-        "output_tokens": 21109,
-        "estimated_usd": 0.997085,
-        "observed_usd": 0.997085,
-        "outcome": "auto_push"
-      },
       {
         "run_id": "49906259895",
         "run_attempt": 1,
@@ -18323,11 +18310,12 @@
         "continuation_identity": "4a6aa4a9b2e547768869678997926f45cd6d50ac66f6c378218f117a7f885218",
         "incident_fingerprint": "f2050c26b70a12e8b04fcf570f65585f3147d66ee872bbf5b659a14be566a28c",
         "recorded_at": "2026-12-30T20:15:51.837Z",
-        "usage_known": false,
-        "input_tokens": null,
-        "output_tokens": null,
-        "estimated_usd": 2,
-        "outcome": "reserved"
+        "usage_known": true,
+        "input_tokens": 1699711,
+        "output_tokens": 17897,
+        "estimated_usd": 0.815359,
+        "observed_usd": 0.815359,
+        "outcome": "auto_push"
       }
     ]
   },
@@ -23915,6 +23903,17 @@
       "outcome": "auto_push",
       "patch": "22418e0021a9c4dce14621c093b4f90b95a1a19f883b50fab50194ee07081151",
       "revision": "cbfe619a7af0bb8f17c3244aca45808ba488a685",
+      "used": []
+    },
+    "c0bd59a3be56286ed24d2341ac376476302543924aec266f1eadabf3f924ca61": {
+      "kind": "attempt",
+      "at": "2026-12-30T20:34:15.920Z",
+      "run": "52831386890",
+      "id": "4a6aa4a9b2e547768869678997926f45cd6d50ac66f6c378218f117a7f885218",
+      "inputs": "c0bd59a3be56286ed24d2341ac376476302543924aec266f1eadabf3f924ca61",
+      "outcome": "auto_push",
+      "patch": "74684c73e62a48e7dd43bad640dc4172661a9bc3dc189c7d3220ce6cfaeed900",
+      "revision": "3da965131f245f02c0afe91e5b554d747e8b48cb",
       "used": []
     }
   },
