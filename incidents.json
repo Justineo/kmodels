@@ -22730,8 +22730,18 @@
       "evidence": "b43e8066e87410f9d6789771ad301a8625918ca2fe5b4b2efc8117b3f69d586b",
       "sample": "89be32e64b9b8b44d9d2de6951c60a92064299c7bcc0f6125887fa7b270f8ed2",
       "reserved_usd": 0.09199,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.008061,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "ricursive-ai/Ripple-65B-Preview",
+          "source": "official.Context length",
+          "target": "description",
+          "observation": "The official serverless row lists 131,072 context tokens, and the exported limit agrees, but the public description advertises a “1M-token context window” without distinguishing the underlying model from the hosted API variant. Users could mistake 1M for the serverless request limit.",
+          "counterevidence": "First-party documentation explicitly distinguishing the underlying model’s 1M-token window from the hosted variant’s 131,072-token limit, together with a public presentation that makes those scopes clear, would refute the display discrepancy.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
