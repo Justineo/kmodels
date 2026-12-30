@@ -2484,12 +2484,12 @@ function geminiSearchBilling(
   if (body.length === 0) return;
   const policies = (billingParagraphs(body, "Pricing") ?? []).flatMap((paragraph) => [
     ...paragraph.matchAll(
-      /When you use Grounding with Google Search with Gemini 3 and newer models, your project is billed for each search query that the model decides to execute\. This per-query billing model includes ([\d,]+) free search requests per month shared across all Gemini 3 and newer models, and then costs \$([\d.]+) per 1,000 search requests\./g,
+      /When you use Grounding with Google Search with Gemini 3 and newer models, your project is billed for each search query that the model decides to execute\. This per-query billing model includes ([\d,]+) free search (?<unit>requests|queries) per month shared across all Gemini 3 and newer models, and then costs \$(?<overage>\d+(?:\.\d+)?) per 1,000 search \k<unit>\./g,
     ),
   ]);
   const policy = policies.length === 1 ? policies[0] : undefined;
   const monthlyQueries = geminiGroundingQuantity(policy?.[1]);
-  const overagePrice = policy?.[2];
+  const overagePrice = policy?.groups?.["overage"];
   if (monthlyQueries === undefined || overagePrice === undefined) {
     onFinding?.(contractExtensionEvidence(["/pricing/search/billing/monthly_queries"]));
     return;

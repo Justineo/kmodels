@@ -108,17 +108,23 @@ describe("Gemini grounding source policies", () => {
   it("resolves an explicitly shared Search program only with an agreeing owned billing guide", async () => {
     const body = (await fixture("grounding-current.html")).replace(/<p>[\s\S]*?<\/p>/, "");
     const guide = await fixture("search-grounding-current.html");
+    const policy = [
+      "When you use Grounding with Google Search with Gemini 3 and newer models, your",
+      "project is billed for **each** search query that the model decides to execute.",
+      "This per-query billing model includes 5,000 free search queries per month",
+      "shared across all Gemini 3 and newer models, and then costs **$14 per 1,000",
+      "search queries**.",
+    ].join("\n");
     const studio = [
       "> ## AI Agent Context",
       "> https://aistudio.google.com/llms.txt",
       "",
-      '## Pricing {% id="pricing" %}',
+      "## Pricing {#pricing}",
       "",
-      "When you use Grounding with Google Search with Gemini 3 and newer models, your",
-      "project is billed for **each** search query that the model decides to execute.",
-      "This per-query billing model includes 5,000 free search requests per month",
-      "shared across all Gemini 3 and newer models, and then costs **$14 per 1,000",
-      "search requests**.",
+      policy,
+      "",
+      "When you use search grounding with Gemini 2.5 or older models, your project is",
+      "billed per prompt.",
     ].join("\n");
     for (const search of [
       undefined,
@@ -126,6 +132,9 @@ describe("Gemini grounding source policies", () => {
       studio,
       guide.replace("$14", "$15"),
       guide.replace("5,000", "6,000"),
+      studio.replace("search queries**", "search requests**"),
+      studio.replace("## Pricing", "## Examples"),
+      `${studio}\n\n${policy}`,
     ]) {
       const parsed = await parse(body, undefined, search);
       const rates =
@@ -135,6 +144,52 @@ describe("Gemini grounding source policies", () => {
       expect(rates.length > 0).toBe(search === guide || search === studio);
       expect(rates.every((f) => f.unit === "thousand_search_units")).toBe(true);
     }
+  });
+  it("retains the explicit Search query quote and normalizes its shared monthly allowance", async () => {
+    const quote =
+      "5,000 free search queries per month (shared across all Gemini 3 and newer models), then $14 per 1,000 search queries (subject to a default daily cap of 1,500 grounded API requests per day).";
+    const body = (await fixture("grounding-current.html")).replace(
+      /5,000 free search requests[\s\S]*?\$14 per 1,000 requests\./,
+      quote,
+    );
+    const result = await parse(body);
+    const search = result.commercial_facts?.filter((f) => f.resource_key === "google-search");
+    const rates = search?.flatMap(({ price_facts }) => price_facts);
+    expect(rates).toHaveLength(2);
+    for (const rate of rates ?? [])
+      expect(rate).toMatchObject({
+        price: "14",
+        currency: "USD",
+        unit: "thousand_search_units",
+        conditions: {
+          account_eligibility: "paid_tier",
+          operation: "google_search",
+          service_tier: "standard",
+        },
+        source_locator: { kind: "fragment", value: quote },
+      });
+    expect(search?.flatMap(({ raw_price_facts }) => raw_price_facts)).toEqual([]);
+    const terms = assembleParsed(result)
+      .books.find(({ book_key }) => book_key === "service:google-search")
+      ?.offers.flatMap(({ terms }) => terms);
+    const allowances = terms?.filter((term) => term.kind === "allowance");
+    expect(allowances).toHaveLength(1);
+    const allowance = allowances?.[0]?.variants[0];
+    expect(allowance).toMatchObject({
+      benefit: {
+        kind: "quantity",
+        quantity: {
+          value: { numerator: "5000", denominator: "1" },
+          unit: { factors: [{ unit: { value: "search_unit" }, power: 1 }] },
+        },
+      },
+      reset: { value: "monthly" },
+    });
+    const target = allowance?.target;
+    expect(new Set(target?.kind === "rate_terms" ? target.term_refs : [])).toEqual(
+      new Set(terms?.filter(({ kind }) => kind === "rate").map(({ id }) => id)),
+    );
+    expect(allowance?.observations.map(({ raw }) => raw["fragment"])).toEqual([quote, quote]);
   });
   it("keeps Web and Image Search prices independent of the web-only response counter", async () => {
     const body = (await fixture("grounding-current.html")).replace(

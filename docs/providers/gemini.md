@@ -314,9 +314,10 @@ An equivalence without a surviving primary token amount stays raw with an unknow
 not acquire the table's token denominator by fallback. This isolates a damaged primary cell
 without converting an estimate into a published tariff.
 
-Search on Gemini 3 and newer models is priced per executed query. The monthly allowance cell also
-establishes Robotics membership in that shared pool; a model-name prefix does not override the cell.
-Older Search rows are priced per grounded prompt.
+Search on Gemini 3 and newer models is priced per executed query. The paid cell's monthly query
+allowance is distinct from its default daily cap on grounded API requests, which is not free usage.
+The monthly allowance cell also establishes Robotics membership in that shared pool; a model-name
+prefix does not override the cell. Older Search rows are priced per grounded prompt.
 The current [Maps pricing section](https://ai.google.dev/gemini-api/docs/maps-grounding#pricing-and-rate-limits)
 separates generations: Gemini 3 and newer are billed per executed query, while the successful-result
 request rule applies to Gemini 2.5 and older. A scoped older-generation sentence never rewrites all
@@ -342,11 +343,12 @@ its published quantity, scope, reset, or rate.
 Pricing returns independent service facts, acquisition inputs and reviewed vocabulary. Native
 grounding cells produce typed shared-pool claims and canonical allowance terms at the source
 boundary. The commercial adapter binds quantities and compatible offers without reparsing raw
-fragments. Explicit query/prompt denominators and model-local Search footnotes establish units;
-The optional [Search billing guide](https://ai.google.dev/gemini-api/docs/google-search) also
-establishes per-query billing for a row that explicitly joins its shared monthly program and agrees
-on both quota and overage price. Missing, duplicate or disagreeing guide evidence leaves those
-request-worded rates raw. Model-name prefixes never select units.
+fragments. Explicit query/prompt denominators and model-local Search footnotes establish units.
+The optional [Search billing guide](https://ai.google.dev/gemini-api/docs/google-search) confirms
+per-query billing whether its monthly program uses “search queries” or the older “search requests.”
+It clarifies a request-worded row only when that row explicitly joins the shared monthly program
+and agrees on both quota and overage price. Without a clarifying footnote or a single matching guide
+claim, those request-worded rates stay raw. Model-name prefixes never select units.
 `Grounding with Google Web and Image Search` belongs to that same independent Search service and
 allowance pool, with its distinct `google_web_image_search` operation. Its per-query price is known,
 but its combined web/image quantity remains caller-owned: the documented unique non-empty web-query

@@ -53,7 +53,7 @@ export function geminiGroundingAllowance(
   mapsMonthlyQueries: string | undefined,
 ): GroundingAllowanceRule | undefined {
   const search = fragment.match(
-    /^([\d,]+) free search requests per month \(shared across all Gemini (?:3\.x models|3 and newer models)\), then /i,
+    /^([\d,]+) free search (?:requests|queries) per month \(shared across all Gemini (?:3\.x models|3 and newer models)\), then /i,
   );
   const searchQuantity = geminiGroundingQuantity(search?.[1]);
   if (operation === "google_search" && searchQuantity !== undefined)
