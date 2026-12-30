@@ -22794,8 +22794,18 @@
       "evidence": "9242918884e3d0a45e1690b9410ad6388cf2eef33ec021c95a7f059ba07b4940",
       "sample": "5adf27d83d5a9ab3693b0d098577bd2b58087f6e28da739b9237fd10d0fc39b4",
       "reserved_usd": 0.09882,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.010311,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "gemini-2.5-flash-lite",
+          "source": "first_party_documents.1.source_excerpt.truncated_preview",
+          "target": "description",
+          "observation": "The first-party models excerpt recommends “Gemini Helium or 3.5 Flash-Lite” for new projects, but the exported description says “Gemini Hydrogen or 3.5 Flash-Lite.” The same description retains the restriction on access for new users, so the changed recommendation could send those users looking for a different model.",
+          "counterevidence": "A first-party source for the export's applicable edition or scope that explicitly recommends Gemini Hydrogen instead of Gemini Helium would refute the mismatch. The pricing excerpt describes the model's cost and scale but does not name an alternative for new projects.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
