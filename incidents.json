@@ -67,13 +67,13 @@
         "215c65fb23ece082939452da0d6ab9161cb4ff31d6feb7ee2ed38a3965b8ea90",
         "60e94eb32096a6de5b85b3ef47ee70d61ea356f54f9f92bf3c6739c1608eb5ba"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-30T07:02:48.531Z",
       "run": "52701058086",
       "refresh": "52699527226",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "c00391f3acb8e43d0920dc5407b1a79b29bf6cb7b6f801b584c7ac38fb76d4a8",
         "60e94eb32096a6de5b85b3ef47ee70d61ea356f54f9f92bf3c6739c1608eb5ba"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-30T07:02:48.531Z",
       "run": "52701058086",
       "refresh": "52699527226",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "cf45bdebead65f70b6947f4616d9d6f5b4e886be92da24fe9ec5eb87c47123ff",
         "60e94eb32096a6de5b85b3ef47ee70d61ea356f54f9f92bf3c6739c1608eb5ba"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-30T07:02:48.531Z",
       "run": "52701058086",
       "refresh": "52699527226",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -22661,7 +22661,20 @@
           "target": "limits.context_tokens",
           "observation": "The native row specifies \"64k per-request / 32k per-question,\" but the export exposes only context_tokens: 64000. The 64k value matches the request limit; it does not convey the lower per-question limit. The first-party State documentation treats requests and questions as distinct scopes. Users may therefore assume a single question can use the full request budget.",
           "counterevidence": "A separate 32,000-token per-question limit in the full exported variant, or first-party documentation showing that the limit does not apply to this exact API ID, would refute the omission.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "52701058086",
+            "at": "2026-12-30T07:14:49.528Z",
+            "strategy": 3
+          },
+          "research": [
+            {
+              "key": "link-6ae4c558baed6576a231",
+              "url": "https://docs.typesafe.ai/concepts/state.md",
+              "hash": "6c3ba2fbdfea28f72c54a3d9e083a4b5a05fd70923d1aa9d3df38641279c3480",
+              "excerpt": "typesafe.ai/llms.txt > Use this file to discover all available pages before exploring further. # State > What state is, how to structure it, and how to give a System One model the context it needs. **State** is the content you ask a System One model to evaluate. It could be a support message, a passage of text, a photo, or the current state of your application. You pass it in the `state` field of an API request, alongside the questions you want answered. Each request evaluates one state against one or more questions. All questions see the same state and are evaluated independently. You can mix [Choice](https://docs.typesafe.ai/primitives/choice.md), [Score](https://docs.typesafe.ai/primitives/score.md), [Noul](https://docs.typesafe.ai/primitives/noul.md), and [Box](https://docs.typesafe.ai"
+            }
+          ]
         },
         {
           "model_id": "jev-1.16.0",
@@ -22669,7 +22682,20 @@
           "target": "long_term_support",
           "observation": "The native row explicitly lists \"LTSafe (24 months)\" for jev-1.16.0. The published variant shows status \"active\" and release_stage \"unknown,\" neither of which communicates the support commitment. The \"jev-preview\" alias does not establish a different support policy for the exact API ID.",
           "counterevidence": "An equivalent support policy and duration elsewhere in the full export for this API ID, or first-party terms showing that the 24-month commitment applies only to a different offering or scope, would refute the omission.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "52701058086",
+            "at": "2026-12-30T07:14:49.528Z",
+            "strategy": 3
+          },
+          "research": [
+            {
+              "key": "link-c5bf53b5fd72fdde9acf",
+              "url": "https://docs.typesafe.ai/cookbooks/citation_check.md",
+              "hash": "76ba445e828e65781e3946e485ab24b4a0577ea29165289b2d61668eac3b46e3",
+              "excerpt": "+|Appendix [A-Z]\\..*)$\") marks = list(boundary.finditer(source)) sections = {} for mark, nxt in zip(marks, marks[1:] + [None]): if mark.group(1) is None: # an appendix header only terminates the section before it continue sections[mark.group(1)] = source[mark.start() : nxt.start() if nxt else len(source)].strip() return sections SOURCE = load_source() SECTIONS = split_sections(SOURCE) CITATIONS = json.loads(download(\"citations.json\").read_text()) print(f\"{len(SOURCE):,} characters, {len(SECTIONS)} numbered sections, {len(CITATIONS)} citations\") print(\"\\nA citation with a quote:\") print(json.dumps(CITATIONS[1], indent=2)) print(\"\\nA claim-only citation:\") print(json.dumps(next(c for c in CITATIONS if c[\"quote\"] is None), indent=2)) ``` ``` 58,365 characters, 45 numbered sections, 8 citation"
+            }
+          ]
         },
         {
           "model_id": "jev-1.14.0",
@@ -22677,7 +22703,20 @@
           "target": "capabilities.question_types.Box",
           "observation": "The native row lists \"Box,\" and the first-party Feeder Watch cookbook pins jev-1.14.0 and states that Box questions require Jev 1.14 or later. The export's structured_output flag and classification task do not tell callers that this exact variant accepts Box questions.",
           "counterevidence": "An equivalent model-specific Box declaration elsewhere in the full export, or evidence that the cookbook's Box questions are translated by the SDK and are not accepted by this API variant, would refute the omission.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "52701058086",
+            "at": "2026-12-30T07:14:49.528Z",
+            "strategy": 3
+          },
+          "research": [
+            {
+              "key": "link-c445191a5f48f44fa249",
+              "url": "https://docs.typesafe.ai/primitives/box.md",
+              "hash": "e7485ff6f3cc408b3a41f441de046d2cae0f446f380d070adbb4f5ddc9c2df18",
+              "excerpt": "ading-images). A request can mix Box questions with the other types, and every question is evaluated against the same state. ## Response structure ```json theme={null} { \"model\": \"jev-1.14.0\", \"answers\": { \"mug\": { \"type\": \"box\", \"box\": { \"top\": 0.25, \"bottom\": 0.82, \"left\": 0.44, \"right\": 0.84 }, \"confidence\": 0.92 } }, \"usage\": {\"input_tokens\": 290, \"output_tokens\": 21} } ``` Each Box answer has these values: * `type`: The type of System One question. * `box`: The four edges, `top`, `bottom`, `left`, and `right`, each from 0 to 1. `left` is less than `right`, and `top` is less than `bottom`. * `confidence`: A number from 0 to 1. Higher means the model is more sure of its answer. See [Using confidence](#using-confidence). ## Reading a Box To draw the box or crop to it, multiply each edge "
+            }
+          ]
         }
       ]
     }
