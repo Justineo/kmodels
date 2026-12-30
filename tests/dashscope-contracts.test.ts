@@ -50,6 +50,46 @@ function parse(index: string, documents: Readonly<Record<string, string>>) {
   return { result, diagnostics, findings };
 }
 
+it("reads ASR model bullets without admitting their language and dialect sublists", () => {
+  const asr = configuration().manifest.sources.find(({ id }) => id === "dashscope-asr");
+  if (asr === undefined) throw new Error("Missing DashScope ASR source");
+  const { models } = parseSource({
+    provider,
+    source: asr,
+    observedAt,
+    body: `# Speech-to-text overview
+
+## Models and languages <span id="asr_all02" />
+
+<AccordionGroup>
+  <Accordion title="Qwen-Audio-ASR-Streaming">
+    - qwen-audio-4-asr-streaming: Supports 153 languages.
+
+      - **Languages**: Chinese (including dialects), Japanese, English
+      - **Dialects and regional languages**: Cantonese, Shanghainese, Southern Min
+
+    - qwen-audio-3.1-asr-flash-streaming, qwen-audio-3.0-asr-flash-streaming: Chinese, English
+  </Accordion>
+  <Accordion title="Fun-ASR">
+    - fun-asr-realtime: Chinese (Mandarin)
+  </Accordion>
+</AccordionGroup>`,
+  });
+
+  expect(models.map(({ model_id }) => model_id)).toEqual([
+    "fun-asr-realtime",
+    "qwen-audio-3.0-asr-flash-streaming",
+    "qwen-audio-3.1-asr-flash-streaming",
+    "qwen-audio-4-asr-streaming",
+  ]);
+  for (const model of models) {
+    expect(model.tasks).toEqual(["transcription"]);
+    expect(model.availability).toBeUndefined();
+    expect(model.raw_type).toBeUndefined();
+    expect(model.pricing_state).toBe("unknown");
+  }
+});
+
 it("keeps exact audio duration and video type when the guide abbreviates seconds", () => {
   const { result, diagnostics } = parse(
     `<main><section><h3>China (Beijing)</h3>

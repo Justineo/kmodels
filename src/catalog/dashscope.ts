@@ -651,7 +651,7 @@ function componentLabel(raw: string): string {
 /**
  * The speech pages publish their inventory as component lists instead of catalog
  * tables: region tabs for text-to-speech and model-family accordions for speech
- * recognition. Only the component title supplies the grouping label.
+ * recognition. ASR language and dialect details are nested below the model bullets.
  */
 function speechInventoryGroups(body: string, category: string): SpeechInventoryGroup[] {
   const heading = speechInventoryHeadings.get(category);
@@ -667,6 +667,7 @@ function speechInventoryGroups(body: string, category: string): SpeechInventoryG
   let family = "";
   let region: string | undefined;
   let open = false;
+  let modelIndent: number | undefined;
   for (const line of lines.slice(start + 1, end < 0 ? lines.length : end)) {
     const boundary = line.match(/^\s*<(?:Tab|Accordion)\s+title="([^"]*)"/);
     if (boundary?.[1] !== undefined) {
@@ -674,6 +675,7 @@ function speechInventoryGroups(body: string, category: string): SpeechInventoryG
       open = true;
       family = category === "tts" ? "" : label;
       region = category === "tts" ? recommendedRegions.get(label) : undefined;
+      modelIndent = undefined;
       continue;
     }
     if (/^\s*<\/(?:Tab|Accordion)>/.test(line)) {
@@ -683,8 +685,12 @@ function speechInventoryGroups(body: string, category: string): SpeechInventoryG
       continue;
     }
     if (!open) continue;
-    const item = line.match(/^\s*-\s+(.+)$/)?.[1];
-    if (item === undefined) continue;
+    const [, indent, item] = line.match(/^(\s*)-\s+(.+)$/) ?? [];
+    if (indent === undefined || item === undefined) continue;
+    if (category === "asr") {
+      modelIndent ??= indent.length;
+      if (indent.length !== modelIndent) continue;
+    }
     const bold = item.match(/^\*\*([^*]+)\*\*:\s*(.*)$/);
     const label = bold?.[1] === undefined ? family : componentLabel(bold[1]);
     const payload = (bold?.[2] ?? item).split(": ")[0] ?? "";

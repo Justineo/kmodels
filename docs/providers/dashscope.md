@@ -265,13 +265,15 @@ Production collection uses only Alibaba Cloud first-party sources:
   filter. The speech catalogs publish their inventory as Markdown component lists rather than
   tables: text-to-speech uses region `<Tab>` components and speech recognition uses model-family
   `<Accordion>` components. Both read the exact IDs from the component list and keep the
-  at-least-one-section completeness guard. Text-to-speech takes its region and `raw_type` family
-  from the tab, while speech recognition takes only the family (as task evidence) because that
-  page no longer publishes a per-model region or execution type; its availability therefore comes
-  from the regional inventory rather than from an inferred suffix. The recommended-model Markdown
-  page now renders its listing as `<Card>` components, so each card supplies its exact ID from the
-  `title` attribute and its region from a Model Plaza detail link. Cards that link to the exact
-  model guide supply no region. The unlinked `happyoyster-1.0-acting` card inside the
+  at-least-one-section completeness guard. Only top-level bullets inside each ASR accordion list
+  model IDs; nested language and dialect bullets describe those models, not additional IDs.
+  Text-to-speech takes its region and `raw_type` family from the tab, while speech recognition
+  takes only the family (as task evidence) because that page does not publish a per-model region
+  or execution type; availability comes from regional inventory rather than an inferred suffix.
+  The recommended-model Markdown page now renders its listing as `<Card>` components, so each
+  card supplies its exact ID from the `title` attribute and its region from a Model Plaza detail
+  link. Cards that link to the exact model guide supply no region. The unlinked
+  `happyoyster-1.0-acting` card inside the
   `models-world-cards` group's `CardGroup` contributes no overlay facts. The same unlinked
   title outside that group, other missing links, and malformed or mismatched links remain findings.
   Fenced, inline-code and quoted Markdown examples do not establish a model listing;
