@@ -23202,8 +23202,18 @@
       "evidence": "ceead1999a509d8b96240e0eede43bcc53dc52074bd15c34856e0a031ab2724d",
       "sample": "2367e2e351e6c684aa81270a846b04891a039c612170580ca8fd6d205456e5e6",
       "reserved_usd": 0.08726,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.007296,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "databricks-gemini-4-neon",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "capabilities.tool_call",
+          "observation": "The first-party excerpt explicitly describes Gemini 4 Neon as a model for “reasoning and tool calling,” but the public variant marks tool_call as \"unknown\". The excerpt limits access to Unity Gateway, so the evidence supports tool calling in that scope, not on a conventional serving endpoint.",
+          "counterevidence": "A first-party function-calling reference showing that Unity Gateway does not expose tool calling for system.ai.gemini-4-neon, or that this public capability field expressly excludes Unity Gateway, would refute the discrepancy.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
