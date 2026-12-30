@@ -33,7 +33,7 @@ const cacheRules =
 function prices(ids = ["qwen3.7-plus"]) {
   return `<main><section><h2>Text generation - Qwen</h2><section><h3>US (Virginia)</h3><table><tr><th>Model ID</th><th>Deployment scope</th><th>Input price (per 1 million tokens)</th><th>Output price (per 1 million tokens)</th></tr>${ids.flatMap((id) => ["Global", "US"].map((scope, i) => `<tr><td>${id}</td><td>${scope}</td><td>$${i === 0 ? "2" : "4"}</td><td>$6</td></tr>`)).join("")}</table></section></section></main>`;
 }
-function parse(index: string, documents: Readonly<Record<string, string>>) {
+function parse(index: string, documents: Readonly<Record<string, string>>, market?: unknown[]) {
   const diagnostics: PricingReconciliationItem[] = [];
   const findings: string[] = [];
   const result = parseSource({
@@ -43,6 +43,7 @@ function parse(index: string, documents: Readonly<Record<string, string>>) {
     body: JSON.stringify({
       index: { url: source.url, body: index },
       documents: Object.entries(documents).map(([name, body]) => ({ url: origin + name, body })),
+      market,
     }),
     onPricingReconciliation: (item) => diagnostics.push(item),
     onContractFinding: (finding) => findings.push(...finding.diagnostics.map(({ path }) => path)),
@@ -201,6 +202,156 @@ describe.each(audioTokenUnits)("DashScope audio understanding prices (%s)", (uni
       .replace(inputHeader, "Input")
       .replace(outputHeader, "Output");
     expect(() => parse(index, {})).toThrow(/DashScope pricing price columns/);
+  });
+});
+
+describe("DashScope Audio Live session rates", () => {
+  const activeHeader = "Active rate (USD/second)";
+  const standbyHeader = "Standby rate (USD/second)";
+  const live = "qwen-audio-4-live";
+  const legacy = "qwen-audio-3.1-live";
+  function regionTable(region: string, rows: string[][], deployment = "") {
+    return `<section><h4>${region}</h4>${deployment}<table>
+      <tr><th>Model ID</th><th>${activeHeader}</th><th>${standbyHeader}</th><th>Free quota</th></tr>
+      ${rows.map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join("")}</tr>`).join("")}
+    </table></section>`;
+  }
+
+  it.each([
+    [
+      "Singapore",
+      "ap-southeast-1",
+      "international",
+      "0.000650",
+      "0.000325",
+      "0.000710",
+      "0.00065",
+      "0.00071",
+    ],
+    [
+      "China (Beijing)",
+      "cn-beijing",
+      "asia-pacific-china",
+      "0.000424",
+      "0.000212",
+      "0.000471",
+      "0.000424",
+      "0.000471",
+    ],
+  ])(
+    "preserves and reconciles the three USD session quotes for %s",
+    (region, regionId, scope, active, standby, session, activePrice, sessionPrice) => {
+      const singapore = region === "Singapore";
+      const conditions = { region, ...(singapore ? { deployment_scope: "International" } : {}) };
+      const index = regionTable(
+        region,
+        [
+          [live, active, standby, singapore ? "36,000 seconds" : ""],
+          [legacy, session, "Not applicable", singapore ? "36,000 seconds" : ""],
+        ],
+        singapore ? "<p>Deployment scope: International</p>" : "",
+      );
+      const marketCell = (type: string, priceName: string, price: string) => ({
+        type,
+        priceName,
+        price,
+        priceUnit: "Per second",
+        timeBand: "standard",
+      });
+      const models = [
+        {
+          model: live,
+          prices: [
+            marketCell("audio_live_active", "Session Duration(Active)", activePrice),
+            marketCell("audio_live_standby", "Session Duration(Standby)", standby),
+          ],
+        },
+        {
+          model: legacy,
+          prices: [marketCell("content_duration", "Audio Duration ", sessionPrice)],
+        },
+      ].map((row) => ({
+        ...row,
+        scope: "PUBLIC",
+        serviceSites: [scope],
+        supports: { inference: true },
+      }));
+      const { result, diagnostics } = parse(index, {}, [{ region: regionId, scope, models }]);
+      const fact = (price: string, raw_price: string, raw_unit: string, session_state?: string) =>
+        expect.objectContaining({
+          meter: "session_runtime",
+          price,
+          raw_price,
+          raw_unit,
+          currency: "USD",
+          unit: "second",
+          conditions: { ...conditions, ...(session_state === undefined ? {} : { session_state }) },
+        });
+      expect(result.models.find(({ model_id }) => model_id === live)?.price_facts).toEqual([
+        fact(activePrice, active, activeHeader, "active"),
+        fact(standby, standby, standbyHeader, "standby"),
+      ]);
+      expect(result.models.find(({ model_id }) => model_id === legacy)?.price_facts).toEqual([
+        fact(sessionPrice, session, activeHeader),
+      ]);
+      expect(result.models.flatMap(({ raw_price_facts }) => raw_price_facts)).toEqual([]);
+      expect(
+        diagnostics.filter(
+          ({ reason_code, disposition }) =>
+            reason_code === "market_meter_owned_by_pricing_guide" && disposition === "excluded",
+        ),
+      ).toHaveLength(3);
+      const partition = assembleParsedProviderPricing(
+        provider.id,
+        observedAt,
+        [{ source, ...result }],
+        result.models,
+      );
+      const variants =
+        partition?.books.flatMap(({ offers }) =>
+          offers.flatMap(({ terms }) =>
+            terms.flatMap((term) =>
+              term.kind === "rate" && term.meter.value === "session_runtime" ? term.variants : [],
+            ),
+          ),
+        ) ?? [];
+      expect(variants).toHaveLength(3);
+      expect(
+        variants.flatMap(({ observations }) =>
+          observations.map(({ raw }) => [raw.amount, raw.unit]),
+        ),
+      ).toEqual(
+        expect.arrayContaining([
+          [active, activeHeader],
+          [standby, standbyHeader],
+          [session, activeHeader],
+        ]),
+      );
+      expect(variants.every(({ charge_binding }) => charge_binding === undefined)).toBe(true);
+    },
+  );
+
+  it("does not infer missing or contradictory live session rates", () => {
+    const { result } = parse(
+      regionTable("China (Beijing)", [
+        [live, "", "-", "36,000 seconds"],
+        [legacy, "", "0.000500"],
+      ]) + regionTable("Singapore", [[live, "0.000650", "Not applicable"]]),
+      {},
+    );
+    expect(result.models.flatMap(({ price_facts }) => price_facts)).toEqual([]);
+    expect(result.models.flatMap(({ raw_price_facts }) => raw_price_facts)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          reason: "unknown_applicability",
+          raw: expect.objectContaining({ amount: "0.000500", unit: standbyHeader }),
+        }),
+        expect.objectContaining({
+          reason: "unknown_applicability",
+          raw: expect.objectContaining({ amount: "0.000650", unit: activeHeader }),
+        }),
+      ]),
+    );
   });
 });
 

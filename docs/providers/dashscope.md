@@ -345,12 +345,17 @@ while absence never removes a public model.
 
 ## Catalog mapping
 
-For exact `qwen-audio-4-live` flat standard console rates, `audio_live_active` /
-`Session Duration(Active)` and `audio_live_standby` / `Session Duration(Standby)` price
-`session_runtime` per second by session state. Keep the Beijing and Singapore International
-quotes separate. Neither state is a default, and a missing state quote is not free. The
-console describes standby during idle periods but does not establish the exact state
-transition rule or a usage counter to bind to either rate.
+The pricing guide's `Active rate (USD/second)` and `Standby rate (USD/second)` columns
+price `session_runtime` for exact `qwen-audio-4-live` by session state. The flat standard
+console quotes corroborate the states as `audio_live_active` / `Session Duration(Active)`
+and `audio_live_standby` / `Session Duration(Standby)`. Standby starts at `session.paused`
+and ends at `session.resumed` or session end; silence alone does not select it. Neither state
+is a default. For exact `qwen-audio-3.1-live`, the guide's active-column quote and the
+console's `content_duration` / `Audio Duration` quote price the whole session without a
+state selector. Its three-second minimum is not a separate tariff or a usage binding.
+Keep Beijing and Singapore International quotes separate. Missing amounts, the
+`Not applicable` standby cell, and the free quota do not produce rates. These quotes do not
+bind charge quantities to a usage counter. Responses mode bills backend tokens separately.
 
 HappyOyster 1.0's exact Adventure, Directing and Acting price rows distinguish world creation,
 instruction injection and world experience. The [overview](https://www.alibabacloud.com/help/en/model-studio/happyoyster-overview)

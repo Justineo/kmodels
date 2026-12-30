@@ -295,7 +295,8 @@ function marketMeters(
       unit: "million_tokens",
       conditions: { modality: type.startsWith("purein") ? "text" : "multimodal" },
     };
-  if (type === "content_duration") return { meters: ["input_audio"], unit: "second" };
+  if (type === "content_duration" && id !== "qwen-audio-3.1-live")
+    return { meters: ["input_audio"], unit: "second" };
   if (type === "image_number") return { meters: ["image_generation"], unit: "image" };
   if (type === "image_standard" || type === "image_thinking")
     return {
@@ -410,8 +411,14 @@ function marketAudioLive(
   id: string,
   price: z.infer<typeof marketPriceSchema>,
 ): ReturnType<typeof marketMeters> {
-  if (id !== "qwen-audio-4-live" || price.timeBand !== "standard" || price.discount !== undefined)
-    return;
+  if (price.timeBand !== "standard" || price.discount !== undefined) return;
+  if (
+    id === "qwen-audio-3.1-live" &&
+    price.type === "content_duration" &&
+    price.priceName.trim() === "Audio Duration"
+  )
+    return { meters: ["session_runtime"], unit: "second" };
+  if (id !== "qwen-audio-4-live") return;
   const session_state =
     price.type === "audio_live_active" && price.priceName === "Session Duration(Active)"
       ? "active"

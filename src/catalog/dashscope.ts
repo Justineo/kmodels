@@ -241,27 +241,38 @@ function normalizePricingRows(
   return result;
 }
 
-function pricingTables(body: string, onFinding: (path: string) => void): Table[] {
+interface PricingTable extends Table {
+  precedingDeployment?: string;
+}
+
+function pricingTables(body: string, onFinding: (path: string) => void): PricingTable[] {
   if (!markdownDocument(body)) {
     const $ = load(body);
-    $("table").each((_index, element) => {
-      const table = $(element);
-      if (text(table.prev("p").text()) !== "Prices in USD per million tokens.") return;
-      table
-        .find("tr")
-        .first()
-        .children("th")
-        .each((_column, cell) => {
-          const match = text($(cell).text()).match(
-            /^(Input|Output):\s*(text\/images\/video|text|audio)$/i,
-          );
-          if (match?.[1] === undefined || match[2] === undefined) return;
-          $(cell).text(
-            `${match[1]} price (USD/million tokens) / ${match[2].replace("images", "image")}`,
-          );
-        });
+    const deployments = $("table")
+      .toArray()
+      .map((element) => {
+        const table = $(element);
+        const note = text(table.prev("p").text());
+        if (note !== "Prices in USD per million tokens.")
+          return note.match(/^Deployment scope: (.+)$/)?.[1];
+        table
+          .find("tr")
+          .first()
+          .children("th")
+          .each((_column, cell) => {
+            const match = text($(cell).text()).match(
+              /^(Input|Output):\s*(text\/images\/video|text|audio)$/i,
+            );
+            if (match?.[1] === undefined || match[2] === undefined) return;
+            $(cell).text(
+              `${match[1]} price (USD/million tokens) / ${match[2].replace("images", "image")}`,
+            );
+          });
+      });
+    return tables($.html()).map((table, index) => {
+      const precedingDeployment = deployments[index];
+      return precedingDeployment === undefined ? table : { ...table, precedingDeployment };
     });
-    return tables($.html());
   }
   const parsed = tables(body);
   return parsed.flatMap((table, tableIndex) => {
@@ -1515,9 +1526,17 @@ function cnyPrice(value: string): string | undefined {
 }
 
 const usdTokenDirectionHeader = /^(?:Input|Output) \(USD[ /]per million tokens\)$/i;
+const audioLiveActiveHeader = "Active rate (USD/second)";
+const audioLiveStandbyHeader = "Standby rate (USD/second)";
+
+function isAudioLiveRateHeader(header: string): boolean {
+  return header === audioLiveActiveHeader || header === audioLiveStandbyHeader;
+}
 
 function isPriceHeader(header: string): boolean {
-  return /price/i.test(header) || usdTokenDirectionHeader.test(header);
+  return (
+    /price/i.test(header) || usdTokenDirectionHeader.test(header) || isAudioLiveRateHeader(header)
+  );
 }
 
 function priceSegments(
@@ -1621,7 +1640,7 @@ function normalizedPrice(price: string, rateUnit: SourcePriceFact["unit"]): stri
 
 function rowPrices(
   input: ParseInput,
-  table: Table,
+  table: PricingTable,
   row: Cell[],
   tasks: ModelTask[],
   sample: string,
@@ -1632,7 +1651,7 @@ function rowPrices(
   const idIndex = column(table.headers, /^(?:Model ID|Model name|Model)$/i);
   const idCell = idIndex === undefined ? undefined : row[idIndex];
   const priceIndexes = table.headers.flatMap((header, index) =>
-    isPriceHeader(header) ? [index] : [],
+    isPriceHeader(header) && !isAudioLiveRateHeader(header) ? [index] : [],
   );
   const happyWan = isDashscopeHappyWan(sample);
   const happyWanResolution = happyWan ? value(table, row, /^Output video resolution$/) : undefined;
@@ -1655,6 +1674,47 @@ function rowPrices(
     const cell = row[index];
     if (cell === undefined) continue;
     const raw = cell.text;
+    if (isAudioLiveRateHeader(header)) {
+      if (raw === "" || /^(?:--?|Not applicable)$/i.test(raw)) continue;
+      const price = /^\d+(?:\.\d+)?$/.test(raw) ? decimal(raw) : undefined;
+      const conditions = priceConditions(table, row, header);
+      const deployment = table.precedingDeployment;
+      const scopeConflict =
+        deployment !== undefined &&
+        conditions.deployment_scope !== undefined &&
+        conditions.deployment_scope !== deployment;
+      if (deployment !== undefined) conditions.deployment_scope ??= deployment;
+      const active = header === audioLiveActiveHeader;
+      if (sample === "qwen-audio-4-live") conditions.session_state = active ? "active" : "standby";
+      if (
+        price !== undefined &&
+        currency === "USD" &&
+        !scopeConflict &&
+        ((conditions.region === "Singapore" && conditions.deployment_scope === "International") ||
+          (conditions.region === "China (Beijing)" && conditions.deployment_scope === undefined)) &&
+        (sample === "qwen-audio-4-live" || (sample === "qwen-audio-3.1-live" && active))
+      ) {
+        result.push({
+          ...publishedRate("session_runtime", price, "second", input.source.id, header, conditions),
+          raw_price: raw,
+        });
+      } else {
+        unresolved.push({
+          term_key: `unparsed:${header}`,
+          impact: "base_price",
+          reason: price === undefined ? "unknown_amount" : "unknown_applicability",
+          conditions,
+          source_ref: input.source.id,
+          raw: {
+            fragment: raw,
+            amount: price === undefined ? undefined : raw,
+            denomination: "USD",
+            unit: header,
+          },
+        });
+      }
+      continue;
+    }
     const happyWanMeter = !happyWan
       ? undefined
       : header === "Input unit price"
@@ -3069,6 +3129,7 @@ export function parseDashscopePricing(input: ParseInput): SourceParseResult {
               overlappingLabel(guide.modality, scope.modality) ||
               (guide.modality === "image/video" && scope.modality === "image")) &&
             (scope.operation === undefined || guide.operation === scope.operation) &&
+            (meter !== "session_runtime" || guide.session_state === scope.session_state) &&
             (meter === "session_runtime" || happyWan
               ? guide.resolution === scope.resolution
               : overlappingLabel(
