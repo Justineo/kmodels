@@ -22581,8 +22581,34 @@
       "evidence": "dba32badb0fe343e0cb3acfb47f56de03bd2fc7e4eb635cc86681b4dedbc7220",
       "sample": "c6a0f647971213904b73acc44fa69029bcce3ac0675848ef1fdebb6b55c01397",
       "reserved_usd": 0.0792,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.010433,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "jev-1.14.0",
+          "source": "official.Context length",
+          "target": "limits.context_tokens",
+          "observation": "The native row specifies \"64k per-request / 32k per-question,\" but the export exposes only context_tokens: 64000. The 64k value matches the request limit; it does not convey the lower per-question limit. The first-party State documentation treats requests and questions as distinct scopes. Users may therefore assume a single question can use the full request budget.",
+          "counterevidence": "A separate 32,000-token per-question limit in the full exported variant, or first-party documentation showing that the limit does not apply to this exact API ID, would refute the omission.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "jev-1.16.0",
+          "source": "official.Long-term support",
+          "target": "long_term_support",
+          "observation": "The native row explicitly lists \"LTSafe (24 months)\" for jev-1.16.0. The published variant shows status \"active\" and release_stage \"unknown,\" neither of which communicates the support commitment. The \"jev-preview\" alias does not establish a different support policy for the exact API ID.",
+          "counterevidence": "An equivalent support policy and duration elsewhere in the full export for this API ID, or first-party terms showing that the 24-month commitment applies only to a different offering or scope, would refute the omission.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "jev-1.14.0",
+          "source": "official.Question types",
+          "target": "capabilities.question_types.Box",
+          "observation": "The native row lists \"Box,\" and the first-party Feeder Watch cookbook pins jev-1.14.0 and states that Box questions require Jev 1.14 or later. The export's structured_output flag and classification task do not tell callers that this exact variant accepts Box questions.",
+          "counterevidence": "An equivalent model-specific Box declaration elsewhere in the full export, or evidence that the cookbook's Box questions are translated by the SDK and are not accepted by this API variant, would refute the omission.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
