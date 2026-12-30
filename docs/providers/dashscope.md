@@ -318,8 +318,8 @@ Production collection uses only Alibaba Cloud first-party sources:
   [China](https://help.aliyun.com/zh/model-studio/model-depreciation) lifecycle pages can supply
   retirement dates through exact model rows, and replacements through dedicated replacement
   columns when present. The China summary lists exact IDs in scheduled and completed retirement
-  tables. The international summary lists dated announcements without exact model rows, so those
-  links produce no lifecycle facts;
+  tables. The international `Date | Model ID | Announcement` summaries use separate list and
+  qualifier conventions that are not mapped. Announcement links alone produce no lifecycle facts;
 - the fixed
   [international](https://www.alibabacloud.com/help/en/model-studio/model-release-notes) and
   [China](https://help.aliyun.com/zh/model-studio/newly-released-models) update pages provide
@@ -407,9 +407,12 @@ output count. For an explicit two-mode cell, retain the non-thinking output limi
 the combined thinking and output budget separately. Unrecognized qualifiers stay unknown.
 
 Lifecycle pages are structured table sources. The China summary's scheduled and completed
-retirement tables delimit exact IDs with `、`. Their headings determine lifecycle status; a
-scheduled date does not promote an entry to retired. The bound accommodates hundreds of
-historical IDs. Notes about fine-tuning do not override inference retirement. Region-only
+retirement tables delimit exact IDs with `、`. The scheduled table can label its final column
+`公告` or `公告与迁移建议`; prose migration advice does not establish exact replacements.
+Scheduled direct-provider groups separated by HTML line breaks preserve exact, case-sensitive
+`kimi/` and `MiniMax/` IDs under their respective vendor labels. The table headings determine
+lifecycle status; a scheduled date does not promote an entry to retired. The bound accommodates
+hundreds of historical IDs. Notes about fine-tuning do not override inference retirement. Region-only
 retirements and notes that the original ID redirects or remains callable do not establish a
 model-wide retirement. Evaluate each entry in a mixed list independently. A completed Token
 Plan redirect with one exact target preserves the legacy ID, channel and replacement. It establishes neither global access nor a shared tariff.

@@ -4350,7 +4350,7 @@ export const manifests = [
         format: "html",
         stability: "documented",
         extractor: { kind: "dashscope-lifecycle", minModels: 0, maxModels: 750 },
-        extractorVersion: "dashscope-lifecycle-v5",
+        extractorVersion: "dashscope-lifecycle-v6",
         fields: [
           "model_card",
           "model_id",

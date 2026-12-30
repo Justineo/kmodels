@@ -3358,15 +3358,54 @@ function documentBodies(body: string): string[] {
 }
 
 function chinaLifecycleStage(table: Table): "deprecated" | "retired" | undefined {
-  if (table.headers.join("|") !== "日期|模型 ID|公告") return undefined;
-  if (table.headings.includes("计划下线模型")) return "deprecated";
-  if (table.headings.includes("已下线模型")) return "retired";
+  const headers = table.headers.join("|");
+  if (
+    table.headings.includes("计划下线模型") &&
+    (headers === "日期|模型 ID|公告" || headers === "日期|模型 ID|公告与迁移建议")
+  )
+    return "deprecated";
+  if (table.headings.includes("已下线模型") && headers === "日期|模型 ID|公告") return "retired";
   return undefined;
+}
+
+const lifecycleDirectLabel = /^([^\s、；]+直供的)\s+/;
+const lifecycleDirectNamespaces = new Map([
+  ["月之暗面直供的", "kimi/"],
+  ["稀宇科技直供的", "MiniMax/"],
+]);
+
+function lifecycleTables(body: string): Table[] {
+  const $ = load(markdownDocument(body) ? markdownSections(body) : body);
+  $("td:has(br)").each((_, element) => {
+    const cell = $(element);
+    if (!cell.text().includes("直供的")) return;
+    // The shared table reader flattens text across line breaks; here they separate vendors.
+    cell.find("br").replaceWith("；");
+  });
+  return htmlTables($.html(), { precedingHeadings: true });
 }
 
 function chinaLifecycleIds(list: string, completed: boolean, onUnknown: () => void) {
   const ids: { id: string; redirect?: string }[] = [];
   let unknown = false;
+  if (!completed && list.includes("直供的")) {
+    for (const rawGroup of list.split("；")) {
+      const group = rawGroup.trim();
+      const label = lifecycleDirectLabel.exec(group);
+      const namespace = lifecycleDirectNamespaces.get(label?.[1] ?? "");
+      if (label === null || namespace === undefined) {
+        unknown = true;
+        continue;
+      }
+      for (const entry of group.slice(label[0].length).split("、")) {
+        const id = exactId(entry);
+        if (id?.startsWith(namespace) && id.length > namespace.length) ids.push({ id });
+        else unknown = true;
+      }
+    }
+    if (unknown) onUnknown();
+    return ids;
+  }
   for (const entry of list.split("、")) {
     const match = entry.trim().match(/^([^（]+)(?:（(.+)）)?$/);
     const id = exactId(match?.[1] ?? "");
@@ -3402,7 +3441,7 @@ export function parseDashscopeLifecycle(input: ParseInput): SourceParseResult {
   const models = new Map<string, ProviderModel>();
   const findings: string[] = [];
   for (const [documentIndex, body] of documentBodies(input.body).entries()) {
-    for (const [tableIndex, table] of tables(body, { precedingHeadings: true }).entries()) {
+    for (const [tableIndex, table] of lifecycleTables(body).entries()) {
       const modelColumn = column(table.headers, /^(?:Model name|模型(?:名称| ?ID))$/i);
       const replacementColumn = column(table.headers, /^(?:Replacement model|替代模型)$/i);
       if (modelColumn === undefined) continue;
