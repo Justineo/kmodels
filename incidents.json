@@ -22858,8 +22858,18 @@
       "evidence": "52cbaa6b7d0bab1e937caa0c72a5494072b47f1fa2531764f22ec3d06257584c",
       "sample": "a74f2406b55061f3ebd3d90aff00a14d45eeb6130f4395b99b444dc8c6e2ef58",
       "reserved_usd": 0.085165,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.007313,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "command-a-reasoning-08-2025",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "modalities.input.image",
+          "observation": "The official overview row for this exact ID lists `Text` as its modality, while the exported variant lists both `text` and `image` as inputs. Catalog users could select this model for image requests even though the cited model row documents only text.",
+          "counterevidence": "First-party documentation confirming image input for this exact model ID on an exported endpoint would refute the apparent mismatch. Image support for another Command variant or for the Chat endpoint in general would not.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
