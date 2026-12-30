@@ -67,13 +67,13 @@
         "fbb7478c7926da3b3ea248445a5e223e2f132b52cd3f486edd4f360b46c6350e",
         "92e46117cf2d25fe2aea94912caa638d81c5324820f6fc084430c139cbb8a4c5"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-30T13:02:52.926Z",
       "run": "52757404156",
       "refresh": "52755482049",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "6534d78e2fb2607c1f8ec5a5452d5eb581cca33d1b54fc6e9fdf1a00f5b042b8",
         "92e46117cf2d25fe2aea94912caa638d81c5324820f6fc084430c139cbb8a4c5"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-30T13:02:52.926Z",
       "run": "52757404156",
       "refresh": "52755482049",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "26231f1ce92bf94c87f76581fadb665ba62d0d3ef490d11a0be41bae633312c8",
         "92e46117cf2d25fe2aea94912caa638d81c5324820f6fc084430c139cbb8a4c5"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-30T13:02:52.926Z",
       "run": "52757404156",
       "refresh": "52755482049",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -22803,7 +22803,12 @@
           "target": "description",
           "observation": "The first-party models excerpt recommends “Gemini Helium or 3.5 Flash-Lite” for new projects, but the exported description says “Gemini Hydrogen or 3.5 Flash-Lite.” The same description retains the restriction on access for new users, so the changed recommendation could send those users looking for a different model.",
           "counterevidence": "A first-party source for the export's applicable edition or scope that explicitly recommends Gemini Hydrogen instead of Gemini Helium would refute the mismatch. The pricing excerpt describes the model's cost and scale but does not name an alternative for new projects.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "52757404156",
+            "at": "2026-12-30T13:15:26.878Z",
+            "strategy": 3
+          }
         }
       ]
     }
