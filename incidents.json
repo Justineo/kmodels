@@ -67,13 +67,13 @@
         "1c184bd4b809f64c35a12991ed588e27f8d375692e2d1fd182c614b09b6b02f4",
         "7a2e3ac06caca7fb44627cf378c22e463596231904a1fc8360576ee02302032d"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-30T06:03:35.473Z",
       "run": "52693210551",
       "refresh": "52691462652",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "52693210551"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
@@ -88,13 +88,13 @@
         "86d821251d72bb36fbe79db69b43ec33f131ac1d08a493a8b45fdfb00c37ad3c",
         "7a2e3ac06caca7fb44627cf378c22e463596231904a1fc8360576ee02302032d"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-30T06:03:35.473Z",
       "run": "52693210551",
       "refresh": "52691462652",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "52693210551"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
@@ -109,13 +109,13 @@
         "4b78602220e06756f8239d4cf50920f494ba757d3a3b61cf0d547c9a0818bd3a",
         "7a2e3ac06caca7fb44627cf378c22e463596231904a1fc8360576ee02302032d"
       ],
+      "blocker": "none",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Reopen on a newer observation.",
       "at": "2026-12-30T06:03:35.473Z",
       "run": "52693210551",
       "refresh": "52691462652",
       "state": "verified",
-      "blocker": "none",
-      "next": "Reopen on a newer observation.",
       "proof": "52693210551"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
@@ -17322,16 +17322,17 @@
         "3e7315cbbbd3845f0db390748d69cd067edfd0e8028c6974fbc5cf09536ace31",
         "85838b8716442e62ea55ba44bf7755bd72a987910d75cb77f5d8d21b0c2a98f3"
       ],
-      "blocker": "selected",
+      "blocker": "published_consumer_unverified",
       "detail": "Run offline repair and verify the published consumer.",
-      "next": "Run offline repair and verify the published consumer.",
+      "next": "Verify this obligation against fresh published data and its consumer.",
       "at": "2026-12-30T06:03:35.473Z",
       "first_seen_at": "2026-12-30T06:03:35.473Z",
       "recurrences": 0,
       "run": "52693222035",
       "refresh": "52691462652",
       "refresh_attempt": 1,
-      "state": "open"
+      "state": "awaiting_publication",
+      "published_after": "2026-12-30T06:32:27.365Z"
     }
   },
   "budget": {
@@ -18100,11 +18101,12 @@
         "continuation_identity": "6163ac59f076dd1e931b4f55239138d5a954c91c810fa0fc7b0ed46ba74abe31",
         "incident_fingerprint": "87b9a50067ba68cf17d89379833dbd0a29fd1264d191dcb31f938569dcb1f8d0",
         "recorded_at": "2026-12-30T06:17:36.766Z",
-        "usage_known": false,
-        "input_tokens": null,
-        "output_tokens": null,
-        "estimated_usd": 2,
-        "outcome": "reserved"
+        "usage_known": true,
+        "input_tokens": 1451698,
+        "output_tokens": 14586,
+        "estimated_usd": 0.58276,
+        "observed_usd": 0.58276,
+        "outcome": "auto_push"
       }
     ]
   },
@@ -23439,6 +23441,17 @@
       "used": [],
       "resolved_snapshot_at": "2026-12-30T04:40:50.604Z",
       "resolution_minutes": 52
+    },
+    "51ec477bd02ea66185a8543068ec5570ec41d656fdb184bac978bcb8310c548d": {
+      "kind": "attempt",
+      "at": "2026-12-30T06:32:27.365Z",
+      "run": "52693222035",
+      "id": "6163ac59f076dd1e931b4f55239138d5a954c91c810fa0fc7b0ed46ba74abe31",
+      "inputs": "51ec477bd02ea66185a8543068ec5570ec41d656fdb184bac978bcb8310c548d",
+      "outcome": "auto_push",
+      "patch": "0407ca242d2d6c230e51e0b8a51742a2ad7a6cf1ffdb04aa821dfae135887b32",
+      "revision": "c7f9222c19a18dfe1baea9ed7f36231fed3fc815",
+      "used": []
     }
   },
   "audits": {
