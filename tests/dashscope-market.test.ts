@@ -1555,6 +1555,125 @@ it("preserves the Adventure 1.5 creation unit and both guide resolutions", async
   ]);
 });
 
+it("keeps Qwen Audio Live session seconds separate by region and state", () => {
+  const model = "qwen-audio-4-live";
+  const regions = [
+    ["cn-beijing", "asia-pacific-china", "China (Beijing)", undefined, "0.000424", "0.000212"],
+    ["ap-southeast-1", "international", "Singapore", "International", "0.00065", "0.000325"],
+  ] as const;
+  const market = regions.map(([region, scope, , , active, standby]) => ({
+    region,
+    scope,
+    models: [
+      {
+        model,
+        scope: "PUBLIC",
+        serviceSites: [scope],
+        supports: { inference: true },
+        prices: [
+          { type: "audio_live_active", priceName: "Session Duration(Active)", price: active },
+          { type: "audio_live_standby", priceName: "Session Duration(Standby)", price: standby },
+        ].map((cell) => ({ ...cell, priceUnit: "Per second", timeBand: "standard" })),
+      },
+    ],
+  }));
+  const parsed = parseDashscopeMarket(input, { market });
+  const facts = parsed.models.flatMap(({ price_facts }) => price_facts);
+  expect(facts).toHaveLength(4);
+  expect(parsed.models.flatMap(({ raw_price_facts }) => raw_price_facts)).toEqual([]);
+
+  const partition = assembleParsedProviderPricing(
+    "dashscope",
+    input.observedAt,
+    [{ source, ...parsed }],
+    parsed.models,
+  );
+  const variants = partition?.books
+    .filter(({ book_key }) => book_key === `model:dashscope/${model}`)
+    .flatMap(({ offers }) => offers.flatMap(({ terms }) => terms))
+    .flatMap((term) =>
+      term.kind === "rate" && term.meter.value === "session_runtime" ? term.variants : [],
+    );
+  expect(variants).toHaveLength(4);
+
+  for (const [region, scope, label, deployment, active, standby] of regions) {
+    for (const [state, amount] of [
+      ["active", active],
+      ["standby", standby],
+    ] as const) {
+      const value = `${region}:${scope}/${model}/audio_live_${state}/standard`;
+      const fact = facts.find(({ source_locator }) => source_locator?.value === value);
+      expect(fact).toMatchObject({
+        meter: "session_runtime",
+        price: amount,
+        currency: "USD",
+        unit: "second",
+        raw_price: amount,
+        raw_unit: "Per second",
+      });
+      expect(fact?.conditions).toEqual({
+        region: label,
+        ...(deployment === undefined ? {} : { deployment_scope: deployment }),
+        session_state: state,
+      });
+      const variant = variants?.find(({ observations }) =>
+        observations.some(({ locator }) => locator.value === value),
+      );
+      const predicates = variant?.applicability.any_of[0]?.all_of;
+      expect(predicates).toContainEqual({
+        kind: "categorical",
+        dimension: { namespace: "provider", provider_id: "dashscope", value: "session_state" },
+        values: [{ namespace: "provider", provider_id: "dashscope", value: state }],
+      });
+      expect(variant?.charge_binding).toBeUndefined();
+    }
+  }
+});
+
+it("does not supply a missing or unrecognized Qwen Audio Live session tariff", () => {
+  const active = {
+    type: "audio_live_active",
+    priceName: "Session Duration(Active)",
+    price: "0.00065",
+    priceUnit: "Per second",
+    timeBand: "standard",
+  };
+  const row = {
+    scope: "PUBLIC",
+    serviceSites: ["international"],
+    supports: { inference: true },
+  };
+  const { models } = parseDashscopeMarket(input, {
+    market: [
+      {
+        region: "ap-southeast-1",
+        scope: "international",
+        models: [
+          {
+            ...row,
+            model: "qwen-audio-4-live",
+            prices: [
+              active,
+              { ...active, type: "audio_live_standby" },
+              { ...active, priceUnit: "Per call" },
+            ],
+          },
+          { ...row, model: "qwen-audio-3-1-live", prices: [active] },
+        ],
+      },
+    ],
+  });
+  const live = models.find(({ model_id }) => model_id === "qwen-audio-4-live");
+  expect(live?.price_facts.map(({ conditions }) => conditions.session_state)).toEqual(["active"]);
+  expect(live?.raw_price_facts).toMatchObject([
+    { raw: { meter: "audio_live_standby", label: active.priceName, unit: "Per second" } },
+    { raw: { meter: "audio_live_active", unit: "Per call" } },
+  ]);
+  expect(models.find(({ model_id }) => model_id === "qwen-audio-3-1-live")?.price_facts).toEqual(
+    [],
+  );
+});
+
 it("reconciles HappyOyster world experience by region and resolution", async () => {
   const bundle = (await dashscopeInferenceFixture()).get("dashscope-pricing");
   if (!bundle) throw new Error("Missing pricing fixture");

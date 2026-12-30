@@ -369,6 +369,8 @@ function modelBinding(
         : "request";
 
   if (meter.value === "session_runtime" && isStandardUnit(variant.price.per, "second")) {
+    const operations = categoricalValues(variant.applicability, "operation");
+    if (operations.length !== 1 || operations[0]?.value !== "world_experience") return;
     const signal = providerSignal(
       input,
       "world_experience_seconds",

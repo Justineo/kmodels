@@ -406,6 +406,22 @@ function marketWorldExperience(
   };
 }
 
+function marketAudioLive(
+  id: string,
+  price: z.infer<typeof marketPriceSchema>,
+): ReturnType<typeof marketMeters> {
+  if (id !== "qwen-audio-4-live" || price.timeBand !== "standard" || price.discount !== undefined)
+    return;
+  const session_state =
+    price.type === "audio_live_active" && price.priceName === "Session Duration(Active)"
+      ? "active"
+      : price.type === "audio_live_standby" && price.priceName === "Session Duration(Standby)"
+        ? "standby"
+        : undefined;
+  if (session_state !== undefined)
+    return { meters: ["session_runtime"], unit: "second", conditions: { session_state } };
+}
+
 function marketVoice(
   id: string,
   price: z.infer<typeof marketPriceSchema>,
@@ -616,7 +632,9 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
             ? { meters: ["output_audio"], unit: "million_characters" }
             : audioOnlyCharge || billedAudio.includes(price)
               ? { meters: ["output_audio"], unit: "million_tokens", conditions: { audio: true } }
-              : ((groupIndex === 0 ? marketVoice(row.model, price) : undefined) ??
+              : ((groupIndex === 0
+                  ? (marketVoice(row.model, price) ?? marketAudioLive(row.model, price))
+                  : undefined) ??
                 marketHappyWan(row.model, price) ??
                 marketWorldExperience(row.model, price) ??
                 marketMeters(type, row.model));
