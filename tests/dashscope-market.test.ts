@@ -32,6 +32,128 @@ const fixture: unknown = JSON.parse(
   await readFile(new URL("./fixtures/dashscope/market-prices.json", import.meta.url), "utf8"),
 );
 
+it("normalizes only the reviewed Beijing Qwen3.8 Omni Batch File cells", () => {
+  const common = { priceUnit: "Per 1M tokens", timeBand: "standard" };
+  const fileInput = {
+    ...common,
+    type: "omni_input_token_batch",
+    priceName: "Input：Text/Image/Video（Batch File）",
+    price: "0.057",
+  };
+  const fileOutput = {
+    ...common,
+    type: "omni_output_token_batch",
+    priceName: "Output: Text（Batch File）",
+    price: "0.191",
+  };
+  const chat = [
+    {
+      ...common,
+      type: "omni_input_token_batch_chat",
+      priceName: "Input：Text/Image/Video（Batch Chat）",
+      price: "0.113",
+      discount: 0.5,
+    },
+    {
+      ...common,
+      type: "omni_output_token_batch_chat",
+      priceName: "Output: Text（Batch Chat）",
+      price: "0.382",
+      discount: 0.5,
+    },
+  ];
+  const parse = (
+    prices: unknown[],
+    model = "qwen3.8-omni-flash",
+    region = "cn-beijing",
+    scope = "asia-pacific-china",
+  ) => {
+    const items: PricingReconciliationItem[] = [];
+    const result = parseDashscopeMarket(
+      { ...input, onPricingReconciliation: (item) => items.push(item) },
+      {
+        market: [
+          {
+            region,
+            scope,
+            models: [
+              {
+                model,
+                scope: "PUBLIC",
+                serviceSites: [scope],
+                supports: { inference: true },
+                prices,
+              },
+            ],
+          },
+        ],
+      },
+    );
+    return { model: result.models[0], items };
+  };
+  const { model, items } = parse([fileInput, fileOutput, ...chat]);
+  const conditions = { region: "China (Beijing)", service_tier: "batch" };
+  const rate = (meter: string, cell: typeof fileInput) => ({
+    meter,
+    price: cell.price,
+    currency: "USD",
+    unit: "million_tokens",
+    conditions,
+    raw_price: cell.price,
+    raw_unit: cell.priceUnit,
+    source_ref: "dashscope-pricing",
+    derived: false,
+    source_locator: {
+      kind: "provider_key",
+      value: `cn-beijing:asia-pacific-china/qwen3.8-omni-flash/${cell.type}/standard`,
+    },
+  });
+  expect(model?.price_facts).toEqual([
+    rate("input_text", fileInput),
+    rate("input_image", fileInput),
+    rate("input_video", fileInput),
+    rate("output_text", fileOutput),
+  ]);
+  for (const cell of chat) {
+    expect(model?.raw_price_facts).toContainEqual(
+      expect.objectContaining({
+        term_key: `market:${cell.type}`,
+        impact: "informational",
+        reason: "unknown_applicability",
+        conditions,
+        raw: {
+          label: cell.priceName,
+          meter: cell.type,
+          amount: cell.price,
+          denomination: "USD",
+          unit: cell.priceUnit,
+          fragment: expect.stringContaining('"discount":0.5'),
+        },
+      }),
+    );
+  }
+  expect(items.map(({ reason_code }) => reason_code)).toEqual([
+    "market_price_normalized",
+    "market_price_normalized",
+    "unsupported_pricing_cell_preserved",
+    "unsupported_pricing_cell_preserved",
+  ]);
+
+  for (const rejected of [
+    parse([{ ...fileInput, priceName: "Input：Text/Image/Video（Batch Chat）" }]),
+    parse([{ ...fileOutput, priceUnit: "Per 1K tokens" }]),
+    parse([{ ...fileInput, timeBand: "offpeak" }]),
+    parse([{ ...fileOutput, discount: 0.5 }]),
+    parse([fileInput], "qwen3.8-omni-flash-2026-12-31"),
+    parse([fileOutput], "qwen3.8-omni-flash", "ap-southeast-1", "international"),
+    parse(chat),
+  ]) {
+    expect(rejected.model?.price_facts).toEqual([]);
+    expect(rejected.model?.raw_price_facts[0]?.impact).toBe("base_price");
+    expect(rejected.items[0]?.reason_code).toBe("unsupported_pricing_cell_preserved");
+  }
+});
+
 it("normalizes Batch Chat suffixes and speech character tariffs without borrowing token units", async () => {
   const body: unknown = JSON.parse(
     await readFile(

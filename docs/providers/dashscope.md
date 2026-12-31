@@ -151,8 +151,9 @@ Missing companion evidence removes the optional acquisition binding while preser
 Every console price cell has a normalized or retained raw disposition. Reviewed token, cache,
 Batch File, image, video, audio and embedding meters preserve their native amounts and units.
 
-Batch Chat's `_batch_chat` suffix and the older `_batch` suffix both identify asynchronous
-token-rate variants, preserving context and thinking predicates independently of online prices.
+Reviewed `_batch` and `_batch_chat` token rates use the shared batch service tier, preserving
+context and thinking predicates independently of online prices. A suffix alone does not establish
+an executable tariff: asynchronous Batch File and synchronous Batch Chat are distinct APIs.
 The `cosy_tts_number` cell with an explicit `Per 10,000 characters` denominator scales
 exactly to a million-character audio-output rate. Voice enrollment is a separate meter.
 Unmapped owned price cells emit `unsupported_pricing_cell_preserved` and remain eligible for
@@ -186,6 +187,13 @@ per-million-token prices. Match them against a unique guide column in the same r
 deployment. Unscoped console evidence stays raw and a disagreement enters repair. A cache-hit
 column or labeled inline cache-hit amount is a read, separate from uncached input. Plain-text
 and multimodal input qualifiers partition text output before comparing the two sources.
+For the exact `qwen3.8-omni-flash` Beijing Batch File variant, the standard, untiered console cells
+`omni_input_token_batch` (`Input：Text/Image/Video（Batch File）`) and `omni_output_token_batch`
+(`Output: Text（Batch File）`) explicitly price text/image/video input and text output, respectively.
+Use the published USD per-million-token amounts, not a recalculated fraction of the online rates.
+Do not infer Batch File audio or cache rates. The neighboring Batch Chat cells retain their original
+list amounts and discount factors as raw evidence without blocking Batch File; discount eligibility
+and validity remain unresolved and the Chat quotes still enter repair.
 The console's `Per voice` quotes require the exact enrollment ID, item, label and time band.
 Keep the provider's voice unit, including a zero price for this meter only. The guide's
 `Unit price (per voice)` column independently prices `qwen-voice-enrollment`. Do not infer

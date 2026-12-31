@@ -469,6 +469,39 @@ function nativeUnit(unit: string): SourcePriceFact["unit"] | undefined {
   }
 }
 
+function marketOmniBatchCell(
+  id: string,
+  price: z.infer<typeof marketPriceSchema>,
+  scopeKey: string,
+):
+  | { api: "file" | "chat"; meterType: "omni_no_audio_input_token" | "omni_no_audio_output_token" }
+  | undefined {
+  const { type, priceName, priceUnit, timeBand, discount } = price;
+  if (
+    id !== "qwen3.8-omni-flash" ||
+    scopeKey !== "cn-beijing:asia-pacific-china" ||
+    priceUnit !== "Per 1M tokens" ||
+    timeBand !== "standard"
+  )
+    return undefined;
+  if (discount !== undefined) {
+    if (
+      type === "omni_input_token_batch_chat" &&
+      priceName === "Input：Text/Image/Video（Batch Chat）"
+    )
+      return { api: "chat", meterType: "omni_no_audio_input_token" };
+    if (type === "omni_output_token_batch_chat" && priceName === "Output: Text（Batch Chat）")
+      return { api: "chat", meterType: "omni_no_audio_output_token" };
+    return undefined;
+  }
+  // These Batch File labels specify the same meters as the older no-audio keys.
+  if (type === "omni_input_token_batch" && priceName === "Input：Text/Image/Video（Batch File）")
+    return { api: "file", meterType: "omni_no_audio_input_token" };
+  if (type === "omni_output_token_batch" && priceName === "Output: Text（Batch File）")
+    return { api: "file", meterType: "omni_no_audio_output_token" };
+  return undefined;
+}
+
 // These console labels are understood, but they do not identify executable rates.
 function reviewedMarketLimitation(
   id: string,
@@ -632,6 +665,14 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
         );
         for (const price of prices) {
           const type = price.type.replace(/^thinking_/, "").replace(/_batch(?:_chat)?$/, "");
+          const omniBatch =
+            groupIndex === 0 ? marketOmniBatchCell(row.model, price, scopeKey) : undefined;
+          const separateChatQuote =
+            omniBatch?.api === "chat" &&
+            prices.some((sibling) => {
+              const cell = marketOmniBatchCell(row.model, sibling, scopeKey);
+              return cell?.api === "file" && cell.meterType === omniBatch.meterType;
+            });
           const speechCharacters =
             type === "cosy_tts_number" && price.priceUnit === "Per 10,000 characters";
           const audioOnlyCharge = isMarketAudioOnlyCharge(row.model, price);
@@ -644,7 +685,7 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
                   : undefined) ??
                 marketHappyWan(row.model, price) ??
                 marketWorldExperience(row.model, price) ??
-                marketMeters(type, row.model));
+                marketMeters(omniBatch?.api === "file" ? omniBatch.meterType : type, row.model));
           const publishedResolution = price.priceName.match(/\b(\d+[pk])\b/i)?.[1]?.toUpperCase();
           const resolutionConflict =
             mapping?.conditions?.resolution !== undefined &&
@@ -720,10 +761,12 @@ export function parseDashscopeMarket(input: SourceParseInput, value: unknown) {
               term_key: limitation?.guideMeter
                 ? `market:unified:${limitation.guideMeter}`
                 : `market:${price.type}`,
-              impact: "base_price",
+              // The distinct, unresolved Batch Chat quote cannot block Batch File rates.
+              impact: separateChatQuote ? "informational" : "base_price",
               reason:
                 limitation?.reason ??
-                (resolutionConflict ||
+                (omniBatch?.api === "chat" ||
+                resolutionConflict ||
                 (mapping === undefined &&
                   ["omni_audio_output_token", "audio_output_token", "multi_output_token"].includes(
                     type,
