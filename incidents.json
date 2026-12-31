@@ -23908,8 +23908,34 @@
       "evidence": "dba32badb0fe343e0cb3acfb47f56de03bd2fc7e4eb635cc86681b4dedbc7220",
       "sample": "e825b550e207c9610fe68bd55b2dd903ee5f6626aa6f7eec12d3de491ae2a6c1",
       "reserved_usd": 0.07932,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.009488,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "jev-1.13.0",
+          "source": "official.Context length",
+          "target": "limits.context_tokens",
+          "observation": "The official row says \"64k per-request / 32k per-question\", but the public variant exposes only 64000 context tokens. The state documentation confirms that a request can contain multiple independently evaluated questions. Users may mistake the request-wide limit for the capacity of an individual question.",
+          "counterevidence": "An authoritative definition showing that the 32k figure is not an independently enforced limit for this variant, or a public field on this exact variant that separately exposes the 32k per-question limit.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "jev-1.16.0",
+          "source": "official.Context length",
+          "target": "limits.context_tokens",
+          "observation": "The official row says \"64k per-request / 32k per-question\", but the public variant exposes only 64000 context tokens. The state documentation confirms that a request can contain multiple independently evaluated questions. Users may mistake the request-wide limit for the capacity of an individual question.",
+          "counterevidence": "An authoritative definition showing that the 32k figure is not an independently enforced limit for this variant, or a public field on this exact variant that separately exposes the 32k per-question limit.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "jev-1.14.0",
+          "source": "official.Context length",
+          "target": "limits.context_tokens",
+          "observation": "The official row says \"64k per-request / 32k per-question\", but the public variant exposes only 64000 context tokens. The state documentation confirms that a request can contain multiple independently evaluated questions. Users may mistake the request-wide limit for the capacity of an individual question.",
+          "counterevidence": "An authoritative definition showing that the 32k figure is not an independently enforced limit for this variant, or a public field on this exact variant that separately exposes the 32k per-question limit.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
