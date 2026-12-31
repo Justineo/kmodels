@@ -67,13 +67,13 @@
         "76dd6bec170699057e6d8e61fca1c59060abb0e6eedb12e5c508da99b42371fc",
         "5e9a0a57648be168e507fa01ebdacd41019ee73fe51cff85a6aef3b769fab25e"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-31T00:05:15.284Z",
       "run": "52870651934",
       "refresh": "52867305473",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "d10b041a7b0f8218625dff2be490d356db92d0ce8dd3e7e01d6eeb99123d9c6c",
         "5e9a0a57648be168e507fa01ebdacd41019ee73fe51cff85a6aef3b769fab25e"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-31T00:05:15.284Z",
       "run": "52870651934",
       "refresh": "52867305473",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "4915aff27cffb0e3eda53f2bd92d54d7c6159e25755a1a8851579c6be10c08dc",
         "5e9a0a57648be168e507fa01ebdacd41019ee73fe51cff85a6aef3b769fab25e"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-31T00:05:15.284Z",
       "run": "52870651934",
       "refresh": "52867305473",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -23211,7 +23211,20 @@
           "target": "capabilities.tool_call",
           "observation": "The first-party excerpt explicitly describes Gemini 4 Neon as a model for “reasoning and tool calling,” but the public variant marks tool_call as \"unknown\". The excerpt limits access to Unity Gateway, so the evidence supports tool calling in that scope, not on a conventional serving endpoint.",
           "counterevidence": "A first-party function-calling reference showing that Unity Gateway does not expose tool calling for system.ai.gemini-4-neon, or that this public capability field expressly excludes Unity Gateway, would refute the discrepancy.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "52870651934",
+            "at": "2026-12-31T00:30:25.358Z",
+            "strategy": 3
+          },
+          "research": [
+            {
+              "key": "link-12e550fb60919fa5fbd7",
+              "url": "https://docs.databricks.com/admin/governed-tags/index.md",
+              "hash": "d65c28c72f20c185bb72af5e95f3eb1febc90c332ec841f2b81f2bcf1cc5c679",
+              "excerpt": "--- title: Governed tags description: Learn how to create governed tags, which automatically enforce policies that restrict the ability to create, manage, and use tags. canonical_url: https://docs.databricks.com/aws/en/admin/governed-tags/ --- # Governed tags This page provides an overview of governed tags in Databricks. To create and manage governed tags, see [Create and manage governed tags](https://docs.databricks.com/aws/en/admin/governed-tags/manage-governed-tags.md). To apply tags, see [Apply tags to Unity Catalog securable objects](https://docs.databricks.com/aws/en/database-objects/tags.md). > [!WARNING] > > Tag data is stored as plain text and may be replicated globally. Do not use tag names, values, or descriptors that could compromise the security of your resources. For example,"
+            }
+          ]
         }
       ]
     }
