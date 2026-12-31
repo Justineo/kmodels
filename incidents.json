@@ -67,13 +67,13 @@
         "1f5620fe88bd4375a8d3a279d1a1cf2e71568027fb6349057219d677a3a04955",
         "619581093ad9f4edd7c383b7784375e99e43e4fe6d632aad515afa4b2a7ac24f"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-31T11:02:40.408Z",
       "run": "52954347015",
       "refresh": "52952749148",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "310b8b8d8835d0bb31a040c7725baf4ee1301fc14f798d47d6e612bb7222c3e7",
         "619581093ad9f4edd7c383b7784375e99e43e4fe6d632aad515afa4b2a7ac24f"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-31T11:02:40.408Z",
       "run": "52954347015",
       "refresh": "52952749148",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "2979f2fd397ba441b5f3a2f64580de48ebd834fceafcb76be8ca8cd977f702d9",
         "619581093ad9f4edd7c383b7784375e99e43e4fe6d632aad515afa4b2a7ac24f"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-31T11:02:40.408Z",
       "run": "52954347015",
       "refresh": "52952749148",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -17742,9 +17742,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 52900271945. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 52900271945. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2026-12-31T11:02:40.408Z",
       "first_seen_at": "2026-12-31T04:03:07.493Z",
       "recurrences": 0,
-      "at": "2026-12-31T11:02:40.408Z",
       "run": "52954347015",
       "refresh": "52952749148",
       "refresh_attempt": 1,
@@ -17798,9 +17798,9 @@
       "blocker": "missing_evidence",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation), provider_validation(provider_quarantined)",
       "next": "Capture the missing reviewed input or provider context and replay it offline.",
+      "at": "2026-12-31T11:02:40.408Z",
       "first_seen_at": "2026-12-31T09:02:52.965Z",
       "recurrences": 0,
-      "at": "2026-12-31T11:02:40.408Z",
       "run": "52954347015",
       "refresh": "52952749148",
       "refresh_attempt": 1,
@@ -17829,9 +17829,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 52938398216. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 52938398216. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2026-12-31T11:02:40.408Z",
       "first_seen_at": "2026-12-31T09:02:52.965Z",
       "recurrences": 0,
-      "at": "2026-12-31T11:02:40.408Z",
       "run": "52954347015",
       "refresh": "52952749148",
       "refresh_attempt": 1,
@@ -23577,7 +23577,20 @@
           "target": "capabilities.fine_tuning",
           "observation": "The exact model page says “Fine-tuningSupported,” but the public variant reports fine_tuning as “unknown.” Users filtering for fine-tunable models may miss this variant.",
           "counterevidence": "Documentation showing that fine-tuning applies only to a different model ID, or a catalog contract defining this field as fine-tuning through the listed inference endpoint rather than provider support for the model.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "52954347015",
+            "at": "2026-12-31T11:15:03.321Z",
+            "strategy": 3
+          },
+          "research": [
+            {
+              "key": "link-b7b9341d00c4d36899d0",
+              "url": "https://fireworks.ai/models/deepseek-ai/deepseek-v4p1-flash-1214/",
+              "hash": "5ad995bdf13bf5d36e8997359c27edeed83b18a137c44f82dbb7ce4a14bbe8f8",
+              "excerpt": "DeepSeek V4.1 Flash 1214Readymodel path:accounts/fireworks/models/deepseek-v4p1-flash-1214Try in playgroundDeploy on demandFine-tuneDeepSeek-V4.1-Flash-1214 is an upgraded release building on DeepSeek-V4.1-Flash and DeepSeek-V4.1-Flash-1017, systematically addressing key limitations from earlier versions. Across our benchmarks, DeepSeek-V4.1-Flash-1214 achieves overall performance on par with open-source models several times its size, though it still trails leading proprietary models.DeepSeek V4.1 Flash 1214 API FeaturesFine-tuningDocsDeepSeek V4.1 Flash 1214 can be customized with your data to improve responses. Fireworks uses LoRA to efficiently train and deploy your personalized modelServerlessDocsDeepSeek V4.1 Flash 1214 is available via Fireworks' serverless API, where you pay per tok"
+            }
+          ]
         },
         {
           "model_id": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
@@ -23585,7 +23598,20 @@
           "target": "capabilities.fine_tuning",
           "observation": "The exact model page says DeepSeek V4.1 Flash 1017 can be customized with user data and that Fireworks uses LoRA to train and deploy the customized model. The public variant reports fine_tuning as “unknown,” so capability filters may omit a supported model.",
           "counterevidence": "Documentation showing that the LoRA offering applies only to a different model ID, or a catalog contract defining this field as fine-tuning through the listed inference endpoint rather than provider support for the model.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "52954347015",
+            "at": "2026-12-31T11:15:03.321Z",
+            "strategy": 3
+          },
+          "research": [
+            {
+              "key": "link-d3652fc751730b2ed12b",
+              "url": "https://fireworks.ai/models/deepseek-ai/deepseek-v4p1-flash-1017/",
+              "hash": "cd4ec4d639b40b024845ac77539d3886aa99f2e26961f748f35448548c34f123",
+              "excerpt": "DeepSeek V4.1 Flash 1017Readymodel path:accounts/fireworks/models/deepseek-v4p1-flash-1017Try in playgroundDeploy on demandFine-tuneDeepSeek-V4.1-Flash-1017 is a minor update to DeepSeek-V4.1-Flash, delivering substantial improvements across reasoning, coding, agentic tasks, and visual benchmarks. Alongside these gains, the model reduces task execution time and output length, enabling users to complete tasks faster and at lower cost and advancing the performance–cost Pareto frontier across multiple agent harnesses.DeepSeek V4.1 Flash 1017 API FeaturesFine-tuningDocsDeepSeek V4.1 Flash 1017 can be customized with your data to improve responses. Fireworks uses LoRA to efficiently train and deploy your personalized modelServerlessDocsDeepSeek V4.1 Flash 1017 is available via Fireworks' server"
+            }
+          ]
         }
       ]
     }
