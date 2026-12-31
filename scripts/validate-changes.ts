@@ -74,6 +74,8 @@ export function validationPlan(paths: readonly string[], inputs: ValidationInput
         related.add("tests/architecture-boundaries.test.ts");
       if (changed(/^src\/.*\.(?:css|vue)$/)) related.add("tests/design-tokens.test.ts");
       if (paths.includes(".github/workflows/self-heal.yml")) related.add("tests/self-heal.test.ts");
+      if (paths.includes(".github/workflows/supervisor.yml"))
+        related.add("tests/supervisor.test.ts");
       if (
         changed(
           /^(?:\.github\/workflows\/(?:catalog-research|semantic-review)\.yml|scripts\/(?:self-heal\/deployed-evidence\.sh|deployment-receipt\.ts))$/,

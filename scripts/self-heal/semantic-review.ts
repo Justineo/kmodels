@@ -90,7 +90,7 @@ const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const snapshotSchema = z.object({ generatedAt: z.iso.datetime(), coreCatalogVersion: digest });
 type Finding = Review["findings"][number];
 type Nomination = Pick<Finding, "source" | "target" | "model_id">;
-const evidenceMeta = z.object({
+export const evidenceMeta = z.object({
   kind: z.enum(reviewKinds),
   observed_at: z.iso.datetime(),
   hashes: z.object({
@@ -260,7 +260,7 @@ const responseShape = z.object({
     }),
   ),
 });
-const packetSchema = z.object({
+export const packetSchema = z.object({
   reservation: reviewEvent,
   model: z.string(),
   input: z.string().max(18000),
@@ -269,7 +269,7 @@ const packetSchema = z.object({
   catalog_evidence: digest.optional(),
 });
 type Packet = z.infer<typeof packetSchema>;
-function reviewEvidence(hashes: z.infer<typeof evidenceMeta>["hashes"], catalog?: string) {
+export function reviewEvidence(hashes: z.infer<typeof evidenceMeta>["hashes"], catalog?: string) {
   return sha256(stableCompactJson(catalog ? { ...hashes, catalog } : hashes));
 }
 
@@ -1034,16 +1034,23 @@ export function followupAttempts(review: Review, run: string | undefined, now = 
       }),
     }));
 }
+// The independent supervisor exercises the same archive reader without starting
+// live research, changing the queue or commissioning a review.
+export async function readArchive(review: Review, root: string) {
+  const packet = packetSchema.parse(await json(join(root, "packet.json")));
+  const captured = await evidence(root, review.audit, { review, packet });
+  return { packet, captured };
+}
+
 export async function followup(review: Review, root: string, missing: boolean) {
   const attempts = followupAttempts(review, process.env.GITHUB_RUN_ID);
-  const packet = missing ? undefined : packetSchema.parse(await json(join(root, "packet.json")));
-  const captured =
-    packet &&
-    (await evidence(root, review.audit, { review, packet }).catch((error: unknown) => {
-      if (!(error instanceof IneligibleReviewSource)) throw error;
-      console.warn("Archived review source no longer eligible", review.run, review.audit);
-    }));
-  if (!packet || !captured) {
+  const archive = missing
+    ? undefined
+    : await readArchive(review, root).catch((error: unknown) => {
+        if (!(error instanceof IneligibleReviewSource)) throw error;
+        console.warn("Archived review source no longer eligible", review.run, review.audit);
+      });
+  if (!archive) {
     // Rotate unavailable packets without claiming the current checks ran.
     await save(
       join(root, "followup.json"),
@@ -1051,6 +1058,7 @@ export async function followup(review: Review, root: string, missing: boolean) {
     );
     return;
   }
+  const { packet, captured } = archive;
   let priceData: ReturnType<typeof captureReviewPrices> | undefined;
   let contexts: ReturnType<typeof archivedContexts> | undefined;
   const indexes = new Map<string, Promise<string>>();

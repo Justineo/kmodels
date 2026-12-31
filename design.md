@@ -27,7 +27,7 @@ This index points to the repository's current decisions. Detailed documents are 
   for first-party discovery, transport verification, extraction, and consumer replay.
 - [Website](docs/website.md): information architecture, interaction, visual system, frontend behavior, and security.
 - [Automation](docs/automation.md): CI, scheduled refresh, deployment, dependencies, and ownership.
-- [Autonomous self-healing](docs/self-heal.md): credential isolation, zero-touch single-model repair loop, and hard deterministic verification gate.
+- [Autonomous self-healing](docs/self-heal.md): provider repairs, independent supervision, credential isolation and deterministic publication gates.
 - [Review and repair method](docs/refresh-repair-audit.md): finite review scope, source-to-consumer evidence, diagnostic admission, periodic review and historical-data repair.
 - [Testing](docs/testing.md): test layers, data boundaries, assertion policy, and required validation.
 - [Pricing](docs/pricing.md): canonical current-snapshot price books,

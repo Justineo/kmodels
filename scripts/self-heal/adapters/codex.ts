@@ -851,16 +851,18 @@ export async function startMeteredOpenAIProxy(options: {
   };
 }
 
-const CUSTOM_CATALOG_MODELS = new Set(["gpt-6.2-sol", "gpt-6.2-astra"]);
+const catalogNames = new Map([
+  ["gpt-6.2-sol", "GPT-6.2 Sol"],
+  ["gpt-6.2-astra", "GPT-6.2 Astra"],
+  ["gpt-6.3-astra", "GPT-6.3 Astra"],
+]);
 
-export function buildGpt62ModelCatalog(
-  model: string = DEFAULT_CODEX_MODEL,
-): Record<string, unknown> {
+export function buildModelCatalog(model: string = DEFAULT_CODEX_MODEL): Record<string, unknown> {
   return {
     models: [
       {
         slug: model,
-        display_name: model === "gpt-6.2-astra" ? "GPT-6.2 Astra" : "GPT-6.2 Sol",
+        display_name: catalogNames.get(model) ?? model,
         default_reasoning_level: "high",
         supported_reasoning_levels: [{ effort: "high", description: "High reasoning" }],
         shell_type: "shell_command",
@@ -1096,11 +1098,11 @@ export async function runCodexAdapter(options: {
     await mkdir(codexHome, { recursive: true });
     await mkdir(codexTmp, { recursive: true });
     let modelCatalogPath: string | undefined;
-    if (CUSTOM_CATALOG_MODELS.has(model)) {
+    if (catalogNames.has(model)) {
       modelCatalogPath = join(runPrivateDir, "codex-model.json");
       await writeFile(
         modelCatalogPath,
-        `${JSON.stringify(buildGpt62ModelCatalog(model), null, 2)}\n`,
+        `${JSON.stringify(buildModelCatalog(model), null, 2)}\n`,
         "utf8",
       );
       await chmod(modelCatalogPath, 0o444);

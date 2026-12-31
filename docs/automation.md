@@ -70,6 +70,9 @@ Status: implemented
 
 ## Autonomous self-healing (`.github/workflows/self-heal.yml`)
 
+- [The supervisor](self-heal.md#supervising-self-healing) runs separately at minute 43
+  each hour. It checks for missed triggers and replays the maintenance pipeline on
+  accepted inputs. It shares the main writer queue and rolling budget with provider repairs.
 - Runs after `Refresh catalog` completes on `main`, when a deployment records a confirmed public
   consumer mismatch, or on manual dispatch.
 - Catalog collection and validation can overlap repair. The refresh publication job shares

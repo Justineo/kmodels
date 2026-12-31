@@ -12,7 +12,7 @@ import { catalogCase, type CatalogReview } from "./review-registry.ts";
 import { documentKey, repeatedDocuments, researchLinks } from "./self-heal/research-links.ts";
 
 const maxDocuments = 4;
-const documents = z
+export const witnessSchema = z
   .array(
     z.object({
       url: z.url(),
@@ -22,7 +22,7 @@ const documents = z
     }),
   )
   .max(maxDocuments);
-export type Witness = z.infer<typeof documents>[number];
+export type Witness = z.infer<typeof witnessSchema>[number];
 export class IneligibleReviewSource extends Error {}
 
 // Look beyond the collector's index even when every exported ID and price is present.
@@ -103,7 +103,7 @@ export function verifyWitnesses(
   input: unknown,
   archived = false,
 ) {
-  const docs = documents.parse(input);
+  const docs = witnessSchema.parse(input);
   // A new companion can displace an older, still eligible link. Only a sealed
   // follow-up may recheck the original selection against the current sources.
   const selection = archived ? new Set(docs.map((doc) => doc.url)) : undefined;
@@ -152,7 +152,7 @@ export function pairedRule(rule: string) {
 }
 export function readCrossCheck(kind: CatalogReview, raw: string) {
   const { guide, witnesses } = z
-    .object({ guide: z.string(), witnesses: documents })
+    .object({ guide: z.string(), witnesses: witnessSchema })
     .parse(JSON.parse(raw));
   return { guide, witnesses: verifyWitnesses(kind, guide, witnesses) };
 }

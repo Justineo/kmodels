@@ -162,6 +162,43 @@ a patch. Candidate replay must repair every failing path and preserve the passin
 To close the incident, a later deployment must verify every previously failed path against
 fresh public consumer data.
 
+## Supervising self-healing
+
+`supervisor.yml` runs on its own schedule and can be dispatched on main. It requests a
+fresh self-heal run after 90 minutes without activity. For the latest automatic run it
+can retry an interrupted verification, publication or unsettled journal job once.
+The failed job and ledger outcome must agree. This retry never restarts generation.
+Each inspection freezes the
+current main revision, accepted catalog, journal and clock. It exercises maintenance
+health, candidate accounting without source bodies, the due review queue and, when
+available, the next sealed review archive. It uses the production functions without
+running an investigator, writing review decisions or paying for a nomination.
+
+Only a reproducible probe failure can commission a code change. An unavailable archive,
+an ineligible source and an invalid capture cannot authorize a reader repair. An
+ordinary provider rejection, no-patch session or failed workflow alone carries no such
+authority. The supervisor does not infer a successful recovery from a green run.
+
+The journal reserves one repair allowance before exposing the model key. The writer
+gets at most 75% of that allowance. A fresh reviewer has only the remaining balance.
+Both use `gpt-6.3-astra` with high reasoning through the metered adapter. Missing usage
+retains the reservation. Each stage can spend at most once per rolling window. The
+provider model setting remains independent.
+
+The supervisor accepts changes only inside named function bodies for the failing stage.
+The provider writer cannot reach these files. Neither writer can change the supervisor,
+workflow permissions, budget enforcement, model adapter, publication gate or tests.
+A new role or wider repair boundary requires a change to the trusted controller.
+
+An isolated verifier must reproduce the original failure, preserve passing controls
+and validate the candidate on the same inputs. Archive replay must retain the eligible
+witnesses, reject a changed sample and refuse a forged witness URL. Treating a failing
+archive as retired cannot satisfy recovery. A clean publisher rechecks the proposal
+against the pinned revision, pushes only the approved and validated bytes, records
+spend and requests ordinary self-healing. Subsequent inspections exercise fresh inputs.
+The supervisor never closes provider incidents. Their deployed consumer checks still
+own recovery.
+
 ## Maintenance health
 
 The triage packet's `health.json` reflects the checked-out accepted snapshot and the incident

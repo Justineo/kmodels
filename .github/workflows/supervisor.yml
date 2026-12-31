@@ -1,0 +1,247 @@
+name: Supervise catalog self-healing
+on:
+  schedule:
+    - cron: "43 * * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: catalog-main-writer
+  queue: max
+  cancel-in-progress: false
+env:
+  VITEST_MAX_WORKERS: "2"
+jobs:
+  inspect:
+    if: github.repository == 'Justineo/kmodels' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    outputs:
+      input: ${{ steps.input.outputs.artifact-id }}
+      base: ${{ steps.probe.outputs.base }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+      - name: Recover a missed trigger or interrupted delivery
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/self-heal.yml/runs?branch=main&per_page=10")
+          if jq -e 'all(.workflow_runs[]; .status == "completed" and (now - (.created_at | fromdateiso8601)) > 5400)' <<< "$runs" >/dev/null; then
+            gh workflow run self-heal.yml --ref main
+            echo "Requested a fresh investigation after 90 minutes without a run." >> "$GITHUB_STEP_SUMMARY"
+          else
+            jq '.workflow_runs[0] | select(.event == "workflow_run" and .run_attempt == 1 and .conclusion == "failure") | .id' <<< "$runs" > "$RUNNER_TEMP/failed"
+          fi
+      - &setup
+        uses: ./.github/actions/setup-catalog-toolchain
+      - &hydrate
+        run: vp node scripts/catalog-snapshot.ts hydrate
+      - name: Capture the journal and next due evidence independently
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          root="$RUNNER_TEMP/input"
+          mkdir "$root"
+          bash scripts/self-heal/incident-journal.sh read "$root/history.json"
+          if [[ -s "$RUNNER_TEMP/failed" ]]; then
+            run=$(cat "$RUNNER_TEMP/failed")
+            jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/attempts/1/jobs?per_page=100")
+            job=$(jq -r --arg run "$run" --slurpfile ledger "$root/history.json" '
+              ([$ledger[0].budget.entries[]? | select(.run_id == $run)] | last | .outcome) as $outcome |
+              .jobs[] | select(.conclusion == "failure" and
+                ((.name == "journal" and $outcome == "reserved") or
+                 (.name == "verify" and $outcome == "verification_blocked") or
+                 (.name == "publish" and $outcome == "publish_failed"))) | .id
+            ' <<< "$jobs")
+            if [[ "$job" =~ ^[0-9]+$ ]]; then
+              gh run rerun "$run" --job "$job"
+              echo "Requested one delivery retry for job $job on run $run." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          date +%s000 > "$root/time.json"
+          if prior=$(env -u GH_TOKEN vp node scripts/self-heal/semantic-review.ts pending "$root/history.json") && [[ "$prior" =~ ^[0-9]+$ ]]; then
+            if gh run download "$prior" -n "semantic-review-input-$prior-1" -D "$RUNNER_TEMP/archive"; then
+              mv "$RUNNER_TEMP/archive" "$root/archive"
+            else
+              echo "::warning::Review $prior unavailable. No archive repair authorized."
+            fi
+          fi
+      - name: Require repeatable failure before reserving shared funds
+        id: probe
+        env:
+          SELF_HEAL_MAX_RUN_USD: ${{ vars.SELF_HEAL_MAX_RUN_USD }}
+          SELF_HEAL_MAX_WINDOW_USD: ${{ vars.SELF_HEAL_MAX_WINDOW_USD }}
+        run: |
+          root="$RUNNER_TEMP/input"
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          vp node scripts/supervisor-probe.ts "$root" > "$root/before.json"
+          jq -r 'to_entries[] | "- " + .key + ": " + (if .value.error then "failed" else (.value.value|tostring) end)' "$root/before.json" >> "$GITHUB_STEP_SUMMARY"
+          if jq -e 'any(.[]; has("error"))' "$root/before.json" >/dev/null; then
+            vp node scripts/supervisor-probe.ts "$root" > "$RUNNER_TEMP/repeat.json"
+            cmp "$root/before.json" "$RUNNER_TEMP/repeat.json"
+            vp node scripts/supervisor.ts reserve "$root"
+            bash scripts/self-heal/incident-journal.sh update "$root/event.json"
+            echo "reserved=true" >> "$GITHUB_OUTPUT"
+          fi
+      - id: input
+        if: steps.probe.outputs.reserved == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: supervisor-input-${{ github.run_id }}
+          path: ${{ runner.temp }}/input
+          if-no-files-found: error
+          retention-days: 14
+
+  author:
+    needs: inspect
+    if: needs.inspect.outputs.input != '' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.inspect.outputs.base }}
+          persist-credentials: false
+      - *setup
+      - *hydrate
+      - &input
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.inspect.outputs.input }}
+          path: ${{ runner.temp }}/input
+          merge-multiple: true
+      - &context
+        run: |
+          echo '/.supervisor-input/' >> .git/info/exclude
+          cp -R "$RUNNER_TEMP/input" .supervisor-input
+      - name: Generate a scoped repair
+        env:
+          SELF_HEAL_API_KEY: ${{ secrets.SELF_HEAL_API_KEY }}
+        run: vp node scripts/supervisor.ts author "$RUNNER_TEMP/input"
+      - id: proposal
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: supervisor-proposal-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/input/author.json
+            ${{ runner.temp }}/input/proposal.json
+          if-no-files-found: error
+          retention-days: 14
+    outputs:
+      proposal: ${{ steps.proposal.outputs.artifact-id }}
+
+  review:
+    needs: [inspect, author]
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *setup
+      - *hydrate
+      - *input
+      - *context
+      - &proposal
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.author.outputs.proposal }}
+          path: ${{ runner.temp }}/input
+          merge-multiple: true
+      - name: Independently review the exact proposal
+        env:
+          SELF_HEAL_API_KEY: ${{ secrets.SELF_HEAL_API_KEY }}
+        run: vp node scripts/supervisor.ts review "$RUNNER_TEMP/input"
+      - id: usage
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: supervisor-review-${{ github.run_id }}
+          path: ${{ runner.temp }}/input/review.json
+          if-no-files-found: error
+          retention-days: 14
+    outputs:
+      usage: ${{ steps.usage.outputs.artifact-id }}
+
+  verify:
+    needs: [inspect, author, review]
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    outputs:
+      digest: ${{ steps.replay.outputs.digest }}
+    steps:
+      - *checkout
+      - *setup
+      - *hydrate
+      - *input
+      - *proposal
+      - name: Replay the pinned baseline and candidate without network access
+        id: replay
+        run: |
+          root="$RUNNER_TEMP/input"
+          node=$(vp node -p process.execPath)
+          offline() {
+            sudo unshare --net -- sudo -u "$(id -un)" -- setpriv --no-new-privs -- "$node" --permission --allow-fs-read='*' scripts/supervisor-probe.ts "$root"
+          }
+          offline > "$root/baseline.json"
+          digest=$(vp node scripts/supervisor.ts apply "$root")
+          offline > "$root/after.json"
+          git restore --worktree -- scripts/
+          vp node scripts/supervisor.ts verify "$root"
+          [[ "$(vp node scripts/supervisor.ts apply "$root")" == "$digest" ]]
+          tree=$(git diff HEAD | sha256sum)
+          vp node scripts/validate-changes.ts HEAD
+          [[ "$(git diff HEAD | sha256sum)" == "$tree" ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: [inspect, author, review, verify]
+    if: always() && github.run_attempt == 1 && needs.review.outputs.usage != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.inspect.outputs.base }}
+      - *setup
+      - *input
+      - *proposal
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.review.outputs.usage }}
+          path: ${{ runner.temp }}/input
+          merge-multiple: true
+      - name: Publish only verified bytes and settle on the trusted checkout
+        env:
+          PUBLISHED: ${{ needs.review.result == 'success' && needs.verify.result == 'success' }}
+          DIGEST: ${{ needs.verify.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          root="$RUNNER_TEMP/input"
+          bash scripts/self-heal/incident-journal.sh read "$root/current.json"
+          vp node scripts/supervisor.ts settle "$root"
+          if [[ "$PUBLISHED" == true ]]; then
+            digest=$(vp node scripts/supervisor.ts apply "$root")
+            [[ "$digest" == "$DIGEST" && "$digest" =~ ^[0-9a-f]{64}$ ]]
+            git add -u
+            git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "fix(self-heal): restore verified supervisor probe" -m "Supervisor-Run: $GITHUB_RUN_ID" -m "Supervisor-Proposal: $digest"
+            git push origin HEAD:refs/heads/main
+            [[ "$(git ls-remote origin refs/heads/main | cut -f1)" == "$(git rev-parse HEAD)" ]]
+            git restore --source=HEAD^ --worktree -- scripts/
+          fi
+          bash scripts/self-heal/incident-journal.sh update "$root/event.json"
+          if [[ "$PUBLISHED" == true ]]; then gh workflow run self-heal.yml --ref main; fi
