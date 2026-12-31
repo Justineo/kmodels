@@ -831,7 +831,7 @@ function applyXaiEffortDetails(
     );
     const fallbackRows = [
       ...markdownProse(reasoning).matchAll(
-        /\b(?:such as|On) \x60([a-z][a-z0-9._-]+)\x60, requests with \x60"([a-z][a-z0-9_-]*)"\x60 are treated as \x60"([a-z][a-z0-9_-]*)"\x60\./g,
+        /(?:\b(?:such as|On)|\(on) \x60([a-z][a-z0-9._-]+)\x60, requests with \x60"([a-z][a-z0-9_-]*)"\x60 are treated as \x60"([a-z][a-z0-9_-]*)"\x60\)?\./g,
       ),
     ];
     for (const row of scopedRows) {

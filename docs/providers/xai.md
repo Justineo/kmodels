@@ -109,7 +109,11 @@ Services whose applicability names models still require the exact admitted model
 Optional `limit_details` uses `card_limits` from a unique owned `At a glance` table in the
 sectioned companion. Service overview tables without model limit fields are outside this claim.
 Its literal Model name must match one admitted public identity or unique
-owned alias, and the table's API links must resolve to reviewed operation references. A missing
+owned alias, and the table's API links must resolve to reviewed operation references.
+An absent identity is expected when its exact model overview explicitly says API access
+is limited to selected enterprise teams and other teams will not see the model, as for
+`grok-5-beta`. The card does not admit the model or publish its limits. A beta label alone
+does not explain a missing identity, and ambiguous matches still signal. A missing
 unqualified `api_endpoints` summary does not erase that independent, explicitly scoped declaration.
 `No text output limit` becomes `no_separate_cap` for `text_output_tokens` with the exact bound
 endpoint. The inspector can annotate Maximum output while the finite context window remains
@@ -148,8 +152,9 @@ configuration labels alone do not establish additional TTS/STT model identities.
 The same source owns optional Responses effort and exact API cache-mode claims. For Responses
 effort, the named reasoning summary row must agree with the public language-model registry's
 options and default, and an owned Responses request or a named text-generation route must bind
-the exact model. A documented fallback is shown as a qualification: the guide says Grok 4.5 treats
-`"xhigh"` as `"high"`, so `xhigh` is not a distinct effort level. Multi-agent controls describe a
+the exact model. An explicit model-specific fallback, including a parenthetical note, is shown as
+a qualification: the guide says Grok 4.5 treats `"xhigh"` as `"high"`, so `xhigh` is not a
+distinct effort level for that model. Multi-agent controls describe a
 different effect and are not part of this claim. The registry alone cannot establish Chat
 Completions effort.
 

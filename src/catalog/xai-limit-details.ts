@@ -40,6 +40,14 @@ export function applyXaiLimitDetails(
       if (names.length !== 1 || !id) continue;
       const matches = models.filter((model) => model.model_id === id || model.aliases.includes(id));
       const model = matches[0];
+      if (
+        matches.length === 0 &&
+        path === `/developers/${id}` &&
+        /^> API access is limited to selected enterprise teams during the beta\. Teams without access won't see the model\.$/m.test(
+          section,
+        )
+      )
+        continue;
       if (matches.length !== 1 || !model) {
         limitDetailFinding(input, "card_limits/identity");
         continue;

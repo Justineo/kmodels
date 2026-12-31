@@ -68,6 +68,38 @@ it.each([
   },
 );
 
+it("treats the parenthetical Grok 4.5 fallback as an alias for high, not a separate effort", async () => {
+  const { details, capabilityFindings } = await parseFixture((excerpt) =>
+    excerpt.replace(
+      /^> .*On `grok-4\.5`.*$/m,
+      '> `"xhigh"` is available on `grok-4.6` and `grok-4.7` (on `grok-4.5`, requests with `"xhigh"` are treated as `"high"`). `"max"` is available on `grok-5-beta` (limited to selected enterprise teams during the beta).',
+    ),
+  );
+  expect(capabilityFindings).toEqual([]);
+  const effort = (id: string) =>
+    details(id)?.find(({ claim }) => claim === "responses_reasoning_effort");
+  expect(effort("grok-4.5")?.statements).toEqual([
+    {
+      kind: "reasoning_effort",
+      supported_values: ["low", "medium", "high"],
+      default_value: "high",
+      scope: "xAI Responses API. Reasoning cannot be disabled. xhigh is accepted as high.",
+    },
+  ]);
+  expect(effort("grok-4.5")?.evidence).toContainEqual(
+    expect.objectContaining({
+      excerpt: expect.stringContaining(
+        'on `grok-4.5`, requests with `"xhigh"` are treated as `"high"`).',
+      ),
+    }),
+  );
+  for (const id of ["grok-4.6", "grok-4.7"]) {
+    expect(effort(id)?.statements).toEqual([
+      expect.objectContaining({ supported_values: ["low", "medium", "high", "xhigh"] }),
+    ]);
+  }
+});
+
 it("does not infer automatic caching from the routing hints alone", async () => {
   const { details, capabilityFindings } = await parseFixture((excerpt) =>
     excerpt.replace("performs prompt caching **automatically**", "can perform prompt caching"),
