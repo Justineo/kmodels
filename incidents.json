@@ -67,13 +67,13 @@
         "74802bd6e7fec2ce321a334626c39ab4655b1a56ddbbcb6f833b3af5737354cc",
         "7be22946fa9fe67689e51f9037312a085e6b04aaac3b3ea3ea14e4287e4f3d04"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-31T13:02:28.462Z",
       "run": "52971221156",
       "refresh": "52969353597",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "9136475be9acab5dd8001e7ac7046e50498b5deeb9197027ef1569601740d4bf",
         "7be22946fa9fe67689e51f9037312a085e6b04aaac3b3ea3ea14e4287e4f3d04"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-31T13:02:28.462Z",
       "run": "52971221156",
       "refresh": "52969353597",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "2d5551a2dd21577c2bd274bc2f8349c59334ec8948292940729f29009387e506",
         "7be22946fa9fe67689e51f9037312a085e6b04aaac3b3ea3ea14e4287e4f3d04"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-31T13:02:28.462Z",
       "run": "52971221156",
       "refresh": "52969353597",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -17742,9 +17742,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 52900271945. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 52900271945. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2026-12-31T13:02:28.462Z",
       "first_seen_at": "2026-12-31T04:03:07.493Z",
       "recurrences": 0,
-      "at": "2026-12-31T13:02:28.462Z",
       "run": "52971221156",
       "refresh": "52969353597",
       "refresh_attempt": 1,
@@ -17798,9 +17798,9 @@
       "blocker": "missing_evidence",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation), provider_validation(provider_quarantined)",
       "next": "Capture the missing reviewed input or provider context and replay it offline.",
+      "at": "2026-12-31T13:02:28.462Z",
       "first_seen_at": "2026-12-31T09:02:52.965Z",
       "recurrences": 0,
-      "at": "2026-12-31T13:02:28.462Z",
       "run": "52971221156",
       "refresh": "52969353597",
       "refresh_attempt": 1,
@@ -17829,9 +17829,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 52938398216. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 52938398216. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2026-12-31T13:02:28.462Z",
       "first_seen_at": "2026-12-31T09:02:52.965Z",
       "recurrences": 0,
-      "at": "2026-12-31T13:02:28.462Z",
       "run": "52971221156",
       "refresh": "52969353597",
       "refresh_attempt": 1,
@@ -23634,7 +23634,20 @@
           "target": "limits",
           "observation": "The official row lists a maximum request length of 4,000 characters. The public API variant exposes the image-generation endpoint but has an empty limits object, and the dated variant does not supply the limit either. Catalog users cannot use the export to validate request length before submission.",
           "counterevidence": "A first-party source showing that the 4,000-character limit applies only to a different endpoint, deployment type, or model version, or an equivalent character limit exposed elsewhere in the public export for this variant, would refute the finding.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "52971221156",
+            "at": "2026-12-31T13:16:53.962Z",
+            "strategy": 3
+          },
+          "research": [
+            {
+              "key": "link-cc8e534135229db7660c",
+              "url": "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/limits-quotas-regions",
+              "hash": "8d34ebeab4198043a7ee8bbca9da4d995977db85d8531b5df4d0a61e98804bed",
+              "excerpt": "is page requires authorization. You can try signing in or changing directories. Access to this page requires authorization. You can try changing directories. Foundry Agent Service limits, quotas, and regional support Feedback Summarize this article for me Foundry Agent Service enforces quotas and limits on agent artifacts, file uploads, messages, and tool registrations. Understanding these limits helps you design applications that scale without hitting service boundaries. This article lists default limits, supported regions, compatible models, and guidance for handling limit errors. Note Foundry Agent Service is generally available (GA). Some sub-features are in public preview and might have different constraints. Voice-based agents support real-time spoken conversations. For model configu"
+            }
+          ]
         }
       ]
     }
