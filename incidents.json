@@ -67,13 +67,13 @@
         "0dd6c72bcd88e7d61e144ab6c389587933a8820ecd0d3fd67909dce9e8217950",
         "a355b048260a645bb26514fa229de0fd1f971e5158b4d079d94de7de2a357602"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-31T19:01:45.690Z",
       "run": "53023421084",
       "refresh": "53021686782",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "429d80f4fedf106e839370349a7f913fb87ab8b23c840a0c77cf2929a33621c5",
         "a355b048260a645bb26514fa229de0fd1f971e5158b4d079d94de7de2a357602"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-31T19:01:45.690Z",
       "run": "53023421084",
       "refresh": "53021686782",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "30145846b758a1f4ab684ee2110a14b8ee918576c4703e12a069af47fe44ec98",
         "a355b048260a645bb26514fa229de0fd1f971e5158b4d079d94de7de2a357602"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-31T19:01:45.690Z",
       "run": "53023421084",
       "refresh": "53021686782",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -17742,9 +17742,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 52900271945. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 52900271945. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2026-12-31T19:01:45.690Z",
       "first_seen_at": "2026-12-31T04:03:07.493Z",
       "recurrences": 0,
-      "at": "2026-12-31T19:01:45.690Z",
       "run": "53023421084",
       "refresh": "53021686782",
       "refresh_attempt": 1,
@@ -17798,9 +17798,9 @@
       "blocker": "missing_evidence",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation), provider_validation(provider_quarantined)",
       "next": "Capture the missing reviewed input or provider context and replay it offline.",
+      "at": "2026-12-31T19:01:45.690Z",
       "first_seen_at": "2026-12-31T09:02:52.965Z",
       "recurrences": 0,
-      "at": "2026-12-31T19:01:45.690Z",
       "run": "53023421084",
       "refresh": "53021686782",
       "refresh_attempt": 1,
@@ -17829,9 +17829,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 52938398216. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 52938398216. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2026-12-31T19:01:45.690Z",
       "first_seen_at": "2026-12-31T09:02:52.965Z",
       "recurrences": 0,
-      "at": "2026-12-31T19:01:45.690Z",
       "run": "53023421084",
       "refresh": "53021686782",
       "refresh_attempt": 1,
@@ -23768,7 +23768,20 @@
           "target": "capabilities.parallel_tool_calls",
           "observation": "The first-party models API reports parallel_tool_calls: true for the exact model ID. The public variant reports tool_call: true but does not distinguish parallel from sequential tool calling. Catalog users cannot tell whether the model can request multiple tool calls in one response.",
           "counterevidence": "An exported field or endpoint contract that explicitly exposes parallel tool calling for this variant would refute the omission. So would first-party evidence that the flag applies only to a deployment outside the published variant's scope.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "53023421084",
+            "at": "2026-12-31T19:15:26.419Z",
+            "strategy": 3
+          },
+          "research": [
+            {
+              "key": "link-b956807e3cfc8a0a73df",
+              "url": "https://inference-docs.cerebras.ai/models/inkling-2-small",
+              "hash": "19232e54c223bc127418200fd39274dab52c1be66c8be1ded05fa788ac72938d",
+              "excerpt": "ltimodal model for coding, tool use, and general-purpose applications, with configurable reasoning and text and image inputs. Inkling 2 Small is available as a limited preview.Use inkling-2-small with Shared Inference or your assigned endpoint ID with Dedicated Inference. Dedicated endpoint limits can differ. Use max_completion_tokens to request an output budget within your tier’s output limit and remaining context window. Free Trial has separate caps of 1M tokens per hour and 1M tokens per day. Was this page helpful?YesNo⌘I"
+            }
+          ]
         },
         {
           "model_id": "inkling-2-small",
@@ -23776,7 +23789,20 @@
           "target": "capabilities.json_mode",
           "observation": "The first-party models API reports json_mode: true separately from structured_outputs: true. The public variant exposes structured_output: true but does not state whether callers can request JSON without supplying a schema.",
           "counterevidence": "A public definition of structured_output that explicitly guarantees schema-free JSON mode for this variant, or another exported field that exposes that mode, would refute the omission.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "53023421084",
+            "at": "2026-12-31T19:15:26.419Z",
+            "strategy": 3
+          },
+          "research": [
+            {
+              "key": "link-b956807e3cfc8a0a73df",
+              "url": "https://inference-docs.cerebras.ai/models/inkling-2-small",
+              "hash": "19232e54c223bc127418200fd39274dab52c1be66c8be1ded05fa788ac72938d",
+              "excerpt": "ltimodal model for coding, tool use, and general-purpose applications, with configurable reasoning and text and image inputs. Inkling 2 Small is available as a limited preview.Use inkling-2-small with Shared Inference or your assigned endpoint ID with Dedicated Inference. Dedicated endpoint limits can differ. Use max_completion_tokens to request an output budget within your tier’s output limit and remaining context window. Free Trial has separate caps of 1M tokens per hour and 1M tokens per day. Was this page helpful?YesNo⌘I"
+            }
+          ]
         },
         {
           "model_id": "gpt-oss-120b",
@@ -23784,7 +23810,20 @@
           "target": "capabilities.json_mode",
           "observation": "The first-party models API reports json_mode: true separately from structured_outputs: true. The public variant exposes structured_output: true but does not state whether callers can request JSON without supplying a schema.",
           "counterevidence": "A public definition of structured_output that explicitly guarantees schema-free JSON mode for this variant, or another exported field that exposes that mode, would refute the omission.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "53023421084",
+            "at": "2026-12-31T19:15:26.419Z",
+            "strategy": 3
+          },
+          "research": [
+            {
+              "key": "link-96aab43ca6d4dd269963",
+              "url": "https://inference-docs.cerebras.ai/models/choose-a-model",
+              "hash": "ba2feb8c4f1d7b6a28d6a4768e5f9c4abd5e2c2682910b74aaf4ba95fbcddac0",
+              "excerpt": "Choose a ModelFind the right open-source model for your workload on Cerebras, including alternatives for Claude, GPT, and Gemini. Not sure where to start? Ask the assistant — it can recommend a model based on your use case. Use this guide to find the right model for your use case on Cerebras. All models listed below are available through Dedicated Inference for enterprise workloads with reserved capacity. A subset is also accessible through Shared Inference with no additional setup. For architectural guidance on getting the most out of Cerebras speed, see Designing for Cerebras. CategoryUse CaseLarge (>200B)Medium (20B–200B)Small (<20B)Why Cerebras?Code & DevelopmentCode generation & reasoningKimi K2.7 CodeGLM 5.1MiniMax M2.5Inkling 2 Small (Public)Qwen 3.8 27B (Public)Gemma 4 31BReason th"
+            }
+          ]
         }
       ]
     }
