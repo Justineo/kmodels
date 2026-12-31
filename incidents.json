@@ -23568,8 +23568,26 @@
       "evidence": "12136dd56397a27fc4f5d12490dfeaca34c40f700bdcaa9359801e2fe16d1673",
       "sample": "82d9b27df27c9724dd749ba83089d5837aa6a9beeca731601bd2ecfca00b3587",
       "reserved_usd": 0.09652,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.010001,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "accounts/fireworks/models/deepseek-v4p1-flash-1214",
+          "source": "documents.2.excerpt",
+          "target": "capabilities.fine_tuning",
+          "observation": "The exact model page says “Fine-tuningSupported,” but the public variant reports fine_tuning as “unknown.” Users filtering for fine-tunable models may miss this variant.",
+          "counterevidence": "Documentation showing that fine-tuning applies only to a different model ID, or a catalog contract defining this field as fine-tuning through the listed inference endpoint rather than provider support for the model.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+          "source": "documents.1.excerpt",
+          "target": "capabilities.fine_tuning",
+          "observation": "The exact model page says DeepSeek V4.1 Flash 1017 can be customized with user data and that Fireworks uses LoRA to train and deploy the customized model. The public variant reports fine_tuning as “unknown,” so capability filters may omit a supported model.",
+          "counterevidence": "Documentation showing that the LoRA offering applies only to a different model ID, or a catalog contract defining this field as fine-tuning through the listed inference endpoint rather than provider support for the model.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
