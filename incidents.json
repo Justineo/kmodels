@@ -23717,8 +23717,18 @@
       "evidence": "f4e9204e69f360edb51b46575ea69e0aca7e58f87cd8c7897be82a52aea5fa08",
       "sample": "f822f24690e7bbd4aa4455cbb061cb20239ecb4a7492f8c3e3a77ba3fcece94b",
       "reserved_usd": 0.09336,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.008448,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "elevenlabs/sound-effects-v2",
+          "source": "official.tags",
+          "target": "tasks",
+          "observation": "The native row is tagged \"sound-effects\" and describes generation of sound effects from text prompts. The public variant lists only \"speech_synthesis\". Its description preserves the distinction, but users filtering by task could mistake it for a spoken-audio model or miss it when looking for sound effects.",
+          "counterevidence": "A public taxonomy defining \"speech_synthesis\" as the umbrella for all text-to-audio generation, including non-speech sound effects, would refute the task mismatch. The native type \"speech\" suggests an umbrella is possible, but does not establish the meaning of the public task label.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
