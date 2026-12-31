@@ -17745,9 +17745,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 52900271945. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 52900271945. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2026-12-31T15:02:33.624Z",
       "first_seen_at": "2026-12-31T04:03:07.493Z",
       "recurrences": 0,
-      "at": "2026-12-31T15:02:33.624Z",
       "run": "52993615928",
       "refresh": "52986750747",
       "refresh_attempt": 1,
@@ -17801,9 +17801,9 @@
       "blocker": "missing_evidence",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation), provider_validation(provider_quarantined)",
       "next": "Capture the missing reviewed input or provider context and replay it offline.",
+      "at": "2026-12-31T15:02:33.624Z",
       "first_seen_at": "2026-12-31T09:02:52.965Z",
       "recurrences": 0,
-      "at": "2026-12-31T15:02:33.624Z",
       "run": "52993615928",
       "refresh": "52986750747",
       "refresh_attempt": 1,
@@ -17832,9 +17832,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 52938398216. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 52938398216. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2026-12-31T15:02:33.624Z",
       "first_seen_at": "2026-12-31T09:02:52.965Z",
       "recurrences": 0,
-      "at": "2026-12-31T15:02:33.624Z",
       "run": "52993615928",
       "refresh": "52986750747",
       "refresh_attempt": 1,
@@ -23687,7 +23687,12 @@
           "target": "tasks",
           "observation": "The excerpt shows an exact providerId match with provider \"hf-inference\", status \"live\", and task \"fill-mask\". The corresponding HF Inference variant exports only [\"text_generation\"], which does not tell users that this route predicts masked tokens rather than offering general text generation.",
           "counterevidence": "A documented catalog contract defining \"text_generation\" as an umbrella that includes masked-token prediction, or evidence that the public variant represents a different route that actually supports general text generation, would refute the mismatch. No first-party documents were supplied to establish either explanation.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "52993615928",
+            "at": "2026-12-31T15:50:16.112Z",
+            "strategy": 3
+          }
         }
       ]
     }
