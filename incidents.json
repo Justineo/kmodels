@@ -23435,8 +23435,26 @@
       "evidence": "a7a834c680ca2f7c4d377ecc9b28eaa4e0b24006479319e41862cc56f20bf0bc",
       "sample": "15f4f5064d3ddb7d991f54c55bbc0c87c919d13cf00570426d4f9755839e415a",
       "reserved_usd": 0.09932,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.010448,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "muse-image-1.0",
+          "source": "documents.1.excerpt",
+          "target": "api_endpoints",
+          "observation": "The first-party image-generation table explicitly lists /v1/responses for muse-image-1.0 alongside /v1/images/generations and /v1/images/edits. The public variant lists only the latter two, so users relying on its endpoint list may miss the documented route for conversational image editing.",
+          "counterevidence": "A current first-party restriction showing that /v1/responses is unavailable for this exact API ID in the global catalog scope, or an explicit export contract that excludes documented secondary routes, would refute the discrepancy.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "sam-3.1",
+          "source": "official.Output",
+          "target": "modalities.output",
+          "observation": "The provider model row declares \"Boxes and masks\", but the public output modalities array is empty. The public segmentation task and description preserve the model's purpose, but neither identifies both return types, so consumers may interpret the empty array as unknown or absent output metadata. The sampled first-party pricing excerpt discusses frame billing and does not independently confirm the response shape.",
+          "counterevidence": "A schema showing that output modalities intentionally exclude boxes and masks, together with a public response schema documenting both return types for this exact variant, would show that the information is represented elsewhere rather than lost.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
