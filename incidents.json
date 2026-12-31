@@ -23675,8 +23675,18 @@
       "evidence": "69eb38c38857d184d9e7b272d7b1a05eaaf65283e2b84aba73291b9839150360",
       "sample": "2e9d3da0af61d87c873068ae62d3121e77bc88e3038d8205b0e0636b7e14759b",
       "reserved_usd": 0.0802,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.006826,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "indiejoseph/bert-base-cantonese",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "tasks",
+          "observation": "The excerpt shows an exact providerId match with provider \"hf-inference\", status \"live\", and task \"fill-mask\". The corresponding HF Inference variant exports only [\"text_generation\"], which does not tell users that this route predicts masked tokens rather than offering general text generation.",
+          "counterevidence": "A documented catalog contract defining \"text_generation\" as an umbrella that includes masked-token prediction, or evidence that the public variant represents a different route that actually supports general text generation, would refute the mismatch. No first-party documents were supplied to establish either explanation.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
