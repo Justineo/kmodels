@@ -67,13 +67,13 @@
         "b3f86467641ea952726d3f4e97d49236b14f19f2c94bc851b5be12da01fe1e2f",
         "e641874a3a334896120dc3c14b813f9acdb7cd50dbba9dae2d64760814c60293"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-31T02:03:32.040Z",
       "run": "52885257548",
       "refresh": "52883235948",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "cb3cd6514ec9cecca30670c8066fccd7f66a4d87fd220808a174a9aa34fb8537",
         "e641874a3a334896120dc3c14b813f9acdb7cd50dbba9dae2d64760814c60293"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-31T02:03:32.040Z",
       "run": "52885257548",
       "refresh": "52883235948",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "7b98359eff50f21157dc3a4570774e43be095a1ef8d7ef828d7a4a531e02684f",
         "e641874a3a334896120dc3c14b813f9acdb7cd50dbba9dae2d64760814c60293"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2026-12-31T02:03:32.040Z",
       "run": "52885257548",
       "refresh": "52883235948",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -23247,7 +23247,20 @@
           "target": "limits.requests_per_second",
           "observation": "The first-party model page lists “Requests per second | 6,” but the published variant's limits contain only context_tokens. Catalog users cannot see the documented request-rate limit when planning throughput.",
           "counterevidence": "A public field or linked quota record exposing the same 6 requests per second would refute the omission. Documentation showing that the figure applies only to a different endpoint, region, or account tier would refute its applicability to this variant.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "52885257548",
+            "at": "2026-12-31T02:20:20.598Z",
+            "strategy": 3
+          },
+          "research": [
+            {
+              "key": "link-1a35f5dacf0f8e9fb881",
+              "url": "https://docs.x.ai/developers/models/grok-imagine-image-2.0",
+              "hash": "13f7ee990d64e1aed595d55ee1ad2e56ab5eb18733ec34d881da488c6088df2a",
+              "excerpt": "Modelsgrok-imagine-image-2.0grok-imagine-image-2.0Copy for LLM·View as MarkdownTry in playgroundModalitiesText, Image → ImageOutput$0.04 per imagePricingImage input$0.01 per imageOutput$0.04 per imageYou are charged for each image generated when using the API.You are also charged when using image as an input.This model is available on multiple clusters, you can find full regional based pricing below.How does pricing workRequest increased rate limitsDetailsModel namegrok-imagine-image-2.0Model namegrok-imagine-image-2.0Regionus-east-1us-west-2Regionus-east-1us-west-2Batch APISupportedBatch pricingN/AInput pricingTextFreeImage$0.01Output pricing per image based on resolution and quality1K · Low$0.041.5K · Low$0.052K · Low$0.061K · Medium$0.061.5K · Medium$0.072K · Medium$0.08Rate limitsReque"
+            }
+          ]
         },
         {
           "model_id": "grok-imagine-video-1.5",
@@ -23255,7 +23268,20 @@
           "target": "limits.requests_per_second",
           "observation": "The first-party model page lists “Requests per second | 10,” but the published variant has an empty limits object. Catalog users cannot see the documented request-rate limit when planning throughput.",
           "counterevidence": "A public field or linked quota record exposing the same 10 requests per second would refute the omission. Documentation showing that the figure applies only to a different endpoint, region, or account tier would refute its applicability to this variant.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "52885257548",
+            "at": "2026-12-31T02:20:20.598Z",
+            "strategy": 3
+          },
+          "research": [
+            {
+              "key": "link-342a02be3966cc5fa099",
+              "url": "https://docs.x.ai/developers/models/grok-imagine-video-1.5",
+              "hash": "9ae99c37b8ecf1b089067c3fdf18c8cfc1ffba18c2fab38d570da92a5a4b18ea",
+              "excerpt": "Modelsgrok-imagine-video-1.5grok-imagine-video-1.5Copy for LLM·View as MarkdownTry in playgroundModalitiesText, Image, Audio → VideoOutput$0.08 per secondPricingOutput$0.08 per secondYou are charged for each second of video generated when using the API.You are also charged when using video or image as an input.Audio input (preset voices) is free.This model is available on multiple clusters, you can find full regional based pricing below.How does pricing workRequest increased rate limitsDetailsModel namegrok-imagine-video-1.5Model namegrok-imagine-video-1.5Aliasesgrok-imagine-video-1.5-previewgrok-imagine-video-1.5-2026-05-30Aliasesgrok-imagine-video-1.5-previewgrok-imagine-video-1.5-2026-05-30Regionus-east-1us-west-2Regionus-east-1us-west-2Batch APISupportedBatch pricingN/AInput pricingTex"
+            }
+          ]
         }
       ]
     }
