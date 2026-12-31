@@ -23238,8 +23238,26 @@
       "evidence": "d1cdc165b1f40f244a4c11901e71193585132e6fc8e48318e91fcf2de2f0500a",
       "sample": "141979ce4704e438df239aea25434dfe2a8dc716d51576f01b63d7eafe53a8f3",
       "reserved_usd": 0.09908,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.011663,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "grok-imagine-image-2.0",
+          "source": "first_party_documents.0.source_excerpt",
+          "target": "limits.requests_per_second",
+          "observation": "The first-party model page lists “Requests per second | 6,” but the published variant's limits contain only context_tokens. Catalog users cannot see the documented request-rate limit when planning throughput.",
+          "counterevidence": "A public field or linked quota record exposing the same 6 requests per second would refute the omission. Documentation showing that the figure applies only to a different endpoint, region, or account tier would refute its applicability to this variant.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "grok-imagine-video-1.5",
+          "source": "first_party_documents.0.source_excerpt",
+          "target": "limits.requests_per_second",
+          "observation": "The first-party model page lists “Requests per second | 10,” but the published variant has an empty limits object. Catalog users cannot see the documented request-rate limit when planning throughput.",
+          "counterevidence": "A public field or linked quota record exposing the same 10 requests per second would refute the omission. Documentation showing that the figure applies only to a different endpoint, region, or account tier would refute its applicability to this variant.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
