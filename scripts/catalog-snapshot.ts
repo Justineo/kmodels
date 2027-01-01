@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFile, mkdir, rm, stat } from "node:fs/promises";
+import { readFile, mkdir, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync, gunzipSync } from "node:zlib";
@@ -150,26 +150,46 @@ export async function restoreSnapshot(directory: string, input: unknown, archive
     if (content.length === 0) await rm(path, { force: true });
     else await atomicWrite(path, content);
   }
-  await atomicWrite(join(directory, markerFile), pointer.sha256);
+  const hashes = contents.map(({ content }) => (content.length === 0 ? null : sha256(content)));
+  await atomicWrite(join(directory, markerFile), markerValue(pointer, hashes));
 }
 
 async function readPointer(path: string): Promise<Pointer> {
   return pointerSchema.parse(JSON.parse(await readFile(path, "utf8")));
 }
 
+function markerValue(pointer: Pointer, hashes: (string | null)[]): string {
+  return `${pointer.sha256}\n${sha256(JSON.stringify([pointer, hashes]))}`;
+}
+
+async function memberHashes(directory: string) {
+  return Promise.all(
+    snapshotFiles.map(async (name) => {
+      const bytes = await optionalRead(join(directory, name));
+      return bytes === undefined ? null : sha256(bytes);
+    }),
+  );
+}
+
+export async function isHydratedSnapshot(directory: string, input: unknown): Promise<boolean> {
+  const pointer = pointerSchema.parse(input);
+  const marker = (await optionalRead(join(directory, markerFile)))?.toString();
+  if (!marker?.startsWith(`${pointer.sha256}\n`)) return false;
+  // Recovery would replace the mirrors with the local commit even if the files match.
+  if (await optionalRead(join(directory, ".catalog-state/current.json"))) return false;
+  return marker === markerValue(pointer, await memberHashes(directory));
+}
+
 export async function snapshotFingerprint(directory: string): Promise<string> {
   const pointer = await readPointer(join(directory, pointerFile));
   const marker = await optionalRead(join(directory, markerFile));
-  if (marker?.toString() !== pointer.sha256)
+  if (marker?.toString().split("\n")[0] !== pointer.sha256)
     throw new Error("Hydrated catalog snapshot does not match the checked-out pointer");
-  const members = await Promise.all(
-    snapshotFiles.map(async (name) => {
-      const contents = await optionalRead(join(directory, name));
-      if (contents === undefined && name !== optionalFile)
-        throw new Error(`Hydrated catalog snapshot is missing ${name}`);
-      return contents === undefined ? null : sha256(contents);
-    }),
-  );
+  const members = await memberHashes(directory);
+  for (const [i, name] of snapshotFiles.entries()) {
+    if (members[i] === null && name !== optionalFile)
+      throw new Error(`Hydrated catalog snapshot is missing ${name}`);
+  }
   return sha256(JSON.stringify([pointer, members]));
 }
 
@@ -318,22 +338,9 @@ async function main() {
   }
   if (command === "hydrate") {
     const pointer = await readPointer(join(directory, pointerFile));
-    const marker = await optionalRead(join(directory, markerFile));
-    if (marker?.toString() === pointer.sha256 && argument !== "--force") {
-      const complete = await Promise.all(
-        snapshotFiles
-          .filter((name) => name !== optionalFile)
-          .map((name) =>
-            stat(join(directory, name)).then(
-              (entry) => entry.isFile(),
-              () => false,
-            ),
-          ),
-      );
-      if (complete.every(Boolean)) {
-        await rm(join(directory, retiredMirror), { force: true });
-        return;
-      }
+    if (argument === undefined && (await isHydratedSnapshot(directory, pointer))) {
+      await rm(join(directory, retiredMirror), { force: true });
+      return;
     }
     const archive =
       argument && argument !== "--force"

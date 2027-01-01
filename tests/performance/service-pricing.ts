@@ -167,4 +167,42 @@ export async function checkServicePricing(page: Page) {
   await app.evaluate((element) => element.style.removeProperty("width"));
   await group.waitFor();
   assert(await group.getByRole("radio", { name: included.label }).isChecked());
+
+  const subject = mixedService(metered);
+  const [offer] = subject.offers;
+  assert(offer);
+  offer.unnormalized = ["Input", "Output"].flatMap((label) =>
+    [metered, included].map(({ key, applicability }, index) => ({
+      key: `${label}:${key}`,
+      label,
+      impact: "base_price" as const,
+      reason: "Conflicting values",
+      details: [`${label} quote $${index + 1}`],
+      possible_scope: applicability,
+    })),
+  );
+  offer.unnormalized_count = offer.unnormalized.length;
+  await page.evaluate((data) => window.pricingBenchmark.mount(data, "offer"), subject);
+  const notes = page.locator(".pricing-disclosure > summary");
+  const meters = page.locator(".pricing-note-group > summary");
+  const rows = page.locator(".pricing-note");
+  assert.equal(await rows.count(), 0);
+  await notes.click();
+  assert.equal(await meters.count(), 2);
+  assert.equal(await rows.count(), 0);
+  await meters.first().click();
+  await rows.first().waitFor();
+  const quotes = await rows.allTextContents();
+  assert.equal(quotes.length, 2);
+  for (const [index, quote] of quotes.entries()) {
+    assert(quote.includes(`Input quote $${index + 1}`));
+    assert(quote.includes("Operation"));
+  }
+  await notes.click();
+  await rows.first().waitFor({ state: "detached" });
+  await notes.click();
+  await rows.first().waitFor();
+  assert.deepEqual(await rows.allTextContents(), quotes);
+  await meters.first().click();
+  await rows.first().waitFor({ state: "detached" });
 }

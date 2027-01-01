@@ -44,7 +44,7 @@ import {
   type ProviderManifest,
   type SourceManifest,
 } from "./manifests.ts";
-import { readJson, rootDirectory, sha256, stableJson, writeJson } from "./io.ts";
+import { atomicWrite, readJson, rootDirectory, sha256, stableJson, writeJson } from "./io.ts";
 import { isCredentialLikeIdentifier } from "./identity.ts";
 import { normalizeModelReleaseStage } from "./lifecycle.ts";
 import { apiEndpointKey, modelRouteKey } from "./model.ts";
@@ -83,8 +83,9 @@ import {
 import {
   capturePricingReplaySources,
   createPricingCompilationSnapshot,
+  encodePricingCompilationSnapshot,
+  pricingCompilationPath,
   readPricingCompilationSnapshot,
-  writePricingCompilationSnapshot,
   type PricingCompilationSnapshot,
   type PricingReplayProvider,
   type PricingReplaySource,
@@ -1940,6 +1941,10 @@ export function collect(options: CollectionOptions = {}): Promise<Catalog> {
         ? await overviewRows(directory)
         : [];
     await commitCatalogPair(candidate);
+    // A rejected projection must leave the previous pair's replay inputs intact.
+    await atomicWrite(pricingCompilationPath, prepared.replay);
+    await writeJson(join(directory, "fetch-state.json"), prepared.state);
+    await writeJson(join(directory, "quarantine.json"), prepared.quarantine);
     const report = options.loadCollected
       ? {
           ...summary,
@@ -1962,7 +1967,8 @@ async function prepareCollection(options: CollectionOptions) {
   const {
     composed,
     summary,
-    stateWrites,
+    state,
+    quarantine,
     results,
     explicitProviders,
     inferenceBaseline,
@@ -1972,10 +1978,7 @@ async function prepareCollection(options: CollectionOptions) {
   } = await prepareCollectionInputs(options);
   // Replaced accepted books and publication bytes end with the input phase, before
   // new canonical chunks overlap validation workers' private provider graphs.
-  const [prepared] = await Promise.all([
-    prepareCatalogPairInParallel(composed.catalog, composed.pricing),
-    ...stateWrites,
-  ]);
+  const prepared = await prepareCatalogPairInParallel(composed.catalog, composed.pricing);
   const candidate = compileInferencePriceMapping(
     prepared,
     results.flatMap((result) =>
@@ -1987,7 +1990,7 @@ async function prepareCollection(options: CollectionOptions) {
     candidate,
     pricingCompilationEntries(candidate, results, explicitProviders, previousPricingCompilation),
   );
-  await writePricingCompilationSnapshot(pricingCompilation);
+  const replay = encodePricingCompilationSnapshot(pricingCompilation);
   const lookups = options.loadCollected
     ? lookupReview(
         candidate,
@@ -1996,7 +1999,17 @@ async function prepareCollection(options: CollectionOptions) {
         ),
       )
     : undefined;
-  return { candidate, catalog: composed.catalog, summary, operational, lostScopes, lookups };
+  return {
+    candidate,
+    catalog: composed.catalog,
+    summary,
+    operational,
+    lostScopes,
+    lookups,
+    replay,
+    state,
+    quarantine,
+  };
 }
 
 async function prepareCollectionInputs(options: CollectionOptions) {
@@ -2093,13 +2106,6 @@ async function prepareCollectionInputs(options: CollectionOptions) {
   for (const key of Object.keys(state.sources))
     if (!configuredSourceIds.some((sourceId) => key === sourceId || key.startsWith(`${sourceId}/`)))
       delete state.sources[key];
-  const stateWrites = [
-    writeJson(join(rootDirectory, "data/fetch-state.json"), state),
-    writeJson(
-      join(rootDirectory, "data/quarantine.json"),
-      results.flatMap((result) => (result.quarantine === undefined ? [] : [result.quarantine])),
-    ),
-  ];
   const catalogOnly = new Set(
     manifests.filter((manifest) => manifest.catalogOnly).map(({ provider }) => provider.id),
   );
@@ -2179,7 +2185,10 @@ async function prepareCollectionInputs(options: CollectionOptions) {
     composed,
     summary,
     lostScopes,
-    stateWrites,
+    state,
+    quarantine: results.flatMap((result) =>
+      result.quarantine === undefined ? [] : [result.quarantine],
+    ),
     results,
     explicitProviders,
     inferenceBaseline: acceptedPair?.inferenceBaseline,

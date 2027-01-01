@@ -220,8 +220,7 @@ export async function overviewRows(directory: string, generatedAt?: string) {
   const catalog = await loadWebsiteCatalog(async (path) => {
     const asset = manifest.assets.find((a) => a.file_name === path.slice(1));
     if (!asset) throw Error("Missing catalog overview asset " + path);
-    const value: unknown = JSON.parse(gunzipSync(compressedAsset(pack, asset)).toString("utf8"));
-    return value;
+    return gunzipSync(compressedAsset(pack, asset));
   });
   return generatedAt && catalog.generated_at !== generatedAt ? [] : catalog.models;
 }

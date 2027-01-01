@@ -24,7 +24,7 @@ const assetEntrySchema = z.strictObject({
   gzip_sha256: hashSchema,
 });
 
-export const assetPackManifestSchema = z
+const assetPackManifestSchema = z
   .strictObject({
     schema_version: z.literal(1),
     profile: assetProfileSchema,
@@ -143,10 +143,13 @@ export async function createAssetPack(
   });
   if (offset > PACK_MAX_BYTES[profile])
     throw new Error(`${profile} asset pack exceeds its encoded-input limit`);
-  const pack = Buffer.concat(chunks.map(({ chunk }) => chunk));
+  const { manifestBytes, pages } = encodeIndex(manifest);
+  if (offset + pages.reduce((size, page) => size + page.byteLength, 0) > PACK_MAX_BYTES[profile])
+    throw new Error(`${profile} asset pack including index exceeds its encoded-input limit`);
+  const pack = Buffer.concat([...chunks.map(({ chunk }) => chunk), ...pages]);
   return {
     manifest,
-    manifestSource: utf8Decoder.decode(canonicalJsonBytes(manifest)),
+    manifestSource: utf8Decoder.decode(manifestBytes),
     pack,
   };
 }
@@ -188,13 +191,82 @@ async function compressChunks({ fileName, sourceChunks }: ChunkedAssetSource, ma
   return { chunk: Buffer.concat(compressed), sourceLength, sourceHash: hash.digest("hex") };
 }
 
-export function decodeAssetPackManifest(input: Uint8Array): AssetPackManifest {
-  return assetPackManifestSchema.parse(parseIJson(input, ASSET_MANIFEST_MAX_BYTES));
+// Keep the existing snapshot member list and all asset offsets. A large index
+// occupies the end of the pack, charged to that same pack's input budget.
+const pagedIndexSchema = z.strictObject({
+  schema_version: z.literal(2),
+  profile: assetProfileSchema,
+  pair_id: hashSchema,
+  data_version: hashSchema,
+  pages: z
+    .array(
+      z.strictObject({
+        length: z.number().int().positive().max(ASSET_MANIFEST_MAX_BYTES),
+        sha256: hashSchema,
+      }),
+    )
+    .min(1),
+});
+
+function encodeIndex(manifest: AssetPackManifest) {
+  const inline = canonicalJsonBytes(manifest);
+  const pages: Uint8Array[] = [];
+  if (inline.byteLength <= ASSET_MANIFEST_MAX_BYTES) return { manifestBytes: inline, pages };
+  const { assets, ...identity } = manifest;
+  let start = 0;
+  let length = 2;
+  for (const [index, entry] of assets.entries()) {
+    const bytes = canonicalJsonBytes(entry).byteLength;
+    if (bytes + 2 > ASSET_MANIFEST_MAX_BYTES)
+      throw new Error(
+        `${manifest.profile} asset manifest exceeds the index page size for one path`,
+      );
+    if (length + bytes + (index === start ? 0 : 1) > ASSET_MANIFEST_MAX_BYTES) {
+      pages.push(canonicalJsonBytes(assets.slice(start, index)));
+      start = index;
+      length = 2;
+    }
+    length += bytes + (index === start ? 0 : 1);
+  }
+  pages.push(canonicalJsonBytes(assets.slice(start)));
+  const manifestBytes = canonicalJsonBytes({
+    ...identity,
+    schema_version: 2,
+    pages: pages.map((page) => ({ length: page.byteLength, sha256: sha256(page) })),
+  });
+  if (manifestBytes.byteLength > ASSET_MANIFEST_MAX_BYTES)
+    throw new Error(`${manifest.profile} asset index root exceeds its encoded-input limit`);
+  return { manifestBytes, pages };
 }
 
-export function validateAssetPack(manifest: AssetPackManifest, pack: Uint8Array): void {
-  if (pack.byteLength > PACK_MAX_BYTES[manifest.profile])
-    throw new Error(`${manifest.profile} asset pack exceeds its encoded-input limit`);
+function decodeIndex(input: Uint8Array, pack: Uint8Array) {
+  const root = parseIJson(input, ASSET_MANIFEST_MAX_BYTES);
+  if (
+    typeof root !== "object" ||
+    root === null ||
+    !("schema_version" in root) ||
+    root.schema_version !== 2
+  )
+    return { manifest: assetPackManifestSchema.parse(root), payload: pack };
+  const { pages, ...identity } = pagedIndexSchema.parse(root);
+  const size = pages.reduce((total, page) => total + page.length, 0);
+  if (size > pack.byteLength) throw new Error("Asset index extends beyond its pack");
+  const payload = pack.subarray(0, pack.byteLength - size);
+  let offset = payload.byteLength;
+  const assets = pages.flatMap(({ length, sha256: digest }): unknown[] => {
+    const page = pack.subarray(offset, offset + length);
+    offset += length;
+    if (sha256(page) !== digest) throw new Error("Asset index page digest mismatch");
+    const entries = parseIJson(page, ASSET_MANIFEST_MAX_BYTES);
+    if (!Array.isArray(entries) || entries.length === 0)
+      throw new Error("Invalid asset index page");
+    return entries;
+  });
+  const manifest = assetPackManifestSchema.parse({ ...identity, schema_version: 1, assets });
+  return { manifest, payload };
+}
+
+function validateAssetPack(manifest: AssetPackManifest, pack: Uint8Array): void {
   let offset = 0;
   for (const asset of manifest.assets) {
     if (asset.offset !== offset) throw new Error("Asset pack has a non-contiguous index");
@@ -213,10 +285,12 @@ export function decodeAssetPack(
   manifestBytes: Uint8Array,
   pack: Uint8Array,
 ): EncodedAssetPack {
-  const manifest = decodeAssetPackManifest(manifestBytes);
+  if (pack.byteLength > PACK_MAX_BYTES[profile])
+    throw new Error(`${profile} asset pack exceeds its encoded-input limit`);
+  const { manifest, payload } = decodeIndex(manifestBytes, pack);
   if (manifest.profile !== profile)
     throw new Error(`Expected a ${profile} asset manifest, received ${manifest.profile}`);
-  validateAssetPack(manifest, pack);
+  validateAssetPack(manifest, payload);
   return {
     manifest,
     manifestSource: utf8Decoder.decode(manifestBytes),
@@ -235,6 +309,7 @@ function validAssetPath(profile: AssetPackProfile, path: string): boolean {
     path.split("/").some((segment) => segment === "" || segment === "." || segment === "..")
   )
     return false;
-  if (profile === "ui") return /^ui\/.+\.json$/u.test(path);
+  if (profile === "ui")
+    return /^ui\/.+\.json$/u.test(path) || /^ui\/pages\/[0-9a-f]{64}\.txt$/u.test(path);
   return /^(?:catalog|pricing|providers)\/.+\.json$/u.test(path);
 }

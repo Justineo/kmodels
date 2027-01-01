@@ -252,15 +252,19 @@ describe("website loader regressions (F04, F14, F15, F20)", () => {
 
     // Core manifest exceeding 128 KiB must be rejected by loadWebsiteCatalog
     await expect(
-      loadWebsiteCatalog(async () => ({
-        schema_version: 1,
-        data_version: version,
-        generated_at: "2026-11-23T00:00:00.000Z",
-        providers: [],
-        chunks: [],
-        padding: "x".repeat(130 * 1024),
-      })),
-    ).rejects.toThrow("chunk limit");
+      loadWebsiteCatalog(async () =>
+        Buffer.from(
+          JSON.stringify({
+            schema_version: 1,
+            data_version: version,
+            generated_at: "2026-11-23T00:00:00.000Z",
+            providers: [],
+            chunks: [],
+            padding: "x".repeat(130 * 1024),
+          }),
+        ),
+      ),
+    ).rejects.toThrow("size limit");
 
     // Malformed offer rate row missing applicability must be rejected (R2-P2-#3)
     const offerVersion = "9".repeat(64);

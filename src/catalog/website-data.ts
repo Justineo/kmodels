@@ -336,21 +336,18 @@ function websiteDeferredAssets(
       resource,
       offers: resourceOffers.map((offer) => ({
         offer,
-        indexes: websiteOfferFragments(offer).map(indexOffer),
+        index: indexOffer(offer),
       })),
     }));
     offerIndexes.clear();
-    const providerOffers = boundedChunks(
-      uniqueOffers,
-      (values, chunk) =>
-        websiteOfferChunkSchema.parse({
-          schema_version: 3,
-          data_version: dataVersion,
-          provider_id: provider.id,
-          chunk,
-          offers: values,
-        }),
-      `Website offers for ${provider.id}`,
+    const providerOffers = groupChunks(uniqueOffers, (values, chunk) =>
+      websiteOfferChunkSchema.parse({
+        schema_version: 3,
+        data_version: dataVersion,
+        provider_id: provider.id,
+        chunk,
+        offers: values,
+      }),
     );
     offers.push(...providerOffers);
     const references: WebsiteOfferReference[] = providerOffers.flatMap(({ chunk, offers }) =>
@@ -369,55 +366,47 @@ function websiteDeferredAssets(
       };
     });
     details.push(
-      ...boundedChunks(
-        storedDetails,
-        (values, chunk) =>
-          websiteDetailChunkSchema.parse({
-            schema_version: values.some(requiresWebsiteDetail13)
-              ? 13
-              : values.some(
-                    ({ limit_details, capability_details, inference_prices }) =>
-                      limit_details?.length ||
-                      capability_details?.length ||
-                      inference_prices?.length,
-                  )
-                ? 12
-                : 7,
-            data_version: dataVersion,
-            provider_id: provider.id,
-            chunk,
-            ...(snapshot === undefined ? {} : { snapshot }),
-            details: values,
-          }),
-        `Website model details for ${provider.id}`,
+      ...groupChunks(storedDetails, (values, chunk) =>
+        websiteDetailChunkSchema.parse({
+          schema_version: values.some(requiresWebsiteDetail13)
+            ? 13
+            : values.some(
+                  ({ limit_details, capability_details, inference_prices }) =>
+                    limit_details?.length || capability_details?.length || inference_prices?.length,
+                )
+              ? 12
+              : 7,
+          data_version: dataVersion,
+          provider_id: provider.id,
+          chunk,
+          ...(snapshot === undefined ? {} : { snapshot }),
+          details: values,
+        }),
       ),
     );
 
     const storedResources: WebsiteProviderPricingChunk["resources"] = providerResources.map(
       ({ resource, offers: resourceOffers }) => ({
         ...resource,
-        offers: resourceOffers.map(({ offer, indexes }) => ({
+        offers: resourceOffers.map(({ offer, index }) => ({
           id: offer.id,
           title: offer.title,
           billing_mode: offer.billing_mode,
           state_summary: offer.state_summary,
-          offer_refs: indexes.map((index) => offerReference(references, index, resource.id)),
+          offer_refs: [offerReference(references, index, resource.id)],
         })),
       }),
     );
     providerPricing.push(
-      ...boundedChunks(
-        storedResources,
-        (values, chunk) =>
-          websiteProviderPricingChunkSchema.parse({
-            schema_version: 3,
-            data_version: dataVersion,
-            provider_id: provider.id,
-            chunk,
-            ...(snapshot === undefined ? {} : { snapshot }),
-            resources: values,
-          }),
-        `Website provider pricing for ${provider.id}`,
+      ...groupChunks(storedResources, (values, chunk) =>
+        websiteProviderPricingChunkSchema.parse({
+          schema_version: 3,
+          data_version: dataVersion,
+          provider_id: provider.id,
+          chunk,
+          ...(snapshot === undefined ? {} : { snapshot }),
+          resources: values,
+        }),
       ),
     );
   }
@@ -435,55 +424,11 @@ function offerReference(
   return reference;
 }
 
-const offerRows = [
-  "selectors",
-  "states",
-  "rates",
-  "allowances",
-  "contributions",
-  "enrollment",
-  "settlement",
-  "unnormalized",
-] as const satisfies readonly (keyof WebsitePricingOffer)[];
-
-function websiteOfferFragments(offer: WebsitePricingOffer): WebsitePricingOffer[] {
-  const empty = (): WebsitePricingOffer => ({
-    ...offer,
-    selectors: [],
-    states: [],
-    rates: [],
-    allowances: [],
-    contributions: [],
-    enrollment: [],
-    settlement: [],
-    unnormalized_count: offer.unnormalized_count,
-    unnormalized: [],
-  });
-  const fragments: WebsitePricingOffer[] = [];
-  let current = empty();
-  let rowCount = 0;
-  for (const field of offerRows)
-    for (const row of offer[field]) {
-      const candidate = { ...current, [field]: [...current[field], row] };
-      if (
-        rowCount > 0 &&
-        Buffer.byteLength(JSON.stringify(candidate)) > WEBSITE_DETAIL_CHUNK_PAYLOAD_BYTES
-      ) {
-        fragments.push(current);
-        current = { ...empty(), [field]: [row] };
-        rowCount = 1;
-      } else {
-        current = candidate;
-        rowCount += 1;
-      }
-    }
-  return fragments.length === 0 && rowCount === 0 ? [offer] : [...fragments, current];
-}
-
-function boundedChunks<Value, Chunk>(
+// Keep nearby records together. The final serializer pages any oversized logical chunk,
+// including a single record or an envelope whose metadata exceeds the packing allowance.
+function groupChunks<Value, Chunk>(
   values: readonly Value[],
   makeChunk: (values: Value[], chunk: number) => Chunk,
-  label: string,
 ): Chunk[] {
   const chunks: Chunk[] = [];
   let current: Value[] = [];
@@ -491,12 +436,7 @@ function boundedChunks<Value, Chunk>(
 
   function emit(): void {
     if (current.length === 0) return;
-    const chunk = makeChunk(current, chunks.length);
-    if (Buffer.byteLength(JSON.stringify(chunk)) > WEBSITE_DETAIL_CHUNK_MAX_BYTES)
-      throw new Error(
-        `${label} chunk ${chunks.length} exceeds ${WEBSITE_DETAIL_CHUNK_MAX_BYTES} bytes`,
-      );
-    chunks.push(chunk);
+    chunks.push(makeChunk(current, chunks.length));
     current = [];
     payloadBytes = 0;
   }

@@ -299,16 +299,17 @@ source kind, permitted identity binding, and currentness semantics. This describ
 admissible; it is metadata about Kmodels' evidence boundary, not a provider price. Refresh summaries
 retain operational resolution coverage and reconciliation. Neither enters the UI packs.
 
-The website is built from five closed runtime payload families:
+The website uses five closed runtime payload families. Their
+[transport](website.md) can page any oversized document without splitting its
+commercial facts.
 
-- `/ui/catalog/index.json` contains only fields needed to render, search,
-  filter, and sort;
-- `/ui/catalog/pricing.json` contains build-time representative pricing and is
-  loaded concurrently with the catalog before the application mounts;
+- `/ui/catalog/index.json` identifies the snapshot, providers and ordered core chunks.
+- `/ui/catalog/chunks/<data_version>/<chunk>.json` pairs model rows with
+  build-time representative pricing for loading before the application mounts.
 - `/ui/details/<provider>/<chunk>.json` contains bounded deferred model facts
-  and references to their model-scoped offers;
+  and references to their model-scoped offers.
 - `/ui/offers/<provider>/<chunk>.json` contains bounded, exact-content-deduplicated
-  display-ready offers shared by model and provider-resource details;
+  display-ready offers shared by model and provider-resource details.
 - `/ui/providers/<provider>/pricing/<chunk>.json` contains bounded deferred
   standalone provider-resource metadata and grouped references to those offers.
 
@@ -318,10 +319,11 @@ explicit download links.
 
 The development server follows the same boundary. A UI request opens only the
 pre-generated UI pack; an explicit catalog or pricing download opens only the
-export pack. Neither path recovers the canonical pair, and every response is an
-already compressed byte slice. Production build performs streaming
-decompression directly to `dist/`, so the 100+ MB decoded pricing resource is
-never materialized in the build heap.
+export pack. Both paths serve precompressed slices or stream their decoded bytes.
+For [whole-export downloads](price-lookup.md#downloading-large-exports) the development
+server derives the manifest and binary pages lazily and invalidates them with the export pack.
+The production build streams both single-file outputs and bounded gzip pages from that
+same pack without constructing the full decoded pricing resource in memory.
 
 ## Scope
 

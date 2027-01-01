@@ -1,6 +1,7 @@
 import { modelLifecycles, modelReleaseStages, modelTasks } from "./catalog-vocabulary.ts";
 import { mapConcurrent } from "./concurrency.ts";
 import { WEBSITE_CORE_CHUNK_MAX_BYTES, websiteCoreChunkPath } from "./website-core.ts";
+import { readWebsiteChunk } from "./website-pages.ts";
 import type {
   WebsiteCatalog,
   WebsiteCatalogIndexModel,
@@ -37,14 +38,15 @@ const manifestKeys = new Set([
 const coreChunkKeys = new Set(["schema_version", "data_version", "chunk", "models", "pricing"]);
 
 export async function loadWebsiteCatalog(
-  readJson: (path: string) => Promise<unknown>,
+  readBytes: (path: string) => Promise<Uint8Array>,
 ): Promise<WebsiteCatalog> {
-  const encoder = new TextEncoder();
   async function read(path: string): Promise<Record<string, unknown>> {
-    const value = record(await readJson(path), "Website core asset");
-    if (encoder.encode(JSON.stringify(value)).byteLength > WEBSITE_CORE_CHUNK_MAX_BYTES)
-      throw new Error("Website core asset exceeds the chunk limit");
-    return value;
+    const value = await readWebsiteChunk(
+      await readBytes(path),
+      readBytes,
+      WEBSITE_CORE_CHUNK_MAX_BYTES,
+    );
+    return record(value, "Website core asset");
   }
   const manifest = await read("/ui/catalog/index.json");
   exactKeys(manifest, manifestKeys, "Website core manifest");

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { gunzipSync } from "node:zlib";
 import { compressedAsset } from "../src/catalog/asset-pack.ts";
-import { catalogJson } from "../src/catalog/endpoints.ts";
+import { catalogJson, websiteAssets } from "../src/catalog/endpoints.ts";
 import { baseModel } from "../src/catalog/model.ts";
 import type { CapabilityDetailGroup } from "../src/catalog/model-capability-details.ts";
 import type { LimitDetailGroup } from "../src/catalog/model-limit-details.ts";
@@ -20,7 +20,11 @@ import { sha256, stableJson } from "../src/catalog/io.ts";
 import { catalogSchema } from "../src/catalog/schema.ts";
 import { websitePublication } from "../src/catalog/website-data.ts";
 import { loadWebsiteModelDetail } from "../src/catalog/website-loader.ts";
-import { websiteDetailChunkSchema, type WebsiteModel } from "../src/catalog/website-schema.ts";
+import {
+  WEBSITE_DETAIL_CHUNK_MAX_BYTES,
+  websiteDetailChunkSchema,
+  type WebsiteModel,
+} from "../src/catalog/website-schema.ts";
 import { foundAuditFields } from "./website-audit-fields.ts";
 
 const at = "2026-11-17T00:00:00.000Z";
@@ -131,6 +135,26 @@ function chunk(details: LimitDetailGroup[] | undefined, version: string) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("versioned scoped limit website details", () => {
+  it("keeps an oversized model in its logical group through projection and loading", async () => {
+    const core = catalog([group]);
+    const record = core.models[0];
+    if (!record) throw new Error("Missing example model");
+    const description = "💡".repeat(WEBSITE_DETAIL_CHUNK_MAX_BYTES / 4);
+    record.description = description;
+    const version = "d1".repeat(32);
+    const assets = websiteAssets(core, emptyPricingCatalog(), version);
+    expect(assets.filter(({ fileName }) => fileName.startsWith("ui/pages/"))).toHaveLength(2);
+    vi.stubGlobal("fetch", async (url: string) => {
+      const path = new URL(url, "https://example.test").pathname;
+      const asset = assets.find(({ fileName }) => `/${fileName}` === path);
+      if (!asset) throw new Error(`Unknown asset ${path}`);
+      return new Response(asset.source);
+    });
+    const detail = await loadWebsiteModelDetail(version, model);
+    expect(detail.description === description).toBe(true);
+    expect(detail.limit_details?.[0]?.statements).toEqual(group.statements);
+  });
+
   it("projects and loads a mixed v12 and v7 publication without publishing claim evidence", async () => {
     const capability: CapabilityDetailGroup = {
       source_ref: group.source_ref,

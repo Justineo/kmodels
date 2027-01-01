@@ -15,6 +15,8 @@ import {
   websiteOfferChunkSchema,
 } from "../src/catalog/website-schema.ts";
 import { restoreInferencePrices } from "../src/catalog/website-inference-storage.ts";
+import { readWebsiteChunk } from "../src/catalog/website-pages.ts";
+import { WEBSITE_DETAIL_CHUNK_MAX_BYTES } from "../src/catalog/website-core.ts";
 import {
   pricingPerformanceFixture,
   type PricingPerformanceCase,
@@ -39,11 +41,17 @@ let server: Awaited<ReturnType<typeof preview>> | undefined;
 
 async function catalogCases(): Promise<{ version: string; cases: PricingPerformanceCase[] }> {
   const published = await readPublishedAssetProfile("ui");
-  const read = (path: string): unknown => {
+  const readBytes = (path: string) => {
     const bytes = readCompressedProfileAsset(published, path);
     if (bytes === undefined) throw new Error(`Missing published asset ${path}`);
-    return JSON.parse(gunzipSync(bytes).toString("utf8"));
+    return gunzipSync(bytes, { maxOutputLength: WEBSITE_DETAIL_CHUNK_MAX_BYTES });
   };
+  const read = (path: string) =>
+    readWebsiteChunk(
+      readBytes(path),
+      async (part) => readBytes(part),
+      WEBSITE_DETAIL_CHUNK_MAX_BYTES,
+    );
   const offerChunks = new Map<string, ReturnType<typeof websiteOfferChunkSchema.parse>>();
   const ranked = new Map<
     string,
@@ -56,7 +64,12 @@ async function catalogCases(): Promise<{ version: string; cases: PricingPerforma
   >();
   for (const asset of published.manifest.assets) {
     if (!asset.file_name.startsWith("ui/details/")) continue;
-    const chunk = websiteDetailChunkSchema.parse(read(`/${asset.file_name}`));
+    const chunk = websiteDetailChunkSchema.parse(await read(`/${asset.file_name}`));
+    if (
+      chunk.data_version !== published.manifest.data_version ||
+      asset.file_name !== `ui/details/${chunk.provider_id}/${chunk.chunk}.json`
+    )
+      throw new Error(`Model detail does not match ${asset.file_name}`);
     for (const detail of chunk.details) {
       for (const price of restoreInferencePrices(detail.inference_prices ?? [])) {
         const claims = price.matching?.offers.flatMap((offer) => offer.selection ?? []) ?? [];
@@ -81,24 +94,30 @@ async function catalogCases(): Promise<{ version: string; cases: PricingPerforma
       }
     }
   }
-  const cases = [...ranked.values()]
+  const cases: PricingPerformanceCase[] = [];
+  for (const { subject, provider, references } of [...ranked.values()]
     .sort((a, b) => b.score - a.score || a.subject.name.localeCompare(b.subject.name))
-    .slice(0, 5)
-    .map(({ subject, provider, references }) => ({
-      ...subject,
-      offers: references.map(([chunk, index]) => {
-        const path = `/ui/offers/${provider}/${chunk}.json`;
-        let decoded = offerChunks.get(path);
-        if (decoded === undefined) {
-          decoded = websiteOfferChunkSchema.parse(read(path));
-          offerChunks.set(path, decoded);
-        }
-        const offer = decoded.offers[index];
-        if (offer === undefined)
-          throw new Error(`Missing published offer ${provider}/${chunk}/${index}`);
-        return offer;
-      }),
-    }));
+    .slice(0, 5)) {
+    for (const [chunk, index] of references) {
+      const path = `/ui/offers/${provider}/${chunk}.json`;
+      let decoded = offerChunks.get(path);
+      if (decoded === undefined) {
+        decoded = websiteOfferChunkSchema.parse(await read(path));
+        if (
+          decoded.data_version !== published.manifest.data_version ||
+          decoded.provider_id !== provider ||
+          decoded.chunk !== chunk
+        )
+          throw new Error(`Offer chunk does not match ${path}`);
+        offerChunks.set(path, decoded);
+      }
+      const offer = decoded.offers[index];
+      if (offer === undefined)
+        throw new Error(`Missing published offer ${provider}/${chunk}/${index}`);
+      subject.offers.push(offer);
+    }
+    cases.push(subject);
+  }
   return { version: published.manifest.data_version, cases };
 }
 

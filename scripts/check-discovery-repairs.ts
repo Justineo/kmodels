@@ -29,7 +29,7 @@ import {
   type SourceRefreshAttempt,
 } from "../src/catalog/refresh-attempt.ts";
 import { contractFindings } from "../src/catalog/source-contract.ts";
-import { assetPackManifestSchema } from "../src/catalog/asset-pack.ts";
+import { readPublishedAssetProfile } from "../src/catalog/published-assets.ts";
 import { sha256 } from "../src/catalog/io.ts";
 import { validatePriceData } from "../src/pricing/validation.ts";
 import {
@@ -386,7 +386,7 @@ async function publication(
   const report = summary.parse(input);
   const unresolved = catalogRepairCandidates(input);
   let catalog: z.infer<typeof catalogProof> | undefined;
-  const pack = assetPackManifestSchema.parse(await json("data/export-assets.json"));
+  const { manifest: pack } = await readPublishedAssetProfile("exports");
   const state = fetchStateSchema.parse(await json("data/fetch-state.json"));
   const ledger = history ? incidentLedger.parse(await json(history)) : undefined;
   const recoveries = [];

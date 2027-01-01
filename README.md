@@ -10,6 +10,10 @@ Kmodels collects reviewed official sources into one versioned, static dataset. M
 
 Every profile is generated from the same validated catalog snapshot and carries its version and generation time.
 
+For complete pricing downloads, use [the pricing manifest](https://kmodels.void.app/pricing/manifest.json)
+and [verified pages](./docs/price-lookup.md#downloading-large-exports). A single large JSON response
+can end prematurely even after HTTP 200. Existing JSON paths and schemas remain available.
+
 | Profile          | Best for                                                                           | JSON                                                                                    |
 | ---------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | **IDs**          | Small provider → model ID lookup                                                   | [`catalog/ids.json`](https://kmodels.void.app/catalog/ids.json)                         |

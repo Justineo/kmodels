@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import type { AssetSource } from "../src/catalog/asset-pack.ts";
+import { packageWebsiteChunks } from "../src/catalog/website-chunk-writer.ts";
 import { WEBSITE_CORE_CHUNK_MAX_BYTES, websiteCoreAssets } from "../src/catalog/website-core.ts";
 import { loadWebsiteCatalog, parseWebsiteCatalog } from "../src/catalog/website-runtime.ts";
 import type {
@@ -56,10 +57,10 @@ function input(count: number) {
 }
 
 function reader(assets: AssetSource[]) {
-  return async (path: string): Promise<unknown> => {
+  return async (path: string) => {
     const asset = assets.find(({ fileName }) => `/${fileName}` === path);
     if (asset === undefined) throw new Error(`Missing asset ${path}`);
-    return JSON.parse(asset.source);
+    return Buffer.from(asset.source);
   };
 }
 
@@ -96,7 +97,7 @@ describe("website core chunks", () => {
     expect(await loadWebsiteCatalog(reader(assets))).toEqual(parseWebsiteCatalog(catalog, pricing));
   });
 
-  it("accepts the exact byte ceiling and rejects an indivisible oversized row", () => {
+  it("keeps exact-fit rows inline and pages overflow without changing the row", async () => {
     const { catalog, pricing } = input(1);
     const row = catalog.models[0];
     const asset = websiteCoreAssets(catalog, pricing)[1];
@@ -110,7 +111,29 @@ describe("website core chunks", () => {
       WEBSITE_CORE_CHUNK_MAX_BYTES,
     );
     row[3] += "x";
-    expect(() => websiteCoreAssets(catalog, pricing)).toThrow("row exceeds");
+    const assets = packageWebsiteChunks(
+      websiteCoreAssets(catalog, pricing),
+      WEBSITE_CORE_CHUNK_MAX_BYTES,
+    );
+    expect(assets).toHaveLength(4);
+    expect(await loadWebsiteCatalog(reader(assets))).toEqual(parseWebsiteCatalog(catalog, pricing));
+  });
+
+  it("preserves oversized provider metadata and adjacent oversized rows with shared prices", async () => {
+    const { catalog, pricing } = input(4);
+    const [provider] = catalog.providers;
+    const [, second, third] = catalog.models;
+    if (!provider || !second || !third) throw new Error("Missing fixture");
+    provider.name = "😀".repeat(50_000);
+    second[3] = third[3] = "模型".repeat(100_000);
+    const assets = packageWebsiteChunks(
+      websiteCoreAssets(catalog, pricing),
+      WEBSITE_CORE_CHUNK_MAX_BYTES,
+    );
+    for (const { source } of assets)
+      expect(Buffer.byteLength(source)).toBeLessThanOrEqual(WEBSITE_CORE_CHUNK_MAX_BYTES);
+    expect(await loadWebsiteCatalog(reader(assets))).toEqual(parseWebsiteCatalog(catalog, pricing));
+    await expect(loadWebsiteCatalog(reader(assets.slice(0, -1)))).rejects.toThrow("Missing asset");
   });
 
   it("supports an empty catalog without requesting chunks", async () => {
@@ -162,10 +185,11 @@ describe("website core chunks", () => {
     const read = reader(assets);
     await expect(
       loadWebsiteCatalog(async (path) => {
-        const value = await read(path);
-        if (!path.includes("/chunks/")) return value;
+        const bytes = await read(path);
+        if (!path.includes("/chunks/")) return bytes;
+        const value: unknown = JSON.parse(bytes.toString());
         if (value === null || typeof value !== "object") throw new Error("Invalid fixture");
-        return { ...value, ...change };
+        return Buffer.from(JSON.stringify({ ...value, ...change }));
       }),
     ).rejects.toThrow();
   });

@@ -285,8 +285,12 @@ export async function writePricingCompilationSnapshot(
   snapshot: PricingCompilationSnapshot,
   path = pricingCompilationPath,
 ): Promise<void> {
+  await atomicWrite(path, encodePricingCompilationSnapshot(snapshot));
+}
+
+export function encodePricingCompilationSnapshot(snapshot: PricingCompilationSnapshot): Buffer {
   const parsed = pricingCompilationSnapshotSchema.parse(snapshot);
-  await atomicWrite(path, gzipSync(canonicalJsonBytes(parsed)));
+  return gzipSync(canonicalJsonBytes(parsed));
 }
 
 export async function compilePricingSnapshot(

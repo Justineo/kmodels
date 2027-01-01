@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createReadStream } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -8,8 +9,20 @@ import { prepareInferencePriceLookup } from "../src/pricing/inference.ts";
 import { inferencePriceMappingSchema } from "../src/pricing/inference-schema.ts";
 import { indexValidatedPriceData } from "../src/pricing/snapshot.ts";
 import { validatePriceData } from "../src/pricing/validation.ts";
+import { pricingDownloads, verifyBody, verifyPages } from "./verify-pricing-delivery.ts";
+import { readPublishedAssetProfile } from "../src/catalog/published-assets.ts";
 
 const directory = join(import.meta.dirname, "../dist/pricing/lookup");
+const { manifest } = await readPublishedAssetProfile("exports");
+for (const download of pricingDownloads(manifest)) {
+  const { entry } = download;
+  await verifyBody(entry, createReadStream(join(directory, "../..", entry.file_name)), "identity");
+  await verifyPages(
+    download,
+    async (path) => new Response(await readFile(join(directory, "../..", path))),
+  );
+}
+
 async function readJson(file: string): Promise<unknown> {
   return JSON.parse(await readFile(join(directory, file), "utf8"));
 }

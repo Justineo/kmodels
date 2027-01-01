@@ -15,6 +15,8 @@ import { mapConcurrent } from "./concurrency.ts";
 import { catalogPairId } from "./pair-identity.ts";
 import { inferencePricingPath } from "./inference-pricing.ts";
 import { defaultProjectionPaths, type ProjectionPaths } from "./projection-paths.ts";
+import { generatePricingPages } from "./pricing-pages.ts";
+import { atomicWrite } from "./io.ts";
 
 export interface PublishedAssetProfile {
   manifest: AssetPackManifest;
@@ -71,6 +73,9 @@ export async function materializePublishedAssets(
   await Promise.all([...directories].map((directory) => mkdir(directory, { recursive: true })));
   await mapConcurrent(tasks, 4, ({ pack, entry }) =>
     materializeEntry(pack, entry, outputDirectory),
+  );
+  await generatePricingPages(published.exports, (path, bytes) =>
+    atomicWrite(join(outputDirectory, path), bytes),
   );
 }
 

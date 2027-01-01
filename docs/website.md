@@ -106,9 +106,11 @@ known sibling rates visible and limit warnings to the applicable pricing context
 Describe the catalog's missing evidence without claiming the provider has not published a price.
 Historical `Unpublished cache read` notes render as **Cache read** with an explicit catalog gap.
 A conflict warning states that no single rate is available for the affected contexts. Group visible
-conflicting quotes by billing meter in collapsed disclosures; count those groups in the notes summary
-and show the quote count on each group. Expanding a group preserves every displayed quote, its
-amount, and its applicability. Non-conflict notes remain individually visible. This presentation
+conflicting quotes by billing meter in collapsed disclosures. Count those groups in the notes summary
+and show the quote count on each group. Format scopes and mount all competing quotes only while
+both Pricing notes and the meter are open. Closing Pricing notes removes their rows while retaining
+the expanded meters for reopening. Single quotes and non-conflict notes remain individually visible.
+This presentation
 does not resolve conflicts, alter canonical evidence, or merge the quotes into a selected price.
 
 - The site is a full-width, full-height precision workspace, not a centered marketing page.
@@ -520,12 +522,11 @@ does not resolve conflicts, alter canonical evidence, or merge the quotes into a
   Load `/ui/catalog/chunks/<data_version>/<chunk>.json` with at most four concurrent
   requests and await all chunks before mounting. Core table data never has a
   deferred loading state.
-  Split deterministically at model-row boundaries using the serialized UTF-8
-  size, capped at 128 KiB per chunk (including its envelope and dictionaries).
+  Group model rows deterministically using the serialized UTF-8 size,
+  targeting 128 KiB including the envelope and dictionaries.
   Each chunk keeps model rows and their representative prices together, with
-  local status and price-cell dictionaries. Inventory growth creates more chunks;
-  there is no fixed aggregate-size target or growth warning. An indivisible row
-  or manifest exceeding the chunk ceiling is a publication error.
+  local status and price-cell dictionaries. Inventory growth creates more chunks.
+  The same paging rule handles an oversized row or catalog manifest.
   Verify each chunk's version, ordinal and row count, the complete pricing/model
   correspondence, and model uniqueness before mounting. Completion order cannot
   change row order. Versioned chunk URLs prevent mixing cached snapshots.
@@ -546,19 +547,18 @@ does not resolve conflicts, alter canonical evidence, or merge the quotes into a
   expansion, or scrolling changes that window. Collapsed group children and
   models outside the window remain request-on-open. Opening an inspector reuses
   completed or in-flight work. Detail assets are
-  provider-scoped, deterministic chunks capped at 2 MiB uncompressed; large
+  provider-scoped, deterministic groups targeting 2 MiB uncompressed. Large
   providers may own several numbered chunks. Model pricing refers to exact
   provider-local offers in `/ui/offers/<provider>/<chunk>.json` instead of
   copying the same display-ready offer into every applicable model. A detail
   chunk also shares its provider pricing snapshot across models. Standalone
-  provider resources use the same offer dictionary. Offer chunks use the same
-  bound and are requested only for a selected or window-preloaded model.
+  provider resources use the same offer dictionary. Load offers for selected or
+  window-preloaded models and expanded provider resources.
   Model details share identical inference-matching tariffs across a model's
   request IDs while retaining each ID's own fixed selectors. The loader restores
   those references before use; the transport version participates in `data_version`.
   Local condition dictionaries, variant tuples, and shared selector options preserve the same
-  matching input. Inventory and pricing coverage growth can add chunks. The
-  2 MiB ceiling applies to each requested chunk.
+  matching input. Inventory and pricing coverage growth can add chunks.
   The writer emits strict schema 12 for chunks containing scoped limit or capability statements
   or inference price mappings. Statements retain their applicability, and inference prices retain
   their matching inputs. The projection keeps claim owners, evidence and mapping URLs in canonical
@@ -569,12 +569,34 @@ does not resolve conflicts, alter canonical evidence, or merge the quotes into a
   details after either path. Failed preloads stay silent and are evicted so an
   explicit open can retry.
 - Provider pricing projections remain at `/ui/providers/<provider>/pricing/<chunk>.json`,
-  in deterministic whole-resource chunks capped at 2 MiB uncompressed. The model-browser
+  in deterministic groups of whole resources. The model browser
   loads them on demand through the shared other-charges disclosure in model pricing. Resources retain
-  lightweight offer summaries and grouped offer references for data consumers.
+  lightweight offer summaries. New summaries reference one complete offer.
+  The loader also understands the ordered row fragments of older summaries.
   Provider projections retain the complete unnormalized-fact count but include
   at most 20 display-safe preview rows per offer; the canonical pricing audit
   remains the complete download.
+- Bound each decoded HTTP response to 128 KiB for the catalog and 2 MiB for
+  deferred data. A logical document that fits remains inline JSON. Otherwise
+  its usual URL serves a flat `utf8-pages-v1` descriptor with the total byte
+  count, SHA-256 and an ordered list of page hashes. Each
+  `/ui/pages/<sha256>.txt` contains the original serialized bytes up to a UTF-8
+  character boundary. Equal pages share one file. This works even for one
+  oversized field, row, offer or header. The existing 128 MiB decoded UI
+  input budget still applies to each logical document. At most 1,025 hashes
+  are needed even at the smaller page size, so the descriptor itself fits.
+  An asset-pack index that outgrows its 1 MiB JSON member uses a schema 2
+  root listing lengths and SHA-256 hashes of bounded index pages appended to
+  the pack. Verify pages and reconstruct the ordered index before checking
+  paths, contiguous offsets and compressed digests across the full payload.
+  Smaller indexes retain schema 1 and identical bytes. Index pages count
+  towards the existing 16 MiB UI or 32 MiB export pack budget. Reject a
+  pack that exceeds capacity before publishing the pair.
+  The browser bounds fan-out before fetching, streams at most four UI requests
+  concurrently with a 30-second deadline per active transfer, checks each page
+  and the complete ordered byte length and hash,
+  then parses and validates the original document. A bad page rejects the
+  entire affected request. No rows are stripped to meet a transport budget.
 - The model inspector shows published publisher, license, model-size/context-range labels,
   languages, upstream ID, access and framework under Model information. Deployment configurations
   are a separate disclosure with a profile selector, package/Region identity, default and supported

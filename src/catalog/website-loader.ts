@@ -10,6 +10,8 @@ import {
   WEBSITE_SELECTOR_KINDS,
 } from "./website-core.ts";
 import { restoreInferencePrices } from "./website-inference-storage.ts";
+import { fetchWebsiteBytes, readWebsiteChunk } from "./website-pages.ts";
+import { isDigest } from "./download-bytes.ts";
 import type {
   WebsiteDetailChunk,
   WebsiteModel,
@@ -33,7 +35,6 @@ const MAX_MODEL_DETAILS = 128;
 const MAX_OFFER_CHUNKS = 48;
 const MAX_PROVIDER_PRICING_CHUNKS = 24;
 
-const hashPattern = /^[0-9a-f]{64}$/;
 const validModalities = new Set<string>(modalities);
 const validDeliveryModes = new Set<string>(deliveryModes);
 const validModelScopes = new Set<string>(modelScopes);
@@ -44,7 +45,6 @@ const parsedDetailChunks = new Map<string, Promise<Map<string, WebsiteStoredMode
 const modelDetails = new Map<string, Promise<WebsiteModelDetail>>();
 const offerChunks = new Map<string, Promise<WebsiteOfferChunk>>();
 const providerPricingChunks = new Map<string, Promise<WebsiteProviderPricingDetail>>();
-const textEncoder = new TextEncoder();
 
 function setBounded<T>(cache: Map<string, T>, key: string, value: T, maxEntries: number): void {
   if (cache.has(key)) cache.delete(key);
@@ -82,10 +82,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
-}
-
-function isHash(value: unknown): value is string {
-  return typeof value === "string" && hashPattern.test(value);
 }
 
 function isNonNegativeInteger(value: unknown): value is number {
@@ -292,7 +288,7 @@ function assertScopedRow(row: unknown, label: string): asserts row is Record<str
 function assertPricingOffer(offer: unknown): void {
   if (
     !isRecord(offer) ||
-    !isHash(offer.id) ||
+    !isDigest(offer.id) ||
     !isNonEmptyString(offer.title) ||
     typeof offer.group !== "string" ||
     !validOfferGroups.has(offer.group) ||
@@ -332,7 +328,7 @@ function assertPricingOffer(offer: unknown): void {
   for (const rate of offer.rates) {
     assertScopedRow(rate, "rate");
     if (
-      !isHash(rate.term_ref) ||
+      !isDigest(rate.term_ref) ||
       !isNonEmptyString(rate.label) ||
       !isNonEmptyString(rate.amount) ||
       !isNonEmptyString(rate.unit) ||
@@ -426,7 +422,7 @@ function assertProviderPricingChunk(
   for (const resource of value.resources) {
     if (
       !isRecord(resource) ||
-      !isHash(resource.id) ||
+      !isDigest(resource.id) ||
       !isNonEmptyString(resource.title) ||
       !isNonEmptyString(resource.kind) ||
       typeof resource.raw_only !== "boolean" ||
@@ -437,7 +433,7 @@ function assertProviderPricingChunk(
     for (const offer of resource.offers) {
       if (
         !isRecord(offer) ||
-        !isHash(offer.id) ||
+        !isDigest(offer.id) ||
         !isNonEmptyString(offer.title) ||
         !isNonEmptyString(offer.state_summary) ||
         !Array.isArray(offer.offer_refs) ||
@@ -462,17 +458,9 @@ function providerPricingUrl(dataVersion: string, providerId: string, chunk: numb
   return `/ui/providers/${encodeURIComponent(providerId)}/pricing/${chunk}.json?v=${encodeURIComponent(dataVersion)}`;
 }
 
-async function fetchJson(
-  url: string,
-  maxBytes?: number,
-  oversizeMessage?: string,
-): Promise<unknown> {
-  const response = await fetch(url, { headers: { Accept: "application/json" } });
-  if (!response.ok) throw new Error(`Website asset request failed with ${response.status}`);
-  const source = await response.text();
-  if (maxBytes !== undefined && textEncoder.encode(source).byteLength > maxBytes)
-    throw new Error(oversizeMessage ?? "Website asset exceeds the size limit");
-  return JSON.parse(source);
+async function fetchJson(url: string): Promise<unknown> {
+  const read = (path: string) => fetchWebsiteBytes(path, WEBSITE_DETAIL_CHUNK_MAX_BYTES);
+  return readWebsiteChunk(await read(url), read, WEBSITE_DETAIL_CHUNK_MAX_BYTES);
 }
 
 function parseDetailChunk(
@@ -481,11 +469,7 @@ function parseDetailChunk(
 ): Promise<Map<string, WebsiteStoredModelDetail>> {
   const key = `${dataVersion}/${target.providerId}/${target.chunk}`;
   return cachedRequest(parsedDetailChunks, key, MAX_DETAIL_CHUNKS, async () => {
-    const value = await fetchJson(
-      detailUrl(dataVersion, target),
-      WEBSITE_DETAIL_CHUNK_MAX_BYTES,
-      "Model detail chunk exceeds the size limit",
-    );
+    const value = await fetchJson(detailUrl(dataVersion, target));
     assertDetailChunk(value, dataVersion, target.providerId, target.chunk);
     const byModelRef = new Map<string, WebsiteStoredModelDetail>();
     for (const detail of value.details) {

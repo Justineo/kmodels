@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync, gunzipSync } from "node:zlib";
@@ -7,6 +7,7 @@ import { sha256 } from "../src/catalog/io.ts";
 import {
   downloadSnapshot,
   expiredAssets,
+  isHydratedSnapshot,
   packSnapshot,
   restoreSnapshot,
   snapshotFingerprint,
@@ -127,6 +128,33 @@ it("stages a candidate for independent checks without advancing the source point
       "does not match its pointer",
     );
     expect(await readFile(join(restored, "catalog.json"), "utf8")).toBe("candidate:catalog.json");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+it("refuses dirty members and local recovery pointers when reusing a hydrated snapshot", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "kmodels-retry-"));
+  try {
+    for (const name of snapshotFiles) await writeFile(join(directory, name), name);
+    const { archive, pointer } = await packSnapshot(directory, 1_794_010_000);
+    await restoreSnapshot(directory, pointer, archive);
+    expect(await isHydratedSnapshot(directory, pointer)).toBe(true);
+    const path = join(directory, "pricing-inputs.json.gz");
+    await writeFile(path, "x".repeat("pricing-inputs.json.gz".length));
+    expect(await isHydratedSnapshot(directory, pointer)).toBe(false);
+    await restoreSnapshot(directory, pointer, archive);
+    expect(await readFile(path, "utf8")).toBe("pricing-inputs.json.gz");
+    await rm(join(directory, "inference-pricing.json"));
+    expect(await isHydratedSnapshot(directory, pointer)).toBe(false);
+    await restoreSnapshot(directory, pointer, archive);
+    await mkdir(join(directory, ".catalog-state"));
+    await writeFile(join(directory, ".catalog-state/current.json"), "{}");
+    expect(await isHydratedSnapshot(directory, pointer)).toBe(false);
+    await restoreSnapshot(directory, pointer, archive);
+    expect(await isHydratedSnapshot(directory, pointer)).toBe(true);
+    await writeFile(join(directory, ".catalog-hydrated"), pointer.sha256);
+    expect(await isHydratedSnapshot(directory, pointer)).toBe(false);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

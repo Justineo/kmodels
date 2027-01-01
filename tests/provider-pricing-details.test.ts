@@ -387,7 +387,7 @@ describe("provider pricing details", () => {
     expect(selectable).not.toContain('class="exact-rate"');
   });
 
-  it("groups conflicting quotes by meter while preserving each amount and scope", async () => {
+  it("keeps closed conflicts grouped by meter and renders a filtered single quote", async () => {
     const offer = pricingOffer();
     offer.unnormalized = ["Input text", "Output text"].flatMap((label) =>
       [true, false].map((value) => ({
@@ -409,10 +409,7 @@ describe("provider pricing details", () => {
     const groups = html.match(/<details[^>]*class="pricing-note-group"[^>]*>/g);
     expect(groups).toHaveLength(2);
     expect(groups?.every((tag) => !tag.includes("open"))).toBe(true);
-    for (const note of offer.unnormalized)
-      for (const detail of note.details ?? []) expect(html).toContain(detail);
-    expect(html).toContain("Promotion");
-    expect(html).toContain("No promotion");
+    expect(load(html)(".pricing-note")).toHaveLength(0);
 
     const filtered = await renderComponent(PricingOfferBreakdown, {
       offer,
@@ -423,6 +420,14 @@ describe("provider pricing details", () => {
     expect(filtered).toContain("$1.20");
     expect(filtered).not.toContain("$2.40");
     expect(filtered).not.toContain("2 conflicting quotes");
+    for (const note of offer.unnormalized) {
+      const single = await renderComponent(PricingOfferBreakdown, {
+        offer,
+        matchedRows: [note.key],
+      });
+      for (const detail of note.details ?? []) expect(single).toContain(detail);
+      expect(single).toContain(note.key.endsWith(":true") ? "Promotion" : "No promotion");
+    }
   });
 
   it("keeps other incomplete pricing and informational notes distinct from price conflicts", async () => {

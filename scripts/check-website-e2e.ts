@@ -4,6 +4,10 @@ import { join, resolve } from "node:path";
 import { chromium, type Browser } from "playwright";
 import { preview } from "vite-plus";
 import { websiteDetailChunkSchema } from "../src/catalog/website-schema.ts";
+import { readWebsiteChunk } from "../src/catalog/website-pages.ts";
+import { WEBSITE_DETAIL_CHUNK_MAX_BYTES } from "../src/catalog/website-core.ts";
+import { readPublishedAssetProfile } from "../src/catalog/published-assets.ts";
+import { pricingDownloads, verifyPages } from "./verify-pricing-delivery.ts";
 
 const distDir = resolve("dist");
 
@@ -31,7 +35,13 @@ const rankedChunks = await Promise.all(
 );
 const largest = rankedChunks.sort((a, b) => b.size - a.size || a.path.localeCompare(b.path))[0];
 assert(largest, "Expected at least one built detail chunk");
-const details = websiteDetailChunkSchema.parse(JSON.parse(await readFile(largest.path, "utf8")));
+const details = websiteDetailChunkSchema.parse(
+  await readWebsiteChunk(
+    await readFile(largest.path),
+    (path) => readFile(join(distDir, path)),
+    WEBSITE_DETAIL_CHUNK_MAX_BYTES,
+  ),
+);
 const modelRef = details.details[0]?.model_ref;
 assert(modelRef, `Expected a model in ${largest.path}`);
 
@@ -45,6 +55,10 @@ let browser: Browser | undefined;
 try {
   const origin = server.resolvedUrls?.local[0];
   assert(origin, "Preview server did not report a local URL");
+  // A server can transparently decode files even when the bytes on disk are correct.
+  const { manifest } = await readPublishedAssetProfile("exports");
+  for (const download of pricingDownloads(manifest))
+    await verifyPages(download, (path) => fetch(new URL(path, origin)));
   browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();

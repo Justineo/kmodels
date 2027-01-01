@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { gunzipSync } from "node:zlib";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { createGunzip } from "node:zlib";
 import vue from "@vitejs/plugin-vue";
 import { defineConfig, type Plugin } from "vite-plus";
 import {
@@ -10,6 +12,8 @@ import {
   type PublishedAssetProfile,
 } from "./src/catalog/published-assets.ts";
 import { acceptsGzipEncoding } from "./src/catalog/http-encoding.ts";
+import { PRICING_MANIFEST_PATH } from "./src/catalog/pricing-download.ts";
+import { generatePricingPages } from "./src/catalog/pricing-pages.ts";
 import { defaultProjectionPaths } from "./src/catalog/projection-paths.ts";
 import { catalogUpdateUrl, type CatalogRevision } from "./src/catalog/update-link.ts";
 import { generatedDataTests } from "./tests/generated-data-tests.ts";
@@ -17,6 +21,7 @@ import { generatedDataTests } from "./tests/generated-data-tests.ts";
 const repositoryUrl = "https://github.com/Justineo/kmodels";
 let developmentUiAssets: Promise<PublishedAssetProfile> | undefined;
 let developmentExportAssets: Promise<PublishedAssetProfile> | undefined;
+let developmentPages: Promise<Map<string, Uint8Array>> | undefined;
 
 function gitOutput(arguments_: string[]): string | undefined {
   try {
@@ -53,13 +58,25 @@ function catalogRevision(): CatalogRevision {
 
 const updatedUrl = catalogUpdateUrl(repositoryUrl, catalogRevision());
 
-async function developmentAsset(path: string): Promise<Uint8Array | undefined> {
+async function pricingDownloads(profile: Promise<PublishedAssetProfile>) {
+  const pages = new Map<string, Uint8Array>();
+  await generatePricingPages(await profile, async (path, bytes) => {
+    pages.set(path, bytes);
+  });
+  return pages;
+}
+
+async function developmentAsset(path: string, download: boolean): Promise<Uint8Array | undefined> {
   if (path.startsWith("/ui/")) {
     developmentUiAssets ??= readPublishedAssetProfile("ui");
     return readCompressedProfileAsset(await developmentUiAssets, path);
   }
   if (!/^\/(?:catalog|pricing|providers)\//u.test(path)) return undefined;
   developmentExportAssets ??= readPublishedAssetProfile("exports");
+  if (download) {
+    developmentPages ??= pricingDownloads(developmentExportAssets);
+    return (await developmentPages).get(path);
+  }
   return readCompressedProfileAsset(await developmentExportAssets, path);
 }
 
@@ -86,7 +103,10 @@ function serveCatalog(): Plugin {
             reloadTimer = undefined;
           }, 50);
         }
-        if (profile === "exports") developmentExportAssets = undefined;
+        if (profile === "exports") {
+          developmentExportAssets = undefined;
+          developmentPages = undefined;
+        }
       }
 
       server.watcher.add([...assetProfiles.keys()]);
@@ -97,21 +117,38 @@ function serveCatalog(): Plugin {
       });
       server.middlewares.use((request, response, next) => {
         const path = new URL(request.url ?? "/", "http://localhost").pathname;
-        void developmentAsset(path)
-          .then((source) => {
+        const page = /^\/pricing\/pages\/[0-9a-f]{64}\.bin$/u.test(path);
+        const download = page || path === PRICING_MANIFEST_PATH;
+        void developmentAsset(path, download)
+          .then(async (source) => {
             if (source === undefined) {
+              if (download) {
+                response.writeHead(404).end();
+                return;
+              }
               next();
               return;
             }
             const acceptsGzip = acceptsGzipEncoding(request.headers["accept-encoding"]);
             response.statusCode = 200;
-            response.setHeader("Content-Type", "application/json; charset=utf-8");
+            response.setHeader(
+              "Content-Type",
+              page
+                ? "application/octet-stream"
+                : path.endsWith(".txt")
+                  ? "text/plain; charset=utf-8"
+                  : "application/json; charset=utf-8",
+            );
+            if (download) {
+              response.end(source);
+              return;
+            }
             response.setHeader("Vary", "Accept-Encoding");
             if (acceptsGzip) {
               response.setHeader("Content-Encoding", "gzip");
               response.end(source);
             } else {
-              response.end(gunzipSync(source));
+              await pipeline(Readable.from([source]), createGunzip(), response);
             }
           })
           .catch(next);

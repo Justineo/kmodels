@@ -21,6 +21,7 @@ import {
 import { loadWebsiteCatalog, parseWebsiteCatalog } from "../src/catalog/website-runtime.ts";
 import { loadWebsiteModelDetail } from "../src/catalog/website-loader.ts";
 import { WEBSITE_CORE_CHUNK_MAX_BYTES, websiteCoreAssets } from "../src/catalog/website-core.ts";
+import { packageWebsiteChunks } from "../src/catalog/website-chunk-writer.ts";
 import type { WebsiteModelDetail, WebsitePricingOffer } from "../src/catalog/website-schema.ts";
 import { generatedData } from "./generated-data-context.ts";
 import { foundAuditFields } from "./website-audit-fields.ts";
@@ -116,13 +117,16 @@ describe("website data", () => {
 
   it("publishes all core table data in bounded parallel chunks", async () => {
     const { catalog, publication, dataVersion } = await publicationData();
-    const coreAssets = websiteCoreAssets(publication.catalog, publication.pricing);
+    const coreAssets = packageWebsiteChunks(
+      websiteCoreAssets(publication.catalog, publication.pricing),
+      WEBSITE_CORE_CHUNK_MAX_BYTES,
+    );
     for (const asset of coreAssets)
       expect(Buffer.byteLength(asset.source)).toBeLessThanOrEqual(WEBSITE_CORE_CHUNK_MAX_BYTES);
     const loaded = await loadWebsiteCatalog(async (path) => {
       const asset = coreAssets.find(({ fileName }) => `/${fileName}` === path);
       if (asset === undefined) throw new Error(`Missing core asset ${path}`);
-      return JSON.parse(asset.source);
+      return Buffer.from(asset.source);
     });
     const runtimeCatalog = parseWebsiteCatalog(publication.catalog, publication.pricing);
     expect(loaded).toEqual(runtimeCatalog);
@@ -164,17 +168,6 @@ describe("website data", () => {
     const details = publication.details.flatMap((chunk) => chunk.details);
     expect(details).toHaveLength(catalog.models.length);
     expect(publication.details.length).toBeLessThanOrEqual(catalog.models.length);
-    expect(
-      Math.max(...publication.details.map((chunk) => Buffer.byteLength(JSON.stringify(chunk)))),
-    ).toBeLessThanOrEqual(WEBSITE_DETAIL_CHUNK_MAX_BYTES);
-    expect(
-      Math.max(...publication.offers.map((chunk) => Buffer.byteLength(JSON.stringify(chunk)))),
-    ).toBeLessThanOrEqual(WEBSITE_DETAIL_CHUNK_MAX_BYTES);
-    expect(
-      Math.max(
-        ...publication.providerPricing.map((chunk) => Buffer.byteLength(JSON.stringify(chunk))),
-      ),
-    ).toBeLessThanOrEqual(WEBSITE_DETAIL_CHUNK_MAX_BYTES);
     for (const provider of publication.catalog.providers) {
       const chunks = publication.providerPricing.filter(
         ({ provider_id }) => provider_id === provider.id,
@@ -388,7 +381,13 @@ describe("website data", () => {
     );
     expect(manifest.assets).toHaveLength(assetsByPath.size);
     for (const entry of manifest.assets) {
-      const source = gunzipSync(compressedAsset(pack, entry)).toString("utf8");
+      const decoded = gunzipSync(compressedAsset(pack, entry));
+      expect(decoded.byteLength, entry.file_name).toBeLessThanOrEqual(
+        entry.file_name.startsWith("ui/catalog/")
+          ? WEBSITE_CORE_CHUNK_MAX_BYTES
+          : WEBSITE_DETAIL_CHUNK_MAX_BYTES,
+      );
+      const source = decoded.toString("utf8");
       if (source !== assetsByPath.get(`/${entry.file_name}`))
         throw new Error(`Website projection differs at ${entry.file_name}`);
     }

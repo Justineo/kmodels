@@ -219,8 +219,10 @@ Status: implemented
   malformed shard prevents publication. Optional scoped inventories never become shard-level
   completeness requirements. Provider request bounds and manifest-order application are unchanged.
 - Collection preparation owns the old accepted pair and parsed replay inputs in a separate
-  asynchronous scope. After composition, validation, ID mapping and replay persistence finish,
-  only the prepared candidate, result catalog and summary pass to projection and atomic commit.
+  asynchronous scope. It validates and compresses the next replay input before projection.
+  Only that compressed input, fetch state, quarantine, prepared candidate and reporting data
+  cross the phase boundary. Replay, fetch and quarantine mirrors advance only after the catalog
+  pair commits. A projection failure must leave the accepted evidence available for retry.
   The shard CLI likewise does not retain its full batch while awaiting publication. This prevents
   obsolete price graphs and replay inputs from overlapping the website/export projection peak;
   caller-owned collection inputs remain unchanged. Worker, cache and admission limits are unchanged.
@@ -371,10 +373,10 @@ Status: implemented
   new collection writes only the array. Consumed-contract drift remains investigable on unchanged
   bytes, while a purely additive field is revisited when source content changes. Truncated evidence
   cannot establish that all unseen findings are harmless.
-- `KMODELS_REFRESH_REPORT_PATH` may name an ephemeral copy written before pair publication. CI uses
-  it for the job summary and retained artifact. This copy also carries provider wall-clock
-  durations for performance diagnosis. The committed summary is written only after the
-  catalog/pricing pair advances successfully and excludes nondeterministic timing data.
+- `KMODELS_REFRESH_REPORT_PATH` may name an ephemeral copy written after pair publication. CI uses
+  it for the job summary and retained artifact. Only this copy carries provider wall-clock
+  durations for performance diagnosis. Failed assembly emits a bounded diagnostic with its plan,
+  revision, pointer digest and error fingerprint. A diagnostic cannot authorize provider repair.
 
 ## Pricing
 
@@ -502,6 +504,11 @@ those mirrors are durable, superseded local snapshots are removed. GitHub retain
 seven days and preserves the current snapshot through an extended refresh outage.
 The checked-out pointer identifies the pair. `vp node scripts/catalog-snapshot.ts hydrate`
 verifies its archive and restores the ignored mirrors and local recovery baseline before use.
+Hydration can reuse a local baseline only when all member digests (including the presence or
+absence of optional inference data) still match the restored archive and there is no local
+accepted-pair pointer that could override it. An explicit archive always restores. Both shard
+collection and merge require this clean baseline, so an interrupted local commit cannot become
+the implicit input to a retry. After interruption, hydrate again against the original pointer.
 Both `vp run prepare:assets` and `vp run compile:pricing` read and validate those mirrors directly.
 `prepare:assets` regenerates
 projections, while `compile:pricing` checks the parsed input against the checked-out catalog,
@@ -513,11 +520,11 @@ safe pricing-only source record in the catalog; the next successful fresh
 provider publication prunes it.
 
 During development, Vite lazily opens only the requested UI or export pack and
-returns its compressed byte slice. It never parses `data/catalog.json` or
-decompresses `data/pricing.json.gz`. Production validates the two small
-manifests and compressed packs, verifies their shared pair identity, and
-stream-decompresses each entry into ignored `dist/`; it never reconstructs the
-canonical pricing object graph. The website loads only `/ui/` projections; the
+serves gzip slices or decoded streams. Production validates the two pack
+indexes and their shared pair identity, then streams each entry into ignored
+`dist/`. Both derive [paged exports](price-lookup.md#downloading-large-exports)
+from the export pack without parsing `data/catalog.json` or decompressing
+`data/pricing.json.gz`. The website loads only `/ui/` projections. The
 public catalog profiles and audit-rich canonical data remain available at the
 explicit `/catalog/` and `/pricing/` endpoints. Do not commit duplicate endpoint
 assets under `public/`.

@@ -6,7 +6,12 @@ import { catalogProvidersSchema } from "./publication-schema.ts";
 import type { PricingCatalog } from "./pricing-schema.ts";
 import type { Catalog, CatalogEnvelope } from "./schema.ts";
 import { websitePublication, type WebsitePublication } from "./website-data.ts";
-import { websiteCoreAssets } from "./website-core.ts";
+import {
+  WEBSITE_CORE_CHUNK_MAX_BYTES,
+  WEBSITE_DETAIL_CHUNK_MAX_BYTES,
+  websiteCoreAssets,
+} from "./website-core.ts";
+import { packageWebsiteChunks } from "./website-chunk-writer.ts";
 
 function catalogEnvelope(catalog: Catalog): CatalogEnvelope {
   const metadata = {
@@ -109,19 +114,25 @@ export function websiteAssets(
 }
 
 export function websitePublicationAssets(website: WebsitePublication): AssetSource[] {
-  return [
-    ...websiteCoreAssets(website.catalog, website.pricing),
-    ...website.details.map((detail) => ({
-      fileName: `ui/details/${detail.provider_id}/${detail.chunk}.json`,
-      source: JSON.stringify(detail),
-    })),
-    ...website.offers.map((offers) => ({
-      fileName: `ui/offers/${offers.provider_id}/${offers.chunk}.json`,
-      source: JSON.stringify(offers),
-    })),
-    ...website.providerPricing.map((detail) => ({
-      fileName: `ui/providers/${detail.provider_id}/pricing/${detail.chunk}.json`,
-      source: JSON.stringify(detail),
-    })),
-  ];
+  return packageWebsiteChunks(
+    [
+      ...websiteCoreAssets(website.catalog, website.pricing),
+      ...website.details.map((detail) => ({
+        fileName: `ui/details/${detail.provider_id}/${detail.chunk}.json`,
+        source: JSON.stringify(detail),
+      })),
+      ...website.offers.map((offers) => ({
+        fileName: `ui/offers/${offers.provider_id}/${offers.chunk}.json`,
+        source: JSON.stringify(offers),
+      })),
+      ...website.providerPricing.map((detail) => ({
+        fileName: `ui/providers/${detail.provider_id}/pricing/${detail.chunk}.json`,
+        source: JSON.stringify(detail),
+      })),
+    ],
+    (fileName) =>
+      fileName.startsWith("ui/catalog/")
+        ? WEBSITE_CORE_CHUNK_MAX_BYTES
+        : WEBSITE_DETAIL_CHUNK_MAX_BYTES,
+  );
 }

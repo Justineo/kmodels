@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { packageWebsiteChunks } from "../src/catalog/website-chunk-writer.ts";
 import { WEBSITE_DETAIL_CHUNK_MAX_BYTES } from "../src/catalog/website-schema.ts";
 import { storeInferencePrices } from "../src/catalog/website-inference-storage.ts";
 import {
@@ -203,6 +204,86 @@ describe("website detail loading", () => {
       async () => new Response(" ".repeat(WEBSITE_DETAIL_CHUNK_MAX_BYTES + 1)),
     );
     await expect(loadWebsiteModelDetail(version, model)).rejects.toThrow(/size limit/);
+  });
+
+  it("hydrates a paged model and resource without dropping or merging repeated facts", async () => {
+    const version = "b1".repeat(32);
+    const long = "💡".repeat(WEBSITE_DETAIL_CHUNK_MAX_BYTES / 4);
+    const offer = pricingOffer();
+    offer.title = long;
+    offer.unnormalized = ["row-1", "row-2"].map((key) => ({
+      key,
+      label: "Output",
+      reason: "Conflicting values",
+      impact: "base_price",
+      details: [long],
+    }));
+    offer.unnormalized_count = offer.unnormalized.length;
+    const detail = detailChunk(version, long);
+    detail.details = detail.details.map((d) => ({ ...d, pricing: { offer_refs: [[0, 0]] } }));
+    const resource = providerPricingChunk(version);
+    const summary = resource.resources[0]?.offers[0];
+    if (!summary) throw new Error("Missing provider offer");
+    summary.title = long;
+    const assets = packageWebsiteChunks(
+      [
+        { fileName: "ui/details/test/0.json", source: JSON.stringify(detail) },
+        { fileName: "ui/offers/test/0.json", source: JSON.stringify(offerChunk(version, [offer])) },
+        { fileName: "ui/providers/test/pricing/0.json", source: JSON.stringify(resource) },
+      ],
+      WEBSITE_DETAIL_CHUNK_MAX_BYTES,
+    );
+    const files = new Map(assets.map(({ fileName, source }) => [`/${fileName}`, source]));
+    const fetchMock = vi.fn(async (url: string) => {
+      const source = files.get(new URL(url, "https://example.test").pathname);
+      if (source === undefined) throw new Error(`Unknown asset ${url}`);
+      return new Response(source);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const [loaded, shared] = await Promise.all([
+      loadWebsiteModelDetail(version, model),
+      loadWebsiteProviderPricing(version, provider),
+    ]);
+    expect(loaded.description === long).toBe(true);
+    expect(loaded.pricing?.offers).toEqual([offer]);
+    const stored = shared.resources[0]?.offers[0];
+    if (!stored) throw new Error("Missing provider offer summary");
+    const requests = fetchMock.mock.calls.length;
+    await expect(loadWebsiteProviderPricingOffer(version, provider.id, stored)).resolves.toEqual(
+      offer,
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(requests);
+  });
+
+  it("rejects missing, damaged and cross-version pages and retries the affected chunk", async () => {
+    const version = "b2".repeat(32);
+    const files = new Map<string, string>();
+    const path = "ui/details/test/0.json";
+    function publish(dataVersion: string) {
+      const detail = detailChunk(dataVersion, "x".repeat(WEBSITE_DETAIL_CHUNK_MAX_BYTES));
+      for (const { fileName, source } of packageWebsiteChunks(
+        [{ fileName: path, source: JSON.stringify(detail) }],
+        WEBSITE_DETAIL_CHUNK_MAX_BYTES,
+      ))
+        files.set(`/${fileName}`, source);
+    }
+    let mode = "missing";
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url.startsWith("/ui/pages/")) {
+        if (mode === "missing") return new Response(null, { status: 404 });
+        if (mode === "damaged") return new Response("wrong");
+      }
+      return new Response(files.get(new URL(url, "https://example.test").pathname));
+    });
+    publish("b3".repeat(32));
+    await expect(loadWebsiteModelDetail(version, model)).rejects.toThrow("404");
+    mode = "damaged";
+    await expect(loadWebsiteModelDetail(version, model)).rejects.toThrow("Invalid website page");
+    mode = "ok";
+    await expect(loadWebsiteModelDetail(version, model)).rejects.toThrow("does not match");
+    publish(version);
+    const loaded = await loadWebsiteModelDetail(version, model);
+    expect(loaded.description?.length).toBe(WEBSITE_DETAIL_CHUNK_MAX_BYTES);
   });
   it("deduplicates in-flight requests and evicts failures for retry", async () => {
     const dataVersion = "a".repeat(64);

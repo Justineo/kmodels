@@ -19,6 +19,7 @@ on:
       - "public/**"
       - "scripts/catalog-snapshot.ts"
       - "scripts/check-price-assets.ts"
+      - "scripts/verify-pricing-delivery.ts"
       - "scripts/deployment-receipt.ts"
       - "scripts/audit-publication.ts"
       - "scripts/anthropic-price-contract.ts"
@@ -119,6 +120,11 @@ jobs:
       - name: Deploy
         id: publish
         run: bash scripts/deploy-void.sh
+
+      - name: Verify complete public pricing downloads before issuing a receipt
+        # Six transfers, each with two 90-second attempts and a 5-second backoff.
+        timeout-minutes: 20
+        run: vp node scripts/verify-pricing-delivery.ts
 
       - name: Record the successfully deployed catalog identity
         env:

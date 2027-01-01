@@ -329,18 +329,10 @@ const rateGroups = computed((): RateGroup[] => {
 const visibleAllowances = computed(() => matchingRows(displayOffer.value.allowances));
 const visibleContributions = computed(() => matchingRows(displayOffer.value.contributions));
 const visibleUnnormalized = computed(() =>
-  projectWebsitePricingNotes(displayOffer.value)
-    .filter(
-      ({ key, possible_scope }) =>
-        selectedRow(key) && (possible_scope === undefined || applies(possible_scope)),
-    )
-    .map((row) => ({
-      ...row,
-      scope:
-        row.possible_scope === undefined
-          ? qualifiedScope("Applicability not normalized", row.validity)
-          : scopeCopy(row.possible_scope, row.validity),
-    })),
+  projectWebsitePricingNotes(displayOffer.value).filter(
+    ({ key, possible_scope }) =>
+      selectedRow(key) && (possible_scope === undefined || applies(possible_scope)),
+  ),
 );
 const incompletePrices = computed(() => [
   ...new Map(
@@ -370,6 +362,31 @@ const pricingNoteGroups = computed(() => {
   }
   return [...groups.values()];
 });
+const notesOpen = ref(false);
+const expandedMeters = ref(new Set<string>());
+
+function toggleNotes(event: Event, meter?: string) {
+  const details = event.currentTarget;
+  if (!(details instanceof HTMLDetailsElement)) return;
+  if (meter === undefined) notesOpen.value = details.open;
+  else if (details.open) expandedMeters.value.add(meter);
+  else expandedMeters.value.delete(meter);
+}
+
+// Keep the summaries and native disclosure state, but only format and mount
+// the potentially thousands of conflicting quotes when their meter is visible.
+function noteRows(group: (typeof pricingNoteGroups.value)[number]) {
+  if (group.notes.length > 1 && (!notesOpen.value || !expandedMeters.value.has(group.key)))
+    return [];
+  return group.notes.map((row) => ({
+    ...row,
+    scope:
+      row.possible_scope === undefined
+        ? qualifiedScope("Applicability not normalized", row.validity)
+        : scopeCopy(row.possible_scope, row.validity),
+  }));
+}
+
 const hasImpliedNumericState = computed(
   () =>
     unfilteredOffer.value.rates.length > 0 &&
@@ -443,6 +460,8 @@ const conditionDescriptions = computed(() =>
 watch([() => props.offer.id, () => props.modelRef], () => {
   inputs.value = {};
   commercialChoices.value = [];
+  expandedMeters.value.clear();
+  notesOpen.value = false;
   viewingUpcoming.value = false;
   scheduleClockRefresh();
 });
@@ -814,7 +833,12 @@ function showNoteScope(scope: ScopeCopy): boolean {
       {{ description }}
     </p>
 
-    <details v-if="visibleUnnormalized.length > 0" class="pricing-disclosure">
+    <details
+      v-if="visibleUnnormalized.length > 0"
+      class="pricing-disclosure"
+      :open="notesOpen"
+      @toggle="toggleNotes($event)"
+    >
       <summary>
         <span><UiIcon name="chevron-right" />Pricing notes</span>
         <strong>{{ pricingNoteGroups.length }}</strong>
@@ -824,13 +848,14 @@ function showNoteScope(scope: ScopeCopy): boolean {
           v-for="group in pricingNoteGroups"
           :key="group.key"
           class="pricing-note-group"
-          :open="group.notes.length === 1"
+          :open="group.notes.length === 1 || expandedMeters.has(group.key)"
+          @toggle="group.notes.length > 1 && toggleNotes($event, group.key)"
         >
           <summary>
             <span><UiIcon name="chevron-right" /><strong>{{ group.label }}</strong></span>
             <small v-if="group.notes.length > 1">{{ group.notes.length }} conflicting quotes</small>
           </summary>
-          <div v-for="fact in group.notes" :key="fact.key" class="pricing-note">
+          <div v-for="fact in noteRows(group)" :key="fact.key" class="pricing-note">
             <small v-for="detail in fact.details ?? []" :key="detail">{{ detail }}</small>
             <small>{{ noteExplanation(fact.reason, fact.impact) }}</small>
             <small v-if="showNoteScope(fact.scope)">Applies when: {{ fact.scope.primary }}</small>

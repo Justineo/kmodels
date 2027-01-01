@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import * as canonicalValues from "../src/catalog/canonical-value.ts";
-import { decodeAssetPackManifest, validateAssetPack } from "../src/catalog/asset-pack.ts";
+import { decodeAssetPack } from "../src/catalog/asset-pack.ts";
 import {
   commitCatalogPair,
   prepareCatalogPair,
@@ -87,11 +87,13 @@ async function expectProjectionPair(paths: ProjectionPaths, pairId: string): Pro
     ["ui", paths.uiManifest, paths.uiPack],
     ["exports", paths.exportManifest, paths.exportPack],
   ] as const) {
-    const manifest = decodeAssetPackManifest(await readFile(manifestPath));
-    const pack = await readFile(packPath);
+    const { manifest } = decodeAssetPack(
+      profile,
+      await readFile(manifestPath),
+      await readFile(packPath),
+    );
     expect(manifest.profile).toBe(profile);
     expect(manifest.pair_id).toBe(pairId);
-    expect(() => validateAssetPack(manifest, pack)).not.toThrow();
   }
 }
 

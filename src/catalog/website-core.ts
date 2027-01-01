@@ -173,8 +173,8 @@ export function websiteCoreAssets(
     const statusCount = chunk.pricing.statuses.length;
     const cellCount = chunk.pricing.cells.length;
     append(index);
-    if (sourceBytes > WEBSITE_CORE_CHUNK_MAX_BYTES) {
-      if (chunk.models.length === 1) throw new Error("A website core row exceeds the chunk limit");
+    // Keep a large singleton intact for the byte-oriented transport layer.
+    if (sourceBytes > WEBSITE_CORE_CHUNK_MAX_BYTES && chunk.models.length > 1) {
       chunk.models.pop();
       chunk.pricing.pricing.pop();
       chunk.pricing.statuses.length = statusCount;
@@ -185,8 +185,6 @@ export function websiteCoreAssets(
       cellIndexes = new Map();
       sourceBytes = byteLength(chunk);
       append(index);
-      if (sourceBytes > WEBSITE_CORE_CHUNK_MAX_BYTES)
-        throw new Error("A website core row exceeds the chunk limit");
     }
   }
   if (chunk.models.length > 0) publish();
@@ -197,7 +195,5 @@ export function websiteCoreAssets(
     providers: catalog.providers,
     chunks: counts,
   });
-  if (encoder.encode(manifest).byteLength > WEBSITE_CORE_CHUNK_MAX_BYTES)
-    throw new Error("Website core manifest exceeds the chunk limit");
   return [{ fileName: "ui/catalog/index.json", source: manifest }, ...assets];
 }

@@ -7,6 +7,8 @@ import { collect } from "../src/catalog/collector.ts";
 import { atomicWrite, rootDirectory } from "../src/catalog/io.ts";
 import { parseIJson } from "../src/catalog/canonical-json.ts";
 import { canonicalJson } from "../src/catalog/canonical-value.ts";
+import { sourceErrorFingerprint, sourceErrorMessage } from "../src/catalog/source-failure.ts";
+import { isHydratedSnapshot } from "./catalog-snapshot.ts";
 import {
   assertCollectionBase,
   collectionPlanId,
@@ -36,6 +38,10 @@ async function main() {
   if (first === undefined) throw new Error("Collection requires a plan");
   const plan = parseCollectionPlan(parseIJson(await readFile(first), 65_536));
   assertCollectionBase(plan, revision, pointer);
+  if (!(await isHydratedSnapshot(data, parseIJson(pointer, 65_536))))
+    throw new Error(
+      "Collection requires the clean planned snapshot. Run catalog-snapshot.ts hydrate first.",
+    );
   if (command === "collect" && second !== undefined && third !== undefined) {
     const id = collectionShardIds.find((id) => id === second);
     if (id === undefined) throw new Error("Unknown collection shard");
@@ -56,11 +62,27 @@ async function main() {
       (count, shard) => count + shard.provider_ids.length,
       0,
     );
-    const catalog = await collect({
-      now: new Date(plan.observed_at),
-      loadCollected: () => readCollectionShards(resolve(second), plan),
-    });
-    console.log(`Assembled ${catalog.models.length} models from ${providerCount} providers`);
+    try {
+      const catalog = await collect({
+        now: new Date(plan.observed_at),
+        loadCollected: () => readCollectionShards(resolve(second), plan),
+      });
+      console.log(`Assembled ${catalog.models.length} models from ${providerCount} providers`);
+    } catch (error) {
+      // A failed assemble has no published provider outcomes and cannot authorize self-healing.
+      console.error(
+        JSON.stringify({
+          stage: "assemble",
+          revision,
+          plan_id: collectionPlanId(plan),
+          pointer_sha256: plan.snapshot_sha256,
+          observed_at: plan.observed_at,
+          fingerprint: sourceErrorFingerprint(error),
+          message: sourceErrorMessage(error),
+        }),
+      );
+      process.exitCode = 1;
+    }
     return;
   }
   throw new Error(
