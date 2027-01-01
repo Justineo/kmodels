@@ -24128,8 +24128,26 @@
       "evidence": "ceead1999a509d8b96240e0eede43bcc53dc52074bd15c34856e0a031ab2724d",
       "sample": "d64be49be69c5d28e7328a17e5ae016fcf5eaad76c7c4acb3dcb186457889f48",
       "reserved_usd": 0.09189,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.009708,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "databricks-gemini-4-neon",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "id_kind",
+          "observation": "The excerpt labels `databricks-gemini-4-neon` as the endpoint name and `system.ai.gemini-4-neon` as the model service name. It also says, “This model is available only through Unity Gateway. Use the model service name in your requests.” The export classifies the endpoint-named variant as `api_id`, which could lead users to send an identifier that the documented request path does not accept.",
+          "counterevidence": "First-party API documentation showing that Unity Gateway accepts `databricks-gemini-4-neon` for this exact variant, or a catalog schema definition establishing that `api_id` includes endpoint identifiers that are not valid request identifiers.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "databricks-gemini-4-neon",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "capabilities.tool_call",
+          "observation": "The excerpt explicitly describes Gemini 4 Neon as a model for “fast, token-efficient reasoning and tool calling” and identifies Unity Gateway as its only access path. The published description repeats the tool-calling claim, but the machine-readable capability is `unknown`, so consumers filtering for confirmed tool calling may omit the model.",
+          "counterevidence": "First-party function-calling documentation showing that Unity Gateway does not expose tool calling for this exact model, or that the claim applies only to a different API variant.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
