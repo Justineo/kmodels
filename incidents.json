@@ -24059,8 +24059,26 @@
       "evidence": "9242918884e3d0a45e1690b9410ad6388cf2eef33ec021c95a7f059ba07b4940",
       "sample": "ef1db037dce4bf24ad5d4d5f3fde3fc185ed66b4b882cc1df683043102983609",
       "reserved_usd": 0.098965,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.011371,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "gemini-4-carbon",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "limits.max_output_tokens",
+          "observation": "The official excerpt lists max output as “64K / 1M tokens,” but the export lists 32768. The published description independently acknowledges long decode up to 1M tokens, and the first-party documentation index distinguishes long decode from the 1M shared context window. A caller relying on the numeric field could reject output budgets supported in a documented mode.",
+          "counterevidence": "Endpoint- and mode-specific documentation showing that 32768 is the cap for the exact exported variant, while 64K and 1M apply only to other modes or scopes.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "gemini-4-carbon",
+          "source": "official.source_excerpt.truncated_preview",
+          "target": "modalities.input",
+          "observation": "The official excerpt lists “Documents (PDF, Office, OpenDocument),” while the export lists only text, image, audio, video, and PDF. Catalog consumers may treat Office and OpenDocument files as unsupported. The associated first-party excerpts do not establish whether those formats are accepted directly by the listed API endpoints.",
+          "counterevidence": "Documentation showing that Office and OpenDocument are supported only in AI Studio, through file conversion, or on an API surface outside the exported variant.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
