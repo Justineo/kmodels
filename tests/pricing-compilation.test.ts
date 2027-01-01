@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
@@ -15,8 +15,8 @@ import {
   capturePricingReplaySources,
   compilePricingSnapshot,
   createPricingCompilationSnapshot,
+  encodePricingCompilationSnapshot,
   readPricingCompilationSnapshot,
-  writePricingCompilationSnapshot,
   type PricingReplaySource,
 } from "../src/catalog/pricing-compilation.ts";
 import { prepareCatalogPair } from "../src/catalog/pricing-publication.ts";
@@ -992,7 +992,7 @@ describe("local canonical pricing compilation", () => {
     directories.push(directory);
     const path = join(directory, "pricing-inputs.json.gz");
 
-    await writePricingCompilationSnapshot(snapshot, path);
+    await writeFile(path, encodePricingCompilationSnapshot(snapshot));
 
     expect((await readFile(path)).subarray(0, 2)).toEqual(Buffer.from([0x1f, 0x8b]));
     expect(await readPricingCompilationSnapshot(current, path)).toEqual(snapshot);

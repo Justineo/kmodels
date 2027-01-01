@@ -12,15 +12,13 @@ import { validatePriceData } from "../src/pricing/validation.ts";
 import { pricingDownloads, verifyBody, verifyPages } from "./verify-pricing-delivery.ts";
 import { readPublishedAssetProfile } from "../src/catalog/published-assets.ts";
 
-const directory = join(import.meta.dirname, "../dist/pricing/lookup");
+const dist = join(import.meta.dirname, "../dist");
+const directory = join(dist, "pricing/lookup");
 const { manifest } = await readPublishedAssetProfile("exports");
 for (const download of pricingDownloads(manifest)) {
   const { entry } = download;
-  await verifyBody(entry, createReadStream(join(directory, "../..", entry.file_name)), "identity");
-  await verifyPages(
-    download,
-    async (path) => new Response(await readFile(join(directory, "../..", path))),
-  );
+  await verifyBody(entry, createReadStream(join(dist, entry.file_name)), "identity");
+  await verifyPages(download, async (path) => new Response(await readFile(join(dist, path))));
 }
 
 async function readJson(file: string): Promise<unknown> {

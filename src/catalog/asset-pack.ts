@@ -24,12 +24,16 @@ const assetEntrySchema = z.strictObject({
   gzip_sha256: hashSchema,
 });
 
+const packIdentity = {
+  profile: assetProfileSchema,
+  pair_id: hashSchema,
+  data_version: hashSchema,
+};
+
 const assetPackManifestSchema = z
   .strictObject({
     schema_version: z.literal(1),
-    profile: assetProfileSchema,
-    pair_id: hashSchema,
-    data_version: hashSchema,
+    ...packIdentity,
     assets: z.array(assetEntrySchema),
   })
   .superRefine(({ profile, assets }, context) => {
@@ -83,6 +87,11 @@ const PACK_MAX_BYTES: Record<AssetPackProfile, number> = {
   exports: 32 * 1024 * 1024,
 };
 
+// Asset hashes must not depend on zlib's host-specific gzip metadata.
+export function normalizeGzipHeader(chunk: Uint8Array): void {
+  chunk[GZIP_OS_OFFSET] = CANONICAL_GZIP_OS;
+}
+
 export async function createAssetPack(
   profile: AssetPackProfile,
   pairId: string,
@@ -112,8 +121,7 @@ export async function createAssetPack(
       sourceLength = sourceBytes.byteLength;
       sourceHash = sha256(sourceBytes);
     }
-    // Asset hashes must not depend on zlib's host-specific gzip metadata.
-    chunk[GZIP_OS_OFFSET] = CANONICAL_GZIP_OS;
+    normalizeGzipHeader(chunk);
     return {
       fileName,
       chunk,
@@ -195,9 +203,7 @@ async function compressChunks({ fileName, sourceChunks }: ChunkedAssetSource, ma
 // occupies the end of the pack, charged to that same pack's input budget.
 const pagedIndexSchema = z.strictObject({
   schema_version: z.literal(2),
-  profile: assetProfileSchema,
-  pair_id: hashSchema,
-  data_version: hashSchema,
+  ...packIdentity,
   pages: z
     .array(
       z.strictObject({
@@ -214,19 +220,20 @@ function encodeIndex(manifest: AssetPackManifest) {
   if (inline.byteLength <= ASSET_MANIFEST_MAX_BYTES) return { manifestBytes: inline, pages };
   const { assets, ...identity } = manifest;
   let start = 0;
-  let length = 2;
+  // Count the opening bracket, then one comma or closing bracket per entry.
+  let length = 1;
   for (const [index, entry] of assets.entries()) {
-    const bytes = canonicalJsonBytes(entry).byteLength;
-    if (bytes + 2 > ASSET_MANIFEST_MAX_BYTES)
+    const bytes = canonicalJsonBytes(entry).byteLength + 1;
+    if (bytes + 1 > ASSET_MANIFEST_MAX_BYTES)
       throw new Error(
         `${manifest.profile} asset manifest exceeds the index page size for one path`,
       );
-    if (length + bytes + (index === start ? 0 : 1) > ASSET_MANIFEST_MAX_BYTES) {
+    if (length + bytes > ASSET_MANIFEST_MAX_BYTES) {
       pages.push(canonicalJsonBytes(assets.slice(start, index)));
       start = index;
-      length = 2;
+      length = 1;
     }
-    length += bytes + (index === start ? 0 : 1);
+    length += bytes;
   }
   pages.push(canonicalJsonBytes(assets.slice(start)));
   const manifestBytes = canonicalJsonBytes({

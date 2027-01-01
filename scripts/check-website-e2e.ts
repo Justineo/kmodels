@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { chromium, type Browser } from "playwright";
 import { preview } from "vite-plus";
@@ -23,27 +23,57 @@ for (const file of jsAssets) {
   );
 }
 
-// Start with the first row of a large detail chunk to exercise deferred loading.
-const chunks = await readdir(join(distDir, "ui/details"), { recursive: true, withFileTypes: true });
-const rankedChunks = await Promise.all(
-  chunks
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
-    .map(async (entry) => {
-      const path = join(entry.parentPath, entry.name);
-      return { path, size: (await stat(path)).size };
-    }),
-);
-const largest = rankedChunks.sort((a, b) => b.size - a.size || a.path.localeCompare(b.path))[0];
-assert(largest, "Expected at least one built detail chunk");
-const details = websiteDetailChunkSchema.parse(
-  await readWebsiteChunk(
-    await readFile(largest.path),
-    (path) => readFile(join(distDir, path)),
-    WEBSITE_DETAIL_CHUNK_MAX_BYTES,
-  ),
-);
-const modelRef = details.details[0]?.model_ref;
-assert(modelRef, `Expected a model in ${largest.path}`);
+// A paged offer has a small descriptor and can be referenced by a small detail.
+// Exercise its actual consumer in addition to the largest inline detail.
+async function inspectorCases() {
+  const { manifest } = await readPublishedAssetProfile("ui");
+  const { assets } = manifest;
+  const hasPages = assets.some(({ file_name }) => file_name.startsWith("ui/pages/"));
+  const pages = new Map<string, string[]>();
+  async function read(file: string) {
+    const paths: string[] = [];
+    const chunk = await readWebsiteChunk(
+      await readFile(join(distDir, file)),
+      (path) => {
+        paths.push(path);
+        return readFile(join(distDir, path));
+      },
+      WEBSITE_DETAIL_CHUNK_MAX_BYTES,
+    );
+    if (paths.length) pages.set(file, paths);
+    return chunk;
+  }
+  if (hasPages) {
+    for (const { file_name } of assets) {
+      if (file_name.startsWith("ui/offers/")) await read(file_name);
+    }
+  }
+
+  const cases = new Map<string, string[]>();
+  const chunks = assets
+    .filter(({ file_name }) => file_name.startsWith("ui/details/"))
+    .sort((a, b) => b.source_length - a.source_length || a.file_name.localeCompare(b.file_name));
+  for (const { file_name } of chunks) {
+    const { provider_id, details } = websiteDetailChunkSchema.parse(await read(file_name));
+    const first = details[0];
+    assert(first, `Expected a model in ${file_name}`);
+    const detailPages = pages.get(file_name) ?? [];
+    if (!cases.size || (cases.size === 1 && detailPages.length))
+      cases.set(first.model_ref, detailPages);
+    if (!hasPages) break;
+    for (const detail of details) {
+      for (const [index] of detail.pricing?.offer_refs ?? []) {
+        const paths = pages.get(`ui/offers/${provider_id}/${index}.json`);
+        if (paths) {
+          cases.set(detail.model_ref, [...detailPages, ...paths]);
+          return cases;
+        }
+      }
+    }
+  }
+  assert(cases.size, "Expected at least one built detail chunk");
+  return cases;
+}
 
 const server = await preview({
   configFile: false,
@@ -98,11 +128,22 @@ try {
   await rows.first().waitFor({ state: "visible", timeout: 10_000 });
 
   const dialog = page.locator("dialog.details-dialog[open]");
-  await page.goto(`${origin}?m=${encodeURIComponent(modelRef)}`, { waitUntil: "domcontentloaded" });
-  await dialog.locator("#modalities-heading").waitFor({ state: "visible", timeout: 15_000 });
-  await dialog.locator("#pricing-heading").waitFor({ state: "visible" });
-  await page.keyboard.press("Escape");
-  await dialog.waitFor({ state: "hidden", timeout: 10_000 });
+  const loaded = new Set<string>();
+  page.on("response", (response) => {
+    if (response.status() === 200) loaded.add(new URL(response.url()).pathname);
+  });
+  for (const [modelRef, paths] of await inspectorCases()) {
+    loaded.clear();
+    await page.goto(`${origin}?m=${encodeURIComponent(modelRef)}`, {
+      waitUntil: "domcontentloaded",
+    });
+    await dialog.locator("#modalities-heading").waitFor({ state: "visible", timeout: 15_000 });
+    await dialog.locator("#pricing-heading").waitFor({ state: "visible" });
+    for (const path of paths) assert(loaded.has(path), `Missing page ${path} for ${modelRef}`);
+    if (paths.length) console.log(`Verified ${paths.length} deferred pages for ${modelRef}`);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden", timeout: 10_000 });
+  }
 
   assert.equal(consoleErrors.length, 0, `Unexpected console errors: ${consoleErrors.join("; ")}`);
   assert.equal(pageErrors.length, 0, `Unexpected page errors: ${pageErrors.join("; ")}`);

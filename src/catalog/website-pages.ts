@@ -20,7 +20,7 @@ const concurrency = 4;
 // so even the largest allowed input has a bounded fan-out and a small, flat manifest.
 export async function readWebsiteChunk(
   source: Uint8Array,
-  read: (path: string) => Promise<Uint8Array>,
+  read: (path: string) => Promise<Uint8Array<ArrayBuffer>>,
   maxBytes: number,
 ): Promise<unknown> {
   if (source.byteLength > maxBytes) throw new Error("Website chunk exceeds the size limit");
@@ -47,11 +47,7 @@ export async function readWebsiteChunk(
   const parts = new Map(
     await mapConcurrent([...new Set(pages)], concurrency, async (id) => {
       const part = await read(`/${websitePagePath(id)}`);
-      if (
-        part.byteLength === 0 ||
-        part.byteLength > maxBytes ||
-        (await digest(new Uint8Array(part))) !== id
-      )
+      if (part.byteLength === 0 || part.byteLength > maxBytes || (await digest(part)) !== id)
         throw new Error("Invalid website page");
       return [id, part] as const;
     }),
@@ -79,7 +75,7 @@ export async function fetchWebsiteBytes(
   url: string,
   maxBytes: number,
   init?: Pick<RequestInit, "cache">,
-): Promise<Uint8Array> {
+): Promise<Uint8Array<ArrayBuffer>> {
   if (active >= concurrency) await new Promise<void>((resolve) => waiting.push(resolve));
   else active++;
   try {

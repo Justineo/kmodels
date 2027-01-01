@@ -1,5 +1,6 @@
 import { modelLifecycles, modelReleaseStages, modelTasks } from "./catalog-vocabulary.ts";
 import { mapConcurrent } from "./concurrency.ts";
+import { isDigest } from "./download-bytes.ts";
 import { WEBSITE_CORE_CHUNK_MAX_BYTES, websiteCoreChunkPath } from "./website-core.ts";
 import { readWebsiteChunk } from "./website-pages.ts";
 import type {
@@ -8,7 +9,6 @@ import type {
   WebsitePricingSummary,
 } from "./website-schema.ts";
 
-const hashPattern = /^[0-9a-f]{64}$/;
 const modelDatePattern =
   /^(?:\d{4}|\d{4}-(?:0[1-9]|1[0-2])|\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))$/;
 const catalogKeys = new Set([
@@ -38,7 +38,7 @@ const manifestKeys = new Set([
 const coreChunkKeys = new Set(["schema_version", "data_version", "chunk", "models", "pricing"]);
 
 export async function loadWebsiteCatalog(
-  readBytes: (path: string) => Promise<Uint8Array>,
+  readBytes: (path: string) => Promise<Uint8Array<ArrayBuffer>>,
 ): Promise<WebsiteCatalog> {
   async function read(path: string): Promise<Record<string, unknown>> {
     const value = await readWebsiteChunk(
@@ -243,7 +243,7 @@ function parseWebsitePricing(value: unknown): {
     throw new Error("Unsupported website pricing schema");
   const schemaVersion = pricing.schema_version;
   const dataVersion = nonEmptyString(pricing.data_version, "pricing.data_version");
-  if (!hashPattern.test(dataVersion)) throw new Error("pricing.data_version must be a hash");
+  if (!isDigest(dataVersion)) throw new Error("pricing.data_version must be a hash");
   if (!Array.isArray(pricing.statuses)) throw new Error("pricing.statuses must be an array");
   if (!Array.isArray(pricing.cells)) throw new Error("pricing.cells must be an array");
   if (!Array.isArray(pricing.pricing)) throw new Error("pricing.pricing must be an array");
@@ -302,7 +302,7 @@ export function parseWebsiteCatalog(catalogValue: unknown, pricingValue: unknown
   exactKeys(catalog, catalogKeys, "catalog");
   if (catalog.schema_version !== 4) throw new Error("Unsupported website catalog schema");
   const dataVersion = nonEmptyString(catalog.data_version, "catalog.data_version");
-  if (!hashPattern.test(dataVersion)) throw new Error("catalog.data_version must be a hash");
+  if (!isDigest(dataVersion)) throw new Error("catalog.data_version must be a hash");
   if (!Array.isArray(catalog.providers)) throw new Error("catalog.providers must be an array");
   if (!Array.isArray(catalog.models)) throw new Error("catalog.models must be an array");
   const pricing = parseWebsitePricing(pricingValue);

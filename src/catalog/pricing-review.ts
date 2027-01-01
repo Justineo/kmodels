@@ -13,6 +13,7 @@ import { publishedValidityStatus } from "./pricing-time.ts";
 import { priceDataExport } from "./pricing-lookup-export.ts";
 import { compressedAsset, decodeAssetPack } from "./asset-pack.ts";
 import { loadWebsiteCatalog } from "./website-runtime.ts";
+import { WEBSITE_CORE_CHUNK_MAX_BYTES } from "./website-core.ts";
 import type { WebsitePricingSummary, WebsiteModel } from "./website-schema.ts";
 
 const columns = ["input", "cache", "output"] as const;
@@ -220,7 +221,9 @@ export async function overviewRows(directory: string, generatedAt?: string) {
   const catalog = await loadWebsiteCatalog(async (path) => {
     const asset = manifest.assets.find((a) => a.file_name === path.slice(1));
     if (!asset) throw Error("Missing catalog overview asset " + path);
-    return gunzipSync(compressedAsset(pack, asset));
+    return gunzipSync(compressedAsset(pack, asset), {
+      maxOutputLength: WEBSITE_CORE_CHUNK_MAX_BYTES,
+    });
   });
   return generatedAt && catalog.generated_at !== generatedAt ? [] : catalog.models;
 }

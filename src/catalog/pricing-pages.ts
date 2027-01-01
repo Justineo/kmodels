@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 import { promisify } from "node:util";
 import { createGunzip, gzip as compress } from "node:zlib";
-import { compressedAsset, type AssetPackEntry } from "./asset-pack.ts";
+import { compressedAsset, normalizeGzipHeader, type AssetPackEntry } from "./asset-pack.ts";
 import { sha256 } from "./io.ts";
 import { pricingLimits } from "./pricing-constants.ts";
 import {
@@ -63,7 +63,7 @@ export async function generatePricingPages(published: PublishedAssetProfile, emi
       const batch = await Promise.all(pending.map((bytes) => gzip(bytes)));
       pending.length = 0;
       for (const compressed of batch) {
-        compressed[9] = 3; // Match the host-independent gzip OS byte in asset-pack.ts.
+        normalizeGzipHeader(compressed);
         const id = sha256(compressed);
         pages.push(id);
         if (written.has(id)) continue;

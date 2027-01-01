@@ -1,4 +1,3 @@
-import { mapConcurrent } from "./concurrency.ts";
 import { boundedBytes, digest, isDigest } from "./download-bytes.ts";
 import { pricingLimits } from "./pricing-constants.ts";
 
@@ -106,12 +105,14 @@ export async function* readPricingExport(
   const concurrency = 4;
   for (let start = 0; start < entry.pages.length; start += concurrency) {
     const pages = entry.pages.slice(start, start + concurrency);
-    const decoded = await mapConcurrent(pages, concurrency, async (id) => {
-      const compressed = await download(read, pricingPagePath(id), PRICING_PAGE_BYTES + 65536);
-      if ((await digest(compressed)) !== id) throw new Error("Pricing page digest mismatch");
-      const body = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
-      return boundedBytes(body, PRICING_PAGE_BYTES, oversizeMessage);
-    });
+    const decoded = await Promise.all(
+      pages.map(async (id) => {
+        const compressed = await download(read, pricingPagePath(id), PRICING_PAGE_BYTES + 65536);
+        if ((await digest(compressed)) !== id) throw new Error("Pricing page digest mismatch");
+        const body = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
+        return boundedBytes(body, PRICING_PAGE_BYTES, oversizeMessage);
+      }),
+    );
     for (const [index, bytes] of decoded.entries()) {
       const remaining = entry.source_length - (start + index) * PRICING_PAGE_BYTES;
       if (bytes.byteLength !== Math.min(PRICING_PAGE_BYTES, remaining))

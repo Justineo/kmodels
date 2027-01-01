@@ -508,7 +508,9 @@ Hydration can reuse a local baseline only when all member digests (including the
 absence of optional inference data) still match the restored archive and there is no local
 accepted-pair pointer that could override it. An explicit archive always restores. Both shard
 collection and merge require this clean baseline, so an interrupted local commit cannot become
-the implicit input to a retry. After interruption, hydrate again against the original pointer.
+the implicit input to a retry. Direct collection writes the replay, fetch and quarantine
+mirrors after the pair commit, so an interruption can leave them behind the new pair.
+Before retrying either flow, hydrate again against the original pointer.
 Both `vp run prepare:assets` and `vp run compile:pricing` read and validate those mirrors directly.
 `prepare:assets` regenerates
 projections, while `compile:pricing` checks the parsed input against the checked-out catalog,

@@ -158,8 +158,12 @@ async function readPointer(path: string): Promise<Pointer> {
   return pointerSchema.parse(JSON.parse(await readFile(path, "utf8")));
 }
 
+function memberFingerprint(pointer: Pointer, hashes: (string | null)[]): string {
+  return sha256(JSON.stringify([pointer, hashes]));
+}
+
 function markerValue(pointer: Pointer, hashes: (string | null)[]): string {
-  return `${pointer.sha256}\n${sha256(JSON.stringify([pointer, hashes]))}`;
+  return `${pointer.sha256}\n${memberFingerprint(pointer, hashes)}`;
 }
 
 async function memberHashes(directory: string) {
@@ -190,7 +194,7 @@ export async function snapshotFingerprint(directory: string): Promise<string> {
     if (members[i] === null && name !== optionalFile)
       throw new Error(`Hydrated catalog snapshot is missing ${name}`);
   }
-  return sha256(JSON.stringify([pointer, members]));
+  return memberFingerprint(pointer, members);
 }
 
 export async function downloadSnapshot(pointer: Pointer): Promise<Buffer> {

@@ -7,7 +7,7 @@ import { captureInferencePriceSources } from "./inference-pricing-source.ts";
 import { compileInferencePriceMapping } from "./inference-pricing-compilation.ts";
 import { assertCanonicalJson, canonicalJsonBytes } from "./canonical-json.ts";
 import { compareUtf8, uniqueCanonicalValues } from "./canonical-value.ts";
-import { atomicWrite, rootDirectory } from "./io.ts";
+import { rootDirectory } from "./io.ts";
 import { manifests, type ProviderManifest } from "./manifests.ts";
 import {
   isPricingDependencySource,
@@ -279,13 +279,6 @@ export async function readStoredPricingCompilation(
   return pricingCompilationSnapshotSchema.parse(
     assertCanonicalJson(decoded, pricingLimits.pricingInputBytes),
   );
-}
-
-export async function writePricingCompilationSnapshot(
-  snapshot: PricingCompilationSnapshot,
-  path = pricingCompilationPath,
-): Promise<void> {
-  await atomicWrite(path, encodePricingCompilationSnapshot(snapshot));
 }
 
 export function encodePricingCompilationSnapshot(snapshot: PricingCompilationSnapshot): Buffer {
