@@ -67,13 +67,13 @@
         "3c71dc3ea15c83dda67878699aca10f55029118378dd24cebb7c0f72a50a16b4",
         "5f29c58aa41fc1f757099e5f0c09523100453561d062a0d9788a62272ca259fd"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2027-01-01T23:02:38.893Z",
       "run": "53214759914",
       "refresh": "53213325705",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "e58fc97bad07198a0890bd6e2b3a823332626f521cd042a9bde0659e5ec8c677",
         "5f29c58aa41fc1f757099e5f0c09523100453561d062a0d9788a62272ca259fd"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2027-01-01T23:02:38.893Z",
       "run": "53214759914",
       "refresh": "53213325705",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "d702557135ee3cbdd8c4db74259b4bd2a75297be449b8f7eeddf57f7aae840c5",
         "5f29c58aa41fc1f757099e5f0c09523100453561d062a0d9788a62272ca259fd"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2027-01-01T23:02:38.893Z",
       "run": "53214759914",
       "refresh": "53213325705",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -17742,9 +17742,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 52900271945. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 52900271945. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2027-01-01T23:02:38.893Z",
       "first_seen_at": "2026-12-31T04:03:07.493Z",
       "recurrences": 0,
-      "at": "2027-01-01T23:02:38.893Z",
       "run": "53214759914",
       "refresh": "53213325705",
       "refresh_attempt": 1,
@@ -17798,9 +17798,9 @@
       "blocker": "missing_evidence",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation), provider_validation(provider_quarantined)",
       "next": "Capture the missing reviewed input or provider context and replay it offline.",
+      "at": "2027-01-01T23:02:38.893Z",
       "first_seen_at": "2026-12-31T09:02:52.965Z",
       "recurrences": 0,
-      "at": "2027-01-01T23:02:38.893Z",
       "run": "53214759914",
       "refresh": "53213325705",
       "refresh_attempt": 1,
@@ -17829,9 +17829,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 53137005498. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 53137005498. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2027-01-01T23:02:38.893Z",
       "first_seen_at": "2026-12-31T09:02:52.965Z",
       "recurrences": 0,
-      "at": "2027-01-01T23:02:38.893Z",
       "run": "53214759914",
       "refresh": "53213325705",
       "refresh_attempt": 1,
@@ -24228,7 +24228,20 @@
           "target": "api_endpoints",
           "observation": "Meta's image-generation guide explicitly lists `/v1/responses` for `muse-image-1.0`, alongside `/v1/images/generations` and `/v1/images/edits`. The public variant lists only the two Images endpoints, so users may miss the documented Responses route for conversational editing.",
           "counterevidence": "A model-specific API reference showing that `/v1/responses` does not accept this exact model ID, or an explicit export rule that represents Responses support in another user-visible field for this variant, would refute the omission.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "53214759914",
+            "at": "2027-01-01T23:16:40.787Z",
+            "strategy": 3
+          },
+          "research": [
+            {
+              "key": "link-3ee4e1a03eb66cf652dd",
+              "url": "https://dev.meta.ai/docs/api-reference",
+              "hash": "32b560502ba34181c0d998e03a4b082f9751060678a82b8c380e6f06260f3148",
+              "excerpt": "API reference Meta Model API is an HTTP API served at https://api.meta.ai/v1 and authenticated with a bearer token. This reference documents each resource's request and response schema. For a task-oriented introduction, start with the Quickstart; to choose a request format, see Choosing an API. Base URL and authentication Base URLhttps://api.meta.ai/v1Auth headerAuthorization: Bearer $MODEL_API_KEYEnv varMODEL_API_KEY Create and manage keys in the Model API dashboard; see the Authentication guide for storage and rotation. Resources Responses: POST /v1/responses and related endpoints — server-managed, agentic generation with reasoning replay. OpenAI-compatible. Chat completions: POST /v1/chat/completions — the OpenAI-compatible messages-array endpoint. Messages: POST /v1/messages — the Anth"
+            }
+          ]
         },
         {
           "model_id": "sam-3.1",
@@ -24236,7 +24249,20 @@
           "target": "modalities.output",
           "observation": "The official row lists `Boxes and masks`, but the public variant exports an empty output modality list. Its `segmentation` task and description identify the operation without telling modality-based consumers what it returns.",
           "counterevidence": "A catalog schema that explicitly excludes boxes and masks from output modalities and defines an empty list as the correct representation for segmentation results would refute this field-level discrepancy.",
-          "decision": "needs_evidence"
+          "decision": "needs_evidence",
+          "followup": {
+            "run": "53214759914",
+            "at": "2027-01-01T23:16:40.787Z",
+            "strategy": 3
+          },
+          "research": [
+            {
+              "key": "link-ac3bc927581c3ee48942",
+              "url": "https://dev.meta.ai/docs/cookbook/alert-fatigue-copilot.md",
+              "hash": "826907be9b4830ad3eaa6313a1787b60759f294a35cbb98e04ba3adcec4de802",
+              "excerpt": "ents to itself. The core rule of the loop: each turn the model reads context, reasons, emits strict JSON, writes state files, and decides whether the task is done. `validate_alert_output.py` is the oracle for whether that JSON matches the schema. *Screenshots and captured output throughout are from an actual run; because the model is non-deterministic, your results may differ.* ## When does the CLI use alert triage? - Completing triage takes more than one turn — the model probes, then chats, then self-assesses. - It has to read structured data, extract patterns, and then decide what to propose. - An objective JSON schema defines \"done\" for each step, so the harness can tell when a turn succeeded. ## The alert triage contract ``` ┌────────────────────────────────────────────────────────┐ │ "
+            }
+          ]
         }
       ]
     }
