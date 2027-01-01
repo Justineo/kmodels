@@ -24219,8 +24219,26 @@
       "evidence": "a7a834c680ca2f7c4d377ecc9b28eaa4e0b24006479319e41862cc56f20bf0bc",
       "sample": "d5a446aad5bbc78eb5472e2e8fae6707806a37eae1dbacc3b67e07d137184883",
       "reserved_usd": 0.099275,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.010161,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "muse-image-1.0",
+          "source": "documents.link-f9aa7d8e93215e06d656.excerpt",
+          "target": "api_endpoints",
+          "observation": "Meta's image-generation guide explicitly lists `/v1/responses` for `muse-image-1.0`, alongside `/v1/images/generations` and `/v1/images/edits`. The public variant lists only the two Images endpoints, so users may miss the documented Responses route for conversational editing.",
+          "counterevidence": "A model-specific API reference showing that `/v1/responses` does not accept this exact model ID, or an explicit export rule that represents Responses support in another user-visible field for this variant, would refute the omission.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "sam-3.1",
+          "source": "official.Output",
+          "target": "modalities.output",
+          "observation": "The official row lists `Boxes and masks`, but the public variant exports an empty output modality list. Its `segmentation` task and description identify the operation without telling modality-based consumers what it returns.",
+          "counterevidence": "A catalog schema that explicitly excludes boxes and masks from output modalities and defines an empty list as the correct representation for segmentation results would refute this field-level discrepancy.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
