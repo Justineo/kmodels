@@ -26308,8 +26308,18 @@
       "evidence": "aafa88bdb944859880f1d3296daf0139ed9b27fd1c253958ef4f94c2d75622ab",
       "sample": "06afe06c398ee86d362f52ba8c2f172fc0e94984433f08bc87d464a7ceca365a",
       "reserved_usd": 0.06554,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.00385,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "nvidia/ai-synthetic-video-detector",
+          "source": "id",
+          "target": "tasks",
+          "observation": "The native ID names an AI synthetic video detector, but the public variant lists \"video_generation\" as its only task. Detection and generation are different functions; this classification could surface the model in generator searches and exclude it from detector searches.",
+          "counterevidence": "First-party documentation or an endpoint specification showing that this exact API variant generates video would support the published task despite the detector name. No associated documents were supplied.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
