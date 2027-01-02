@@ -24276,8 +24276,26 @@
       "evidence": "12136dd56397a27fc4f5d12490dfeaca34c40f700bdcaa9359801e2fe16d1673",
       "sample": "a3015e0fd125b4e6d8e52557925684c27c4f217310af19d07344295f68ca1606",
       "reserved_usd": 0.097745,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.010696,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+          "source": "documents.1.excerpt",
+          "target": "capabilities.fine_tuning",
+          "observation": "The first-party page identifies the exact model path and says DeepSeek V4.1 Flash 1017 can be customized with user data using LoRA. The export marks fine_tuning as \"unknown\", so users filtering for fine-tunable models may miss this variant.",
+          "counterevidence": "An explicit Fireworks scope rule showing that the LoRA offering belongs only to a separate deployment product excluded from this global-catalog capability field would refute the finding.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "accounts/fireworks/models/deepseek-v4p1-flash-1214",
+          "source": "documents.2.excerpt",
+          "target": "capabilities.fine_tuning",
+          "observation": "The first-party page identifies the exact model path and says DeepSeek V4.1 Flash 1214 can be customized with user data using LoRA. The export marks fine_tuning as \"unknown\", so users filtering for fine-tunable models may miss this variant.",
+          "counterevidence": "An explicit Fireworks scope rule showing that the LoRA offering belongs only to a separate deployment product excluded from this global-catalog capability field would refute the finding.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
