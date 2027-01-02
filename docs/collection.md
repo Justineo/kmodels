@@ -523,7 +523,7 @@ provider publication prunes it.
 
 During development, Vite lazily opens only the requested UI or export pack and
 serves gzip slices or decoded streams. Production validates the two pack
-indexes and their shared pair identity, then streams each entry into ignored
+indexes and their shared pair identity, then streams public assets into ignored
 `dist/`. Both derive [paged exports](price-lookup.md#downloading-large-exports)
 from the export pack without parsing `data/catalog.json` or decompressing
 `data/pricing.json.gz`. The website loads only `/ui/` projections. The
@@ -531,8 +531,9 @@ public catalog profiles and audit-rich canonical data remain available at the
 explicit `/catalog/` and `/pricing/` endpoints. Do not commit duplicate endpoint
 assets under `public/`.
 
-The export pack also contains `/pricing/lookup/index.json`, complete provider partitions under
-`/pricing/lookup/providers/`, and `/pricing/lookup/coverage.json`. These are generated from
+The complete audit and lookup entries are private inputs to paging. Public assets also
+include complete provider partitions under `/pricing/lookup/providers/` and
+`/pricing/lookup/coverage.json`. These are generated from
 the same accepted pair before publication and carry its identity and provider freshness. The
 [unit-price package](price-lookup.md) receives those exports from its caller; collection does
 not insert data into the npm package.

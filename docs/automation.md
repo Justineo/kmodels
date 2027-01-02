@@ -59,15 +59,10 @@ Status: implemented
   `vp node scripts/deployment-receipt.ts` to upload a 30-day `catalog-deployment-<run>-attempt-<n>`
   artifact recording `run_id`, `run_attempt`, `revision`, `snapshot_sha256`, `deployed_at`,
   and the generated timestamp and core catalog version of that snapshot.
-- Keep the two legacy pricing JSON responses out of Void's shared static cache through
-  `public/_headers`. Void's [static dispatch](https://github.com/voidzero-dev/void/blob/98f3772559e1484fbbf2f87116194b2756630e39/platform/packages/dispatch/src/index.ts#L1877-L1897)
-  applies the rules before deciding whether to clone a large stream into the cache.
-  Client-facing cache headers may be rewritten afterwards. Keep ordinary requests, including
-  gzip, working without requiring a Range header. Static binary [pricing pages](price-lookup.md#downloading-large-exports)
-  remain eligible for caching.
-- `vp node scripts/verify-pricing-delivery.ts` consumes both page sequences pinned to the
-  checked-out export pack and requests the two legacy URLs with identity and gzip negotiation.
-  It checks HTTP 200, complete streams including gzip trailers, decoded lengths and SHA-256.
+- `vp node scripts/verify-pricing-delivery.ts` consumes both [paged pricing exports](price-lookup.md#downloading-large-exports)
+  pinned to the checked-out export pack. It checks HTTP 200, page hashes, decoded lengths
+  and the complete SHA-256 of each export. Whole pricing files stay inside the pack so the
+  host only has to serve bounded pages for these exports.
   The check retries the affected transfer once for propagation. A delivery failure after upload
   blocks the receipt and fails the job. It cannot undo a live upload or authorize a provider
   repair. Inspect the deployed revision and compare each response to its matching pack before

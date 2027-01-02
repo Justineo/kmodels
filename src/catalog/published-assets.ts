@@ -15,7 +15,7 @@ import { mapConcurrent } from "./concurrency.ts";
 import { catalogPairId } from "./pair-identity.ts";
 import { inferencePricingPath } from "./inference-pricing.ts";
 import { defaultProjectionPaths, type ProjectionPaths } from "./projection-paths.ts";
-import { generatePricingPages } from "./pricing-pages.ts";
+import { generatePricingPages, isPagedPricingFile, pagedPricingFiles } from "./pricing-pages.ts";
 import { atomicWrite } from "./io.ts";
 
 export interface PublishedAssetProfile {
@@ -65,7 +65,9 @@ export async function materializePublishedAssets(
   outputDirectory: string,
 ): Promise<void> {
   const tasks = [published.ui, published.exports].flatMap((source) =>
-    source.manifest.assets.map((entry) => ({ pack: source.pack, entry })),
+    source.manifest.assets
+      .filter((entry) => !isPagedPricingFile(entry.file_name))
+      .map((entry) => ({ pack: source.pack, entry })),
   );
   const directories = new Set(
     tasks.map(({ entry }) => dirname(join(outputDirectory, entry.file_name))),
@@ -89,7 +91,7 @@ function validateExportIdentity(manifest: AssetPackManifest): void {
   if (manifest.data_version !== manifest.pair_id)
     throw new Error("Export assets have an invalid data version");
   const catalog = requiredEntry(manifest, "catalog/index.json");
-  const pricing = requiredEntry(manifest, "pricing/index.json");
+  const pricing = requiredEntry(manifest, pagedPricingFiles.audit);
   const inference = manifest.assets.find(({ file_name }) => file_name === inferencePricingPath);
   const pairId = catalogPairId({
     catalog_asset_sha256: catalog.source_sha256,

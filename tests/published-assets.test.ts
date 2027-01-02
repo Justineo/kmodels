@@ -1,7 +1,9 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { text } from "node:stream/consumers";
 import { afterEach, describe, expect, it } from "vite-plus/test";
+import { readPricingExport } from "../src/catalog/pricing-download.ts";
 import { prepareCatalogPair } from "../src/catalog/pricing-publication.ts";
 import type { PricingCatalog } from "../src/catalog/pricing-schema.ts";
 import type { ProjectionPaths } from "../src/catalog/projection-paths.ts";
@@ -89,9 +91,14 @@ describe("published projection assets", () => {
     expect(await readFile(join(output, "catalog/index.json"), "utf8")).toBe(
       candidate.catalogAssetSource,
     );
-    expect(await readFile(join(output, "pricing/index.json"), "utf8")).toBe(
-      candidate.pricingAssetSource,
+    for (const file of ["pricing/index.json", "pricing/lookup/index.json"])
+      await expect(readFile(join(output, file))).rejects.toMatchObject({ code: "ENOENT" });
+    const pages = readPricingExport(
+      "audit",
+      async (path) => new Response(await readFile(join(output, path))),
+      candidate.pairId,
     );
+    expect(await text(pages)).toBe(candidate.pricingAssetSource);
     expect(JSON.parse(await readFile(join(output, "ui/catalog/index.json"), "utf8"))).toMatchObject(
       {
         data_version: projections.ui.manifest.data_version,

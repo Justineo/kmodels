@@ -688,10 +688,10 @@ does not resolve conflicts, alter canonical evidence, or merge the quotes into a
 - `/catalog/models.json`, `/catalog/summary.json`, `/catalog/ids.json`,
   `/catalog/identifiers.json`, the
   audit-rich `/catalog/index.json`, provider-scoped profiles, and
-  `/pricing/index.json` remain explicit public downloads documented in the
-  repository, not application dependencies. Build validates both compressed
-  packs and their shared pair identity, then stream-materializes their entries
-  into `dist/` without loading canonical catalog or pricing objects. Revalidate
+  [paged pricing exports](price-lookup.md#downloading-large-exports) are available
+  independently of the application. Build validates both compressed packs and their
+  shared pair identity, then streams public assets into `dist/` without loading
+  canonical catalog or pricing objects. Revalidate
   browser caches for UI requests.
 
 ## Visual system

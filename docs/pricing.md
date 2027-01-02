@@ -42,9 +42,9 @@ The authoritative durable assets are:
 - `data/catalog.json`: providers, models, sources, coverage, and diagnostics;
 - `data/pricing.json.gz`: the gzip-compressed, content-bound canonical pricing envelope.
 
-They advance as one accepted pair. The canonical pricing endpoint is
-`/pricing/index.json`; catalog publication profiles are defined in
-[Catalog semantics](catalog.md).
+They advance as one accepted pair. Download the canonical pricing envelope through
+[`exports.audit`](price-lookup.md#downloading-large-exports). See [Catalog semantics](catalog.md)
+for catalog publication profiles.
 
 Pair publication also refreshes the derived UI and export packs described in
 [Collection](collection.md). They are delivery artifacts, not canonical pricing
@@ -322,8 +322,8 @@ pre-generated UI pack; an explicit catalog or pricing download opens only the
 export pack. Both paths serve precompressed slices or stream their decoded bytes.
 For [whole-export downloads](price-lookup.md#downloading-large-exports) the development
 server derives the manifest and binary pages lazily and invalidates them with the export pack.
-The production build streams both single-file outputs and bounded gzip pages from that
-same pack without constructing the full decoded pricing resource in memory.
+The production build streams both whole exports into bounded gzip pages from that same
+pack without constructing the full decoded pricing resource in memory.
 
 ## Scope
 

@@ -11,8 +11,8 @@ Kmodels collects reviewed official sources into one versioned, static dataset. M
 Every profile is generated from the same validated catalog snapshot and carries its version and generation time.
 
 For complete pricing downloads, use [the pricing manifest](https://kmodels.void.app/pricing/manifest.json)
-and [verified pages](./docs/price-lookup.md#downloading-large-exports). A single large JSON response
-can end prematurely even after HTTP 200. Existing JSON paths and schemas remain available.
+and [verified pages](./docs/price-lookup.md#downloading-large-exports). Each page can be
+verified and retried independently. Use a provider partition when querying a single provider.
 
 | Profile          | Best for                                                                           | JSON                                                                                    |
 | ---------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -21,8 +21,8 @@ can end prematurely even after HTTP 200. Existing JSON paths and schemas remain 
 | **Models**       | Default semantic catalog, grouped by provider and model ID with every version      | [`catalog/models.json`](https://kmodels.void.app/catalog/models.json)                   |
 | **Full catalog** | Audit-rich model, source, coverage, warning, and provenance data                   | [`catalog/index.json`](https://kmodels.void.app/catalog/index.json)                     |
 | **Providers**    | Provider metadata and provider-scoped coverage                                     | [`providers/index.json`](https://kmodels.void.app/providers/index.json)                 |
-| **Pricing**      | Canonical price books, conditions, validity, and source observations               | [`pricing/index.json`](https://kmodels.void.app/pricing/index.json)                     |
-| **Unit prices**  | Complete provider partitions for the [portable price lookup](docs/price-lookup.md) | [`pricing/lookup/index.json`](https://kmodels.void.app/pricing/lookup/index.json)       |
+| **Pricing**      | Canonical price books, conditions, validity, and source observations               | [`exports.audit`](https://kmodels.void.app/pricing/manifest.json)                       |
+| **Unit prices**  | Complete provider partitions for the [portable price lookup](docs/price-lookup.md) | [`exports.lookup`](https://kmodels.void.app/pricing/manifest.json)                      |
 | **Coverage**     | Unit-price coverage by offer, operation, and term                                  | [`pricing/lookup/coverage.json`](https://kmodels.void.app/pricing/lookup/coverage.json) |
 
 Provider-specific exports are available at:

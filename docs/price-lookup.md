@@ -20,12 +20,12 @@ referenced by zero-based `applicability_id` / `possible_scope_id` indexes, and e
 its reviewed commercial `selection` claims directly. Lookup results hydrate interned
 applicabilities back onto returned candidate offers and terms.
 
-- `/pricing/lookup/index.json` contains all complete provider partitions.
+- The `lookup` export in `/pricing/manifest.json` contains all complete provider partitions.
 - `/pricing/lookup/providers/{provider}.json` contains one complete provider partition.
 - `/pricing/lookup/coverage.json` inventories rates, conditions, raw evidence and freshness.
 - `/pricing/inference.json` binds literal model IDs to the same price snapshot.
 
-The audit envelope `/pricing/index.json` is a different schema. It preserves full observations and
+The `audit` export uses a different schema. It preserves full observations and
 provider-owned price-basis accounting metadata (`charge_binding`, `selector_sources`). Portable
 exports omit retired accounting/unused fields and preserve evidence references, exact rates,
 commercial selection claims, interned scopes, validity and relationships. Known unit prices remain
@@ -39,13 +39,13 @@ select the billing period.
 
 ## Downloading large exports
 
-Use [the pricing manifest](https://kmodels.void.app/pricing/manifest.json) to read an entire export
-through hosts that truncate large responses. The existing single-file paths retain their formats.
-The build derives pages from the same verified export pack, so this also works when building an
-older accepted snapshot. No pricing observation, selection or condition changes during paging.
+Both whole exports are available exclusively through
+[the pricing manifest](https://kmodels.void.app/pricing/manifest.json). The build streams pages
+from the verified export pack. Each download reconstructs the exact JSON bytes of its source
+without requiring the host to serve a single large response.
 
 Manifest schema 1 binds `pair_id` to the accepted catalog and provides `exports.audit` for
-`/pricing/index.json` and `exports.lookup` for `/pricing/lookup/index.json` when lookup data exists.
+the canonical envelope and `exports.lookup` for the complete portable snapshot.
 Read the manifest once per snapshot. Each descriptor contains the decoded `source_length` in bytes,
 decoded `source_sha256`, ordered `pages` and an `id`. The ID is the lowercase SHA-256 of the UTF-8
 encoding of `JSON.stringify([pair_id, kind, source_length, source_sha256, pages])`, with

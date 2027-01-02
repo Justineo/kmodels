@@ -13,7 +13,7 @@ import {
 } from "./src/catalog/published-assets.ts";
 import { acceptsGzipEncoding } from "./src/catalog/http-encoding.ts";
 import { PRICING_MANIFEST_PATH } from "./src/catalog/pricing-download.ts";
-import { generatePricingPages } from "./src/catalog/pricing-pages.ts";
+import { generatePricingPages, isPagedPricingFile } from "./src/catalog/pricing-pages.ts";
 import { defaultProjectionPaths } from "./src/catalog/projection-paths.ts";
 import { catalogUpdateUrl, type CatalogRevision } from "./src/catalog/update-link.ts";
 import { generatedDataTests } from "./tests/generated-data-tests.ts";
@@ -117,6 +117,10 @@ function serveCatalog(): Plugin {
       });
       server.middlewares.use((request, response, next) => {
         const path = new URL(request.url ?? "/", "http://localhost").pathname;
+        if (isPagedPricingFile(path.slice(1))) {
+          response.writeHead(404).end();
+          return;
+        }
         const page = /^\/pricing\/pages\/[0-9a-f]{64}\.bin$/u.test(path);
         const download = page || path === PRICING_MANIFEST_PATH;
         void developmentAsset(path, download)

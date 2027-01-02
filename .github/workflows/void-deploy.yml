@@ -121,9 +121,9 @@ jobs:
         id: publish
         run: bash scripts/deploy-void.sh
 
-      - name: Verify complete public pricing downloads before issuing a receipt
-        # Six transfers, each with two 90-second attempts and a 5-second backoff.
-        timeout-minutes: 20
+      - name: Verify both paged pricing exports before issuing a receipt
+        # Two exports, each with two 90-second attempts and a 5-second backoff.
+        timeout-minutes: 7
         run: vp node scripts/verify-pricing-delivery.ts
 
       - name: Record the successfully deployed catalog identity

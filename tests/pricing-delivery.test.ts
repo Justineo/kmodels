@@ -1,34 +1,30 @@
-import { readFile } from "node:fs/promises";
-import { Readable } from "node:stream";
-import { gzipSync } from "node:zlib";
 import { expect, it } from "vite-plus/test";
-import { pricingDownloads, verifyBody } from "../scripts/verify-pricing-delivery.ts";
+import { pricingDownloads, verifyPages } from "../scripts/verify-pricing-delivery.ts";
 import { createAssetPack } from "../src/catalog/asset-pack.ts";
+import { generatePricingPages } from "../src/catalog/pricing-pages.ts";
 
-it("opts the two legacy pricing streams out of shared static caching", async () => {
-  const rules = await readFile(new URL("../public/_headers", import.meta.url), "utf8");
-  for (const path of ["/pricing/index.json", "/pricing/lookup/index.json"])
-    expect(rules.split("\n\n").map((rule) => rule.trim())).toContain(
-      `${path}\n  Cache-Control: no-store\n  Vary: Accept-Encoding`,
-    );
-});
-
-it("requires complete legacy streams including the gzip footer and accepted digest", async () => {
-  const source = JSON.stringify({ name: "模型".repeat(1024) });
-  const { manifest } = await createAssetPack(
-    "exports",
-    "1".repeat(64),
-    "2".repeat(64),
-    ["pricing/index.json", "pricing/lookup/index.json"].map((fileName) => ({ fileName, source })),
-  );
-  const compressed = gzipSync(source);
-  for (const { entry } of pricingDownloads(manifest)) {
-    const verify = (bytes: Uint8Array) => verifyBody(entry, Readable.from([bytes]), "gzip");
-    await verifyBody(entry, Readable.from([Buffer.from(source)]), "identity");
-    await verify(compressed);
-    await expect(verify(compressed.subarray(0, -1))).rejects.toThrow();
-    await expect(verify(gzipSync(source.slice(0, -1)))).rejects.toThrow("Incomplete");
-    await expect(verify(gzipSync(source.replace("name", "rate")))).rejects.toThrow("mismatched");
-    await expect(verify(gzipSync(source + " "))).rejects.toThrow("Oversized");
-  }
+it("verifies only paged downloads and rejects a valid export from the wrong pack", async () => {
+  const pair = "1".repeat(64);
+  const pack = (source: string) =>
+    createAssetPack("exports", pair, pair, [
+      { fileName: "pricing/index.json", source },
+      { fileName: "pricing/lookup/index.json", source: "{}" },
+    ]);
+  const accepted = await pack('"模型"');
+  const files = new Map<string, Uint8Array>();
+  await generatePricingPages(accepted, async (path, bytes) => {
+    files.set(path, bytes);
+  });
+  const read = async (path: string) => {
+    expect(path).toMatch(/^\/pricing\/(manifest\.json|pages\/[a-f0-9]{64}\.bin)$/u);
+    const bytes = files.get(path);
+    return bytes ? new Response(new Uint8Array(bytes)) : new Response(null, { status: 404 });
+  };
+  const [audit, lookup] = pricingDownloads(accepted.manifest);
+  expect(await verifyPages(audit, read)).toBe(8);
+  expect(await verifyPages(lookup, read)).toBe(2);
+  const [different] = pricingDownloads((await pack('"不同"')).manifest);
+  await expect(verifyPages(different, read)).rejects.toThrow("expected export");
+  files.delete("/pricing/manifest.json");
+  await expect(verifyPages(audit, read)).rejects.toThrow("404");
 });

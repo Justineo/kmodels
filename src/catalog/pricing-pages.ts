@@ -18,6 +18,16 @@ import type { PublishedAssetProfile } from "./published-assets.ts";
 const gzip = promisify(compress);
 type Emit = (path: string, bytes: Uint8Array) => Promise<void>;
 
+// These are private pack entries. Only their verified pages are served over HTTP.
+export const pagedPricingFiles = {
+  audit: "pricing/index.json",
+  lookup: "pricing/lookup/index.json",
+} as const;
+
+export function isPagedPricingFile(fileName: string) {
+  return fileName === pagedPricingFiles.audit || fileName === pagedPricingFiles.lookup;
+}
+
 async function* pageBytes(pack: Uint8Array, entry: AssetPackEntry) {
   if (entry.source_length < 1 || entry.source_length > pricingLimits.pricingInputBytes)
     throw new Error(`Invalid pricing download length for ${entry.file_name}`);
@@ -84,8 +94,8 @@ export async function generatePricingPages(published: PublishedAssetProfile, emi
     return { ...result, id: sha256(pricingExportIdentity(pair_id, kind, result)) };
   }
 
-  const audit = assets.find(({ file_name }) => file_name === "pricing/index.json");
-  const lookup = assets.find(({ file_name }) => file_name === "pricing/lookup/index.json");
+  const audit = assets.find(({ file_name }) => file_name === pagedPricingFiles.audit);
+  const lookup = assets.find(({ file_name }) => file_name === pagedPricingFiles.lookup);
   if (!audit) throw new Error("Pricing export is missing");
   const exports = {
     audit: await descriptor("audit", audit),

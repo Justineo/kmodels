@@ -30,7 +30,7 @@ not establish that an adapter discovered or correctly interpreted a new source o
 
 The versioned `/pricing/lookup/coverage.json` export is the snapshot-specific inventory. It
 enumerates terms, operation predicates, condition dimensions, raw reasons, source references and freshness. An empty operation predicate does not
-assert support for every operation. The canonical `/pricing/index.json` retains the full evidence;
+assert support for every operation. The [audit export](price-lookup.md#downloading-large-exports) retains the full evidence and
 the core catalog independently retains model identity and lifecycle.
 
 Use these generated resources for counts and amounts. Provider guides in [the decision

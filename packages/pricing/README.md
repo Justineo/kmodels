@@ -27,9 +27,11 @@ evidence and freshness. Supply remaining conditions to narrow candidates. Query 
 independently when another group of tokens uses it. Usage attribution and cost aggregation belong
 to the caller.
 
-Use `/pricing/lookup/index.json` or complete `/pricing/lookup/providers/{provider}.json` partitions
-with their bound `/pricing/inference.json` mapping. The audit endpoint `/pricing/index.json` uses a
-different schema. Replace price data and mapping together. No transport or caching is built in.
+Read `exports.lookup` from [the pricing manifest](https://kmodels.void.app/pricing/manifest.json)
+using the [download instructions](https://github.com/Justineo/kmodels/blob/main/docs/price-lookup.md#downloading-large-exports)
+or use complete `/pricing/lookup/providers/{provider}.json` partitions. Replace price data and
+its bound `/pricing/inference.json` mapping together. The audit export uses a different schema.
+No transport or caching is built in.
 
 Version `0.5.0` accepts price data schema `3.0` (interned provider `applicabilities`, embedded
 offer `selection`, and no retired accounting/unused wire fields). See [CONTRACT.md](CONTRACT.md)

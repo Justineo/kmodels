@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createReadStream } from "node:fs";
+import { json } from "node:stream/consumers";
 import { isDeepStrictEqual } from "node:util";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -9,23 +9,23 @@ import { prepareInferencePriceLookup } from "../src/pricing/inference.ts";
 import { inferencePriceMappingSchema } from "../src/pricing/inference-schema.ts";
 import { indexValidatedPriceData } from "../src/pricing/snapshot.ts";
 import { validatePriceData } from "../src/pricing/validation.ts";
-import { pricingDownloads, verifyBody, verifyPages } from "./verify-pricing-delivery.ts";
+import { pricingDownloads, readPinnedExport, verifyPages } from "./verify-pricing-delivery.ts";
 import { readPublishedAssetProfile } from "../src/catalog/published-assets.ts";
 
 const dist = join(import.meta.dirname, "../dist");
 const directory = join(dist, "pricing/lookup");
 const { manifest } = await readPublishedAssetProfile("exports");
-for (const download of pricingDownloads(manifest)) {
-  const { entry } = download;
-  await verifyBody(entry, createReadStream(join(dist, entry.file_name)), "identity");
-  await verifyPages(download, async (path) => new Response(await readFile(join(dist, path))));
+async function readPage(path: string) {
+  return new Response(await readFile(join(dist, path)));
 }
 
 async function readJson(file: string): Promise<unknown> {
   return JSON.parse(await readFile(join(directory, file), "utf8"));
 }
 
-const index = validatePriceData(await readJson("index.json"));
+const [audit, lookup] = pricingDownloads(manifest);
+await verifyPages(audit, readPage);
+const index = validatePriceData(await json(readPinnedExport(lookup, readPage)));
 assert(
   isDeepStrictEqual(await readJson("coverage.json"), priceDataCoverage(index)),
   "Built price coverage does not match the validated index",
