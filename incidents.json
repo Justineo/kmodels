@@ -26180,8 +26180,26 @@
       "evidence": "b771b598128a0f7f00bbf7c39cc75139a93c30d5de03a4aa597e26bca97dc9ad",
       "sample": "d0d96bedfd3ed5379d1749a21d15d1dab5443884e91c7efe3c293f1128148c73",
       "reserved_usd": 0.090945,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.009248,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "sora-2",
+          "source": "official.Max request (characters)",
+          "target": "limits",
+          "observation": "The official sora-2 row states a maximum request size of 4,000 characters. The active, unversioned variant exposes Videos_Create but has an empty limits object, so catalog users cannot use that record to validate request length. The retired version is a separate variant.",
+          "counterevidence": "Endpoint documentation showing that the 4,000-character limit applies only to a different version, deployment, or interface, or evidence that the same limit is exposed through another public field for this exact variant.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "gpt-image-2.5-sunburst",
+          "source": "official.Max request (characters)",
+          "target": "limits",
+          "observation": "The official gpt-image-2.5-sunburst row states a maximum request size of 4,000 characters. The active, unversioned variant exposes createImage but has an empty limits object. The dated stable variant also has an empty limits object, so it does not provide an alternate representation of this character limit.",
+          "counterevidence": "Documentation showing that the limit does not govern requests to the exported image-generation endpoint, or evidence that users receive the same limit through another public field for this exact variant.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
