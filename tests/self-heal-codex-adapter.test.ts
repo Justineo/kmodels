@@ -26,7 +26,11 @@ import {
   type OpenAIInferencePriceLookup,
 } from "../scripts/self-heal/adapters/codex.ts";
 import { runSelfHealGate } from "../scripts/self-heal/gate.ts";
-import { isBuiltinCodexAdapterCommand, runGenerate } from "../scripts/self-heal/generate.ts";
+import {
+  hasGenerationPricing,
+  isBuiltinCodexAdapterCommand,
+  runGenerate,
+} from "../scripts/self-heal/generate.ts";
 import { sanitizedUntrustedEnv, selfHealPrivateBaseDir } from "../scripts/self-heal/runtime.ts";
 import { sha256 } from "../src/catalog/io.ts";
 import { canonicalizeApplicability } from "../src/catalog/pricing-canonical.ts";
@@ -52,7 +56,7 @@ interface SyntheticModelSpec {
 /**
  * Build a genuine Kmodels `createInferencePriceLookup` from synthetic OpenAI price data so unit
  * tests exercise the real pricing engine, selectors, and rational arithmetic without requiring
- * hydrated `data/` files on disk (live hydrated data is verified in `tests/pricing-lookup-data.test.ts`).
+ * hydrated `data/` files on disk.
  */
 function createSyntheticOpenAIPricingLookup(): OpenAIInferencePriceLookup {
   const models: readonly SyntheticModelSpec[] = [
@@ -559,6 +563,23 @@ function buildCompletedSse(options: {
 }
 
 describe("self-heal Codex adapter pricing and SSE settlement", () => {
+  it("defers unpriced generation before reservation and rechecks the configured model", async () => {
+    const command = "vp node scripts/self-heal/adapters/codex.ts";
+    const model = DEFAULT_CODEX_MODEL;
+    const unavailable: OpenAIInferencePriceLookup = (query) =>
+      syntheticLookup({ ...query, model_id: "absent-model" });
+    expect(await hasGenerationPricing(command, model, unavailable)).toBe(false);
+    expect(await hasGenerationPricing(command, model, syntheticLookup)).toBe(true);
+    expect(await hasGenerationPricing(command, "absent-model", syntheticLookup)).toBe(false);
+    expect(await hasGenerationPricing("", model, syntheticLookup)).toBe(false);
+    expect(await hasGenerationPricing("custom-agent", model, unavailable)).toBe(true);
+    await expect(
+      hasGenerationPricing(command, model, () => {
+        throw new Error("broken lookup");
+      }),
+    ).rejects.toThrow("broken lookup");
+  });
+
   it("calculates exact short-context and long-context gpt-6.2-sol charges via Kmodels pricing lookup", () => {
     const shortUsd = calculateUsageCostUsd(
       "gpt-6.2-sol",

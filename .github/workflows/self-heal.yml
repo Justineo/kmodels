@@ -55,6 +55,7 @@ jobs:
       provider: ${{ steps.check.outputs.provider }}
       base_sha: ${{ steps.check.outputs.base_sha }}
       retry_proposal: ${{ steps.restore.outputs.retry_proposal }}
+      pricing_ready: ${{ steps.pricing.outputs.ready }}
       triage_artifact_id: ${{ steps.upload_triage.outputs.artifact-id }}
     steps:
       - name: Checkout main (read-only)
@@ -323,6 +324,20 @@ jobs:
           fi
           if [[ -d "$packet/retry-proposal" ]]; then echo "retry_proposal=true" >> "$GITHUB_OUTPUT"; fi
 
+      - name: Check generation pricing before reserving funds
+        id: pricing
+        if: steps.check.outputs.actionable == 'true' && steps.restore.outputs.retry_proposal != 'true' && vars.SELF_HEAL_AGENT_CMD != ''
+        env:
+          SELF_HEAL_AGENT_CMD: ${{ vars.SELF_HEAL_AGENT_CMD }}
+          SELF_HEAL_MODEL: ${{ vars.SELF_HEAL_MODEL }}
+        run: vp node scripts/self-heal/generate.ts --check-pricing >> "$GITHUB_OUTPUT"
+
+      - name: Report deferred generation
+        if: steps.pricing.outputs.ready == 'false'
+        run: |
+          echo "::warning::Generation deferred. No usable price for the configured repair model. No budget reserved."
+          echo "Generation deferred until the configured model can be priced from the accepted snapshot." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Surface missing self-heal generator configuration
         if: steps.check.outputs.actionable == 'true' && steps.restore.outputs.retry_proposal != 'true' && vars.SELF_HEAL_AGENT_CMD == ''
         run: |
@@ -388,7 +403,7 @@ jobs:
           fi
       - name: Commit the repair allowance before exposing the model key
         id: admission
-        if: needs.triage.result == 'success' && needs.triage.outputs.actionable == 'true' && (needs.triage.outputs.retry_proposal == 'true' || vars.SELF_HEAL_AGENT_CMD != '')
+        if: needs.triage.result == 'success' && needs.triage.outputs.actionable == 'true' && (needs.triage.outputs.retry_proposal == 'true' || needs.triage.outputs.pricing_ready == 'true')
         env:
           REUSE: ${{ needs.triage.outputs.retry_proposal }}
           SELF_HEAL_MAX_RUN_USD: ${{ vars.SELF_HEAL_MAX_RUN_USD }}

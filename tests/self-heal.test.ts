@@ -4666,6 +4666,11 @@ describe("self-heal workflow security boundary", () => {
     );
     expect(triageBlock).toContain("github.ref == 'refs/heads/main'");
     expect(triageBlock).toContain("contents: read");
+    expect(triageBlock).toContain("generate.ts --check-pricing");
+    expect(triageBlock).toContain("pricing_ready: ${{ steps.pricing.outputs.ready }}");
+    expect(admitBlock).toContain(
+      "needs.triage.outputs.retry_proposal == 'true' || needs.triage.outputs.pricing_ready == 'true'",
+    );
     expect(admitBlock).toContain("incidents.ts reserve");
     expect(admitBlock).not.toContain("SELF_HEAL_API_KEY");
     expect(admitBlock.indexOf('incident-journal.sh update "$event"')).toBeGreaterThan(0);

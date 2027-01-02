@@ -5,8 +5,9 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { sha256 } from "../../src/catalog/io.ts";
 import {
-  DEFAULT_CODEX_MODEL,
+  UnavailableModelPrice,
   buildCodexSandboxArgs,
+  configuredCodexModel,
   loadOpenAIPricingLookup,
   resolveCodexBinary,
   resolveOpenAIRateBand,
@@ -137,6 +138,23 @@ export function isBuiltinCodexAdapterCommand(agentCommand: string): boolean {
   );
 }
 
+export async function hasGenerationPricing(
+  agentCommand: string,
+  model: string,
+  lookup?: OpenAIInferencePriceLookup,
+) {
+  if (!agentCommand.trim()) return false;
+  if (!isBuiltinCodexAdapterCommand(agentCommand)) return true;
+  const prices = lookup ?? (await loadOpenAIPricingLookup());
+  try {
+    resolveOpenAIRateBand(model, 1, prices);
+    return true;
+  } catch (error) {
+    if (!(error instanceof UnavailableModelPrice)) throw error;
+    return false;
+  }
+}
+
 async function prepareCodexGeneration(
   cwd: string,
   workDir: string,
@@ -149,7 +167,7 @@ async function prepareCodexGeneration(
   const base = runGit(["rev-parse", "HEAD"], cwd).trim();
   const apiKey = process.env.SELF_HEAL_API_KEY?.trim();
   if (!apiKey) throw new Error("Missing SELF_HEAL_API_KEY");
-  const model = process.env.SELF_HEAL_MODEL?.trim() || DEFAULT_CODEX_MODEL;
+  const model = configuredCodexModel();
   const prices = pricingLookup ?? (await loadOpenAIPricingLookup());
   resolveOpenAIRateBand(model, 1, prices);
   const codexBin = await resolveCodexBinary(fetcher === undefined ? undefined : { fetcher });
@@ -666,6 +684,14 @@ export async function runGenerate(options: {
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  if (args.length === 1 && args[0] === "--check-pricing") {
+    const ready = await hasGenerationPricing(
+      process.env.SELF_HEAL_AGENT_CMD ?? "",
+      configuredCodexModel(),
+    );
+    console.log(`ready=${ready}`);
+    return;
+  }
   const triageFile = parseCliFlag(args, "--triage-file");
   const evidenceRoot = parseCliFlag(args, "--evidence-root");
   const outputDir = parseCliFlag(args, "--output-dir");

@@ -74,8 +74,9 @@ import {
 } from "./review-documents.ts";
 import { evaluateBudget, parseBudgetLimitsFromEnv, roundUsd, type BudgetLimits } from "./budget.ts";
 import {
-  DEFAULT_CODEX_MODEL,
   OPENAI_RESPONSES_URL,
+  UnavailableModelPrice,
+  configuredCodexModel,
   nonBillableResponseStatuses,
   estimateRequestReservationUsd,
   loadOpenAIPricingLookup,
@@ -571,7 +572,7 @@ async function plan(root: string, history: string, out: string) {
     byKind.set(review.audit, review.at);
   }
   const lastVisit = (k: ReviewKind) => byProvider.get(auditCase(k).provider) ?? "";
-  const model = process.env.SELF_HEAL_MODEL || DEFAULT_CODEX_MODEL;
+  const model = configuredCodexModel();
   const lookup = await loadOpenAIPricingLookup();
   const snapshot = await deployedSnapshot(root);
   const local = z
@@ -734,12 +735,20 @@ async function plan(root: string, history: string, out: string) {
         reserved = 0;
       while (samples.length) {
         input = reviewInput(packet);
-        reserved = estimateRequestReservationUsd(
-          model,
-          Buffer.byteLength(JSON.stringify(reviewRequest(model, input))),
-          maxOutput,
-          lookup,
-        );
+        try {
+          reserved = estimateRequestReservationUsd(
+            model,
+            Buffer.byteLength(JSON.stringify(reviewRequest(model, input))),
+            maxOutput,
+            lookup,
+          );
+        } catch (error) {
+          if (!(error instanceof UnavailableModelPrice)) throw error;
+          console.warn(
+            "::warning::Paid review deferred. No usable model price. No budget reserved.",
+          );
+          return;
+        }
         if (reserved <= allowance && input.length <= 18000) break;
         samples.pop();
       }

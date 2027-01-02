@@ -19,11 +19,6 @@ import type {
   PricingTerm,
 } from "../src/catalog/pricing-schema.ts";
 import { generatedData } from "./generated-data-context.ts";
-import {
-  DEFAULT_CODEX_MODEL,
-  loadOpenAIPricingLookup,
-  resolveOpenAIRateBand,
-} from "../scripts/self-heal/adapters/codex.ts";
 
 describe("unit-price exports", () => {
   it("validates complete provider partitions and preserves all commercial components", async () => {
@@ -137,16 +132,6 @@ describe("unit-price exports", () => {
         .sort(),
     ]);
   }, 90_000);
-
-  it("resolves live self-heal Codex adapter OpenAI rates directly from published export assets", async () => {
-    const lookup = await loadOpenAIPricingLookup();
-    // Structural check only (no hardcoded dollar constants) so legitimate OpenAI price updates
-    // never block catalog publication; exact dollar arithmetic is covered by synthetic unit tests.
-    const band = resolveOpenAIRateBand(DEFAULT_CODEX_MODEL, 10_000, lookup);
-    expect(band.input.numerator > 0n).toBe(true);
-    expect(band.output.numerator > 0n).toBe(true);
-    expect(band.cacheRead.numerator >= 0n).toBe(true);
-  });
 });
 
 function expectExportedOffers(

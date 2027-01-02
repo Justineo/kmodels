@@ -29,6 +29,11 @@ import { defaultBudgetLimits, parsePositiveNumber, roundUsd } from "../budget.ts
 import { sanitizedUntrustedEnv, selfHealPrivateBaseDir } from "../runtime.ts";
 
 export const DEFAULT_CODEX_MODEL = "gpt-6.2-sol";
+
+export function configuredCodexModel() {
+  return process.env.SELF_HEAL_MODEL?.trim() || DEFAULT_CODEX_MODEL;
+}
+
 export const CODEX_RELEASE_VERSION = "rust-v0.163.0";
 export const CODEX_LINUX_X64_URL = `https://github.com/openai/codex/releases/download/${CODEX_RELEASE_VERSION}/codex-package-x86_64-unknown-linux-musl.tar.gz`;
 export const CODEX_LINUX_X64_SHA256 =
@@ -66,6 +71,10 @@ export interface TokenRateBand {
 }
 
 export type OpenAIInferencePriceLookup = ReturnType<typeof createInferencePriceLookup>;
+
+// A valid export can have no usable quote for the selected model. Keep corrupt
+// packs and unexpected evaluator failures distinct from this admission decision.
+export class UnavailableModelPrice extends Error {}
 
 const cachedOpenAIPricingLookupState: { promise: Promise<OpenAIInferencePriceLookup> | undefined } =
   { promise: undefined };
@@ -133,7 +142,9 @@ export async function loadOpenAIPricingLookup(
 
 function parseUsdTokenRate(price: ResolvedPriceRate["price"]): RationalRate {
   if (price.denomination.kind !== "fiat" || price.denomination.currency !== "USD") {
-    throw new Error(`Unsupported OpenAI price denomination: ${JSON.stringify(price.denomination)}`);
+    throw new UnavailableModelPrice(
+      `Unsupported OpenAI price denomination: ${JSON.stringify(price.denomination)}`,
+    );
   }
   const factor = price.per.factors[0];
   if (
@@ -143,7 +154,7 @@ function parseUsdTokenRate(price: ResolvedPriceRate["price"]): RationalRate {
     factor.unit.value !== "token" ||
     factor.power !== 1
   ) {
-    throw new Error(`Unsupported OpenAI price unit: ${JSON.stringify(price.per)}`);
+    throw new UnavailableModelPrice(`Unsupported OpenAI price unit: ${JSON.stringify(price.per)}`);
   }
   const numerator = BigInt(price.value.numerator);
   const denominator = BigInt(price.value.denominator);
@@ -270,7 +281,7 @@ function lookupOpenAIMeterRate(
   });
   if (result.status === "unknown") return { status: "unknown" };
   if (result.status !== "matched") {
-    throw new Error(
+    throw new UnavailableModelPrice(
       `Ambiguous Kmodels pricing for OpenAI model "${model}" meter "${meter}" (status: ${result.status})`,
     );
   }
@@ -281,10 +292,14 @@ function lookupOpenAIMeterRate(
   );
   const first = rates[0];
   if (first === undefined) {
-    throw new Error(`Missing rate variants for OpenAI model "${model}" meter "${meter}"`);
+    throw new UnavailableModelPrice(
+      `Missing rate variants for OpenAI model "${model}" meter "${meter}"`,
+    );
   }
   if (rates.some((rate) => rationalCompare(rate, first) !== 0)) {
-    throw new Error(`Conflicting rate variants for OpenAI model "${model}" meter "${meter}"`);
+    throw new UnavailableModelPrice(
+      `Conflicting rate variants for OpenAI model "${model}" meter "${meter}"`,
+    );
   }
   return { status: "matched", rate: first };
 }
@@ -298,16 +313,18 @@ export function resolveOpenAIRateBand(
   // can never silently borrow an undated base model's rates.
   const inputMatch = lookupOpenAIMeterRate(lookup, model, "input_text", contextTokens);
   if (inputMatch.status !== "matched") {
-    throw new Error(
+    throw new UnavailableModelPrice(
       `Unsupported SELF_HEAL_MODEL "${model}": no matched standard OpenAI text pricing in Kmodels catalog`,
     );
   }
   const outputMatch = lookupOpenAIMeterRate(lookup, model, "output_text", contextTokens);
   if (outputMatch.status !== "matched") {
-    throw new Error(
+    throw new UnavailableModelPrice(
       `Unsupported SELF_HEAL_MODEL "${model}": missing matched OpenAI output_text pricing in Kmodels catalog`,
     );
   }
+  if (inputMatch.rate.numerator === 0n || outputMatch.rate.numerator === 0n)
+    throw new UnavailableModelPrice("Self-heal requires positive input and output prices");
   const cacheReadMatch = lookupOpenAIMeterRate(lookup, model, "cache_read_text", contextTokens);
   const cacheWrite30mMatch = lookupOpenAIMeterRate(
     lookup,
@@ -1154,7 +1171,7 @@ async function main(): Promise<void> {
     apiKey,
     promptFile,
     usageFile,
-    ...(process.env.SELF_HEAL_MODEL?.trim() ? { model: process.env.SELF_HEAL_MODEL.trim() } : {}),
+    model: configuredCodexModel(),
     maxRunUsd: parsePositiveNumber(
       process.env.SELF_HEAL_MAX_RUN_USD,
       defaultBudgetLimits.maxRunUsd,

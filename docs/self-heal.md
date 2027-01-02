@@ -38,6 +38,14 @@ updates without forcing the branch. An absent incident in a later report leaves 
 The same journal holds repair spend and semantic review reservations. Before migration, triage
 imports the legacy Actions cache once. A missing cache with attempts in the last 24 hours
 keeps the run in observation mode until the ledger is available or the window clears.
+The configured repair model's price is a condition for paid work. Catalog publication validates
+the data independently of the model used by self-heal. Before requesting a generation allowance,
+triage checks the built-in adapter against the accepted snapshot. Missing or ambiguous rates
+defer payment until a later run can resolve them. Evidence capture and saved proposal replay
+remain available. Custom commands enforce their own metering. Semantic review prices its actual
+sample before reservation. Both paths check the exact request again before dispatch. Invalid
+packs and evaluator errors still fail visibly.
+
 The trusted admission job records a full generation allowance against the current journal
 before the generation job can use the key. Rerunning generation alone cannot reuse a prior
 attempt's allowance. An interrupted workflow retains its reservation in the rolling window
