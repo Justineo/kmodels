@@ -67,13 +67,13 @@
         "d5e77225f2e21a4abb41be08b19ebb43a5b20008bb8da221d3c6bc55e4e713cd",
         "0e9591cf138240330e83af043d1ab4877eadfb027d7e53a5a52f7117a2ebfc36"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/google-models -> https://docs.cloud.google.com/gemini/platform/models/google-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2027-01-02T01:02:43.469Z",
       "run": "53228614081",
       "refresh": "53226723886",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f": {
       "id": "39b544b0419069c5554eba43b017594cce098df8b3d8bf689a3ec1b37b8ec80f",
@@ -87,13 +87,13 @@
         "1d691e85105badb738e9a2297ccb93463bd84136c16251c6ecc32c760c835996",
         "0e9591cf138240330e83af043d1ab4877eadfb027d7e53a5a52f7117a2ebfc36"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models -> https://docs.cloud.google.com/gemini/platform/models/partner-models/use-partner-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2027-01-02T01:02:43.469Z",
       "run": "53228614081",
       "refresh": "53226723886",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f": {
       "id": "47029fd590da825397c26e2668a98f7a949c7fbe22596eb98022c807234edf3f",
@@ -107,13 +107,13 @@
         "e2348359bcf8cf6e89a37e4c6adf44d4a3c098448287f6e2ca620b77763bcd5f",
         "0e9591cf138240330e83af043d1ab4877eadfb027d7e53a5a52f7117a2ebfc36"
       ],
+      "blocker": "published_consumer_unverified",
       "detail": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/use-open-models -> https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+      "next": "Verify the recovered catalog and public exports.",
       "at": "2027-01-02T01:02:43.469Z",
       "run": "53228614081",
       "refresh": "53226723886",
-      "state": "awaiting_publication",
-      "blocker": "published_consumer_unverified",
-      "next": "Verify the recovered catalog and public exports."
+      "state": "awaiting_publication"
     },
     "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd": {
       "id": "ad9b3457f1e6e50a6556327ba979be00cdb2f6ef150d11a0bc125f411b0f8ddd",
@@ -17742,9 +17742,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 52900271945. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 52900271945. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2027-01-02T01:02:43.469Z",
       "first_seen_at": "2026-12-31T04:03:07.493Z",
       "recurrences": 0,
-      "at": "2027-01-02T01:02:43.469Z",
       "run": "53228614081",
       "refresh": "53226723886",
       "refresh_attempt": 1,
@@ -17798,9 +17798,9 @@
       "blocker": "missing_evidence",
       "detail": "Trigger(s) cannot be verified via single-source offline replay: pricing_validation(pricing_validation), provider_validation(provider_quarantined)",
       "next": "Capture the missing reviewed input or provider context and replay it offline.",
+      "at": "2027-01-02T01:02:43.469Z",
       "first_seen_at": "2026-12-31T09:02:52.965Z",
       "recurrences": 0,
-      "at": "2027-01-02T01:02:43.469Z",
       "run": "53228614081",
       "refresh": "53226723886",
       "refresh_attempt": 1,
@@ -17829,9 +17829,9 @@
       "blocker": "recent_incomplete_repair",
       "detail": "Inspect run 53137005498. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
       "next": "Inspect run 53137005498. Check provider ownership and replay the bound evidence before changing the extractor. No eligible automatic retry on this observation.",
+      "at": "2027-01-02T01:02:43.469Z",
       "first_seen_at": "2026-12-31T09:02:52.965Z",
       "recurrences": 0,
-      "at": "2027-01-02T01:02:43.469Z",
       "run": "53228614081",
       "refresh": "53226723886",
       "refresh_attempt": 1,
@@ -18864,9 +18864,9 @@
       "blocker": "selected",
       "detail": "Run offline repair and verify the published consumer.",
       "next": "Run offline repair and verify the published consumer.",
+      "at": "2027-01-02T01:02:43.469Z",
       "first_seen_at": "2027-01-02T01:02:43.469Z",
       "recurrences": 0,
-      "at": "2027-01-02T01:02:43.469Z",
       "run": "53228614081",
       "refresh": "53226723886",
       "refresh_attempt": 1,
@@ -18876,76 +18876,6 @@
   "budget": {
     "version": 1,
     "entries": [
-      {
-        "run_id": "50335347036",
-        "run_attempt": 1,
-        "provider_id": "openai",
-        "continuation_identity": "a1c0661a9d7f0674d3b9e5a09f77ded7ec00f9e11c81f7052111a9ae06b698f9",
-        "incident_fingerprint": "fcd4a4ab26e9a27a5108b20d9742b1563ba775ec90f6740aaea17dbc1e29fb9e",
-        "recorded_at": "2026-12-18T16:14:30.567Z",
-        "usage_known": true,
-        "input_tokens": 1642496,
-        "output_tokens": 11805,
-        "estimated_usd": 0.560528,
-        "observed_usd": 0.560528,
-        "outcome": "auto_push"
-      },
-      {
-        "run_id": "50342609437",
-        "run_attempt": 1,
-        "provider_id": "openai",
-        "continuation_identity": "e78df986ae98f8a60115a6c241cf0a57ea736ff806dc262d120e9b3c0dd34f97",
-        "incident_fingerprint": "fa157c8fbe73d7eae3c910653b3b104c22afcbed277a7d06a19c69729ecf482f",
-        "recorded_at": "2026-12-18T16:52:43.239Z",
-        "usage_known": true,
-        "input_tokens": 1918246,
-        "output_tokens": 14580,
-        "estimated_usd": 0.6416,
-        "observed_usd": 0.6416,
-        "outcome": "auto_push"
-      },
-      {
-        "run_id": "50357866481",
-        "run_attempt": 1,
-        "provider_id": "anthropic",
-        "continuation_identity": "6004b301969526fc6f7877fb6ca0debc94d3978d8107bd90c4324e8ab9dec058",
-        "incident_fingerprint": "8880f209d60b75ab04db9e52fb6b384b7bea0a7fbed4dc0d40d9b09afe18764d",
-        "recorded_at": "2026-12-18T18:14:09.930Z",
-        "usage_known": true,
-        "input_tokens": 1650105,
-        "output_tokens": 22742,
-        "estimated_usd": 0.866169,
-        "observed_usd": 0.866169,
-        "outcome": "auto_push"
-      },
-      {
-        "run_id": "50359000097",
-        "run_attempt": 1,
-        "provider_id": "anthropic",
-        "continuation_identity": "155164cc6b59e77fc296a8e07ff0bf7df7c6dcbb26802b17c474fe663407dbe8",
-        "incident_fingerprint": "f97e785d3443b1d9e8eed8eecda1f282b4e102550d73699b61f6d3c651a70b15",
-        "recorded_at": "2026-12-18T18:33:41.205Z",
-        "usage_known": true,
-        "input_tokens": 1912672,
-        "output_tokens": 17998,
-        "estimated_usd": 0.887747,
-        "observed_usd": 0.887747,
-        "outcome": "auto_push"
-      },
-      {
-        "run_id": "50408335256",
-        "run_attempt": 1,
-        "provider_id": "openai",
-        "continuation_identity": "93767449dbe7b5d6812aa2d953fc059405bcc3c9a9636f17f77ff50b55b538bc",
-        "incident_fingerprint": "6bd6cabb90e62270b620d144009aa9e6cfa2f1d9f6c00ee4fbc92a1b5e968371",
-        "recorded_at": "2026-12-18T23:14:14.453Z",
-        "usage_known": true,
-        "input_tokens": 2041113,
-        "output_tokens": 14185,
-        "estimated_usd": 0.652119,
-        "observed_usd": 0.652119,
-        "outcome": "auto_push"
-      },
       {
         "run_id": "50430510506",
         "run_attempt": 1,
@@ -19645,6 +19575,19 @@
         "estimated_usd": 0.169202,
         "observed_usd": 0.169202,
         "outcome": "no_patch"
+      },
+      {
+        "run_id": "53228614081",
+        "run_attempt": 1,
+        "provider_id": "azure",
+        "continuation_identity": "d6f8d0395cbc70145c8f31e0154cd8ac0cf1b02fbed869c2da94858d3ea8adf1",
+        "incident_fingerprint": "03a68204a0c8689f22231e55dbd6160435dd090c7774af03ca876e099bdba3eb",
+        "recorded_at": "2027-01-02T01:21:02.272Z",
+        "usage_known": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "estimated_usd": 2,
+        "outcome": "reserved"
       }
     ]
   },
