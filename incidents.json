@@ -26355,8 +26355,34 @@
       "evidence": "dba32badb0fe343e0cb3acfb47f56de03bd2fc7e4eb635cc86681b4dedbc7220",
       "sample": "f68cc96a3defac04258157fe7c00758ab060ab52d8aa02319c44233729dc3c2d",
       "reserved_usd": 0.07964,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.009666,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "jev-1.13.0",
+          "source": "official.Context length",
+          "target": "limits",
+          "observation": "The official row says \"64k per-request / 32k per-question\", but the public variant exposes only context_tokens: 64000. That preserves the request-level limit but does not tell users that a single question has a lower limit.",
+          "counterevidence": "An exported field for the same variant that explicitly gives the 32k per-question limit, or first-party documentation showing that the 32k limit does not apply to this model on /v1/systemone, would refute the finding.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "jev-1.16.0",
+          "source": "official.Context length",
+          "target": "limits",
+          "observation": "The official row says \"64k per-request / 32k per-question\", but the public variant exposes only context_tokens: 64000. Users may therefore budget up to the request-level limit for one question.",
+          "counterevidence": "An exported field for the same variant that explicitly gives the 32k per-question limit, or first-party documentation showing that the 32k limit does not apply to this model on /v1/systemone, would refute the finding.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "jev-1.14.0",
+          "source": "official.Context length",
+          "target": "limits",
+          "observation": "The official row says \"64k per-request / 32k per-question\", but the public variant exposes only context_tokens: 64000. Users can see the overall request budget but not the lower budget for each question.",
+          "counterevidence": "An exported field for the same variant that explicitly gives the 32k per-question limit, or first-party documentation showing that the 32k limit does not apply to this model on /v1/systemone, would refute the finding.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
