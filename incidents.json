@@ -26237,8 +26237,26 @@
       "evidence": "69eb38c38857d184d9e7b272d7b1a05eaaf65283e2b84aba73291b9839150360",
       "sample": "f3b4be8dcbc42abd5d0591a9a869fa5acd1978a521127dd53dc022938d46d40e",
       "reserved_usd": 0.079785,
-      "state": "reserved",
-      "findings": []
+      "spent_usd": 0.007886,
+      "state": "completed",
+      "findings": [
+        {
+          "model_id": "TaylorAI/bge-micro-v2",
+          "source": "inferenceProviderMapping.task",
+          "target": "tasks",
+          "observation": "The live hf-inference mapping for the exact provider ID lists \"sentence-similarity\", but the export lists only \"reranking\". Users filtering by task may miss a model that accepts a reference sentence and candidate sentences and returns similarity scores.",
+          "counterevidence": "A documented catalog normalization rule mapping \"sentence-similarity\" to \"reranking\", with the exported variant preserving the sentence-similarity request and response contract, would refute the mismatch.",
+          "decision": "needs_evidence"
+        },
+        {
+          "model_id": "denaya/indoSBERT-large",
+          "source": "inferenceProviderMapping.task",
+          "target": "tasks",
+          "observation": "The live hf-inference mapping for the exact provider ID lists \"sentence-similarity\", but the export lists only \"reranking\". Users filtering by task may miss this sentence-similarity endpoint or select it expecting a different request contract.",
+          "counterevidence": "A documented catalog normalization rule mapping \"sentence-similarity\" to \"reranking\", with the exported variant preserving the sentence-similarity request and response contract, would refute the mismatch.",
+          "decision": "needs_evidence"
+        }
+      ]
     }
   },
   "attempts": {
